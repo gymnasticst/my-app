@@ -35,9 +35,19 @@ jobs:
         run: npm run build
       - name: Check installer shell syntax
         run: bash -n install.sh
-      - name: Pack and install the CLI in a clean prefix
+      - name: Install Ferro from the public source archive
+        env:
+          FERRO_REF: ${{ github.sha }}
+          FERRO_INSTALL_ROOT: ${{ runner.temp }}/ferro-install
+          FERRO_BIN_DIR: ${{ runner.temp }}/ferro-bin
         run: |
-          PACK_FILE="$(npm pack --silent)"
-          INSTALL_DIR="$(mktemp -d)"
-          npm install --prefix "$INSTALL_DIR" "$GITHUB_WORKSPACE/$PACK_FILE"
-          "$INSTALL_DIR/node_modules/.bin/ferro" --help
+          bash install.sh
+          "$FERRO_BIN_DIR/ferro" --help
+          "$FERRO_BIN_DIR/ferro" upgrade --dry-run
+      - name: Verify user-local uninstall
+        env:
+          FERRO_INSTALL_ROOT: ${{ runner.temp }}/ferro-install
+          FERRO_BIN_DIR: ${{ runner.temp }}/ferro-bin
+        run: |
+          "$FERRO_BIN_DIR/ferro" uninstall --yes
+          test ! -e "$FERRO_BIN_DIR/ferro"
