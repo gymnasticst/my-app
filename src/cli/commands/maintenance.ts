@@ -1,4 +1,5 @@
 import { existsSync, readFileSync, rmSync, unlinkSync } from "node:fs";
+import { join } from "node:path";
 import { homedir } from "node:os";
 import { bool, flag, type Args } from "../args.js";
 import { ui } from "../format.js";
