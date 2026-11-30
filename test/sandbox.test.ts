@@ -5,7 +5,7 @@ import { join } from "node:path";
 import test from "node:test";
 import { ConfigSchema } from "../src/core/config/schema.js";
 import { buildLinuxSandboxCommand, buildSeatbeltSandboxCommand, isWithinSandboxRoot } from "../src/util/sandbox.js";
-import { runCommand } from "../src/util/process.js";
+import { runCommand, which } from "../src/util/process.js";
 
 function projectDirectory(): string {
   return mkdtempSync(join(tmpdir(), "ferro-sandbox-test-"));
@@ -76,4 +76,35 @@ test("runCommand can avoid inheriting parent secrets", async (t) => {
   });
   assert.equal(result.exitCode, 0);
   assert.equal(result.stdout, "missing");
+});
+
+
+test("Linux sandbox runtime permits project writes but denies host filesystem writes", async (t) => {
+  if (process.platform !== "linux") {
+    t.skip("Linux bubblewrap integration test");
+    return;
+  }
+  const binary = await which("bwrap");
+  assert.ok(binary, "CI must install bubblewrap before running sandbox integration tests");
+
+  const directory = projectDirectory();
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const outsidePath = "/etc/ferro-sandbox-test-" + process.pid;
+  const command =
+    "printf sandbox-ok > sandbox-result.txt && " +
+    "if touch " + outsidePath + " 2>/dev/null; then exit 44; fi && " +
+    "cat sandbox-result.txt";
+  const execution = buildLinuxSandboxCommand(binary!, command, directory, false);
+  const result = await runCommand({
+    command: execution.command,
+    cwd: execution.cwd,
+    env: execution.env,
+    inheritEnv: execution.inheritEnv,
+    timeoutMs: 15_000,
+  });
+
+  assert.equal(result.exitCode, 0, result.stderr);
+  assert.equal(result.stdout.trim(), "sandbox-ok");
+  assert.equal(readFileSync(join(directory, "sandbox-result.txt"), "utf8"), "sandbox-ok");
+  assert.equal(existsSync(outsidePath), false, "the host /etc directory must remain unchanged");
 });
