@@ -1,9 +1,11 @@
-import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, lstatSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve, isAbsolute } from "node:path";
 import { appPaths, ensureDir } from "../../util/paths.js";
 import { newId } from "../../util/ids.js";
 import { FerroError } from "../../util/errors.js";
+import type { SessionMessage } from "./model.js";
 import type { SessionStore } from "./db.js";
+import { isWithinDirectory, resolveInDirectory } from "../tools/path-utils.js";
 import { createLogger } from "../../util/log.js";
 
 const log = createLogger("snapshot");
@@ -165,6 +167,86 @@ export class SnapshotStore {
     return row ? rowToSnapshot(row) : undefined;
   }
 
+  /**
+   * Find active checkpoints whose assistant message was never completed.
+   * They may indicate a process crash, but can also belong to another live
+   * Ferro process. Callers must warn and require explicit user confirmation.
+   */
+  interrupted(sessionId?: string): { snapshot: Snapshot; message: SessionMessage }[] {
+    const rows = sessionId
+      ? (this.store.db
+          .prepare("SELECT * FROM snapshots WHERE session_id = ? AND state = 'active' AND message_id IS NOT NULL ORDER BY created_at DESC")
+          .all(sessionId) as unknown as SnapshotRow[])
+      : (this.store.db
+          .prepare("SELECT * FROM snapshots WHERE state = 'active' AND message_id IS NOT NULL ORDER BY created_at DESC")
+          .all() as unknown as SnapshotRow[]);
+    const output: { snapshot: Snapshot; message: SessionMessage }[] = [];
+    for (const row of rows) {
+      const snapshot = rowToSnapshot(row);
+      const message = snapshot.messageId ? this.store.getMessage(snapshot.messageId) : undefined;
+      if (message && message.role === "assistant" && !message.completedAt) {
+        output.push({ snapshot, message });
+      }
+    }
+    return output;
+  }
+
+  /**
+   * Roll back one interrupted turn after explicit confirmation by the caller.
+   * Recovery is restricted to paths still resolving inside the original
+   * project. Missing backup blobs or changed symlink topology abort recovery
+   * before any file is modified.
+   */
+  recoverInterrupted(snapshotId: string): { snapshot: Snapshot; message: SessionMessage; restored: string[]; removed: string[] } {
+    const snapshot = this.get(snapshotId);
+    if (!snapshot || snapshot.state !== "active" || !snapshot.messageId) {
+      throw new FerroError("SESSION", "Interrupted checkpoint not found or no longer active.");
+    }
+    const message = this.store.getMessage(snapshot.messageId);
+    if (!message || message.role !== "assistant" || message.completedAt) {
+      throw new FerroError("SESSION", "This checkpoint is not associated with an unfinished assistant turn.");
+    }
+
+    const targets = new Map<string, string>();
+    for (const entry of snapshot.files) {
+      const requested = isAbsolute(entry.path) ? entry.path : resolve(snapshot.directory, entry.path);
+      let actual: string;
+      try {
+        actual = resolveInDirectory(snapshot.directory, requested);
+      } catch (error) {
+        throw new FerroError("SESSION", `Cannot safely recover ${entry.path}: ${error instanceof Error ? error.message : String(error)}`);
+      }
+      if (!isWithinDirectory(snapshot.directory, actual)) {
+        throw new FerroError("PERMISSION", `Recovery refused for ${entry.path}: the path now resolves outside the original project.`);
+      }
+      try {
+        if (lstatSync(requested).isSymbolicLink()) {
+          throw new FerroError("PERMISSION", `Recovery refused for ${entry.path}: the path is now a symbolic link.`);
+        }
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+      }
+      if (entry.existed && (!entry.before || !existsSync(join(this.snapshotDir(snapshot.id), entry.before)))) {
+        throw new FerroError("SESSION", `Recovery refused for ${entry.path}: its original backup is missing.`);
+      }
+      targets.set(entry.path, actual);
+    }
+
+    const result = this.restoreFrom(snapshot, "before", (entry) => {
+      const target = targets.get(entry.path);
+      if (!target) throw new FerroError("SESSION", `Recovery path was not validated: ${entry.path}`);
+      return target;
+    });
+    snapshot.state = "undone";
+    this.save(snapshot);
+
+    message.completedAt = Date.now();
+    message.error = "Interrupted by process shutdown. File changes were rolled back by explicit recovery.";
+    this.store.updateMessage(message);
+    log.info("interrupted run recovered", { snapshotId, sessionId: snapshot.sessionId, files: snapshot.files.length });
+    return { snapshot, message, ...result };
+  }
+
   list(sessionId: string, limit = 50): Snapshot[] {
     const rows = this.store.db
       .prepare("SELECT * FROM snapshots WHERE session_id = ? ORDER BY created_at DESC LIMIT ?")
@@ -172,11 +254,15 @@ export class SnapshotStore {
     return rows.map(rowToSnapshot);
   }
 
-  private restoreFrom(snapshot: Snapshot, side: "before" | "after"): { restored: string[]; removed: string[] } {
+  private restoreFrom(
+    snapshot: Snapshot,
+    side: "before" | "after",
+    resolveTarget: (entry: SnapshotFile) => string = (entry) => resolve(snapshot.directory, entry.path),
+  ): { restored: string[]; removed: string[] } {
     const restored: string[] = [];
     const removed: string[] = [];
     for (const entry of snapshot.files) {
-      const absolute = resolve(snapshot.directory, entry.path);
+      const absolute = resolveTarget(entry);
       const backup = entry[side];
       if (backup) {
         const source = join(this.snapshotDir(snapshot.id), backup);
