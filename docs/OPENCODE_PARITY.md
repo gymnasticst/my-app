@@ -1,0 +1,161 @@
+# Ferro ↔ OpenCode feature parity
+
+Audit date: 2026-12-01  
+Ferro repository: https://github.com/gymnasticst/my-app  
+Upstream reference: https://github.com/anomalyco/opencode  
+Documentation reference: https://opencode.ai/docs/
+
+This ledger compares the current public OpenCode documentation and source
+surface with the actual Ferro source tree. It is intentionally conservative:
+a feature is not marked complete merely because a similarly named file or
+command exists. "Implemented" means a meaningful path exists in Ferro;
+test coverage and production readiness are recorded separately.
+
+## Status legend
+
+- **Implemented** — usable functionality exists in Ferro.
+- **Partial** — a narrower/basic implementation exists, but important OpenCode
+  behaviour is missing or not yet verified.
+- **Missing** — no corresponding implementation was found in the current tree.
+- **Out of CLI scope** — a separate OpenCode product surface, not part of this
+  terminal CLI acceptance target. The HTTP API/SDK integration still has its
+  own line below.
+
+## Feature comparison
+
+| Area | OpenCode capability / requirement | Ferro today | Status | Gap / acceptance work |
+| --- | --- | --- | --- | --- |
+| CLI | Interactive TUI entry point | `ferro`, `ferro tui` | Implemented | Test first-run and non-TTY error behaviour on Linux/macOS. |
+| CLI | Select a project directory | Positional directory and `--directory` | Implemented | Add path edge-case tests. |
+| CLI | Non-interactive task execution | `ferro run`, text and JSONL events | Implemented | Test stdin, exit codes, scripts and cancellation. |
+| CLI | Command help, config, auth, models, agents, sessions, MCP, worktrees, stats, doctor | Dedicated commands | Implemented | Audit command flags and exit-code contract. |
+| CLI | Global installation, upgrade, uninstall | Source installer added; npm upgrade path exists | Partial | Verify curl installer end-to-end; align upgrade/uninstall with user-local installer; npm release not yet published. |
+| TUI | Full-screen responsive terminal UI | Ink/React layout with terminal-size calculations | Implemented | Add resize and narrow-terminal integration tests. |
+| TUI | Streaming assistant output and tool events | Runtime events rendered in transcript | Implemented | Test long-running stream, errors and redraw on resize. |
+| TUI | Permission approval prompt and queue | Inline approval UI and permission queue | Implemented | Test multiple pending requests and cancellation. |
+| TUI | Command palette, slash commands, themes | Palette, file commands, five built-in themes | Implemented | Add theme persistence and command parity tests. |
+| TUI | Model and agent picker | Pickers and direct model/agent switching | Implemented | Add recent-model cycling and unsupported-model tests. |
+| TUI | Multiple open session tabs | Up to nine tabs in current TUI | Implemented | Add deterministic tests for switching, closing, reopening and simultaneous runs. |
+| TUI | Prompt history and file completion | Prompt history, `@` and slash completion | Partial | Add cursor-aware completion and file range completion. |
+| TUI | External editor integration | Not found | Missing | Add `$EDITOR` / `$VISUAL` prompt editing workflow. |
+| TUI | Queued prompts, steering an active run, side questions (`/btw`) | Not found | Missing | Add queue semantics, steer API, and out-of-band contextual question command. |
+| TUI | Interactive shell mode (`!`) | Bash is an agent tool, not a TUI shell mode | Partial | Add explicit shell mode and preserve output in the active session. |
+| TUI | Session timeline, fork-from-message and staged conversation revert | Basic session picker and file undo/redo only | Partial | Add timeline, fork, message revert and restore prompt to composer. |
+| Agent | Streaming tool-calling loop | Runtime supports multi-step tool calls | Implemented | Add stress tests for long loops, provider errors and cancellation. |
+| Agent | Built-in build/plan/general agents and custom agents | Built-ins and Markdown-defined agents | Partial | Add explore/reviewer built-ins, agent-level advanced permissions, model variants and stricter plan-mode tests. |
+| Agent | Multi-step tasks, todos and child agents | Todo tool and task subagent | Partial | Subagents currently lack full background orchestration, parallel execution, result lifecycle and session controls. |
+| Agent | Read, write, edit files | Present | Implemented | Add permission and atomic-write failure tests. |
+| Agent | List, glob, grep | Present | Implemented | Add ignore rules, hidden-file policy and large-repository tests. |
+| Agent | Delete, move, rename files | No matching file tools found | Missing | Add permission-protected delete/move/rename tools with snapshots and symlink-safe path handling. |
+| Agent | Patch/apply-patch editing | No patch tool found | Missing | Add unified diff/apply patch with validation, snapshots and conflict handling. |
+| Agent | Self-check loop after build/test failures | Model can invoke bash repeatedly | Partial | Add explicit verify/fix loop policies, bounded retries and completion criteria. |
+| Context | Project instructions and AGENTS.md | Instruction loader and project context | Implemented | Verify ancestor discovery and precedence parity. |
+| Context | `@file` attachment | Basic text/image mentions | Partial | Add line/range references, nested project discovery and clear attachment limits. |
+| Context | Git branch/status context and worktrees | Git context and worktree CLI | Implemented | Add integration tests for dirty trees, detached HEAD and worktree cleanup. |
+| Context | Search/indexing across project files | Glob/grep and file listing | Partial | Add ignore-aware search, optional semantic index and large-repository performance tests. |
+| Context | Context compaction and session summarisation | Prompt trimming exists; no persisted automatic summary pipeline | Partial | Implement auto compaction, manual compaction, summary checkpoints and context-budget tests. |
+| Context | File watcher and live config reload | No watcher/reload subsystem found | Missing | Add file watching for config/instructions and safe reload boundaries. |
+| Terminal | Capture stdout/stderr, timeout and process abort | `runCommand` and bash tool | Implemented | Add process-tree, Windows, huge-output and timeout regression tests. |
+| Terminal | Interactive PTY and named/persistent terminal sessions | Not found | Missing | Add PTY management, terminal list/attach/interrupt/close and session persistence. |
+| Terminal | OS/container shell sandbox | Draft helper exists but is not wired to the run path | Missing | Integrate behind explicit opt-in, test Linux bubblewrap and macOS Seatbelt, document unsupported systems. |
+| Permissions | Ask/allow/deny and session approvals | Present, with per-action configuration | Partial | Implement ordered rules, resource glob semantics, per-agent/session inheritance and policy precedence tests. |
+| Permissions | Tool, shell, subagent and external path policies | Basic permission engine | Partial | Separate action identifiers and cover read/glob/grep/skill/MCP tools; add a deny-by-default policy mode. |
+| Models | OpenAI-compatible streaming API | Present | Implemented | Add protocol compatibility fixtures and request option tests. |
+| Models | Anthropic streaming API | Present | Implemented | Add tool-call, reasoning and usage fixtures. |
+| Models | Custom endpoints, headers, retries and timeouts | Configurable custom provider endpoints; retry and timeout helpers | Implemented | Validate provider-specific body overrides and rate-limit retry-after behaviour. |
+| Models | Broad provider catalog (OpenCode advertises 200+ providers) | Registry currently has OpenAI/Anthropic adapters and configured custom endpoints | Partial | Add provider adapters/catalog or a supported Models.dev-backed registry; test auth and request formats per provider. |
+| Models | Model variants, capabilities and provider-specific request overlays | Basic model metadata only | Partial | Add variants, modelID, input/output modalities, reasoning settings, headers/body overlays and validation. |
+| Models | Persisted auth credentials | Local auth store with restrictive POSIX permissions | Implemented | Add Windows ACL review, migration and key rotation tests. |
+| MCP | Local stdio and remote HTTP transports | Both implemented; tools/list and tools/call | Partial | Add OAuth, resources/list/read, prompts/list/get, notifications, reconnect, pagination on remote transport and status UI. |
+| Plugins | Local JavaScript hooks | Local plugins with tool and session/message hooks | Partial | Add npm package loading, broader lifecycle hooks, plugin tools/commands/agents, versioning and permission isolation. |
+| Skills | Markdown skills with frontmatter | Local skill loader and skill tool | Partial | Add OpenCode-compatible discovery locations, nested resources, source precedence, remote catalogs and skill permissions. |
+| Commands | Markdown slash commands | Project/global commands with frontmatter | Partial | Add compatibility discovery paths, richer command metadata and model/agent variants. |
+| LSP | Configured language servers and diagnostics | LSP client/manager; diagnostics after edits | Partial | Add server lifecycle/restart, diagnostics integration tests, code actions and richer language features. |
+| Web | Fetch a URL | `webfetch` tool | Partial | Add search provider abstraction, websearch tool, citations/source handling and tests. |
+| Web | Interactive browser automation | Not found | Missing | Decide whether a browser tool is in CLI scope; if yes, add isolated browser sessions, navigation, click/input, screenshots and download controls. |
+| Formatting | Format changed files automatically | No formatter subsystem found | Missing | Add formatter registry, per-language commands, config and failure reporting after file edits. |
+| API | Local HTTP API with JSON/SSE run endpoints | Present, bearer token required off loopback | Implemented | Add API contract tests, concurrency limits and request cancellation tests. |
+| API | SDK/client library and Agent Client Protocol (ACP) | Not found | Missing | Add a versioned SDK or ACP adapter after the server contract stabilises. |
+| Sharing | Shareable hosted sessions, cloud sync | Not found | Missing | Decide hosting/privacy model; not required for offline CLI MVP but part of wider parity. |
+| Distribution | Public curl installer | `install.sh` exists and README documents command | Partial | Execute end-to-end in CI on Node 22/24; verify PATH, upgrade, uninstall and checksum/commit pinning. |
+| Distribution | npm package release | Package metadata and build-before-pack exist | Partial | Publish `ferro-code`, configure provenance, release tags and upgrade channel. |
+| Distribution | Homebrew and standalone binaries | Not found | Missing | Add macOS/Linux install channels after installer and release automation are stable. |
+| Quality | CI on Node 22 and 24 | Workflow exists | Implemented | Re-run after installer/sandbox commits; add macOS CI and shell integration tests. |
+| Quality | Crash recovery across interrupted run/checkpoint | SQLite WAL and snapshots exist; no crash-recovery suite | Partial | Test SIGKILL/power-loss simulations, incomplete assistant messages and partial snapshots. |
+| Quality | License and dependency attribution | MIT LICENSE and NOTICE exist; dependency license report not found | Partial | Generate SPDX/license inventory, audit transitive licenses and retain notices. |
+| Telemetry | Explicit opt-in telemetry | No telemetry implementation found | Missing | No telemetry is sent today. If added, require explicit opt-in, documented fields, disable switch and tests. |
+
+## Detailed implementation requirements
+
+### P0 — complete coding-agent safety and correctness
+
+1. Add delete, move, rename and patch tools. Every operation must check permissions,
+   resolve canonical paths, preserve before/after snapshots and reject symlink escapes.
+2. Integrate the sandbox helper into the actual Bash execution path. It must be
+   opt-in; network must remain disabled by default inside the sandbox. Do not claim
+   isolation until the commands have been tested on supported OS runners.
+3. Add crash recovery for active snapshots and unfinished assistant messages.
+   Recovery must never silently overwrite user edits made after a crash.
+4. Add context compaction and recovery when the provider rejects an oversized
+   context window.
+5. Extend permissions to ordered action/resource rules with deterministic
+   precedence and per-agent/session policy coverage.
+
+### P1 — feature parity depth
+
+1. Add web search and a provider abstraction, not just URL fetching.
+2. Expand providers/models with variants, capabilities, request overlays and a
+   tested adapter contract.
+3. Expand MCP to OAuth, resources, prompts, notifications and complete connection
+   lifecycle management.
+4. Expand plugins and skills to package-based loading and broader lifecycle APIs.
+5. Add formatters, file watching and safe configuration reload.
+6. Add delete/move/patch, session fork/rename/move, timeline and message-level undo.
+7. Add interactive PTY sessions, prompt queue/steer and TUI editor integration.
+
+### P2 — integrations and distribution
+
+1. Add SDK or ACP support for editor/client integration.
+2. Add release workflow, npm publication, Homebrew and standalone binaries.
+3. Add optional browser automation after threat-model and sandbox review.
+4. Evaluate session sharing only with an explicit privacy and data-retention design.
+5. Keep telemetry disabled unless users explicitly opt in.
+
+## Verification rules
+
+- A source-code implementation is not automatically "tested".
+- Each new tool/API/UI capability must have a focused regression test.
+- Platform claims require CI or documented manual verification on that platform.
+- "Sandboxed" is reserved for tested OS-level isolation, not merely a child process
+  with a filtered environment.
+- A feature moves to **Implemented** only after implementation, tests and
+  documentation are present.
+- CI must pass on Node 22 and Node 24 after the latest commit. Linux and macOS
+  must be tested before both are advertised as supported installation targets.
+
+## Research references
+
+- OpenCode upstream source: https://github.com/anomalyco/opencode
+- Overview: https://opencode.ai/
+- TUI: https://opencode.ai/docs/cli/tui
+- Keybinds: https://opencode.ai/docs/cli/keybinds
+- Agents: https://opencode.ai/docs/agents
+- Permissions: https://opencode.ai/docs/permissions
+- Tools: https://opencode.ai/docs/tools
+- Configuration: https://opencode.ai/docs/config
+- Providers and models: https://opencode.ai/docs/providers and https://opencode.ai/docs/models
+- MCP: https://opencode.ai/docs/mcp-servers
+- Skills: https://opencode.ai/docs/skills
+- Plugins: https://opencode.ai/docs/build/plugins
+- Snapshots: https://opencode.ai/docs/snapshots
+
+## Scope notes
+
+- This target is a terminal-first CLI. OpenCode Desktop, mobile apps and hosted
+  cloud services are not silently treated as CLI requirements; they are recorded
+  separately as out-of-scope or future integration work.
+- The user's additional-changes section in the supplied brief is currently a
+  placeholder and contains no concrete requirements. Preserve extension points
+  without inventing product requirements.
+- The supplied technical brief was repeated verbatim; it is represented once here.
+- Product identity remains **Ferro**, executable **ferro**, npm package **ferro-code**.
