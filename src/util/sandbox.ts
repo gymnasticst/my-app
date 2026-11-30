@@ -1,9 +1,9 @@
-import { existsSync } from "node:fs";
-import { dirname, resolve, sep } from "node:path";
+import { existsSync, realpathSync } from "node:fs";
+import { dirname, relative, resolve, sep } from "node:path";
 import { FerroError } from "./errors.js";
 import { which } from "./process.js";
 
-const MINIMAL_PATH = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin";
+const MINIMAL_PATH = "/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin";
 
 export interface SandboxCommand {
   command: string;
@@ -20,21 +20,36 @@ function seatbeltQuote(value: string): string {
   return '"' + value.replace(/\\/g, "\\\\").replace(/"/g, '\\"') + '"';
 }
 
+function canonicalDirectory(directory: string): string {
+  try {
+    return realpathSync.native(directory);
+  } catch {
+    throw new FerroError("CONFIG", `Sandbox project directory does not exist: ${directory}`);
+  }
+}
+
 function cleanEnvironment(home: string): Record<string, string> {
   return {
     PATH: MINIMAL_PATH,
     HOME: home,
     TMPDIR: home,
     LANG: "C.UTF-8",
+    TERM: process.env.TERM ?? "xterm-256color",
   };
 }
 
+/**
+ * Build a bubblewrap command with a read-only system root and a single
+ * writable project mount. User home directories are not exposed to the child.
+ * Network namespaces are isolated unless the caller explicitly opts in.
+ */
 export function buildLinuxSandboxCommand(
   binary: string,
   command: string,
   directory: string,
   network = false,
 ): SandboxCommand {
+  const cwd = canonicalDirectory(directory);
   const args = [
     "--die-with-parent",
     "--new-session",
@@ -45,23 +60,29 @@ export function buildLinuxSandboxCommand(
   ];
   if (!network) args.push("--unshare-net");
 
-  // The host filesystem is read-only. User homes, host runtime state and
-  // temporary directories are masked; only the selected project is writable.
-  args.push("--ro-bind", "/", "/");
-  for (const path of ["/home", "/root", "/run", "/var/run", "/var/tmp", "/tmp"]) {
-    if (existsSync(path)) args.push("--tmpfs", path);
+  for (const source of ["/usr", "/etc", "/opt"]) {
+    if (existsSync(source)) args.push("--ro-bind", source, source);
   }
+
+  // Most Linux distributions use these compatibility symlinks into /usr.
+  args.push("--symlink", "usr/bin", "/bin");
+  if (existsSync("/usr/sbin")) args.push("--symlink", "usr/sbin", "/sbin");
+  if (existsSync("/usr/lib")) args.push("--symlink", "usr/lib", "/lib");
+  if (existsSync("/usr/lib64")) args.push("--symlink", "usr/lib64", "/lib64");
+
   args.push(
     "--dev", "/dev",
     "--proc", "/proc",
+    "--tmpfs", "/tmp",
     "--dir", "/workspace",
-    "--bind", resolve(directory), "/workspace",
+    "--bind", cwd, "/workspace",
     "--chdir", "/workspace",
     "--clearenv",
     "--setenv", "PATH", MINIMAL_PATH,
     "--setenv", "HOME", "/tmp",
     "--setenv", "TMPDIR", "/tmp",
     "--setenv", "LANG", "C.UTF-8",
+    "--setenv", "TERM", process.env.TERM ?? "xterm-256color",
     "--",
     "/bin/bash",
     "-lc",
@@ -70,12 +91,16 @@ export function buildLinuxSandboxCommand(
 
   return {
     command: [shellQuote(binary), ...args.map(shellQuote)].join(" "),
-    cwd: resolve(directory),
+    cwd,
     env: cleanEnvironment("/tmp"),
     inheritEnv: false,
   };
 }
 
+/**
+ * macOS Seatbelt profile. Writes are limited to the project and private temp;
+ * network is denied unless explicitly enabled.
+ */
 export function buildSeatbeltSandboxCommand(
   binary: string,
   command: string,
@@ -83,15 +108,17 @@ export function buildSeatbeltSandboxCommand(
   network = false,
   runtimeDirectory = dirname(process.execPath),
 ): SandboxCommand {
-  const cwd = resolve(directory);
+  const cwd = canonicalDirectory(directory);
   const readPaths = [
     "/System",
     "/usr",
     "/bin",
     "/sbin",
     "/Library/Developer",
+    "/Library/Frameworks",
     "/opt/homebrew",
     "/usr/local",
+    "/private/etc",
     "/private/tmp",
     runtimeDirectory,
   ].filter((path, index, values) => existsSync(path) && values.indexOf(path) === index);
@@ -150,6 +177,6 @@ export async function sandboxCommand(
 }
 
 export function isWithinSandboxRoot(root: string, candidate: string): boolean {
-  const relativePath = resolve(candidate).slice(resolve(root).length);
-  return relativePath === "" || relativePath.startsWith(sep);
+  const relativePath = relative(resolve(root), resolve(candidate));
+  return relativePath === "" || (relativePath !== ".." && !relativePath.startsWith(".." + sep) && !relativePath.startsWith(sep));
 }
