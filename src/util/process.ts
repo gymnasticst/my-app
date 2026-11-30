@@ -42,7 +42,7 @@ export function runCommand(options: RunOptions): Promise<RunResult> {
     const isWindows = process.platform === "win32";
     const child = spawn(options.command, {
       cwd: options.cwd,
-      env: { ...process.env, ...(options.env ?? {}) },
+      env: options.inheritEnv === false ? (options.env ?? {}) : { ...process.env, ...(options.env ?? {}) },
       shell: options.shell ?? (isWindows ? process.env.ComSpec ?? "cmd.exe" : "/bin/bash"),
       detached: !isWindows,
       stdio: ["ignore", "pipe", "pipe"],
