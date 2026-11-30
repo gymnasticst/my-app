@@ -1,5 +1,5 @@
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { isAbsolute, join, relative, resolve } from "node:path";
+import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 
 const DEFAULT_IGNORES = new Set([
   ".git",
@@ -149,12 +149,57 @@ export function isBinary(buffer: Buffer): boolean {
   return false;
 }
 
+function canonicalDirectory(directory: string): string {
+  const absolute = resolve(directory);
+  try {
+    return realpathSync.native(absolute);
+  } catch {
+    return absolute;
+  }
+}
+
+/**
+ * Resolve an existing target through symlinks. For a new file, canonicalize
+ * the nearest existing parent first so a symlinked parent cannot hide an
+ * escape outside the project root.
+ */
 export function resolveInDirectory(directory: string, input: string): string {
-  const expanded = input.startsWith("~/") ? join(process.env.HOME ?? directory, input.slice(2)) : input;
-  return isAbsolute(expanded) ? resolve(expanded) : resolve(directory, expanded);
+  const root = canonicalDirectory(directory);
+  const expanded = input.startsWith("~/") ? join(process.env.HOME ?? root, input.slice(2)) : input;
+  const absolute = isAbsolute(expanded) ? resolve(expanded) : resolve(root, expanded);
+  let cursor = absolute;
+  const suffix: string[] = [];
+
+  for (;;) {
+    try {
+      return resolve(realpathSync.native(cursor), ...suffix);
+    } catch (error) {
+      try {
+        const entry = lstatSync(cursor);
+        if (entry.isSymbolicLink()) {
+          throw new Error("Cannot safely resolve symbolic link: " + cursor, { cause: error });
+        }
+      } catch (statError) {
+        const code = (statError as NodeJS.ErrnoException).code;
+        if (code !== "ENOENT" && code !== "ENOTDIR") throw statError;
+      }
+
+      const parent = dirname(cursor);
+      if (parent === cursor) return resolve(cursor, ...suffix);
+      suffix.unshift(basename(cursor));
+      cursor = parent;
+    }
+  }
+}
+
+export function isWithinDirectory(directory: string, path: string): boolean {
+  const root = canonicalDirectory(directory);
+  const candidate = resolve(path);
+  const rel = relative(root, candidate);
+  return rel === "" || (rel !== ".." && !rel.startsWith(".." + sep) && !isAbsolute(rel));
 }
 
 export function relativeTo(directory: string, path: string): string {
-  const rel = relative(directory, path);
+  const rel = relative(canonicalDirectory(directory), path);
   return rel && !rel.startsWith("..") ? rel.split("\\").join("/") : path;
 }
