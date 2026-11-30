@@ -5,3 +5,11 @@ coverage/
 .ferro/
 .DS_Store
 tmp/
+
+# Local credentials and environment files
+.env
+.env.*
+!.env.example
+
+# Runtime process identifiers
+*.pid
