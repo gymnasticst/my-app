@@ -191,16 +191,26 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
       }
       const runtime = await runtimeFor(directory);
       const wantStream = body.stream !== false && (req.headers.accept?.includes("text/event-stream") ?? true);
+      const controller = new AbortController();
+      const abortOnDisconnect = () => {
+        if (!res.writableEnded) controller.abort();
+      };
+      res.once("close", abortOnDisconnect);
 
       if (!wantStream) {
-        const result = await runtime.run({
-          prompt,
-          sessionId,
-          agent: body.agent,
-          model: body.model,
-          images,
-        });
-        sendJson(res, 200, result);
+        try {
+          const result = await runtime.run({
+            prompt,
+            sessionId,
+            agent: body.agent,
+            model: body.model,
+            images,
+            signal: controller.signal,
+          });
+          if (!res.destroyed) sendJson(res, 200, result);
+        } finally {
+          res.off("close", abortOnDisconnect);
+        }
         return;
       }
 
@@ -217,14 +227,22 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
           agent: body.agent,
           model: body.model,
           images,
-          onEvent: (event) => writeSse(res, event),
+          signal: controller.signal,
+          onEvent: (event) => {
+            if (!res.destroyed && !controller.signal.aborted) writeSse(res, event);
+          },
         });
-        writeSse(res, { type: "done", sessionId: result.sessionId, result });
+        if (!res.destroyed && !controller.signal.aborted) {
+          writeSse(res, { type: "done", sessionId: result.sessionId, result });
+        }
       } catch (error) {
-        writeSse(res, { type: "error", sessionId: sessionId ?? "", error: errorMessage(error) });
+        if (!res.destroyed && !controller.signal.aborted) {
+          writeSse(res, { type: "error", sessionId: sessionId ?? "", error: errorMessage(error) });
+        }
       } finally {
         clearInterval(heartbeat);
-        res.end();
+        res.off("close", abortOnDisconnect);
+        if (!res.destroyed) res.end();
       }
       return;
     }
@@ -244,6 +262,14 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
   });
 
   const host = options.host ?? "127.0.0.1";
+  const isLoopback = host === "localhost" || host === "127.0.0.1" || host === "::1";
+  if (!options.token && !isLoopback) {
+    throw new FerroError(
+      "PERMISSION",
+      "Refusing to expose the Ferro API on " + host + " without authentication.",
+      { hint: "Set a strong --token or FERRO_SERVER_TOKEN, or bind to 127.0.0.1." },
+    );
+  }
   const port = options.port ?? 4096;
   await new Promise<void>((resolvePromise, rejectPromise) => {
     server.once("error", rejectPromise);
