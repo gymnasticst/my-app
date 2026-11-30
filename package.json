@@ -1,0 +1,49 @@
+{
+  "name": "ferro-code",
+  "version": "0.1.0",
+  "description": "Ferro — AI coding agent for the terminal: full-screen TUI, autonomous tools, sessions, providers, MCP and plugins.",
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "ferro": "bin/ferro.js"
+  },
+  "main": "dist/index.js",
+  "engines": {
+    "node": ">=22.5.0"
+  },
+  "files": [
+    "bin",
+    "dist",
+    "README.md",
+    "LICENSE",
+    "NOTICE",
+    "docs"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "dev": "tsx src/index.ts",
+    "test": "tsx --test test/*.test.ts test/*.test.tsx",
+    "start": "node dist/index.js"
+  },
+  "dependencies": {
+    "diff": "^8.0.2",
+    "ink": "^6.3.1",
+    "react": "^19.2.0",
+    "string-width": "^7.2.0",
+    "zod": "^4.1.11"
+  },
+  "devDependencies": {
+    "@types/node": "^24.5.2",
+    "@types/react": "^19.2.0",
+    "tsx": "^4.20.5",
+    "typescript": "^5.9.2"
+  },
+  "keywords": [
+    "ai",
+    "agent",
+    "cli",
+    "tui",
+    "coding"
+  ]
+}

@@ -1,0 +1,162 @@
+import assert from "node:assert/strict";
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import test from "node:test";
+import { AgentRuntime, type AgentEvent } from "../src/core/agent/runtime.js";
+import { ConfigSchema } from "../src/core/config/schema.js";
+import { ProviderRegistry } from "../src/core/providers/registry.js";
+import { SessionStore } from "../src/core/session/db.js";
+import { SnapshotStore } from "../src/core/session/snapshots.js";
+import {
+  finishChunk,
+  mockConfig,
+  openSse,
+  sseDone,
+  startMockProvider,
+  tempProject,
+  textChunk,
+  toolCallChunks,
+} from "./helpers.js";
+
+test("agent loop: streams a split tool call, runs the write tool, persists the session", async (t) => {
+  const project = tempProject({ "package.json": '{"name":"fixture"}\n' });
+  t.after(() => project.cleanup());
+  const store = new SessionStore(":memory:");
+  t.after(() => store.close());
+  const snapshots = new SnapshotStore(store, join(project.home, "snapshots"));
+
+  const provider = await startMockProvider((request, res) => {
+    openSse(res);
+    const messages = Array.isArray(request.body?.messages) ? request.body.messages : [];
+    const sawTool = messages.some((message: any) => message.role === "tool");
+    if (!sawTool) {
+      const args = JSON.stringify({ filePath: "notes.txt", content: "hello from the mock model\n" });
+      for (const frame of toolCallChunks("call_write_1", "write", args, 3)) res.write(frame);
+      for (const frame of [finishChunk("tool_calls"), sseDone()]) res.write(frame);
+      res.end();
+      return;
+    }
+    const toolMessage = messages.find((message: any) => message.role === "tool");
+    const acknowledged = String(toolMessage?.content ?? "").trim().split("\n")[0] ?? "";
+    res.write(textChunk("Wrote the file. "));
+    res.write(textChunk(`Tool said: ${acknowledged}`));
+    res.write(finishChunk());
+    res.write(sseDone());
+    res.end();
+  });
+  t.after(() => provider.close());
+
+  const config = ConfigSchema.parse(mockConfig(provider.baseURL));
+  const providers = new ProviderRegistry(config, {});
+  const events: AgentEvent[] = [];
+  const runtime = new AgentRuntime({
+    config,
+    directory: project.directory,
+    store,
+    snapshots,
+    providers,
+    autoApprove: true,
+    onEvent: (event) => events.push(event),
+  });
+
+  const result = await runtime.run({ prompt: "create notes.txt" });
+
+  assert.equal(result.error, undefined);
+  assert.match(result.text, /Wrote the file\./);
+  assert.match(result.text, /Tool said: Wrote \d+ bytes/);
+
+  const written = join(project.directory, "notes.txt");
+  assert.ok(existsSync(written), "write tool created notes.txt on disk");
+  assert.equal(readFileSync(written, "utf8"), "hello from the mock model\n");
+
+  const toolStarted = events.find((event) => event.type === "tool.started");
+  assert.ok(toolStarted && toolStarted.type === "tool.started");
+  assert.equal(toolStarted.part.name, "write");
+
+  const messages = store.listMessages(result.sessionId);
+  assert.ok(messages.length >= 2, `session persisted ${messages.length} messages`);
+  const toolPart = messages
+    .flatMap((message) => message.parts)
+    .find((part) => part.type === "tool" && part.name === "write");
+  assert.ok(toolPart && toolPart.type === "tool");
+  assert.equal(toolPart.status, "completed");
+
+  const session = store.getSession(result.sessionId);
+  assert.ok(session, "session row exists");
+  assert.equal(session?.directory, project.directory);
+
+  assert.equal(provider.requests.length, 2, "one request for the tool call, one after the tool result");
+  assert.deepEqual(
+    provider.requests.map((request) => request.path),
+    ["/v1/chat/completions", "/v1/chat/completions"],
+  );
+  assert.equal(provider.requests[0]?.headers.authorization, "Bearer test-key");
+
+  await runtime.close({ store: false });
+});
+
+test("agent loop: resumes an existing session and keeps its transcript", async (t) => {
+  const project = tempProject();
+  t.after(() => project.cleanup());
+  const store = new SessionStore(":memory:");
+  t.after(() => store.close());
+  const snapshots = new SnapshotStore(store, join(project.home, "snapshots"));
+
+  const provider = await startMockProvider((_request, res) => {
+    openSse(res);
+    res.write(textChunk("second turn"));
+    res.write(finishChunk());
+    res.write(sseDone());
+    res.end();
+  });
+  t.after(() => provider.close());
+
+  const config = ConfigSchema.parse(mockConfig(provider.baseURL));
+  const runtime = new AgentRuntime({
+    config,
+    directory: project.directory,
+    store,
+    snapshots,
+    providers: new ProviderRegistry(config, {}),
+    autoApprove: true,
+  });
+
+  const first = await runtime.run({ prompt: "first question" });
+  const second = await runtime.run({ prompt: "second question", sessionId: first.sessionId });
+  assert.equal(second.sessionId, first.sessionId);
+  assert.equal(second.text, "second turn");
+
+  const messages = store.listMessages(first.sessionId);
+  const userTexts = messages
+    .filter((message) => message.role === "user")
+    .flatMap((message) => message.parts)
+    .filter((part) => part.type === "text")
+    .map((part) => (part.type === "text" ? part.text : ""));
+  assert.deepEqual(userTexts, ["first question", "second question"]);
+
+  const sent = provider.requests[0]?.body?.messages ?? [];
+  assert.ok(
+    sent.some((message: any) => message.role === "system"),
+    "system prompt is sent",
+  );
+
+  await runtime.close({ store: false });
+});
+
+test("agent loop: refuses to start without a configured model", async (t) => {
+  const project = tempProject();
+  t.after(() => project.cleanup());
+  const store = new SessionStore(":memory:");
+  t.after(() => store.close());
+  const config = ConfigSchema.parse({});
+  const runtime = new AgentRuntime({
+    config,
+    directory: project.directory,
+    store,
+    snapshots: new SnapshotStore(store, join(project.home, "snapshots")),
+    providers: new ProviderRegistry(config, {}),
+    autoApprove: true,
+  });
+  await assert.rejects(() => runtime.run({ prompt: "hello" }), /No model configured/);
+  await runtime.close({ store: false });
+});

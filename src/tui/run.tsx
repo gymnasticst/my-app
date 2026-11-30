@@ -1,0 +1,84 @@
+import { resolve } from "node:path";
+import React from "react";
+import { restoreCiEnv } from "./ink-env.js";
+import { render } from "ink";
+import { loadConfig, readSettings } from "../core/config/loader.js";
+import { SessionStore } from "../core/session/db.js";
+import { SnapshotStore } from "../core/session/snapshots.js";
+import { ProviderRegistry } from "../core/providers/registry.js";
+import { loadAgents } from "../core/agent/agents.js";
+import { getGitInfo } from "../util/git.js";
+import { errorMessage } from "../util/errors.js";
+import { App } from "./app.js";
+import { getTheme } from "./themes.js";
+
+export interface TuiOptions {
+  directory: string;
+  model?: string;
+  agent?: string;
+  sessionId?: string;
+  continueSession?: boolean;
+  theme?: string;
+}
+
+export async function runTui(options: TuiOptions): Promise<number> {
+  if (!process.stdin.isTTY || !process.stdout.isTTY) {
+    process.stderr.write(
+      "Ferro TUI needs an interactive terminal.\nRun `ferro run \"<prompt>\"` for non-interactive use.\n",
+    );
+    return 2;
+  }
+
+  const directory = resolve(options.directory);
+  const loaded = loadConfig({ directory });
+  const config = loaded.config;
+  const store = new SessionStore();
+  const snapshots = new SnapshotStore(store);
+  const providers = new ProviderRegistry(config);
+  const agents = loadAgents(config, directory);
+  const git = await getGitInfo(directory);
+
+  let sessionId = options.sessionId;
+  if (!sessionId && options.continueSession) {
+    sessionId = store.listSessions({ directory, limit: 1 })[0]?.id;
+  }
+  if (sessionId && !store.getSession(sessionId)) {
+    process.stderr.write(`Session ${sessionId} not found — starting a new one.\n`);
+    sessionId = undefined;
+  }
+  const session = sessionId ? store.getSession(sessionId) : undefined;
+
+  const settings = readSettings();
+  const settingsTheme = typeof settings.theme === "string" ? settings.theme : undefined;
+  const themeName = options.theme ?? settingsTheme ?? config.theme ?? "ferro";
+  const initialModel = options.model ?? session?.model ?? config.model;
+  const initialAgent = options.agent ?? session?.agent ?? config.default_agent ?? "build";
+
+  let exitCode = 0;
+  try {
+    const instance = render(
+      <App
+        directory={directory}
+        config={config}
+        store={store}
+        snapshots={snapshots}
+        providers={providers}
+        agents={agents}
+        initialSessionId={session?.id}
+        initialModel={initialModel}
+        initialAgent={initialAgent}
+        initialTheme={getTheme(themeName).name}
+        git={git}
+      />,
+      { exitOnCtrlC: false },
+    );
+    restoreCiEnv();
+    await instance.waitUntilExit();
+  } catch (error) {
+    process.stderr.write(`TUI failed: ${errorMessage(error)}\n`);
+    exitCode = 1;
+  } finally {
+    store.close();
+  }
+  return exitCode;
+}

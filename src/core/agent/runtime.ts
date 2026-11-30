@@ -1,0 +1,672 @@
+import { existsSync, readFileSync, statSync } from "node:fs";
+import { resolve } from "node:path";
+import type { Config } from "../config/schema.js";
+import { loadConfig, type LoadedConfig } from "../config/loader.js";
+import { SessionStore } from "../session/db.js";
+import { SnapshotStore, type Snapshot } from "../session/snapshots.js";
+import type { FilePart, Part, Session, SessionMessage, TextPart, ToolPart, TodoItem } from "../session/model.js";
+import { ProviderRegistry, type ResolvedModel } from "../providers/registry.js";
+import type { ProviderToolCall } from "../providers/types.js";
+import { ToolRegistry, type Tool, type ToolContext, type ToolResult } from "../tools/types.js";
+import { createBuiltinTools } from "../tools/index.js";
+import { PermissionEngine, type AskHandler } from "../permission/engine.js";
+import { McpManager } from "../mcp/manager.js";
+import { PluginHost } from "../plugin/host.js";
+import { loadAgents, resolveAgent, type AgentDefinition } from "./agents.js";
+import { buildSystemPrompt, contextBudget, estimateMessagesTokens, toProviderMessages, toolDefinitions, trimToBudget } from "./prompt.js";
+import { projectContext } from "../context/instructions.js";
+import { extractFileMentions } from "../context/instructions.js";
+import { newId } from "../../util/ids.js";
+import { AbortedError, FerroError, errorMessage, isFerroError } from "../../util/errors.js";
+import { loadCommands, loadSkills, skillsPrompt, type CommandDefinition, type SkillDefinition } from "../commands/loader.js";
+import { LspManager } from "../lsp/manager.js";
+import { loadImage, isImagePath } from "../attachments.js";
+import { createSkillTool } from "../tools/skill.js";
+import { createDiagnosticsTool } from "../tools/diagnostics.js";
+import { createLogger } from "../../util/log.js";
+import { truncateMiddle } from "../../util/text.js";
+import { isAbortError } from "../../util/process.js";
+
+const log = createLogger("agent");
+
+const MODIFYING_TOOLS = new Set(["write", "edit", "multiedit", "apply_patch", "patch"]);
+
+export type AgentEvent =
+  | { type: "session.created"; sessionId: string; session: Session }
+  | { type: "session.updated"; sessionId: string; session: Session }
+  | { type: "message.started"; sessionId: string; message: SessionMessage }
+  | { type: "text.delta"; sessionId: string; messageId: string; partIndex: number; delta: string }
+  | { type: "reasoning.delta"; sessionId: string; messageId: string; partIndex: number; delta: string }
+  | { type: "tool.started"; sessionId: string; messageId: string; partIndex: number; part: ToolPart }
+  | { type: "tool.updated"; sessionId: string; messageId: string; partIndex: number; part: ToolPart }
+  | { type: "tool.output"; sessionId: string; messageId: string; partIndex: number; delta: string }
+  | { type: "todo.updated"; sessionId: string; todo: TodoItem[] }
+  | { type: "message.completed"; sessionId: string; message: SessionMessage }
+  | { type: "error"; sessionId: string; error: string; code?: string }
+  | { type: "idle"; sessionId: string };
+
+export interface RunInput {
+  prompt: string;
+  sessionId?: string;
+  agent?: string;
+  model?: string;
+  /** Image files (paths, relative to the project) attached to the user message. */
+  images?: string[];
+  signal?: AbortSignal;
+  allowTask?: boolean;
+  onEvent?: (event: AgentEvent) => void;
+}
+
+export interface RunResult {
+  sessionId: string;
+  messageId: string;
+  text: string;
+  error?: string;
+  usage?: { input?: number; output?: number };
+  session: Session;
+}
+
+export interface AgentRuntimeOptions {
+  config: Config;
+  loaded?: LoadedConfig;
+  directory: string;
+  store: SessionStore;
+  snapshots: SnapshotStore;
+  providers: ProviderRegistry;
+  tools?: ToolRegistry;
+  mcpTools?: Tool[];
+  mcpManager?: McpManager;
+  plugins?: PluginHost;
+  ask?: AskHandler;
+  autoApprove?: boolean;
+  approvals?: Set<string>;
+  onEvent?: (event: AgentEvent) => void;
+  lsp?: LspManager;
+  commands?: CommandDefinition[];
+  skills?: SkillDefinition[];
+}
+
+function defaultTools(): ToolRegistry {
+  const registry = new ToolRegistry();
+  for (const tool of createBuiltinTools()) registry.register(tool);
+  return registry;
+}
+
+export class AgentRuntime {
+  readonly config: Config;
+  readonly directory: string;
+  readonly store: SessionStore;
+  readonly snapshots: SnapshotStore;
+  readonly providers: ProviderRegistry;
+  readonly tools: ToolRegistry;
+  private readonly mcpTools: Tool[];
+  private readonly mcpManager?: McpManager;
+  private readonly plugins?: PluginHost;
+  private readonly ask?: AskHandler;
+  private readonly autoApprove: boolean;
+  private readonly approvals: Set<string>;
+  private readonly emitEvent?: (event: AgentEvent) => void;
+  private readonly lsp?: LspManager;
+  readonly commands: CommandDefinition[];
+  readonly skills: SkillDefinition[];
+  private projectInstructions?: Awaited<ReturnType<typeof projectContext>>;
+
+  constructor(options: AgentRuntimeOptions) {
+    this.config = options.config;
+    this.directory = options.directory;
+    this.store = options.store;
+    this.snapshots = options.snapshots;
+    this.providers = options.providers;
+    this.tools = options.tools ?? defaultTools();
+    this.mcpTools = options.mcpTools ?? [];
+    this.mcpManager = options.mcpManager;
+    this.plugins = options.plugins;
+    this.ask = options.ask;
+    this.autoApprove = options.autoApprove ?? false;
+    this.approvals = options.approvals ?? new Set();
+    this.emitEvent = options.onEvent;
+    this.lsp = options.lsp;
+    this.commands = options.commands ?? [];
+    this.skills = options.skills ?? [];
+  }
+
+  static async create(options: {
+    config?: Config;
+    loaded?: LoadedConfig;
+    directory?: string;
+    store?: SessionStore;
+    snapshots?: SnapshotStore;
+    providers?: ProviderRegistry;
+    onEvent?: (event: AgentEvent) => void;
+    ask?: AskHandler;
+    autoApprove?: boolean;
+    approvals?: Set<string>;
+    fetchImpl?: typeof fetch;
+    connectMcp?: boolean;
+    plugins?: boolean;
+  }): Promise<AgentRuntime> {
+    const directory = options.directory ?? process.cwd();
+    const loaded = options.loaded ?? loadConfig({ directory });
+    const config = options.config ?? loaded.config;
+    const store = options.store ?? new SessionStore();
+    const snapshots = options.snapshots ?? new SnapshotStore(store);
+    const providers = options.providers ?? new ProviderRegistry(config, { fetchImpl: options.fetchImpl });
+    const commands = loadCommands(directory);
+    const skills = loadSkills(directory);
+    const lsp = new LspManager(config, directory);
+    const registry = new ToolRegistry();
+    for (const tool of createBuiltinTools()) registry.register(tool);
+    if (skills.length) registry.register(createSkillTool(skills));
+    registry.register(createDiagnosticsTool(lsp));
+
+    let mcpTools: Tool[] = [];
+    let mcpManager: McpManager | undefined;
+    if (options.connectMcp !== false && Object.keys(config.mcp ?? {}).length) {
+      try {
+        mcpManager = await McpManager.start(config, directory);
+        mcpTools = mcpManager.registeredTools();
+      } catch (error) {
+        log.warn("mcp initialization failed", { error: String(error) });
+      }
+    }
+    const plugins =
+      options.plugins === false
+        ? undefined
+        : await PluginHost.load(config, directory).catch((error) => {
+            log.warn("plugin initialization failed", { error: String(error) });
+            return undefined;
+          });
+
+    return new AgentRuntime({
+      config,
+      loaded,
+      directory,
+      store,
+      snapshots,
+      providers,
+      tools: registry,
+      mcpTools,
+      mcpManager,
+      plugins,
+      ask: options.ask,
+      autoApprove: options.autoApprove,
+      approvals: options.approvals,
+      onEvent: options.onEvent,
+      lsp,
+      commands,
+      skills,
+    });
+  }
+
+  async close(options: { store?: boolean } = {}): Promise<void> {
+    await this.mcpManager?.close().catch(() => undefined);
+    await this.lsp?.close().catch(() => undefined);
+    if (options.store !== false) this.store.close();
+  }
+
+  private emit(event: AgentEvent, sink?: (event: AgentEvent) => void): void {
+    try {
+      this.emitEvent?.(event);
+    } catch (error) {
+      log.warn("event listener failed", { error: String(error) });
+    }
+    if (sink && sink !== this.emitEvent) sink(event);
+  }
+
+  private async instructions(): Promise<Awaited<ReturnType<typeof projectContext>>> {
+    if (!this.projectInstructions) {
+      this.projectInstructions = await projectContext(this.config, this.directory);
+    }
+    return this.projectInstructions;
+  }
+
+  async run(input: RunInput): Promise<RunResult> {
+    const prompt = input.prompt ?? "";
+    const sink = input.onEvent;
+    const sessionId = input.sessionId;
+    let session: Session | undefined;
+    if (sessionId) {
+      session = this.store.requireSession(sessionId);
+    }
+
+    const agents = loadAgents(this.config, this.directory);
+    const agentName = input.agent ?? session?.agent ?? this.config.default_agent ?? "build";
+    const agent = resolveAgent(agents, agentName, this.config);
+    const modelRef = input.model ?? session?.model ?? agent.model ?? this.config.model;
+    if (!modelRef) {
+      throw new FerroError("CONFIG", "No model configured.", {
+        hint: "Set `model` in ferro.json (e.g. \"openai/gpt-4o\"), run `ferro models`, or pass --model provider/model.",
+      });
+    }
+    const model = this.providers.resolveModel(modelRef);
+
+    const parts: Part[] = [];
+    const images: Part[] = [];
+    const seenImages = new Set<string>();
+    const addImage = (imagePath: string) => {
+      const absolute = resolve(this.directory, imagePath);
+      if (seenImages.has(absolute)) return;
+      seenImages.add(absolute);
+      images.push(loadImage(imagePath, this.directory));
+    };
+    for (const imagePath of input.images ?? []) addImage(imagePath);
+    if (prompt.trim()) parts.push({ type: "text", text: prompt });
+    const mentions = extractFileMentions(prompt, this.directory);
+    for (const mention of mentions) {
+      if (isImagePath(mention.path)) {
+        addImage(mention.path);
+        continue;
+      }
+      const filePart = readMention(mention.path, mention.token);
+      if (filePart) parts.push(filePart);
+    }
+    if (images.length && !model.attachment) {
+      throw new FerroError("CONFIG", `Model ${model.ref} does not accept image attachments.`, {
+        hint: "Choose a vision-capable model, or remove the image.",
+      });
+    }
+    parts.unshift(...images);
+    if (!parts.length) {
+      throw new FerroError("USAGE", "Message is empty");
+    }
+
+    if (!session) {
+      session = this.store.createSession({
+        directory: this.directory,
+        agent: agent.name,
+        model: model.ref,
+        title:
+          prompt.replace(/\s+/g, " ").trim().slice(0, 72) ||
+          (images.length ? `Image: ${input.images?.[0] ?? "attachment"}` : "New session"),
+      });
+      this.emit({ type: "session.created", sessionId: session.id, session }, sink);
+      await this.plugins?.sessionStart(session);
+    } else {
+      session = this.store.updateSession(session.id, { agent: agent.name, model: model.ref });
+      this.emit({ type: "session.updated", sessionId: session.id, session }, sink);
+    }
+    const currentSession = session;
+    const signal = input.signal;
+    throwIfAborted(signal);
+
+    const userMessage: SessionMessage = {
+      id: newId("msg"),
+      sessionId: currentSession.id,
+      role: "user",
+      agent: agent.name,
+      model: model.ref,
+      parts,
+      createdAt: Date.now(),
+      completedAt: Date.now(),
+    };
+    this.store.appendMessage(userMessage);
+
+    const assistant: SessionMessage = {
+      id: newId("msg"),
+      sessionId: currentSession.id,
+      role: "assistant",
+      agent: agent.name,
+      model: model.ref,
+      parts: [],
+      createdAt: Date.now(),
+    };
+    this.store.appendMessage(assistant);
+    this.emit({ type: "message.started", sessionId: currentSession.id, message: assistant }, sink);
+
+    const approvals = this.approvals;
+    const askWrapper: AskHandler | undefined = this.ask
+      ? async (request) => {
+          const answer = await this.ask!(request);
+          if (answer === "always") approvals.add(`${request.action}:${request.resource}`);
+          return answer;
+        }
+      : undefined;
+    const permissions = PermissionEngine.forSession(this.config, agent, approvals, {
+      sessionId: currentSession.id,
+      ask: askWrapper,
+      autoApprove: this.autoApprove,
+    });
+
+    const context = await this.instructions();
+    const system = buildSystemPrompt({
+      config: this.config,
+      agent,
+      modelRef: model.ref,
+      directory: this.directory,
+      gitText: context.git,
+      instructions: context.instructions,
+      skills: skillsPrompt(this.skills),
+    });
+
+    const snapshot = this.snapshots.create(currentSession.id, this.directory, assistant.id);
+    const maxSteps = agent.maxSteps > 0 ? agent.maxSteps : 80;
+    let aborted = false;
+    let hadError: string | undefined;
+    let saveTimer: NodeJS.Timeout | undefined;
+
+    const saveNow = () => {
+      if (saveTimer) {
+        clearTimeout(saveTimer);
+        saveTimer = undefined;
+      }
+      try {
+        this.store.updateMessage(assistant);
+      } catch (error) {
+        log.warn("cannot persist assistant message", { error: String(error) });
+      }
+    };
+    const scheduleSave = () => {
+      if (saveTimer) return;
+      saveTimer = setTimeout(() => {
+        saveTimer = undefined;
+        try {
+          this.store.updateMessage(assistant);
+        } catch {
+          // best effort
+        }
+      }, 500);
+      saveTimer.unref?.();
+    };
+
+    const todo = (): TodoItem[] => this.store.getSession(currentSession.id)?.todo ?? [];
+    const setTodo = (todos: TodoItem[]) => {
+      this.store.setTodo(currentSession.id, todos);
+      this.emit({ type: "todo.updated", sessionId: currentSession.id, todo: todos }, sink);
+      const updated = this.store.getSession(currentSession.id)!;
+      this.emit({ type: "session.updated", sessionId: currentSession.id, session: updated }, sink);
+    };
+
+    const toolContext = (): ToolContext => ({
+      directory: this.directory,
+      sessionId: currentSession.id,
+      signal,
+      config: this.config,
+      permissions,
+      logger: log.child({ sessionId: currentSession.id }),
+      snapshots: this.snapshots,
+      snapshot,
+      ask: askWrapper,
+      getTodo: todo,
+      setTodo,
+      spawnSubagent: async ({ agent: subAgentName, prompt: subPrompt, description }) => {
+        const subAgent = resolveAgent(agents, subAgentName ?? "general", this.config);
+        const subSession = this.store.createSession({
+          directory: this.directory,
+          parentId: currentSession.id,
+          title: description,
+          agent: subAgent.name,
+          model: model.ref,
+        });
+        this.emit({ type: "session.created", sessionId: subSession.id, session: subSession }, sink);
+        const result = await this.run({
+          prompt: subPrompt,
+          sessionId: subSession.id,
+          agent: subAgent.name,
+          model: model.ref,
+          signal,
+          allowTask: false,
+          onEvent: (event) => {
+            if (event.sessionId === subSession.id && event.type === "text.delta") {
+              // text is collected by run() itself
+            }
+          },
+        });
+        return result.text;
+      },
+    });
+
+    let finalText = "";
+
+    try {
+      for (let step = 0; step < maxSteps; step++) {
+        throwIfAborted(signal);
+        const history = this.store
+          .listMessages(currentSession.id)
+          .filter((message) => !(message.id === assistant.id && message.parts.length === 0));
+        const providerMessages = toProviderMessages(history);
+        const budget = Math.max(
+          2000,
+          contextBudget(this.config, model.contextLimit, model.outputLimit) - estimateMessagesTokens([{ role: "user", content: [{ type: "text", text: system }] }]),
+        );
+        const trimmed = trimToBudget(providerMessages, budget);
+        const tools = this.availableTools(agent, input.allowTask !== false);
+        const request = {
+          model,
+          system,
+          messages: trimmed,
+          tools: model.toolCall ? toolDefinitions(tools) : [],
+          temperature: agent.temperature,
+          maxTokens: model.maxTokens,
+          signal,
+        };
+
+        let currentPart: TextPart | undefined;
+        let currentReasoning: Extract<Part, { type: "reasoning" }> | undefined;
+        const calls: ProviderToolCall[] = [];
+        let stepError: unknown;
+
+        try {
+          for await (const event of model.providerInstance.stream(request)) {
+            if (signal?.aborted) throw new AbortedError();
+            if (event.type === "text") {
+              if (!currentPart) {
+                currentPart = { type: "text", text: "" };
+                assistant.parts.push(currentPart);
+              }
+              currentPart.text += event.text;
+              finalText += event.text;
+              const index = assistant.parts.indexOf(currentPart);
+              this.emit(
+                { type: "text.delta", sessionId: currentSession.id, messageId: assistant.id, partIndex: index, delta: event.text },
+                sink,
+              );
+              scheduleSave();
+            } else if (event.type === "reasoning") {
+              if (!currentReasoning) {
+                currentReasoning = { type: "reasoning", text: "" };
+                assistant.parts.push(currentReasoning);
+              }
+              currentReasoning.text += event.text;
+              const index = assistant.parts.indexOf(currentReasoning);
+              this.emit(
+                { type: "reasoning.delta", sessionId: currentSession.id, messageId: assistant.id, partIndex: index, delta: event.text },
+                sink,
+              );
+              scheduleSave();
+            } else if (event.type === "tool_call") {
+              calls.push(event.call);
+            } else if (event.type === "usage") {
+              assistant.usage = {
+                input: (assistant.usage?.input ?? 0) + (event.input ?? 0),
+                output: (assistant.usage?.output ?? 0) + (event.output ?? 0),
+              };
+            }
+          }
+        } catch (error) {
+          stepError = error;
+        }
+
+        if (currentReasoning) currentReasoning.done = true;
+        saveNow();
+
+        if (stepError) {
+          if (signal?.aborted || stepError instanceof AbortedError || isAbortError(stepError)) {
+            aborted = true;
+            hadError = "Aborted by user";
+            assistant.error = hadError;
+            this.emit({ type: "error", sessionId: currentSession.id, error: hadError, code: "ABORTED" }, sink);
+          } else {
+            hadError = errorMessage(stepError);
+            assistant.error = hadError;
+            this.emit({
+              type: "error",
+              sessionId: currentSession.id,
+              error: hadError,
+              code: isFerroError(stepError) ? stepError.code : "PROVIDER",
+            }, sink);
+          }
+          break;
+        }
+
+        if (!calls.length) break;
+
+        for (const call of calls) {
+          if (signal?.aborted) {
+            aborted = true;
+            break;
+          }
+          const part: ToolPart = {
+            type: "tool",
+            callId: call.id,
+            name: call.name,
+            input: call.input,
+            status: "running",
+            startedAt: Date.now(),
+          };
+          assistant.parts.push(part);
+          const partIndex = assistant.parts.length - 1;
+          this.emit({ type: "tool.started", sessionId: currentSession.id, messageId: assistant.id, partIndex, part }, sink);
+          saveNow();
+
+          const tool = tools.find((candidate) => candidate.name === call.name);
+          let result: ToolResult;
+          if (!tool) {
+            result = { title: call.name, output: `Unknown tool "${call.name}". Available tools: ${tools.map((t) => t.name).join(", ")}`, isError: true };
+          } else {
+            const ctx = toolContext();
+            ctx.onOutput = (chunk: string) => {
+              this.emit(
+                { type: "tool.output", sessionId: currentSession.id, messageId: assistant.id, partIndex, delta: chunk },
+                sink,
+              );
+            };
+            try {
+              let args = call.input;
+              if (this.plugins) args = await this.plugins.beforeTool({ tool: tool.name, sessionId: currentSession.id, args });
+              const parsed = tool.parse(args);
+              result = await tool.execute(parsed, ctx);
+              if (this.plugins) {
+                result = await this.plugins.afterTool({ tool: tool.name, sessionId: currentSession.id, args }, result);
+              }
+            } catch (error) {
+              if (error instanceof AbortedError || isAbortError(error) || signal?.aborted) {
+                result = { title: call.name, output: "Aborted by user", isError: true };
+                aborted = true;
+              } else {
+                result = { title: call.name, output: errorMessage(error), isError: true };
+              }
+            }
+          }
+
+          if (this.lsp?.enabled && !result.denied && !result.isError && MODIFYING_TOOLS.has(call.name)) {
+            const input = call.input as { path?: unknown; filePath?: unknown } | undefined;
+            const changedPath = input?.path ?? input?.filePath;
+            if (typeof changedPath === "string" && changedPath.length) {
+              const diagnosticText = await this.lsp.checkFiles([changedPath]);
+              if (diagnosticText) {
+                result = { ...result, output: `${result.output}\n\n${diagnosticText}` };
+                this.emit(
+                  { type: "tool.output", sessionId: currentSession.id, messageId: assistant.id, partIndex, delta: `\n\n${diagnosticText}` },
+                  sink,
+                );
+              }
+            }
+          }
+
+          part.endedAt = Date.now();
+          part.status = result.denied ? "denied" : result.isError ? "error" : "completed";
+          part.title = result.title ?? part.title;
+          part.output = truncateMiddle(result.output, 60_000);
+          part.error = part.status === "error" ? result.output.split("\n")[0] : undefined;
+          if (result.metadata) part.metadata = result.metadata;
+          this.emit(
+            { type: "tool.updated", sessionId: currentSession.id, messageId: assistant.id, partIndex, part },
+            sink,
+          );
+          saveNow();
+          if (aborted) break;
+        }
+        if (aborted) break;
+      }
+    } catch (error) {
+      if (error instanceof AbortedError || signal?.aborted) {
+        aborted = true;
+        hadError = "Aborted by user";
+      } else {
+        hadError = errorMessage(error);
+      }
+      assistant.error = hadError;
+      this.emit({
+        type: "error",
+        sessionId: currentSession.id,
+        error: hadError,
+        code: isFerroError(error) ? error.code : "INTERNAL",
+      }, sink);
+    } finally {
+      saveNow();
+    }
+
+    if (!assistant.completedAt) assistant.completedAt = Date.now();
+    if (aborted) assistant.error = hadError ?? "Aborted by user";
+    try {
+      this.store.updateMessage(assistant);
+    } catch (error) {
+      log.warn("cannot persist final assistant message", { error: String(error) });
+    }
+    if (snapshot.files.length) {
+      this.snapshots.finalize(snapshot);
+    } else {
+      this.snapshots.discard(snapshot);
+    }
+
+    this.emit({ type: "message.completed", sessionId: currentSession.id, message: assistant }, sink);
+    await this.plugins?.messageCompleted(assistant);
+    const updatedSession = this.store.getSession(currentSession.id) ?? currentSession;
+    this.emit({ type: "session.updated", sessionId: currentSession.id, session: updatedSession }, sink);
+    this.emit({ type: "idle", sessionId: currentSession.id }, sink);
+
+    return {
+      sessionId: currentSession.id,
+      messageId: assistant.id,
+      text: finalText,
+      error: hadError,
+      usage: assistant.usage,
+      session: updatedSession,
+    };
+  }
+
+  private availableTools(agent: AgentDefinition, allowTask: boolean): Tool[] {
+    const builtin = this.tools.allowed(agent.tools);
+    const external = this.mcpTools.filter((tool) => agent.tools?.[tool.name] !== false);
+    const all = [...builtin, ...external];
+    return allowTask ? all : all.filter((tool) => tool.name !== "task");
+  }
+}
+
+function throwIfAborted(signal?: AbortSignal): void {
+  if (signal?.aborted) throw new AbortedError();
+}
+
+function readMention(path: string, token: string): FilePart | undefined {
+  try {
+    if (!existsSync(path)) return undefined;
+    const stat = statSync(path);
+    if (!stat.isFile()) return undefined;
+    if (stat.size > 512 * 1024) {
+      return { type: "file", path: token, error: "File is larger than 512KB and was not attached." };
+    }
+    const buffer = readFileSync(path);
+    if (buffer.includes(0)) {
+      return { type: "file", path: token, error: "Binary file was not attached." };
+    }
+    const content = buffer.toString("utf8");
+    return {
+      type: "file",
+      path: token,
+      content: truncateMiddle(content, 60_000),
+      truncated: content.length > 60_000,
+    };
+  } catch (error) {
+    return { type: "file", path: token, error: errorMessage(error) };
+  }
+}

@@ -1,0 +1,57 @@
+import assert from "node:assert/strict";
+import { join } from "node:path";
+import test from "node:test";
+import { findCommand, loadCommands, loadSkills, renderCommand, skillsPrompt } from "../src/core/commands/loader.js";
+import { tempProject } from "./helpers.js";
+
+test("commands: loads project and global markdown, frontmatter and argument substitution", (t) => {
+  const project = tempProject({
+    ".ferro/commands/review.md": "---\ndescription: Review a diff\nagent: reviewer\nmodel: mock/fast\n---\nReview changes: $ARGUMENTS\nFocus file: $1",
+    ".ferro/commands/plain.md": "Write a short note about the change.",
+    ".ferro/commands/disabled.md": "---\nenabled: false\n---\nNever show me.",
+  });
+  const global = tempProject({ "commands/ship.md": "---\ndescription: Ship it\n---\nShip the release." });
+  t.after(() => {
+    project.cleanup();
+    global.cleanup();
+  });
+
+  const commands = loadCommands(project.directory, { globalDir: join(global.directory, "commands") });
+  assert.deepEqual(commands.map((command) => command.name), ["plain", "review", "ship"]);
+  const review = findCommand(commands, "review");
+  assert.ok(review);
+  assert.equal(review.description, "Review a diff");
+  assert.equal(review.agent, "reviewer");
+  assert.equal(review.model, "mock/fast");
+  assert.equal(review.scope, "project");
+  assert.equal(findCommand(commands, "ship")?.scope, "global");
+  assert.equal(
+    renderCommand(review, "src/a.ts polish the error copy"),
+    "Review changes: src/a.ts polish the error copy\nFocus file: src/a.ts",
+  );
+
+  const plain = findCommand(commands, "plain");
+  assert.ok(plain);
+  assert.equal(renderCommand(plain, "auth flow"), "Write a short note about the change.\n\nauth flow");
+});
+
+test("skills: loads SKILL.md directories and builds a system-prompt catalogue", (t) => {
+  const project = tempProject({
+    ".ferro/skills/deploy/SKILL.md": "---\nname: deploy\ndescription: How to deploy Ferro\n---\n# Deploy\n\nRun the release script.",
+    ".ferro/skills/notes.md": "Take structured notes while you work.",
+  });
+  t.after(() => project.cleanup());
+
+  const skills = loadSkills(project.directory, { globalDir: join(project.home, "missing") });
+  assert.deepEqual(skills.map((skill) => skill.name), ["deploy", "notes"]);
+  const deploy = skills.find((skill) => skill.name === "deploy");
+  assert.ok(deploy);
+  assert.equal(deploy.description, "How to deploy Ferro");
+  assert.match(deploy.body, /Run the release script/);
+  assert.equal(skills.find((skill) => skill.name === "notes")?.description, "Take structured notes while you work.");
+
+  const prompt = skillsPrompt(skills);
+  assert.match(prompt, /## Skills/);
+  assert.match(prompt, /- deploy: How to deploy Ferro/);
+  assert.match(prompt, /`skill` tool/);
+});

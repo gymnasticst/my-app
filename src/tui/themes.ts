@@ -1,0 +1,140 @@
+export interface ThemeColors {
+  bg: string;
+  surface: string;
+  border: string;
+  text: string;
+  muted: string;
+  dim: string;
+  accent: string;
+  secondary: string;
+  success: string;
+  warning: string;
+  error: string;
+  selectionText: string;
+  user: string;
+  assistant: string;
+  code: string;
+}
+
+export interface Theme {
+  name: string;
+  label: string;
+  colors: ThemeColors;
+}
+
+export const THEMES: Theme[] = [
+  {
+    name: "ferro",
+    label: "Ferro (graphite + amber)",
+    colors: {
+      bg: "#0f1115",
+      surface: "#1a1f27",
+      border: "#2f3540",
+      text: "#e6e6e6",
+      muted: "#8a8f98",
+      dim: "#5c626d",
+      accent: "#f0a35e",
+      secondary: "#5fd3c4",
+      success: "#6fcf97",
+      warning: "#e6c07b",
+      error: "#ef6b73",
+      selectionText: "#0f1115",
+      user: "#f0a35e",
+      assistant: "#5fd3c4",
+      code: "#b8c0cc",
+    },
+  },
+  {
+    name: "ocean",
+    label: "Ocean (deep blue + mint)",
+    colors: {
+      bg: "#0b1220",
+      surface: "#132033",
+      border: "#26374f",
+      text: "#dbe7f3",
+      muted: "#7f93a8",
+      dim: "#54677c",
+      accent: "#62b6ff",
+      secondary: "#64e2c4",
+      success: "#7ee2a8",
+      warning: "#f2c66d",
+      error: "#ff7a85",
+      selectionText: "#0b1220",
+      user: "#62b6ff",
+      assistant: "#64e2c4",
+      code: "#a9bdd2",
+    },
+  },
+  {
+    name: "amber",
+    label: "Amber (warm terminal)",
+    colors: {
+      bg: "#14100a",
+      surface: "#211a11",
+      border: "#3d3020",
+      text: "#f0e6d2",
+      muted: "#a3957d",
+      dim: "#6d6353",
+      accent: "#ffb454",
+      secondary: "#e8d284",
+      success: "#a8d08d",
+      warning: "#ffd479",
+      error: "#ff8a7a",
+      selectionText: "#14100a",
+      user: "#ffb454",
+      assistant: "#e8d284",
+      code: "#d9cdb8",
+    },
+  },
+  {
+    name: "mono",
+    label: "Mono (high contrast)",
+    colors: {
+      bg: "#000000",
+      surface: "#151515",
+      border: "#3a3a3a",
+      text: "#f2f2f2",
+      muted: "#9a9a9a",
+      dim: "#6a6a6a",
+      accent: "#ffffff",
+      secondary: "#c9c9c9",
+      success: "#a8e6a3",
+      warning: "#e6d7a3",
+      error: "#ff9b9b",
+      selectionText: "#000000",
+      user: "#ffffff",
+      assistant: "#c9c9c9",
+      code: "#dddddd",
+    },
+  },
+  {
+    name: "paper",
+    label: "Paper (light terminal)",
+    colors: {
+      bg: "#f7f5f0",
+      surface: "#ece8df",
+      border: "#c9c2b4",
+      text: "#23211d",
+      muted: "#6b655b",
+      dim: "#8f887c",
+      accent: "#a3560f",
+      secondary: "#0e6f63",
+      success: "#2f7d3a",
+      warning: "#8a6100",
+      error: "#b3261e",
+      selectionText: "#f7f5f0",
+      user: "#a3560f",
+      assistant: "#0e6f63",
+      code: "#3b3832",
+    },
+  },
+];
+
+export function getTheme(name: string | undefined): Theme {
+  return THEMES.find((theme) => theme.name === name) ?? THEMES[0]!;
+}
+
+export function nextTheme(name: string): Theme {
+  const index = THEMES.findIndex((theme) => theme.name === name);
+  return THEMES[(index + 1 + THEMES.length) % THEMES.length]!;
+}

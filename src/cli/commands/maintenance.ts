@@ -1,0 +1,118 @@
+import { existsSync, rmSync } from "node:fs";
+import { bool, flag, type Args } from "../args.js";
+import { ui } from "../format.js";
+import { appPaths } from "../../util/paths.js";
+import { BRAND, VERSION } from "../../brand.js";
+import { runCommand } from "../../util/process.js";
+import { confirm } from "../prompt.js";
+import { FerroError } from "../../util/errors.js";
+
+export async function pathsCommand(args: Args): Promise<number> {
+  const paths = appPaths();
+  if (bool(args, "json")) {
+    process.stdout.write(`${JSON.stringify(paths, null, 2)}\n`);
+    return 0;
+  }
+  const rows: Array<[string, string]> = [
+    ["config", paths.configDir],
+    ["data", paths.dataDir],
+    ["database", paths.dbPath],
+    ["auth", paths.authPath],
+    ["logs", paths.logDir],
+    ["snapshots", paths.snapshotDir],
+    ["agents", paths.agentsDir],
+    ["plugins", paths.pluginsDir],
+    ["worktrees", paths.worktreeDir],
+    ["settings", paths.statePath],
+  ];
+  process.stdout.write(`${rows.map(([label, value]) => `${label.padEnd(10)} ${value}`).join("\n")}\n`);
+  return 0;
+}
+
+function compareVersions(a: string, b: string): number {
+  const parse = (value: string) => value.replace(/^v/, "").split(".").map((part) => Number(part.replace(/\D.*$/, "")) || 0);
+  const left = parse(a);
+  const right = parse(b);
+  for (let i = 0; i < Math.max(left.length, right.length); i++) {
+    const diff = (left[i] ?? 0) - (right[i] ?? 0);
+    if (diff !== 0) return diff;
+  }
+  return 0;
+}
+
+export async function upgradeCommand(args: Args): Promise<number> {
+  const dryRun = bool(args, "dry-run");
+  process.stderr.write(`${ui.muted(`${BRAND.name} ${VERSION} · checking npm registry…`)}\n`);
+  const view = await runCommand({ command: "npm view ferro-code version", timeoutMs: 120_000 });
+  if (view.exitCode !== 0) {
+    throw new FerroError("IO", `Cannot read the published version: ${(view.stderr || view.stdout).trim()}`, {
+      hint: "Check network access, or install from source: npm install -g .",
+    });
+  }
+  const latest = view.stdout.trim();
+  if (!latest) throw new FerroError("IO", "npm returned no version for ferro-code.");
+  if (compareVersions(latest, VERSION) <= 0 && !bool(args, "force")) {
+    process.stdout.write(`${ui.success("✓")} ${BRAND.name} ${VERSION} is up to date (latest ${latest}).\n`);
+    return 0;
+  }
+  const command = `npm install -g ferro-code@${latest}`;
+  if (dryRun) {
+    process.stdout.write(`${ui.muted("Would run:")} ${command}\n`);
+    return 0;
+  }
+  process.stderr.write(`${ui.muted(`installing ${latest}…`)}\n`);
+  const install = await runCommand({ command, timeoutMs: 600_000, maxBytes: 8 * 1024 * 1024 });
+  const output = `${install.stdout}\n${install.stderr}`.trim();
+  if (install.exitCode !== 0) {
+    throw new FerroError("IO", `Upgrade failed (exit ${install.exitCode}):\n${output.slice(-2000)}`, {
+      hint: command,
+    });
+  }
+  process.stdout.write(`${ui.success("✓")} ${BRAND.name} upgraded ${VERSION} → ${latest}\n`);
+  return 0;
+}
+
+export async function uninstallCommand(args: Args): Promise<number> {
+  const purge = bool(args, "purge");
+  if (!bool(args, "yes")) {
+    const confirmed = await confirm(`Uninstall ${BRAND.name} (ferro) from this machine?`);
+    if (!confirmed) return 1;
+  }
+  const result = await runCommand({ command: "npm uninstall -g ferro-code", timeoutMs: 300_000 });
+  if (result.exitCode !== 0) {
+    process.stderr.write(`${ui.error("error:")} npm uninstall failed: ${(result.stderr || result.stdout).trim()}\n`);
+  } else {
+    process.stderr.write(`${ui.success("✓")} removed the ${BRAND.command} command.\n`);
+  }
+  if (purge) {
+    if (!bool(args, "yes")) {
+      const confirmed = await confirm("Also delete Ferro config, sessions and API keys? This cannot be undone.");
+      if (!confirmed) {
+        process.stderr.write(`${ui.muted("Kept user data.")}\n`);
+        return 0;
+      }
+    }
+    const paths = appPaths();
+    for (const path of [paths.configDir, paths.dataDir, paths.cacheDir, paths.stateDir]) {
+      if (existsSync(path)) {
+        rmSync(path, { recursive: true, force: true });
+        process.stderr.write(`${ui.dim(`removed ${path}`)}\n`);
+      }
+    }
+  } else {
+    process.stderr.write(`${ui.muted(`User data kept in ${appPaths().dataDir}. Use --purge to delete it.`)}\n`);
+  }
+  return 0;
+}
+
+export function maintenanceHelp(): string {
+  return `Usage: ferro upgrade [--dry-run] [--force]
+       ferro uninstall [--yes] [--purge]
+       ferro paths [--json]
+
+  upgrade     Install the latest published ferro-code with npm
+  uninstall   Remove the global command; --purge also deletes config, sessions and keys
+  paths       Print config, data, database, auth and snapshot locations`;
+}
+
+export { flag };

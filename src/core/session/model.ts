@@ -1,0 +1,105 @@
+export type MessageRole = "user" | "assistant";
+
+export interface TextPart {
+  type: "text";
+  text: string;
+}
+
+export interface ReasoningPart {
+  type: "reasoning";
+  text: string;
+  done?: boolean;
+}
+
+export type ToolStatus = "pending" | "running" | "completed" | "error" | "denied";
+
+export interface ToolPart {
+  type: "tool";
+  callId: string;
+  name: string;
+  input: unknown;
+  status: ToolStatus;
+  output?: string;
+  error?: string;
+  title?: string;
+  startedAt?: number;
+  endedAt?: number;
+  metadata?: Record<string, unknown>;
+}
+
+export interface FilePart {
+  type: "file";
+  path: string;
+  content?: string;
+  truncated?: boolean;
+  error?: string;
+}
+
+export interface ImagePart {
+  type: "image";
+  mediaType: string;
+  data: string;
+  path?: string;
+  bytes?: number;
+}
+
+export type Part = TextPart | ReasoningPart | ToolPart | FilePart | ImagePart;
+
+export interface Usage {
+  input?: number;
+  output?: number;
+  cacheRead?: number;
+  cacheWrite?: number;
+}
+
+export interface SessionMessage {
+  id: string;
+  sessionId: string;
+  role: MessageRole;
+  agent?: string;
+  model?: string;
+  parts: Part[];
+  createdAt: number;
+  completedAt?: number;
+  error?: string;
+  usage?: Usage;
+}
+
+export type TodoStatus = "pending" | "in_progress" | "completed" | "cancelled";
+
+export interface TodoItem {
+  content: string;
+  status: TodoStatus;
+  priority?: "high" | "medium" | "low";
+}
+
+export interface Session {
+  id: string;
+  parentId?: string;
+  title: string;
+  directory: string;
+  agent?: string;
+  model?: string;
+  summary?: string;
+  todo?: TodoItem[];
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface SessionListOptions {
+  directory?: string;
+  allDirectories?: boolean;
+  limit?: number;
+  search?: string;
+}
+
+export function messageText(message: SessionMessage): string {
+  return message.parts
+    .map((part) => {
+      if (part.type === "text") return part.text;
+      if (part.type === "reasoning") return part.text;
+      return "";
+    })
+    .join("\n")
+    .trim();
+}

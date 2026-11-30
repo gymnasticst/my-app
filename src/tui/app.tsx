@@ -1,0 +1,1666 @@
+import React, { useEffect, useRef, useState } from "react";
+import { Box, Text, useApp, useInput, useStdout } from "ink";
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { homedir } from "node:os";
+import type { Config } from "../core/config/schema.js";
+import { readSettings, writeSettings } from "../core/config/loader.js";
+import type { SessionStore } from "../core/session/db.js";
+import type { SnapshotStore } from "../core/session/snapshots.js";
+import type { ProviderRegistry } from "../core/providers/registry.js";
+import type { AgentDefinition } from "../core/agent/agents.js";
+import { AgentRuntime, type AgentEvent } from "../core/agent/runtime.js";
+import type { AskHandler, PermissionAnswer, PermissionRequest } from "../core/permission/engine.js";
+import type { Part, Session, SessionMessage, TodoItem } from "../core/session/model.js";
+import { sessionToJson, sessionToMarkdown } from "../core/session/export.js";
+import { buildTranscript, sliceTranscript, wrappedInputLines, type ViewLine } from "./viewport.js";
+import { getTheme, THEMES, type Theme } from "./themes.js";
+import { BRAND, VERSION } from "../brand.js";
+import { walkFiles } from "../core/tools/path-utils.js";
+import { truncate } from "../util/text.js";
+import { errorMessage } from "../util/errors.js";
+import { INIT_PROMPT } from "../cli/commands/init.js";
+import { loadCommands, renderCommand } from "../core/commands/loader.js";
+import { loadImage } from "../core/attachments.js";
+import { summarizeMessages } from "../core/usage/stats.js";
+import { formatUsd } from "../core/usage/pricing.js";
+import type { GitInfo } from "../util/git.js";
+
+type DialogKind = "palette" | "sessions" | "models" | "theme" | "agents" | "help";
+
+interface DialogState {
+  kind: DialogKind;
+  query: string;
+  index: number;
+}
+
+interface DialogItem {
+  value: string;
+  label: string;
+  hint?: string;
+}
+
+interface CompletionState {
+  start: number;
+  end: number;
+  items: string[];
+  index: number;
+  kind: "file" | "command";
+}
+
+interface TabState {
+  sessionId?: string;
+  title: string;
+}
+
+interface PermissionQueueEntry {
+  request: PermissionRequest;
+  resolve: (answer: PermissionAnswer) => void;
+}
+
+const SLASH_COMMANDS: Array<{ name: string; hint: string }> = [
+  { name: "/new", hint: "start a new session" },
+  { name: "/sessions", hint: "switch session" },
+  { name: "/model", hint: "change model (or /model provider/model)" },
+  { name: "/agent", hint: "change agent" },
+  { name: "/theme", hint: "change theme" },
+  { name: "/undo", hint: "restore files changed by the last step" },
+  { name: "/redo", hint: "re-apply the undone step" },
+  { name: "/export", hint: "export conversation (md or json)" },
+  { name: "/init", hint: "generate AGENTS.md for this project" },
+  { name: "/reasoning", hint: "toggle reasoning display" },
+  { name: "/expand", hint: "toggle full tool output" },
+  { name: "/image", hint: "attach an image to the next prompt" },
+  { name: "/stats", hint: "session tokens and estimated cost" },
+  { name: "/commands", hint: "list file-based commands" },
+  { name: "/help", hint: "keyboard shortcuts" },
+  { name: "/quit", hint: "leave Ferro" },
+];
+
+const SPINNER = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
+
+function useTerminalSize(): { columns: number; rows: number } {
+  const { stdout } = useStdout();
+  const read = () => ({
+    columns: Math.max(40, stdout.columns ?? 80),
+    rows: Math.max(16, stdout.rows ?? 24),
+  });
+  const [size, setSize] = useState(read);
+  useEffect(() => {
+    const onResize = () => setSize(read());
+    stdout.on("resize", onResize);
+    return () => {
+      stdout.off("resize", onResize);
+    };
+  }, [stdout]);
+  return size;
+}
+
+function shortPath(path: string): string {
+  const home = homedir();
+  return path.startsWith(home) ? `~${path.slice(home.length)}` : path;
+}
+
+function relativeTime(timestamp: number): string {
+  const seconds = Math.max(0, Math.round((Date.now() - timestamp) / 1000));
+  if (seconds < 60) return `${seconds}s ago`;
+  const minutes = Math.round(seconds / 60);
+  if (minutes < 60) return `${minutes}m ago`;
+  const hours = Math.round(minutes / 60);
+  if (hours < 24) return `${hours}h ago`;
+  return `${Math.round(hours / 24)}d ago`;
+}
+
+function elapsedLabel(startedAt: number): string {
+  const seconds = Math.max(0, Math.round((Date.now() - startedAt) / 1000));
+  if (seconds < 60) return `${seconds}s`;
+  return `${Math.floor(seconds / 60)}m ${seconds % 60}s`;
+}
+
+function patchPart(
+  messages: SessionMessage[],
+  messageId: string,
+  partIndex: number,
+  make: (part: Part | undefined) => Part,
+): SessionMessage[] {
+  const index = messages.findIndex((message) => message.id === messageId);
+  if (index === -1) return messages;
+  const message = messages[index];
+  if (!message) return messages;
+  const parts = message.parts.slice();
+  while (parts.length <= partIndex) parts.push({ type: "text", text: "" });
+  parts[partIndex] = make(parts[partIndex]);
+  const next = messages.slice();
+  next[index] = { ...message, parts };
+  return next;
+}
+
+function applyEvent(messages: SessionMessage[], event: AgentEvent): SessionMessage[] {
+  switch (event.type) {
+    case "message.started": {
+      if (messages.some((message) => message.id === event.message.id)) return messages;
+      return [...messages, event.message];
+    }
+    case "message.completed": {
+      const index = messages.findIndex((message) => message.id === event.message.id);
+      if (index === -1) return [...messages, event.message];
+      const next = messages.slice();
+      next[index] = event.message;
+      return next;
+    }
+    case "text.delta":
+      return patchPart(messages, event.messageId, event.partIndex, (part) => ({
+        type: "text",
+        text: `${part && part.type === "text" ? part.text : ""}${event.delta}`,
+      }));
+    case "reasoning.delta":
+      return patchPart(messages, event.messageId, event.partIndex, (part) => ({
+        type: "reasoning",
+        text: `${part && part.type === "reasoning" ? part.text : ""}${event.delta}`,
+      }));
+    case "tool.started":
+    case "tool.updated":
+      return patchPart(messages, event.messageId, event.partIndex, () => event.part);
+    case "tool.output":
+      return patchPart(messages, event.messageId, event.partIndex, (part) =>
+        part && part.type === "tool"
+          ? { ...part, output: `${part.output ?? ""}${event.delta}` }
+          : {
+              type: "tool",
+              callId: "",
+              name: "tool",
+              input: {},
+              status: "running",
+              output: event.delta,
+            },
+      );
+    default:
+      return messages;
+  }
+}
+
+function filterItems(items: DialogItem[], query: string): DialogItem[] {
+  const needle = query.trim().toLowerCase();
+  if (!needle) return items;
+  return items.filter((item) =>
+    `${item.label} ${item.value} ${item.hint ?? ""}`.toLowerCase().includes(needle),
+  );
+}
+
+export interface AppProps {
+  directory: string;
+  config: Config;
+  store: SessionStore;
+  snapshots: SnapshotStore;
+  providers: ProviderRegistry;
+  agents: Map<string, AgentDefinition>;
+  initialSessionId?: string;
+  initialModel?: string;
+  initialAgent: string;
+  initialTheme: string;
+  git: GitInfo;
+}
+
+export function App(props: AppProps): React.ReactElement {
+  const { directory, store, snapshots, providers, agents, git, config } = props;
+  const { exit } = useApp();
+  const { columns, rows } = useTerminalSize();
+
+  const initialSession = props.initialSessionId ? store.getSession(props.initialSessionId) : undefined;
+
+  const [tabs, setTabs] = useState<TabState[]>([
+    {
+      sessionId: initialSession?.id,
+      title: initialSession?.title ?? "new session",
+    },
+  ]);
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [messages, setMessages] = useState<SessionMessage[]>(() =>
+    props.initialSessionId ? store.listMessages(props.initialSessionId) : [],
+  );
+  const [todos, setTodos] = useState<TodoItem[]>(initialSession?.todo ?? []);
+  const [model, setModel] = useState<string | undefined>(props.initialModel);
+  const [agentName, setAgentName] = useState(props.initialAgent);
+  const [theme, setTheme] = useState<Theme>(() => getTheme(props.initialTheme));
+  const [input, setInput] = useState("");
+  const [cursor, setCursor] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [runtimeReady, setRuntimeReady] = useState(false);
+  const [status, setStatus] = useState<string | undefined>();
+  const [errorText, setErrorText] = useState<string | undefined>();
+  const [dialog, setDialog] = useState<DialogState | undefined>();
+  const [dialogItems, setDialogItems] = useState<DialogItem[]>([]);
+  const [completion, setCompletion] = useState<CompletionState | undefined>();
+  const [scrollOffset, setScrollOffset] = useState(0);
+  const [expanded, setExpanded] = useState(false);
+  const [showReasoning, setShowReasoning] = useState(true);
+  const [permission, setPermission] = useState<PermissionRequest | undefined>();
+  const [spinnerFrame, setSpinnerFrame] = useState(0);
+  const [startedAt, setStartedAt] = useState<number>(Date.now());
+  const [clock, setClock] = useState(0);
+  const [history, setHistory] = useState<string[]>([]);
+  const [historyIndex, setHistoryIndex] = useState(-1);
+  const [reloadTick, setReloadTick] = useState(0);
+  const [fileCommands] = useState(() => loadCommands(directory));
+  const [attachments, setAttachments] = useState<string[]>([]);
+
+  const sessionId = tabs[activeIndex]?.sessionId;
+  const sessionIdRef = useRef<string | undefined>(sessionId);
+  const tabsRef = useRef(tabs);
+  const activeRef = useRef(activeIndex);
+  const modelRef = useRef(model);
+  const agentRef = useRef(agentName);
+  const themeRef = useRef(theme);
+  const busyRef = useRef(busy);
+  const cursorRef = useRef(cursor);
+  const inputRef = useRef(input);
+  const dialogRef = useRef(dialog);
+  const historyRef = useRef(history);
+  const historyIndexRef = useRef(historyIndex);
+  const draftRef = useRef("");
+  const filesRef = useRef<Array<{ relative: string }> | undefined>(undefined);
+  const runtimeRef = useRef<AgentRuntime | undefined>(undefined);
+  const controllerRef = useRef<AbortController | undefined>(undefined);
+  const runSeqRef = useRef(0);
+  const eventRef = useRef<(event: AgentEvent) => void>(() => undefined);
+  const flushRef = useRef<() => void>(() => undefined);
+  const pendingRef = useRef<AgentEvent[]>([]);
+  const permissionQueueRef = useRef<PermissionQueueEntry[]>([]);
+  const notifyTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const transcriptHeightRef = useRef(6);
+  const readyRef = useRef(runtimeReady);
+  const attachmentsRef = useRef(attachments);
+
+  sessionIdRef.current = sessionId;
+  tabsRef.current = tabs;
+  activeRef.current = activeIndex;
+  modelRef.current = model;
+  agentRef.current = agentName;
+  themeRef.current = theme;
+  busyRef.current = busy;
+  cursorRef.current = cursor;
+  inputRef.current = input;
+  dialogRef.current = dialog;
+  historyRef.current = history;
+  historyIndexRef.current = historyIndex;
+  readyRef.current = runtimeReady;
+  attachmentsRef.current = attachments;
+
+  const notify = (text: string) => {
+    setStatus(text);
+    if (notifyTimerRef.current) clearTimeout(notifyTimerRef.current);
+    notifyTimerRef.current = setTimeout(() => setStatus(undefined), 4000);
+  };
+
+  const denyAllPermissions = () => {
+    const pending = permissionQueueRef.current.splice(0);
+    for (const entry of pending) entry.resolve("deny");
+    setPermission(undefined);
+  };
+
+  const cancelRun = (text?: string) => {
+    runSeqRef.current += 1;
+    controllerRef.current?.abort();
+    controllerRef.current = undefined;
+    busyRef.current = false;
+    setBusy(false);
+    denyAllPermissions();
+    if (text) notify(text);
+  };
+
+  const refreshSession = (id: string | undefined) => {
+    if (!id) return;
+    const stored = store.getSession(id);
+    setMessages(store.listMessages(id));
+    if (stored) {
+      setTodos(stored.todo ?? []);
+      setTabs((prev) =>
+        prev.map((tab, index) =>
+          index === activeRef.current && tab.sessionId === id ? { ...tab, title: stored.title } : tab,
+        ),
+      );
+    }
+  };
+
+  const bindSession = (id: string, title?: string) => {
+    sessionIdRef.current = id;
+    setTabs((prev) =>
+      prev.map((tab, index) =>
+        index === activeRef.current ? { ...tab, sessionId: id, title: title ?? tab.title } : tab,
+      ),
+    );
+  };
+
+  const setModelValue = (ref: string) => {
+    setModel(ref);
+    modelRef.current = ref;
+  };
+
+  const setAgentValue = (name: string) => {
+    setAgentName(name);
+    agentRef.current = name;
+  };
+
+  const loadTab = (tab: TabState) => {
+    sessionIdRef.current = tab.sessionId;
+    if (!tab.sessionId) {
+      setMessages([]);
+      setTodos([]);
+      setScrollOffset(0);
+      setErrorText(undefined);
+      return;
+    }
+    const session = store.getSession(tab.sessionId);
+    setMessages(store.listMessages(tab.sessionId));
+    setTodos(session?.todo ?? []);
+    setScrollOffset(0);
+    setErrorText(undefined);
+    if (session?.model) setModelValue(session.model);
+    if (session?.agent) setAgentValue(session.agent);
+  };
+
+  const switchTo = (index: number) => {
+    if (index === activeRef.current || !tabsRef.current[index]) return;
+    cancelRun();
+    activeRef.current = index;
+    setActiveIndex(index);
+    setDialog(undefined);
+    setCompletion(undefined);
+    loadTab(tabsRef.current[index]!);
+  };
+
+  const newTab = () => {
+    if (tabsRef.current.length >= 9) {
+      notify("Maximum of 9 tabs — close one with ctrl+w.");
+      return;
+    }
+    cancelRun();
+    const next = [...tabsRef.current, { title: "new session" }];
+    tabsRef.current = next;
+    const index = next.length - 1;
+    activeRef.current = index;
+    setTabs(next);
+    setActiveIndex(index);
+    sessionIdRef.current = undefined;
+    setMessages([]);
+    setTodos([]);
+    setScrollOffset(0);
+    setErrorText(undefined);
+    setDialog(undefined);
+    setCompletion(undefined);
+  };
+
+  const closeTab = () => {
+    cancelRun();
+    const index = activeRef.current;
+    const next = tabsRef.current.slice();
+    next.splice(index, 1);
+    if (!next.length) next.push({ title: "new session" });
+    tabsRef.current = next;
+    const newIndex = Math.min(index, next.length - 1);
+    activeRef.current = newIndex;
+    setTabs(next);
+    setActiveIndex(newIndex);
+    loadTab(next[newIndex]!);
+  };
+
+  const applyTheme = (name: string) => {
+    const nextTheme = getTheme(name);
+    setTheme(nextTheme);
+    themeRef.current = nextTheme;
+    try {
+      writeSettings({ ...readSettings(), theme: nextTheme.name });
+    } catch (error) {
+      notify(`Theme applied, but settings were not saved: ${errorMessage(error)}`);
+    }
+  };
+
+  const applyModel = (ref: string) => {
+    if (!ref) return;
+    try {
+      providers.resolveModel(ref);
+    } catch (error) {
+      notify(errorMessage(error));
+      return;
+    }
+    setModelValue(ref);
+    const id = sessionIdRef.current;
+    if (id) {
+      try {
+        store.updateSession(id, { model: ref });
+      } catch {
+        // session may not exist yet for a fresh tab
+      }
+    }
+    notify(`Model: ${ref}`);
+    setDialog(undefined);
+  };
+
+  const applyAgent = (name: string) => {
+    const agent = agents.get(name);
+    if (!agent || agent.mode === "subagent") {
+      notify(`Unknown agent: ${name}`);
+      return;
+    }
+    setAgentValue(name);
+    const id = sessionIdRef.current;
+    if (id) {
+      try {
+        store.updateSession(id, { agent: name });
+      } catch {
+        // session may not exist yet
+      }
+    }
+    notify(`Agent: ${name}`);
+    setDialog(undefined);
+  };
+
+  const doUndo = () => {
+    const id = sessionIdRef.current;
+    if (!id) {
+      notify("Nothing to undo yet.");
+      return;
+    }
+    try {
+      const result = snapshots.undo(id);
+      notify(`Undone: ${result.restored.length} restored, ${result.removed.length} removed.`);
+    } catch (error) {
+      notify(errorMessage(error));
+    }
+  };
+
+  const doRedo = () => {
+    const id = sessionIdRef.current;
+    if (!id) {
+      notify("Nothing to redo yet.");
+      return;
+    }
+    try {
+      const result = snapshots.redo(id);
+      notify(`Redone: ${result.restored.length} restored, ${result.removed.length} removed.`);
+    } catch (error) {
+      notify(errorMessage(error));
+    }
+  };
+
+  const exportConversation = (format: "md" | "json") => {
+    const id = sessionIdRef.current;
+    if (!id) {
+      notify("Nothing to export yet.");
+      return;
+    }
+    const session = store.getSession(id);
+    if (!session) {
+      notify("Session not found.");
+      return;
+    }
+    const stored = store.listMessages(id);
+    const content = format === "json" ? sessionToJson(session, stored) : sessionToMarkdown(session, stored);
+    const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+    const name = `ferro-${session.id.slice(-6)}-${stamp}.${format}`;
+    try {
+      const path = join(directory, name);
+      writeFileSync(path, content, { mode: 0o600 });
+      notify(`Exported to ${name}`);
+    } catch (error) {
+      notify(`Export failed: ${errorMessage(error)}`);
+    }
+  };
+
+  const submitPrompt = async (text: string) => {
+    const prompt = text.trim();
+    if (!prompt) return;
+    if (busyRef.current) {
+      notify("Busy — press esc to stop the current run.");
+      return;
+    }
+    if (!readyRef.current || !runtimeRef.current) {
+      notify("Ferro is still starting MCP servers…");
+      return;
+    }
+    if (!modelRef.current) {
+      notify("No model configured. Press ctrl+k or run `ferro auth login <provider>`.");
+      openDialog("models");
+      return;
+    }
+
+    setInput("");
+    setCursor(0);
+    setCompletion(undefined);
+    setErrorText(undefined);
+    setScrollOffset(0);
+    setStartedAt(Date.now());
+    setBusy(true);
+    busyRef.current = true;
+
+    const pendingImages = attachmentsRef.current;
+    attachmentsRef.current = [];
+    setAttachments([]);
+
+    const localId = `local-${Date.now()}`;
+    setMessages((prev) => [
+      ...prev,
+      {
+        id: localId,
+        sessionId: sessionIdRef.current ?? "pending",
+        role: "user",
+        parts: [
+          ...pendingImages.map((path) => ({ type: "image" as const, mediaType: "image/*", data: "", path })),
+          { type: "text", text: prompt },
+        ],
+        createdAt: Date.now(),
+      },
+    ]);
+
+    setHistory((prev) => {
+      const next = [...prev.filter((entry) => entry !== prompt), prompt].slice(-200);
+      historyRef.current = next;
+      return next;
+    });
+    setHistoryIndex(-1);
+    historyIndexRef.current = -1;
+
+    const controller = new AbortController();
+    controllerRef.current = controller;
+    const seq = ++runSeqRef.current;
+
+    try {
+      const result = await runtimeRef.current.run({
+        prompt,
+        sessionId: sessionIdRef.current,
+        agent: agentRef.current,
+        model: modelRef.current,
+        images: pendingImages,
+        signal: controller.signal,
+      });
+      if (seq !== runSeqRef.current) return;
+      if (!sessionIdRef.current) bindSession(result.sessionId, result.session.title);
+      refreshSession(result.sessionId);
+      if (result.error) setErrorText(result.error);
+    } catch (error) {
+      if (seq !== runSeqRef.current) return;
+      const message = errorMessage(error);
+      if (!/abort/i.test(message)) setErrorText(message);
+    } finally {
+      if (seq === runSeqRef.current) {
+        setBusy(false);
+        busyRef.current = false;
+        controllerRef.current = undefined;
+      }
+    }
+  };
+
+  const runSlash = (command: string) => {
+    const [name, ...rest] = command.slice(1).trim().split(/\s+/);
+    const arg = rest.join(" ").trim();
+    switch (name) {
+      case "new":
+        newTab();
+        break;
+      case "sessions":
+        openDialog("sessions");
+        break;
+      case "model":
+        if (arg) applyModel(arg);
+        else openDialog("models");
+        break;
+      case "agent":
+        if (arg) applyAgent(arg);
+        else openDialog("agents");
+        break;
+      case "theme":
+        if (arg) applyTheme(arg);
+        else openDialog("theme");
+        break;
+      case "undo":
+        doUndo();
+        break;
+      case "redo":
+        doRedo();
+        break;
+      case "export":
+        exportConversation(arg === "json" ? "json" : "md");
+        break;
+      case "init":
+        void submitPrompt(INIT_PROMPT);
+        break;
+      case "reasoning":
+        setShowReasoning((value) => !value);
+        notify(`Reasoning display ${showReasoning ? "off" : "on"}`);
+        break;
+      case "expand":
+        setExpanded((value) => !value);
+        notify(`Tool output ${expanded ? "collapsed" : "expanded"}`);
+        break;
+      case "image": {
+        if (!arg) {
+          notify(attachments.length ? `Attached: ${attachments.join(", ")}` : "Usage: /image <path>");
+          break;
+        }
+        try {
+          const image = loadImage(arg, directory);
+          setAttachments((prev) => [...prev, image.path ?? arg]);
+          notify(`Attached ${image.path ?? arg}: ${Math.round((image.bytes ?? 0) / 1024)} KB`);
+        } catch (error) {
+          notify(errorMessage(error));
+        }
+        break;
+      }
+      case "stats": {
+        const summary = summarizeMessages(messages, config.pricing);
+        if (!summary.byModel.length) {
+          notify("No token usage recorded in this session yet.");
+          break;
+        }
+        notify(
+          `${summary.messages} responses · ${(summary.input + summary.output).toLocaleString()} tokens · ${formatUsd(summary.cost)}${summary.priced ? "" : " (some models unpriced)"}`,
+        );
+        break;
+      }
+      case "commands": {
+        const names = fileCommands.map((command) => `/${command.name}`);
+        notify(names.length ? `Commands: ${names.join(", ")}` : "No file commands. Add .ferro/commands/<name>.md.");
+        break;
+      }
+      case "help":
+        openDialog("help");
+        break;
+      case "quit":
+      case "exit":
+        quit();
+        break;
+      default: {
+        const command = fileCommands.find((entry) => entry.name === name);
+        if (command) {
+          void submitPrompt(renderCommand(command, arg));
+          break;
+        }
+        notify(`Unknown command /${name} — press ctrl+p for the palette.`);
+      }
+    }
+  };
+
+  const submitInput = () => {
+    const value = inputRef.current;
+    if (!value.trim()) return;
+    if (value.startsWith("/")) {
+      setInput("");
+      setCursor(0);
+      setCompletion(undefined);
+      runSlash(value);
+      return;
+    }
+    void submitPrompt(value);
+  };
+
+  const quit = () => {
+    cancelRun();
+    exit();
+  };
+
+  const insertText = (text: string) => {
+    const at = cursorRef.current;
+    const next = `${inputRef.current.slice(0, at)}${text}${inputRef.current.slice(at)}`;
+    setInput(next);
+    inputRef.current = next;
+    setCursor(at + text.length);
+    cursorRef.current = at + text.length;
+    setCompletion(undefined);
+  };
+
+  const historyStep = (delta: number) => {
+    const entries = historyRef.current;
+    if (!entries.length) return;
+    let index = historyIndexRef.current;
+    if (index === -1) {
+      draftRef.current = inputRef.current;
+      index = entries.length;
+    }
+    index += delta;
+    if (index >= entries.length) {
+      setHistoryIndex(-1);
+      historyIndexRef.current = -1;
+      setInput(draftRef.current);
+      setCursor(draftRef.current.length);
+      return;
+    }
+    if (index < 0) index = 0;
+    const value = entries[index] ?? "";
+    setHistoryIndex(index);
+    historyIndexRef.current = index;
+    setInput(value);
+    setCursor(value.length);
+    setCompletion(undefined);
+  };
+
+  const itemsFor = (kind: DialogKind): DialogItem[] => {
+    switch (kind) {
+      case "sessions":
+        return store.listSessions({ directory, limit: 60 }).map((session) => ({
+          value: session.id,
+          label: session.title,
+          hint: `${session.model ?? "no model"} · ${relativeTime(session.updatedAt)}`,
+        }));
+      case "models": {
+        const models = providers.configuredModels();
+        const items: DialogItem[] = models.map((entry) => ({
+          value: entry.ref,
+          label: entry.ref,
+          hint: `${entry.name} · ${Math.round(entry.contextLimit / 1000)}k context`,
+        }));
+        if (!items.length) {
+          for (const provider of providers.info()) {
+            if (!provider.configured) continue;
+            items.push({
+              value: `${provider.id}/`,
+              label: `${provider.id}/<model>`,
+              hint: `type a model id for ${provider.name} (e.g. /model ${provider.id}/gpt-4o)`,
+            });
+          }
+        }
+        return items;
+      }
+      case "theme":
+        return THEMES.map((entry) => ({ value: entry.name, label: entry.label, hint: entry.name }));
+      case "agents":
+        return [...agents.values()]
+          .filter((agent) => agent.mode !== "subagent" && !agent.hidden)
+          .map((agent) => ({
+            value: agent.name,
+            label: agent.name,
+            hint: truncate(agent.description, Math.max(20, columns - 40)),
+          }));
+      case "palette":
+        return paletteItems();
+      default:
+        return [];
+    }
+  };
+
+  const paletteItems = (): DialogItem[] => [
+    { value: "new", label: "New session", hint: "ctrl+n" },
+    { value: "sessions", label: "Switch session", hint: "ctrl+o" },
+    { value: "models", label: "Change model", hint: "ctrl+k" },
+    { value: "agents", label: "Change agent", hint: "ctrl+a" },
+    { value: "theme", label: "Change theme", hint: "ctrl+t" },
+    { value: "init", label: "Generate AGENTS.md", hint: "/init" },
+    { value: "undo", label: "Undo last file changes", hint: "/undo" },
+    { value: "redo", label: "Redo file changes", hint: "/redo" },
+    { value: "export", label: "Export conversation", hint: "/export" },
+    { value: "expand", label: "Toggle full tool output", hint: "ctrl+e" },
+    { value: "reasoning", label: "Toggle reasoning display", hint: "ctrl+r" },
+    { value: "help", label: "Keyboard shortcuts", hint: "/help" },
+    { value: "quit", label: "Quit Ferro", hint: "ctrl+c" },
+  ];
+
+  const runPaletteAction = (value: string) => {
+    switch (value) {
+      case "new":
+        newTab();
+        break;
+      case "sessions":
+        openDialog("sessions");
+        break;
+      case "models":
+        openDialog("models");
+        break;
+      case "agents":
+        openDialog("agents");
+        break;
+      case "theme":
+        openDialog("theme");
+        break;
+      case "init":
+        setDialog(undefined);
+        void submitPrompt(INIT_PROMPT);
+        break;
+      case "undo":
+        setDialog(undefined);
+        doUndo();
+        break;
+      case "redo":
+        setDialog(undefined);
+        doRedo();
+        break;
+      case "export":
+        setDialog(undefined);
+        exportConversation("md");
+        break;
+      case "expand":
+        setDialog(undefined);
+        setExpanded((entry) => !entry);
+        break;
+      case "reasoning":
+        setDialog(undefined);
+        setShowReasoning((entry) => !entry);
+        break;
+      case "help":
+        openDialog("help");
+        break;
+      case "quit":
+        quit();
+        break;
+      default:
+        setDialog(undefined);
+    }
+  };
+
+  const openDialog = (kind: DialogKind) => {
+    setDialog({ kind, query: "", index: 0 });
+    setDialogItems(itemsFor(kind));
+    setCompletion(undefined);
+  };
+
+  const switchSession = (id: string) => {
+    const existing = tabsRef.current.findIndex((tab) => tab.sessionId === id);
+    if (existing >= 0) {
+      switchTo(existing);
+      return;
+    }
+    const session = store.getSession(id);
+    if (!session) {
+      notify("Session not found.");
+      return;
+    }
+    cancelRun();
+    if (tabsRef.current.length >= 9) {
+      notify("Maximum of 9 tabs.");
+      return;
+    }
+    const next = [...tabsRef.current, { sessionId: id, title: session.title }];
+    tabsRef.current = next;
+    const index = next.length - 1;
+    activeRef.current = index;
+    setTabs(next);
+    setActiveIndex(index);
+    setDialog(undefined);
+    loadTab(next[index]!);
+  };
+
+  const selectDialogItem = () => {
+    const state = dialogRef.current;
+    if (!state) return;
+    const filtered = filterItems(dialogItems, state.query);
+    const item = filtered[state.index];
+    if (!item) {
+      setDialog(undefined);
+      return;
+    }
+    switch (state.kind) {
+      case "sessions":
+        switchSession(item.value);
+        break;
+      case "models":
+        applyModel(item.value);
+        break;
+      case "theme":
+        applyTheme(item.value);
+        setDialog(undefined);
+        break;
+      case "agents":
+        applyAgent(item.value);
+        break;
+      case "palette":
+        runPaletteAction(item.value);
+        break;
+      default:
+        setDialog(undefined);
+    }
+  };
+
+  const computeCompletion = (): CompletionState | undefined => {
+    const value = inputRef.current;
+    const at = cursorRef.current;
+    const before = value.slice(0, at);
+    const mention = /(^|\s)(@[^\s]*)$/.exec(before);
+    if (mention) {
+      const token = mention[2] ?? "";
+      const query = token.slice(1).toLowerCase();
+      if (!filesRef.current) {
+        filesRef.current = walkFiles(directory, { maxFiles: 3000 });
+      }
+      const items = (filesRef.current ?? [])
+        .map((file) => `@${file.relative}`)
+        .filter((entry) => entry.toLowerCase().includes(query))
+        .slice(0, 60);
+      if (!items.length) return undefined;
+      return { start: at - token.length, end: at, items, index: 0, kind: "file" };
+    }
+    if (value.startsWith("/") && !before.includes(" ")) {
+      const all = [
+        ...SLASH_COMMANDS,
+        ...fileCommands.map((command) => ({
+          name: `/${command.name}`,
+          hint: command.description ?? "project command",
+        })),
+      ];
+      const items = [...new Set(all.filter((command) => command.name.startsWith(before)).map((command) => command.name))];
+      if (!items.length) return undefined;
+      return { start: 0, end: before.length, items, index: 0, kind: "command" };
+    }
+    return undefined;
+  };
+
+  const cycleAgent = (direction: number) => {
+    const names = [...agents.values()]
+      .filter((agent) => agent.mode !== "subagent" && !agent.hidden)
+      .map((agent) => agent.name);
+    if (names.length < 2) return;
+    const current = names.indexOf(agentRef.current);
+    const next = names[(current + direction + names.length) % names.length];
+    if (next) applyAgent(next);
+  };
+
+  const acceptCompletion = () => {
+    let state = completion;
+    if (!state) {
+      state = computeCompletion();
+      if (!state) {
+        cycleAgent(1);
+        return;
+      }
+      setCompletion(state);
+    } else {
+      state = { ...state, index: (state.index + 1) % Math.max(1, state.items.length) };
+      setCompletion(state);
+    }
+    const item = state.items[state.index];
+    if (!item) return;
+    const value = inputRef.current;
+    const next = `${value.slice(0, state.start)}${item}${value.slice(state.end)}`;
+    setInput(next);
+    inputRef.current = next;
+    const position = state.start + item.length;
+    setCursor(position);
+    cursorRef.current = position;
+    setCompletion({ ...state, end: position });
+  };
+
+  // ---- runtime wiring -------------------------------------------------------
+
+  useEffect(() => {
+    let disposed = false;
+    let runtime: AgentRuntime | undefined;
+    const ask: AskHandler = (request) =>
+      new Promise<PermissionAnswer>((resolve) => {
+        permissionQueueRef.current.push({ request, resolve });
+        const first = permissionQueueRef.current[0];
+        if (first) setPermission(first.request);
+      });
+
+    AgentRuntime.create({
+      config: props.config,
+      directory,
+      store,
+      snapshots,
+      providers,
+      ask,
+      onEvent: (event) => eventRef.current(event),
+    })
+      .then((instance) => {
+        if (disposed) {
+          void instance.close({ store: false });
+          return;
+        }
+        runtime = instance;
+        runtimeRef.current = instance;
+        setRuntimeReady(true);
+      })
+      .catch((error) => {
+        if (disposed) return;
+        setRuntimeReady(true);
+        setErrorText(`Failed to start agent runtime: ${errorMessage(error)}`);
+      });
+
+    return () => {
+      disposed = true;
+      for (const entry of permissionQueueRef.current.splice(0)) entry.resolve("deny");
+      setPermission(undefined);
+      controllerRef.current?.abort();
+      if (runtime) void runtime.close({ store: false });
+      runtimeRef.current = undefined;
+      if (notifyTimerRef.current) clearTimeout(notifyTimerRef.current);
+    };
+  }, [props.config, directory, store, snapshots, providers]);
+
+  const handleEvent = (event: AgentEvent) => {
+    if (event.type === "session.created") {
+      if (!event.session.parentId && !sessionIdRef.current) {
+        bindSession(event.sessionId, event.session.title);
+        sessionIdRef.current = event.sessionId;
+      }
+      return;
+    }
+    if (event.type === "session.updated") {
+      if (event.sessionId === sessionIdRef.current) {
+        setTabs((prev) =>
+          prev.map((tab, index) =>
+            index === activeRef.current ? { ...tab, title: event.session.title } : tab,
+          ),
+        );
+      }
+      return;
+    }
+    if (event.type === "todo.updated") {
+      if (event.sessionId === sessionIdRef.current) setTodos(event.todo);
+      return;
+    }
+    if (event.type === "error") {
+      if (event.sessionId === sessionIdRef.current) setErrorText(event.error);
+      return;
+    }
+    if (event.type === "idle") {
+      if (event.sessionId === sessionIdRef.current) {
+        setBusy(false);
+        busyRef.current = false;
+      }
+      return;
+    }
+    if (event.sessionId !== sessionIdRef.current) return;
+
+    if (event.type === "message.started" || event.type === "message.completed") {
+      pendingRef.current.push(event);
+      if (event.type === "message.completed") setReloadTick((tick) => tick + 1);
+      return;
+    }
+    pendingRef.current.push(event);
+  };
+  eventRef.current = handleEvent;
+
+  const flush = () => {
+    const events = pendingRef.current;
+    if (!events.length) return;
+    pendingRef.current = [];
+    setMessages((prev) => events.reduce((next, event) => applyEvent(next, event), prev));
+  };
+  flushRef.current = flush;
+
+  useEffect(() => {
+    const timer = setInterval(() => flushRef.current(), 50);
+    return () => clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
+    if (!reloadTick) return;
+    const id = sessionIdRef.current;
+    if (id) {
+      flushRef.current();
+      setMessages(store.listMessages(id));
+      const stored = store.getSession(id);
+      if (stored) {
+        setTodos(stored.todo ?? []);
+        setTabs((prev) =>
+          prev.map((tab, index) =>
+            index === activeRef.current ? { ...tab, title: stored.title } : tab,
+          ),
+        );
+      }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [reloadTick]);
+
+  useEffect(() => {
+    if (!busy) return;
+    const timer = setInterval(() => {
+      setSpinnerFrame((frame) => (frame + 1) % SPINNER.length);
+      setClock((tick) => tick + 1);
+    }, 120);
+    return () => clearInterval(timer);
+  }, [busy]);
+
+  // ---- input ---------------------------------------------------------------
+
+  const wrapped = wrappedInputLines(input, cursor, Math.max(20, columns - 6));
+  const promptLines = Math.max(1, Math.min(4, wrapped.lines.length));
+  const layout = (() => {
+    const headerH = 1;
+    const tabsH = tabs.length > 1 ? 1 : 0;
+    const promptH = promptLines + 2;
+    const todoH = todos.length ? Math.min(todos.length, 4) + 1 : 0;
+    const completionH = completion ? Math.min(completion.items.length, 5) + 1 : 0;
+    const permissionH = permission ? 4 : 0;
+    const dialogH = dialog ? Math.min(14, Math.max(6, rows - 18)) : 0;
+    const statusH = 1;
+    const footerH = 1;
+    const transcriptH = Math.max(
+      3,
+      rows - headerH - tabsH - promptH - todoH - completionH - permissionH - dialogH - statusH - footerH,
+    );
+    return { headerH, tabsH, promptH, todoH, completionH, permissionH, dialogH, statusH, footerH, transcriptH };
+  })();
+  transcriptHeightRef.current = layout.transcriptH;
+
+  const scrollBy = (delta: number) => {
+    setScrollOffset((offset) => Math.max(0, offset + delta));
+  };
+
+  const handleDialogKey = (typed: string, key: Parameters<Parameters<typeof useInput>[0]>[1]) => {
+    const state = dialogRef.current;
+    if (!state) return;
+    if (key.escape) {
+      setDialog(undefined);
+      return;
+    }
+    if (key.return) {
+      selectDialogItem();
+      return;
+    }
+    if (key.upArrow) {
+      setDialog({ ...state, index: Math.max(0, state.index - 1) });
+      return;
+    }
+    if (key.downArrow) {
+      const count = filterItems(dialogItems, state.query).length;
+      setDialog({ ...state, index: Math.min(Math.max(0, count - 1), state.index + 1) });
+      return;
+    }
+    if (key.backspace || key.delete) {
+      setDialog({ ...state, query: state.query.slice(0, -1), index: 0 });
+      return;
+    }
+    if (!key.ctrl && !key.meta && typed) {
+      setDialog({ ...state, query: `${state.query}${typed}`, index: 0 });
+    }
+  };
+
+  const answerPermission = (answer: PermissionAnswer) => {
+    const entry = permissionQueueRef.current.shift();
+    entry?.resolve(answer);
+    const next = permissionQueueRef.current[0];
+    setPermission(next?.request);
+  };
+
+  useInput((typed, key) => {
+    if (permission) {
+      if (typed === "y" || typed === "Y") answerPermission("allow");
+      else if (typed === "a" || typed === "A") answerPermission("always");
+      else if (typed === "n" || typed === "N" || key.escape) answerPermission("deny");
+      else if (key.ctrl && typed === "c") {
+        answerPermission("deny");
+        cancelRun("Stopped.");
+      }
+      return;
+    }
+
+    if (dialogRef.current) {
+      handleDialogKey(typed, key);
+      return;
+    }
+
+    if (key.ctrl && typed === "c") {
+      if (busyRef.current) cancelRun("Stopped.");
+      else quit();
+      return;
+    }
+    if (key.ctrl && typed === "d" && !inputRef.current) {
+      quit();
+      return;
+    }
+    if (key.ctrl && typed === "p") {
+      openDialog("palette");
+      return;
+    }
+    if (key.ctrl && typed === "n") {
+      newTab();
+      return;
+    }
+    if (key.ctrl && typed === "o") {
+      openDialog("sessions");
+      return;
+    }
+    if (key.ctrl && typed === "k") {
+      openDialog("models");
+      return;
+    }
+    if (key.ctrl && typed === "a") {
+      openDialog("agents");
+      return;
+    }
+    if (key.ctrl && typed === "t") {
+      openDialog("theme");
+      return;
+    }
+    if (key.ctrl && typed === "e") {
+      setExpanded((value) => !value);
+      return;
+    }
+    if (key.ctrl && typed === "r") {
+      setShowReasoning((value) => !value);
+      return;
+    }
+    if (key.ctrl && typed === "w") {
+      closeTab();
+      return;
+    }
+    if (key.ctrl && /^[1-9]$/.test(typed)) {
+      switchTo(Number(typed) - 1);
+      return;
+    }
+    if (key.ctrl && typed === "u") {
+      scrollBy(Math.max(1, Math.floor(layout.transcriptH / 2)));
+      return;
+    }
+    if (key.ctrl && typed === "j") {
+      insertText("\n");
+      return;
+    }
+    if (key.pageUp) {
+      scrollBy(Math.max(1, Math.floor(layout.transcriptH / 2)));
+      return;
+    }
+    if (key.pageDown) {
+      scrollBy(-Math.max(1, Math.floor(layout.transcriptH / 2)));
+      return;
+    }
+    if (key.escape) {
+      if (busyRef.current) cancelRun("Stopped.");
+      else {
+        setInput("");
+        setCursor(0);
+        setCompletion(undefined);
+      }
+      return;
+    }
+    if (key.return) {
+      submitInput();
+      return;
+    }
+    if (typed === "\n") {
+      insertText("\n");
+      return;
+    }
+    if (key.tab) {
+      if (key.shift) cycleAgent(-1);
+      else acceptCompletion();
+      return;
+    }
+    if (key.leftArrow) {
+      setCursor((position) => Math.max(0, position - 1));
+      return;
+    }
+    if (key.rightArrow) {
+      setCursor((position) => Math.min(inputRef.current.length, position + 1));
+      return;
+    }
+    if (key.upArrow) {
+      if (!inputRef.current) historyStep(-1);
+      return;
+    }
+    if (key.downArrow) {
+      if (historyIndexRef.current !== -1) historyStep(1);
+      return;
+    }
+    if (key.backspace) {
+      const position = cursorRef.current;
+      if (position === 0) return;
+      const next = `${inputRef.current.slice(0, position - 1)}${inputRef.current.slice(position)}`;
+      setInput(next);
+      inputRef.current = next;
+      setCursor(position - 1);
+      cursorRef.current = position - 1;
+      setCompletion(undefined);
+      return;
+    }
+    if (key.delete) {
+      const position = cursorRef.current;
+      if (position >= inputRef.current.length) return;
+      const next = `${inputRef.current.slice(0, position)}${inputRef.current.slice(position + 1)}`;
+      setInput(next);
+      inputRef.current = next;
+      setCompletion(undefined);
+      return;
+    }
+    if (!key.ctrl && !key.meta && typed) {
+      insertText(typed);
+    }
+  });
+
+  // ---- render --------------------------------------------------------------
+
+  const colors = theme.colors;
+  const transcriptOptions = { width: columns - 2, theme, expanded, showReasoning, streaming: busy };
+  const transcriptLines: ViewLine[] =
+    messages.length > 0
+      ? buildTranscript(messages, transcriptOptions)
+      : welcomeLines(columns - 2, {
+          theme,
+          directory,
+          git,
+          model,
+          agentName,
+          providersConfigured: providers.hasAnyCredential(),
+        });
+  const slice = sliceTranscript(transcriptLines, layout.transcriptH, scrollOffset);
+  const visibleTranscript = slice.lines;
+  const aboveLine = slice.above > 0 ? `↑ ${slice.above} more line${slice.above === 1 ? "" : "s"}` : undefined;
+  const belowHint = slice.below > 0 ? `↓ ${slice.below} newer` : undefined;
+
+  const filtered = dialog ? filterItems(dialogItems, dialog.query) : [];
+  const dialogTitle =
+    dialog?.kind === "sessions"
+      ? "Sessions"
+      : dialog?.kind === "models"
+        ? "Models"
+        : dialog?.kind === "theme"
+          ? "Themes"
+          : dialog?.kind === "agents"
+            ? "Agents"
+            : dialog?.kind === "help"
+              ? "Keyboard shortcuts"
+              : "Commands";
+  const dialogRows = Math.max(1, layout.dialogH - (dialog?.kind === "help" ? 3 : 4));
+
+  const promptWindowStart = Math.max(
+    0,
+    Math.min(wrapped.cursorLine, wrapped.lines.length - promptLines),
+  );
+  const visiblePromptLines = wrapped.lines.slice(promptWindowStart, promptWindowStart + promptLines);
+  const cursorInWindow = wrapped.cursorLine - promptWindowStart;
+
+  const busyLabel = `${SPINNER[spinnerFrame % SPINNER.length]} working`;
+  const statusLine = busy
+    ? `${busyLabel} · ${agentName} · ${elapsedLabel(startedAt)} · esc to stop`
+    : status ?? (model ? "ready" : "no model configured — ctrl+k to pick one");
+  const statusColor = errorText ? colors.error : busy ? colors.accent : status ? colors.secondary : colors.dim;
+
+  return (
+    <Box flexDirection="column" width={columns} height={rows}>
+      <Box height={layout.headerH} paddingX={1}>
+        <Text wrap="truncate-end">
+          <Text color={colors.accent} bold>
+            {BRAND.upper}
+          </Text>
+          <Text color={colors.dim}> {VERSION} </Text>
+          <Text color={colors.muted}>{shortPath(directory)}</Text>
+          {git.isRepo ? <Text color={colors.dim}> · {git.branch ?? "git"}</Text> : null}
+          <Text color={colors.dim}> · </Text>
+          <Text color={model ? colors.secondary : colors.warning}>{model ?? "no model"}</Text>
+          <Text color={colors.dim}> · </Text>
+          <Text color={colors.accent}>{agentName}</Text>
+        </Text>
+      </Box>
+
+      {tabs.length > 1 ? (
+        <Box height={layout.tabsH} paddingX={1} gap={2}>
+          {tabs.slice(0, 9).map((tab, index) => (
+            <Text key={index} color={index === activeIndex ? colors.accent : colors.dim} bold={index === activeIndex}>
+              {index + 1} {truncate(tab.title, 22)}
+              {index === activeIndex && busy ? " ●" : ""}
+            </Text>
+          ))}
+        </Box>
+      ) : null}
+
+      <Box flexDirection="column" height={layout.transcriptH} paddingX={1} overflow="hidden">
+        {aboveLine ? <Text color={colors.dim}>{aboveLine}</Text> : null}
+        {visibleTranscript.slice(0, aboveLine ? layout.transcriptH - 1 : layout.transcriptH).map((line, index) => (
+          <Text
+            key={index}
+            color={line.color}
+            dimColor={line.dim}
+            bold={line.bold}
+            italic={line.italic}
+            wrap="truncate-end"
+          >
+            {line.text || " "}
+          </Text>
+        ))}
+      </Box>
+
+      {todos.length ? (
+        <Box flexDirection="column" height={layout.todoH} paddingX={1}>
+          <Text color={colors.muted} dimColor>
+            Tasks · {todos.filter((todo) => todo.status === "completed").length}/{todos.length}
+          </Text>
+          {todos.slice(0, 4).map((todo, index) => {
+            const icon =
+              todo.status === "completed"
+                ? "✓"
+                : todo.status === "in_progress"
+                  ? "●"
+                  : todo.status === "cancelled"
+                    ? "×"
+                    : "○";
+            const color =
+              todo.status === "completed"
+                ? colors.success
+                : todo.status === "in_progress"
+                  ? colors.accent
+                  : todo.status === "cancelled"
+                    ? colors.dim
+                    : colors.muted;
+            return (
+              <Text key={index} color={color} wrap="truncate-end">
+                {"  "}
+                {icon} {todo.content}
+              </Text>
+            );
+          })}
+        </Box>
+      ) : null}
+
+      {completion ? (
+        <Box flexDirection="column" height={layout.completionH} paddingX={1}>
+          <Text color={colors.dim}>
+            {completion.kind === "file" ? "files — tab cycles, esc closes" : "commands — tab cycles, esc closes"}
+          </Text>
+          {completion.items.slice(0, 5).map((item, index) => (
+            <Text key={index} color={index === completion.index ? colors.accent : colors.muted} wrap="truncate-end">
+              {index === completion.index ? "› " : "  "}
+              {item}
+            </Text>
+          ))}
+        </Box>
+      ) : null}
+
+      {permission ? (
+        <Box flexDirection="column" height={layout.permissionH} borderStyle="round" borderColor={colors.warning} paddingX={1}>
+          <Text color={colors.warning} bold>
+            Permission · {permission.action}
+          </Text>
+          <Text color={colors.text} wrap="truncate-end">
+            {permission.title}
+          </Text>
+          <Text color={colors.dim} wrap="truncate-end">
+            {truncate(permission.details ?? permission.resource, columns - 6)}
+          </Text>
+          <Text>
+            <Text color={colors.success}>[y] allow</Text>
+            <Text color={colors.dim}> · </Text>
+            <Text color={colors.accent}>[a] always this session</Text>
+            <Text color={colors.dim}> · </Text>
+            <Text color={colors.error}>[n] deny</Text>
+          </Text>
+        </Box>
+      ) : null}
+
+      {dialog ? (
+        <Box
+          flexDirection="column"
+          height={layout.dialogH}
+          borderStyle="round"
+          borderColor={colors.border}
+          paddingX={1}
+          overflow="hidden"
+        >
+          <Text color={colors.accent} bold>
+            {dialogTitle}
+            <Text color={colors.dim}>
+              {"  "}
+              {dialog.kind === "help" ? "esc closes" : "type to filter · enter selects · esc closes"}
+            </Text>
+          </Text>
+          {dialog.kind === "help" ? (
+            helpLines(columns - 6).slice(0, dialogRows).map((line, index) => (
+              <Text key={index} color={colors.muted} wrap="truncate-end">
+                {line}
+              </Text>
+            ))
+          ) : (
+            <>
+              <Text color={colors.dim} wrap="truncate-end">
+                {dialog.query ? `filter: ${dialog.query}` : "filter: …"}
+              </Text>
+              {filtered.slice(0, Math.max(1, dialogRows - 1)).map((item, index) => (
+                <Text
+                  key={`${item.value}-${index}`}
+                  color={index === dialog.index ? colors.accent : colors.muted}
+                  bold={index === dialog.index}
+                  wrap="truncate-end"
+                >
+                  {index === dialog.index ? "› " : "  "}
+                  {item.label}
+                  {item.hint ? <Text color={colors.dim}> — {item.hint}</Text> : null}
+                </Text>
+              ))}
+              {filtered.length === 0 ? (
+                <Text color={colors.dim}>  no matches</Text>
+              ) : null}
+              {dialog.kind === "models" && !providers.configuredModels().length ? (
+                <Text color={colors.warning} wrap="truncate-end">
+                  {"  "}No models configured. Run `ferro auth login &lt;provider&gt;` or add provider.models in config.
+                </Text>
+              ) : null}
+            </>
+          )}
+        </Box>
+      ) : null}
+
+      <Box
+        height={layout.promptH}
+        borderStyle="round"
+        borderColor={dialog ? colors.border : colors.accent}
+        paddingX={1}
+        flexDirection="column"
+      >
+        {visiblePromptLines.map((line, index) => (
+          <Text key={index} wrap="truncate-end">
+            {input.length === 0 && index === 0 ? (
+              <>
+                <Text inverse> </Text>
+                <Text color={colors.dim}>Ask Ferro to build, fix or explain… (@ files, / commands, /image)</Text>
+              </>
+            ) : index === cursorInWindow ? (
+              renderCursorLine(line, wrapped.cursorColumn)
+            ) : (
+              line || " "
+            )}
+          </Text>
+        ))}
+      </Box>
+
+      <Box height={layout.statusH} paddingX={1}>
+        <Text color={statusColor} wrap="truncate-end">
+          {errorText ? `! ${errorText}` : statusLine}
+          {attachments.length ? (
+            <Text color={colors.accent}>
+              {" "}
+              · attached: {attachments.map((path) => path.split("/").pop()).join(", ")}
+            </Text>
+          ) : null}
+          {belowHint ? <Text color={colors.dim}> · {belowHint}</Text> : null}
+          {!runtimeReady ? <Text color={colors.warning}> · starting…</Text> : null}
+        </Text>
+      </Box>
+
+      <Box height={layout.footerH} paddingX={1}>
+        <Text color={colors.dim} wrap="truncate-end">
+          enter send · ctrl+j newline · tab complete · ctrl+p palette · ctrl+o sessions · ctrl+k model · esc stop
+        </Text>
+      </Box>
+    </Box>
+  );
+}
+
+function renderCursorLine(line: string, column: number): React.ReactNode {
+  if (column >= line.length) {
+    return (
+      <>
+        {line}
+        <Text inverse> </Text>
+      </>
+    );
+  }
+  const char = line[column] ?? " ";
+  return (
+    <>
+      {line.slice(0, column)}
+      <Text inverse>{char}</Text>
+      {line.slice(column + 1)}
+    </>
+  );
+}
+
+function helpLines(width: number): string[] {
+  const rows = [
+    "enter          send the prompt",
+    "ctrl+j         insert a newline",
+    "tab            complete @files and /commands, or cycle agents",
+    "shift+tab      cycle agents backwards (when no completion)",
+    "ctrl+p         command palette",
+    "ctrl+o         sessions  ·  ctrl+n new tab  ·  ctrl+w close tab  ·  ctrl+1..9 switch",
+    "ctrl+k         models    ·  ctrl+a agents    ·  ctrl+t theme",
+    "ctrl+e         expand or collapse tool output",
+    "ctrl+r         show or hide reasoning",
+    "pageup/down    scroll the transcript  ·  ctrl+u / ctrl+d half page",
+    "up/down        prompt history",
+    "esc            stop the running agent, or clear the input",
+    "ctrl+c         stop the agent, press again to quit",
+  ];
+  return rows.map((row) => truncate(row, width));
+}
+
+function welcomeLines(
+  width: number,
+  options: {
+    theme: Theme;
+    directory: string;
+    git: GitInfo;
+    model?: string;
+    agentName: string;
+    providersConfigured: boolean;
+  },
+): ViewLine[] {
+  const { theme, directory, git, model, agentName, providersConfigured } = options;
+  const colors = theme.colors;
+  const lines: ViewLine[] = [];
+  const showLogo = width >= 64;
+  if (showLogo) {
+    for (const row of BRAND.wordmark) {
+      lines.push({ text: `  ${row}`, color: colors.accent, bold: true });
+    }
+  } else {
+    lines.push({ text: `  ${BRAND.upper}`, color: colors.accent, bold: true });
+  }
+  lines.push({ text: "" });
+  lines.push({ text: `  ${BRAND.tagline}`, color: colors.muted });
+  lines.push({
+    text: `  model    ${model ?? "not configured"}`,
+    color: model ? colors.secondary : colors.warning,
+  });
+  lines.push({ text: `  agent    ${agentName}`, color: colors.muted });
+  lines.push({ text: `  project  ${shortPath(directory)}`, color: colors.muted });
+  if (git.isRepo) {
+    const changed = git.changedFiles?.length ?? 0;
+    lines.push({
+      text: `  git      ${git.branch ?? "detached"}${changed ? ` · ${changed} changed` : ""}`,
+      color: colors.muted,
+    });
+  }
+  lines.push({ text: "" });
+  if (!model) {
+    lines.push({ text: "  No model configured yet.", color: colors.warning, bold: true });
+    if (providersConfigured) {
+      lines.push({ text: "    Press ctrl+k to pick one of your configured models.", color: colors.dim });
+    } else {
+      lines.push({ text: "    1. ferro auth login openai      (or anthropic, openrouter, …)", color: colors.text });
+      lines.push({ text: "    2. ferro config set model openai/gpt-4o", color: colors.text });
+      lines.push({ text: "    3. press ctrl+k here to switch models any time.", color: colors.dim });
+    }
+    lines.push({ text: "" });
+  }
+  lines.push({ text: "  Ask Ferro to build, fix or explain something.", color: colors.text });
+  lines.push({ text: "  Type @ to attach a file · / for commands · ctrl+p opens the palette.", color: colors.dim });
+  lines.push({ text: "  Ferro edits real files, runs commands and verifies its work.", color: colors.dim });
+  return lines;
+}

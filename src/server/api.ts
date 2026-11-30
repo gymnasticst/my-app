@@ -1,0 +1,269 @@
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
+import { timingSafeEqual } from "node:crypto";
+import { resolve } from "node:path";
+import { AgentRuntime, type AgentEvent } from "../core/agent/runtime.js";
+import { loadConfig, type LoadedConfig } from "../core/config/loader.js";
+import type { Config } from "../core/config/schema.js";
+import { SessionStore } from "../core/session/db.js";
+import { sessionToJson, sessionToMarkdown } from "../core/session/export.js";
+import { ProviderRegistry } from "../core/providers/registry.js";
+import { VERSION } from "../brand.js";
+import { FerroError, errorMessage, isFerroError } from "../util/errors.js";
+import { createLogger } from "../util/log.js";
+
+const log = createLogger("server");
+const BODY_LIMIT = 2 * 1024 * 1024;
+
+export interface ServerOptions {
+  directory: string;
+  host?: string;
+  port?: number;
+  token?: string;
+  autoApprove?: boolean;
+  loaded?: LoadedConfig;
+  config?: Config;
+  store?: SessionStore;
+}
+
+export interface RunningServer {
+  url: string;
+  host: string;
+  port: number;
+  close: () => Promise<void>;
+}
+
+interface RunBody {
+  prompt?: string;
+  message?: string;
+  sessionId?: string;
+  agent?: string;
+  model?: string;
+  images?: string[];
+  stream?: boolean;
+}
+
+function sendJson(res: ServerResponse, status: number, body: unknown): void {
+  const payload = JSON.stringify(body);
+  res.writeHead(status, { "content-type": "application/json; charset=utf-8", "content-length": Buffer.byteLength(payload) });
+  res.end(payload);
+}
+
+function tokenMatches(expected: string, received: string | undefined): boolean {
+  if (!received) return false;
+  const a = Buffer.from(expected);
+  const b = Buffer.from(received);
+  if (a.length !== b.length) return false;
+  return timingSafeEqual(a, b);
+}
+
+async function readBody(req: IncomingMessage): Promise<Record<string, unknown>> {
+  const chunks: Buffer[] = [];
+  let size = 0;
+  for await (const chunk of req) {
+    const buffer = chunk as Buffer;
+    size += buffer.length;
+    if (size > BODY_LIMIT) throw new FerroError("USAGE", "Request body is too large", { exitCode: 413 });
+    chunks.push(buffer);
+  }
+  if (!size) return {};
+  try {
+    const parsed = JSON.parse(Buffer.concat(chunks).toString("utf8")) as unknown;
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      throw new FerroError("USAGE", "Request body must be a JSON object");
+    }
+    return parsed as Record<string, unknown>;
+  } catch (error) {
+    if (error instanceof FerroError) throw error;
+    throw new FerroError("USAGE", "Request body is not valid JSON");
+  }
+}
+
+function statusFor(error: unknown): number {
+  if (!isFerroError(error)) return 500;
+  if (error.exitCode === 413) return 413;
+  switch (error.code) {
+    case "USAGE":
+      return 400;
+    case "SESSION":
+      return 404;
+    case "PERMISSION":
+      return 403;
+    case "ABORTED":
+      return 499;
+    default:
+      return 500;
+  }
+}
+
+export async function startServer(options: ServerOptions): Promise<RunningServer> {
+  const directory = resolve(options.directory);
+  const loaded = options.loaded ?? loadConfig({ directory });
+  const config = options.config ?? loaded.config;
+  const ownsStore = !options.store;
+  const store = options.store ?? new SessionStore();
+  const registry = new ProviderRegistry(config);
+  const runtimes = new Map<string, Promise<AgentRuntime>>();
+
+  const runtimeFor = (sessionDirectory: string): Promise<AgentRuntime> => {
+    let runtime = runtimes.get(sessionDirectory);
+    if (!runtime) {
+      runtime = AgentRuntime.create({
+        config,
+        directory: sessionDirectory,
+        store,
+        autoApprove: options.autoApprove ?? false,
+      });
+      runtimes.set(sessionDirectory, runtime);
+    }
+    return runtime;
+  };
+
+  const writeSse = (res: ServerResponse, event: AgentEvent | { type: "done"; sessionId?: string; result?: unknown } | { type: "heartbeat" }): void => {
+    res.write(`data: ${JSON.stringify(event)}\n\n`);
+  };
+
+  const handle = async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
+    const url = new URL(req.url ?? "/", `http://${req.headers.host ?? "localhost"}`);
+    const path = url.pathname.replace(/\/+$/, "") || "/";
+
+    if (options.token) {
+      const header = req.headers.authorization;
+      const received = header?.startsWith("Bearer ") ? header.slice(7) : undefined;
+      if (!tokenMatches(options.token, received)) {
+        sendJson(res, 401, { error: "Unauthorized", code: "AUTH" });
+        return;
+      }
+    }
+
+    if (req.method === "GET" && (path === "/health" || path === "/")) {
+      sendJson(res, 200, { status: "ok", name: "ferro", version: VERSION, directory });
+      return;
+    }
+
+    if (req.method === "GET" && path === "/models") {
+      const models = registry
+        .configuredModels()
+        .map((model) => ({ ref: model.ref, provider: model.provider, id: model.id, name: model.name, attachment: model.attachment }));
+      sendJson(res, 200, { default: config.model ?? null, models });
+      return;
+    }
+
+    if (req.method === "GET" && path === "/sessions") {
+      const limit = Math.min(Math.max(Number(url.searchParams.get("limit") ?? 30) || 30, 1), 200);
+      const sessions = store.listSessions({ directory, limit });
+      sendJson(res, 200, { sessions });
+      return;
+    }
+
+    const sessionMatch = /^\/sessions\/([^/]+)(\/export)?$/.exec(path);
+    if (req.method === "GET" && sessionMatch) {
+      const id = decodeURIComponent(sessionMatch[1]!);
+      const session = store.getSession(id);
+      if (!session) {
+        sendJson(res, 404, { error: `No session ${id}`, code: "SESSION" });
+        return;
+      }
+      const messages = store.listMessages(id);
+      if (sessionMatch[2]) {
+        const format = url.searchParams.get("format") ?? "markdown";
+        if (format === "json") {
+          sendJson(res, 200, JSON.parse(sessionToJson(session, messages)));
+        } else {
+          const markdown = sessionToMarkdown(session, messages);
+          res.writeHead(200, { "content-type": "text/markdown; charset=utf-8" });
+          res.end(markdown);
+        }
+        return;
+      }
+      sendJson(res, 200, { session, messages });
+      return;
+    }
+
+    if (req.method === "POST" && (path === "/run" || /^\/sessions\/[^/]+\/messages$/.test(path))) {
+      const body = (await readBody(req)) as RunBody;
+      const prompt = body.prompt ?? body.message ?? "";
+      const sessionFromPath = /^\/sessions\/([^/]+)\/messages$/.exec(path)?.[1];
+      const sessionId = body.sessionId ?? (sessionFromPath ? decodeURIComponent(sessionFromPath) : undefined);
+      const images = Array.isArray(body.images) ? body.images.filter((value): value is string => typeof value === "string") : [];
+      if (!prompt.trim() && !images.length) {
+        sendJson(res, 400, { error: "prompt is required", code: "USAGE" });
+        return;
+      }
+      const runtime = await runtimeFor(directory);
+      const wantStream = body.stream !== false && (req.headers.accept?.includes("text/event-stream") ?? true);
+
+      if (!wantStream) {
+        const result = await runtime.run({
+          prompt,
+          sessionId,
+          agent: body.agent,
+          model: body.model,
+          images,
+        });
+        sendJson(res, 200, result);
+        return;
+      }
+
+      res.writeHead(200, {
+        "content-type": "text/event-stream; charset=utf-8",
+        "cache-control": "no-cache, no-transform",
+        connection: "keep-alive",
+      });
+      const heartbeat = setInterval(() => res.write(": ping\n\n"), 15_000);
+      try {
+        const result = await runtime.run({
+          prompt,
+          sessionId,
+          agent: body.agent,
+          model: body.model,
+          images,
+          onEvent: (event) => writeSse(res, event),
+        });
+        writeSse(res, { type: "done", sessionId: result.sessionId, result });
+      } catch (error) {
+        writeSse(res, { type: "error", sessionId: sessionId ?? "", error: errorMessage(error) });
+      } finally {
+        clearInterval(heartbeat);
+        res.end();
+      }
+      return;
+    }
+
+    sendJson(res, 404, { error: `No route for ${req.method} ${path}`, code: "USAGE" });
+  };
+
+  const server: Server = createServer((req, res) => {
+    handle(req, res).catch((error) => {
+      log.warn("request failed", { url: req.url, error: String(error) });
+      if (res.headersSent) {
+        res.end();
+        return;
+      }
+      sendJson(res, statusFor(error), { error: errorMessage(error), code: isFerroError(error) ? error.code : "INTERNAL" });
+    });
+  });
+
+  const host = options.host ?? "127.0.0.1";
+  const port = options.port ?? 4096;
+  await new Promise<void>((resolvePromise, rejectPromise) => {
+    server.once("error", rejectPromise);
+    server.listen(port, host, () => {
+      server.off("error", rejectPromise);
+      resolvePromise();
+    });
+  });
+  const address = server.address();
+  const actualPort = typeof address === "object" && address ? address.port : port;
+  const displayHost = host === "0.0.0.0" || host === "::" ? "127.0.0.1" : host;
+
+  return {
+    host,
+    port: actualPort,
+    url: `http://${displayHost}:${actualPort}`,
+    async close() {
+      await new Promise<void>((resolvePromise) => server.close(() => resolvePromise()));
+      await Promise.all([...runtimes.values()].map(async (runtime) => (await runtime).close({ store: false }).catch(() => undefined)));
+      if (ownsStore) store.close();
+    },
+  };
+}
