@@ -25,12 +25,13 @@ export async function doctorCommand(args: Args): Promise<number> {
   const paths = appPaths();
   const directory = process.cwd();
 
-  const nodeMajor = Number(process.versions.node.split(".")[0]);
+  const [nodeMajor, nodeMinor] = process.versions.node.split(".").map(Number);
+  const nodeSupported = (nodeMajor ?? 0) > 22 || ((nodeMajor ?? 0) === 22 && (nodeMinor ?? 0) >= 5);
   checks.push({
     name: "node",
-    status: nodeMajor >= 22 ? "ok" : "fail",
+    status: nodeSupported ? "ok" : "fail",
     detail: `${process.version} (${process.platform} ${process.arch})`,
-    hint: nodeMajor >= 22 ? undefined : "Ferro requires Node 22.5+ with node:sqlite (Node 24 recommended).",
+    hint: nodeSupported ? undefined : "Ferro requires Node 22.5+ with node:sqlite (Node 24 recommended).",
   });
 
   try {
