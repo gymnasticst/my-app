@@ -98,11 +98,13 @@ file change. The installed command starts and prints help.
 
 ### P0: safe editing and recovery
 
-- [ ] Delete, move and rename file tools with explicit permission checks.
-- [ ] Unified patch/apply-patch tool with validation and checkpoint support.
-- [ ] Sandbox integration in the Bash execution path (Linux bubblewrap and macOS
+- [x] Delete, move and rename file tools with explicit permission checks and
+  snapshot undo/redo (directory operations intentionally unsupported).
+- [x] Unified patch tool with clean-apply validation and checkpoint support.
+- [x] Sandbox integrated in the Bash execution path (Linux bubblewrap and macOS
   Seatbelt); explicit opt-in, network disabled by default, clean environment.
-- [ ] Sandbox runtime tests on actual supported operating systems.
+- [ ] Verify Linux bubblewrap with a real isolated process in CI and macOS
+  Seatbelt on a macOS runner before advertising both platforms as supported.
 - [ ] Crash recovery for interrupted runs and active/incomplete snapshots.
 - [ ] Recovery tests using abrupt process termination and a fresh process restart.
 - [ ] Automatic and manual context compaction with persisted summaries.
@@ -140,8 +142,9 @@ missing feature is described as complete.
 
 ## Phase 3 — distribution and hardening
 
-- [ ] Public curl installer: source archive download, build, user-local install,
-  PATH instructions, upgrade and uninstall round-trip verified in CI.
+- [x] Public curl installer: source archive download, build, user-local install,
+  PATH instructions, local upgrade and uninstall round-trip verified in CI on
+  Node 22 and Node 24.
 - [ ] npm package publication with provenance, release tags and upgrade channels.
 - [ ] Homebrew tap for macOS/Linux.
 - [ ] Standalone binaries for selected OS/architectures.
@@ -149,9 +152,10 @@ missing feature is described as complete.
 - [ ] Telemetry design and opt-in controls only if telemetry is actually needed.
 - [x] GitHub Actions matrix for Node 22 and Node 24 exists.
 - [x] npm build-before-pack and clean-prefix package smoke test exists.
-- [ ] Extend CI to run the installer and its PATH/upgrade/uninstall checks after
-  the most recent installer changes.
-- [ ] Add macOS CI and sandbox integration tests.
+- [x] CI runs the public installer and PATH/upgrade/uninstall smoke checks.
+- [ ] Add macOS CI and verify Seatbelt runtime isolation there.
+- [ ] Verify Linux bubblewrap runtime isolation in CI (test introduced; current
+  runner result pending).
 
 Acceptance: a clean machine can install, run `ferro --help`, configure a model,
 complete a task, upgrade and uninstall without requiring sudo. CI passes on
@@ -207,8 +211,9 @@ critical parity gaps remain.
 - Current plugins are local JavaScript hooks, not full package-based extensions.
 - Current LSP integration reports diagnostics; it is not yet a complete LSP
   feature surface.
-- Current sandbox helper is a draft and is not wired to Bash; treat sandbox as
-  not implemented until the integration and platform tests are complete.
+- Bash sandbox integration is now wired and opt-in. Keep the feature marked
+  provisional until Linux runtime isolation and macOS Seatbelt are verified on
+  real OS runners.
 
 ## Sources
 
