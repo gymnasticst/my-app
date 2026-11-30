@@ -80,9 +80,11 @@ npm install --prefix "$INSTALL_ROOT" "$TMP_DIR/$PACK_FILE" --no-audit --no-fund 
 
 printf '%s\n' "$INSTALL_ROOT" > "$INSTALL_ROOT/.ferro-install-root"
 printf -v QUOTED_INSTALL_ROOT '%q' "$INSTALL_ROOT"
+printf -v QUOTED_BIN_DIR '%q' "$BIN_DIR"
 cat > "$BIN_DIR/ferro" <<WRAPPER
 #!/usr/bin/env bash
 export FERRO_INSTALL_ROOT=$QUOTED_INSTALL_ROOT
+export FERRO_BIN_DIR=$QUOTED_BIN_DIR
 exec node "\$FERRO_INSTALL_ROOT/node_modules/ferro-code/bin/ferro.js" "\$@"
 WRAPPER
 chmod 0755 "$BIN_DIR/ferro"
