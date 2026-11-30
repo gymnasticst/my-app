@@ -72,6 +72,55 @@ export async function sessionsCommand(args: Args): Promise<number> {
       return 0;
     }
 
+    if (sub === "recover") {
+      const sessions = store.listSessions({ directory, limit: 500 });
+      const candidates = sessions.flatMap((session) =>
+        snapshots.interrupted(session.id).map(({ snapshot, message }) => ({ session, snapshot, message })),
+      );
+      const snapshotId = rest[0];
+      if (!snapshotId) {
+        if (!candidates.length) {
+          process.stdout.write(ui.muted("No interrupted runs with recoverable checkpoints were found in this project.") + "\\n");
+          return 0;
+        }
+        const rows = candidates.map(({ session, snapshot }) => [
+          snapshot.id,
+          session.id.slice(-10),
+          formatRelativeTime(snapshot.createdAt),
+          String(snapshot.files.length),
+          session.title,
+        ]);
+        process.stdout.write(table(["checkpoint", "session", "started", "files", "title"], rows) + "\\n");
+        process.stderr.write(
+          ui.warning("warning:") + " only recover after the Ferro process that created this checkpoint has stopped. Recovery overwrites current project files with their pre-run versions.\\n",
+        );
+        process.stderr.write(ui.muted("Run: ferro sessions recover <checkpoint-id> (add --yes to skip the confirmation).") + "\\n");
+        return 0;
+      }
+
+      const candidate = candidates.find((item) => item.snapshot.id === snapshotId);
+      if (!candidate) {
+        throw new FerroError("SESSION", "Interrupted checkpoint " + snapshotId + " was not found in " + directory + ".", {
+          hint: "Run ferro sessions recover to list recoverable checkpoints in the current project.",
+        });
+      }
+      if (!bool(args, "yes")) {
+        const accepted = await confirm(
+          "Recover checkpoint " + snapshotId + "? This restores " + candidate.snapshot.files.length + " file(s) to their pre-run state and may overwrite edits made after the interruption.",
+        );
+        if (!accepted) {
+          process.stderr.write("Cancelled. No files were changed.\\n");
+          return 1;
+        }
+      }
+      const result = snapshots.recoverInterrupted(snapshotId);
+      const rel = (paths: string[]) => paths.map((file) => file.replace(directory + "/", "")).join("\\n  ");
+      if (result.restored.length) process.stdout.write(ui.success("restored") + "\\n  " + rel(result.restored) + "\\n");
+      if (result.removed.length) process.stdout.write(ui.warning("removed") + "\\n  " + rel(result.removed) + "\\n");
+      process.stderr.write(ui.success("✓") + " recovered interrupted run " + snapshotId + ". The session transcript was marked as interrupted.\\n");
+      return 0;
+    }
+
     if (sub === "delete" || sub === "rm") {
       const session = resolveSession(store, directory, rest[0]);
       if (!bool(args, "yes")) {
@@ -88,7 +137,7 @@ export async function sessionsCommand(args: Args): Promise<number> {
     }
 
     throw new FerroError("USAGE", `Unknown sessions subcommand: ${sub}`, {
-      hint: "Use: ferro sessions list | show <id> | delete <id> | export <id>",
+      hint: "Use: ferro sessions list | show <id> | delete <id> | export <id> | recover [checkpoint-id]",
     });
   } finally {
     store.close();
@@ -149,12 +198,14 @@ async function checkpointCommand(args: Args, action: "undo" | "redo"): Promise<n
 }
 
 export function sessionHelp(): string {
-  return `Usage: ferro sessions <list|show|delete|export> [id] [options]
+  return `Usage: ferro sessions <list|show|delete|export|recover> [id] [options]
 
   list                List sessions in the current directory (--all for everything, --limit N)
   show [id|last]      Print a session transcript
   delete <id|last>    Delete a session (--yes to skip confirmation)
   export [id|last]    Export as markdown (--format json, --output file)
+  recover             List interrupted runs with active file checkpoints
+  recover <checkpoint-id>  Restore pre-run files after explicit confirmation
 
 Options: -d, --directory <dir>  --json  --yes  -o, --output <file>  -f, --format <md|json>`;
 }
