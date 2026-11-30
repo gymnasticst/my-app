@@ -105,6 +105,12 @@ export const TuiConfigSchema = z.looseObject({
   scrollStep: z.number().int().positive().max(200).optional(),
 });
 
+export const SandboxConfigSchema = z.looseObject({
+  enabled: z.boolean().optional(),
+  network: z.boolean().optional(),
+});
+export type SandboxConfig = z.infer<typeof SandboxConfigSchema>;
+
 export const ConfigSchema = z.looseObject({
   $schema: z.string().optional(),
   model: z.string().optional(),
@@ -115,7 +121,7 @@ export const ConfigSchema = z.looseObject({
   permission: PermissionSchema.optional(),
   mcp: z.record(z.string(), McpServerSchema).optional(),
   lsp: z.record(z.string(), LspServerSchema).optional(),
-  pricing: z.record(z.string(), PricingSchema).optional(),
+  pricing: z.record(z.string(), PricingSchema).optional(),\n  sandbox: SandboxConfigSchema.optional(),
   instructions: z.array(z.string()).optional(),
   theme: z.string().optional(),
   keybinds: z.record(z.string(), z.string()).optional(),
