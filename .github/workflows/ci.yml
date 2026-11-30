@@ -33,5 +33,9 @@ jobs:
         run: npm test
       - name: Build
         run: npm run build
-      - name: Verify npm package contents
-        run: npm pack --dry-run
+      - name: Pack and install the CLI in a clean prefix
+        run: |
+          PACK_FILE="$(npm pack --silent)"
+          INSTALL_DIR="$(mktemp -d)"
+          npm install --prefix "$INSTALL_DIR" "$GITHUB_WORKSPACE/$PACK_FILE"
+          "$INSTALL_DIR/node_modules/.bin/ferro" --help
