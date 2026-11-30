@@ -1,128 +1,188 @@
 # Ferro
 
-Ferro is an AI coding agent for the terminal: a full-screen TUI, an
-autonomous tool loop, sessions you can resume, provider-agnostic models,
-project instructions, agents, MCP servers and plugins — packaged as one
-`ferro` command.
+Ferro is an AI coding agent for the terminal. It combines a full-screen TUI,
+an autonomous tool loop, resumable sessions, model providers, project
+instructions, agents, MCP servers and plugins in one ferro command.
 
-Ferro is an independent product inspired by the feature set of
-[OpenCode](https://opencode.ai). It is not built by, endorsed by or
-affiliated with the OpenCode team.
+Ferro is an independent project inspired by the workflow and feature set
+of OpenCode. It is not built by, endorsed by or affiliated with the
+OpenCode team.
 
-## Install
+## Requirements and installation
 
-```bash
-npm install -g ferro-code     # installs the `ferro` command
-ferro                         # open the TUI in the current project
-ferro run "fix the failing tests"   # one-shot, non-interactive
-```
+- Node.js 22.5 or newer (Node 24 is recommended).
+- Git is recommended for project history and worktree features.
 
-Requires Node.js 22.5 or newer.
+~~~bash
+npm install -g ferro-code
+cd /path/to/your/project
+ferro
+~~~
+
+For a one-shot task:
+
+~~~bash
+ferro run --yes "fix the failing tests and explain the changes"
+~~~
+
+The npm package builds its TypeScript output before packing. To build
+from a checkout:
+
+~~~bash
+npm ci
+npm run build
+node dist/index.js --help
+~~~
 
 ## Connect a model
 
-Ferro talks to any OpenAI-compatible or Anthropic-compatible endpoint.
-Pick either path:
+Ferro supports OpenAI-compatible and Anthropic-compatible APIs,
+including custom endpoints that implement either protocol.
 
-```bash
-# 1. environment variables (highest precedence)
-export OPENAI_API_KEY=sk-...
+Credentials can be supplied using environment variables:
+
+~~~bash
+export OPENAI_API_KEY=...
 # or ANTHROPIC_API_KEY / FERRO_API_KEY_<PROVIDER>
+~~~
 
-# 2. stored credentials (written with mode 0600)
+Or store a credential in Ferro's local auth store:
+
+~~~bash
 ferro auth login openai
+~~~
 
-# 3. a provider block in ferro.json (see below)
-```
+Keys stored by Ferro are written with restrictive file permissions
+(mode 0600 on POSIX systems). Environment variables take precedence.
 
-Then choose the default model, either in the TUI with `ctrl+k`, or in
-`ferro.json` at the project root:
+Choose a model in the TUI with ctrl+k or set one in ferro.json:
 
-```jsonc
+~~~jsonc
 {
-  "model": "mock/mock-1",            // provider/model
+  "model": "openai/gpt-4o",
   "default_agent": "build",
   "provider": {
-    "mock": {
-      "name": "Mock",
-      "api": "openai",               // "openai" or "anthropic"
-      "options": { "baseURL": "http://127.0.0.1:8080/v1", "apiKey": "test-key" },
-      "models": { "mock-1": { "name": "Mock model", "limit": { "context": 8192, "output": 2048 } } }
+    "local": {
+      "name": "Local OpenAI-compatible server",
+      "api": "openai",
+      "options": {
+        "baseURL": "http://127.0.0.1:8080/v1",
+        "apiKey": "local-key"
+      },
+      "models": {
+        "coder": {
+          "name": "Local coder",
+          "limit": { "context": 32768, "output": 8192 }
+        }
+      }
     }
   }
 }
-```
+~~~
 
-`ferro.json` and `ferro.jsonc` are both read (comments and trailing
-commas allowed). Settings merge from global config, project config and
-`ferro.json` in parent directories; project wins.
+Set model to local/coder to use the example provider. Both ferro.json and
+ferro.jsonc are supported, including comments and trailing commas.
+Configuration merges from global settings, parent directories and the
+current project, with project configuration taking precedence.
 
 ## Commands
 
-| Command | What it does |
+| Command | Purpose |
 | --- | --- |
-| `ferro [dir]` / `ferro tui` | Open the full-screen TUI |
-| `ferro run [prompt]` | Run one task, stream to stdout (`--json` for machine output, `--yes` to auto-approve) |
-| `ferro sessions` | List, show, delete, export sessions |
-| `ferro export` | Export a session as Markdown or JSON |
-| `ferro models` | Configured providers/models, live listings |
-| `ferro agents` | List, inspect, create, remove agents |
-| `ferro auth` | Store and inspect API keys |
-| `ferro config` | Read and change configuration |
-| `ferro mcp` | Add, remove and list MCP servers |
-| `ferro init` | Generate `AGENTS.md` from the real project |
-| `ferro undo` / `ferro redo` | Restore or reapply file checkpoints |
-| `ferro worktree` | Manage git worktrees |
-| `ferro doctor` | Diagnose installation, config and connectivity |
-| `ferro paths` | Show config, data and database locations |
+| ferro [dir] / ferro tui | Open the full-screen TUI |
+| ferro run [prompt] | Execute one task; --json streams machine-readable events, --yes approves prompts |
+| ferro sessions | List, inspect and delete sessions |
+| ferro export | Export a session as Markdown or JSON |
+| ferro models | Show configured providers and available models |
+| ferro agents | List, inspect and manage agents |
+| ferro auth | Store and inspect API keys |
+| ferro config | Read and change configuration |
+| ferro commands | List file-based slash commands and skills |
+| ferro stats | Token and estimated cost summaries |
+| ferro mcp | Configure MCP servers |
+| ferro serve | Start the headless HTTP API |
+| ferro init | Generate project instructions in AGENTS.md |
+| ferro undo / ferro redo | Restore or reapply file checkpoints |
+| ferro worktree | Manage Git worktrees |
+| ferro doctor | Diagnose Node, config, storage and connectivity |
+| ferro paths | Print configuration and data locations |
+| ferro upgrade | Check npm and install a newer release |
+| ferro uninstall | Remove the CLI; --purge also deletes local data |
 
-Every command supports `--help`; `ferro --help` lists the whole surface.
+Every command supports --help; ferro --help lists the command surface.
 
 ## TUI keys
 
 | Key | Action |
 | --- | --- |
-| `enter` | Send the prompt |
-| `ctrl+j` | Newline |
-| `tab` | Complete (`@` files, `/` commands) |
-| `ctrl+p` | Command palette |
-| `ctrl+k` | Model picker |
-| `ctrl+o` | Sessions |
-| `esc` | Cancel the current run / close a dialog |
+| enter | Send the prompt |
+| ctrl+j | Insert a newline |
+| tab | Complete file mentions (@) and slash commands (/) |
+| ctrl+p | Command palette |
+| ctrl+k | Model picker |
+| ctrl+o | Session picker |
+| esc | Cancel the current run or close a dialog |
+
+## Security and permissions
+
+Ferro asks before shell commands, web requests and MCP tool calls by
+default. The TUI presents approval prompts inline. External filesystem
+paths also require approval; paths reached through symbolic links are
+resolved before project-boundary checks. Project-local file operations
+remain available by default.
+
+ferro run --yes and ferro serve --yes explicitly auto-approve permission
+prompts. Use these flags only in environments where the model and the
+project contents are trusted.
+
+Bash commands run with the operating-system rights of the Ferro process.
+Ferro does not yet provide a true container/OS sandbox for shell commands.
+Do not run an untrusted agent with access to sensitive files or credentials.
+
+The HTTP API binds to 127.0.0.1 by default. Binding to a non-loopback
+interface requires a bearer token:
+
+~~~bash
+export FERRO_SERVER_TOKEN="$(openssl rand -hex 32)"
+ferro serve --host 0.0.0.0 --port 4096
+~~~
+
+Send the token as Authorization: Bearer <token>. The API provides
+GET /health, GET /models, GET /sessions, GET /sessions/:id,
+GET /sessions/:id/export and POST /run. Disconnecting an SSE client
+cancels the associated run.
 
 ## How it works
 
-- **Tools**: read, write, edit, list, glob, grep, bash, todo, webfetch, task
-  (subagents). Every edit is snapshotted, so `ferro undo` restores the
-  file.
-- **Agents**: `build` (full access), `plan` (read-only), `general`
-  (subagent). Custom agents are Markdown with frontmatter in
-  `~/.config/ferro/agents/` or `.ferro/agents/`.
-- **Permissions**: ordered allow/ask/deny rules per action and resource;
-  `ferro run --yes` auto-approves, the TUI asks inline.
-- **Sessions**: SQLite under `~/.local/share/ferro` (override with
-  `FERRO_HOME` or `FERRO_DB`), resume with `ferro run --session <id>` or
-  from the TUI.
-- **MCP**: local stdio and remote HTTP servers; tools appear as
-  `<server>_<tool>`.
-- **Plugins**: JavaScript files in `~/.config/ferro/plugins/` can hook
-  tool execution and lifecycle events.
+- Tools: read, write, edit, list, glob, grep, bash, todo, webfetch,
+  diagnostics, skills and task subagents.
+- Agents: build for implementation, plan for read-only planning and
+  general for subagents. Custom agents use Markdown frontmatter under
+  .ferro/agents/ or ~/.config/ferro/agents/.
+- Sessions: SQLite under ~/.local/share/ferro; override locations with
+  FERRO_HOME or FERRO_DB. Resume with ferro run --session <id> or from
+  the TUI.
+- Checkpoints: file writes are snapshotted for undo and redo.
+- LSP: configured language servers can report diagnostics after edits.
+- MCP: local stdio and remote HTTP servers expose external tools.
+- Plugins: JavaScript modules can hook tool execution and session
+  lifecycle events under ~/.config/ferro/plugins/ or .ferro/plugins/.
 
-## Development
+## Development and verification
 
-```bash
-npm install
-npm run typecheck   # tsc --noEmit, strict + noUncheckedIndexedAccess
-npm test            # node:test via tsx: unit, CLI e2e, TUI frame render
-npm run build       # emit dist/
-npm run dev         # run from source
-```
+~~~bash
+npm ci
+npm run typecheck
+npm test
+npm run build
+npm pack
+~~~
 
-The tests use a real local HTTP server that speaks the OpenAI streaming
-protocol, so the agent loop, tool execution, session persistence, CLI
-and the rendered TUI frame are exercised without a network or an API
-key.
+Tests exercise the provider stream and agent tool loop against a local
+mock HTTP server, along with CLI, session, API, permission, path and TUI
+behaviour. GitHub Actions runs type-checking, tests, build and packaged
+CLI installation checks on Node 22 and Node 24.
 
 ## License
 
-MIT.
+MIT. See LICENSE and NOTICE.
