@@ -29,13 +29,44 @@ export async function pathsCommand(args: Args): Promise<number> {
   return 0;
 }
 
-function compareVersions(a: string, b: string): number {
-  const parse = (value: string) => value.replace(/^v/, "").split(".").map((part) => Number(part.replace(/\D.*$/, "")) || 0);
+const VERSION_PATTERN =
+  /^v?(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)(?:-([0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*))?(?:\\+[0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*)?$/;
+
+export function isValidVersion(value: string): boolean {
+  return VERSION_PATTERN.test(value);
+}
+
+export function compareVersions(a: string, b: string): number {
+  const parse = (value: string) => {
+    const match = VERSION_PATTERN.exec(value);
+    if (!match) throw new Error(`Invalid semantic version: ${value}`);
+    return {
+      core: [Number(match[1]), Number(match[2]), Number(match[3])],
+      pre: match[4]?.split("."),
+    };
+  };
   const left = parse(a);
   const right = parse(b);
-  for (let i = 0; i < Math.max(left.length, right.length); i++) {
-    const diff = (left[i] ?? 0) - (right[i] ?? 0);
+  for (let index = 0; index < 3; index++) {
+    const diff = (left.core[index] ?? 0) - (right.core[index] ?? 0);
     if (diff !== 0) return diff;
+  }
+  if (!left.pre && !right.pre) return 0;
+  if (!left.pre) return 1;
+  if (!right.pre) return -1;
+
+  const length = Math.max(left.pre.length, right.pre.length);
+  for (let index = 0; index < length; index++) {
+    const one = left.pre[index];
+    const two = right.pre[index];
+    if (one === undefined) return -1;
+    if (two === undefined) return 1;
+    if (one === two) continue;
+    const oneNumeric = /^\\d+$/.test(one);
+    const twoNumeric = /^\\d+$/.test(two);
+    if (oneNumeric && twoNumeric) return Number(one) - Number(two);
+    if (oneNumeric !== twoNumeric) return oneNumeric ? -1 : 1;
+    return one < two ? -1 : 1;
   }
   return 0;
 }
@@ -50,7 +81,9 @@ export async function upgradeCommand(args: Args): Promise<number> {
     });
   }
   const latest = view.stdout.trim();
-  if (!latest) throw new FerroError("IO", "npm returned no version for ferro-code.");
+  if (!isValidVersion(latest)) {
+    throw new FerroError("IO", `npm returned an invalid version for ferro-code: ${JSON.stringify(latest)}`);
+  }
   if (compareVersions(latest, VERSION) <= 0 && !bool(args, "force")) {
     process.stdout.write(`${ui.success("✓")} ${BRAND.name} ${VERSION} is up to date (latest ${latest}).\n`);
     return 0;
