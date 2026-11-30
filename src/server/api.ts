@@ -281,11 +281,12 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
   const address = server.address();
   const actualPort = typeof address === "object" && address ? address.port : port;
   const displayHost = host === "0.0.0.0" || host === "::" ? "127.0.0.1" : host;
+  const urlHost = displayHost.includes(":") ? `[${displayHost}]` : displayHost;
 
   return {
     host,
     port: actualPort,
-    url: `http://${displayHost}:${actualPort}`,
+    url: `http://${urlHost}:${actualPort}`,
     async close() {
       await new Promise<void>((resolvePromise) => server.close(() => resolvePromise()));
       await Promise.all([...runtimes.values()].map(async (runtime) => (await runtime).close({ store: false }).catch(() => undefined)));
