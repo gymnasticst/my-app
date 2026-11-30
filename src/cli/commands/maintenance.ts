@@ -1,4 +1,5 @@
-import { existsSync, rmSync } from "node:fs";
+import { existsSync, readFileSync, rmSync, unlinkSync } from "node:fs";
+import { homedir } from "node:os";
 import { bool, flag, type Args } from "../args.js";
 import { ui } from "../format.js";
 import { appPaths } from "../../util/paths.js";
@@ -27,6 +28,15 @@ export async function pathsCommand(args: Args): Promise<number> {
   ];
   process.stdout.write(`${rows.map(([label, value]) => `${label.padEnd(10)} ${value}`).join("\n")}\n`);
   return 0;
+}
+
+function localInstallRoot(): string | undefined {
+  const value = process.env.FERRO_INSTALL_ROOT?.trim();
+  return value || undefined;
+}
+
+function shellQuote(value: string): string {
+  return "'" + value.replace(/'/g, "'\\''") + "'";
 }
 
 const VERSION_PATTERN =
@@ -78,6 +88,32 @@ export function compareVersions(a: string, b: string): number {
 
 export async function upgradeCommand(args: Args): Promise<number> {
   const dryRun = bool(args, "dry-run");
+  const installRoot = localInstallRoot();
+
+  if (installRoot) {
+    const command = "curl -fsSL https://raw.githubusercontent.com/gymnasticst/my-app/main/install.sh | bash";
+    if (dryRun) {
+      process.stdout.write(`${ui.muted("Would update Ferro from the public main branch into:")} ${installRoot}\n`);
+      process.stdout.write(`FERRO_INSTALL_ROOT=${shellQuote(installRoot)} ${command}\n`);
+      return 0;
+    }
+    process.stderr.write(`${ui.muted("Downloading and building the latest Ferro source…")}\n`);
+    const install = await runCommand({
+      command,
+      env: {
+        FERRO_INSTALL_ROOT: installRoot,
+        FERRO_BIN_DIR: process.env.FERRO_BIN_DIR ?? join(homedir(), ".local", "bin"),
+      },
+      timeoutMs: 900_000,
+      maxBytes: 16 * 1024 * 1024,
+    });
+    const output = `${install.stdout}\n${install.stderr}`.trim();
+    if (install.exitCode !== 0) {
+      throw new FerroError("IO", `Source upgrade failed (exit ${install.exitCode}):\n${output.slice(-3000)}`);
+    }
+    process.stdout.write(`${ui.success("✓")} ${BRAND.name} updated from main. Restart Ferro to use the new version.\n`);
+    return 0;
+  }
   process.stderr.write(`${ui.muted(`${BRAND.name} ${VERSION} · checking npm registry…`)}\n`);
   const view = await runCommand({ command: "npm view ferro-code version", timeoutMs: 120_000 });
   if (view.exitCode !== 0) {
@@ -116,7 +152,28 @@ export async function uninstallCommand(args: Args): Promise<number> {
     const confirmed = await confirm(`Uninstall ${BRAND.name} (ferro) from this machine?`);
     if (!confirmed) return 1;
   }
-  const result = await runCommand({ command: "npm uninstall -g ferro-code", timeoutMs: 300_000 });
+  const installRoot = localInstallRoot();
+  const uninstallCommand = installRoot
+    ? `npm uninstall --prefix ${shellQuote(installRoot)} ferro-code`
+    : "npm uninstall -g ferro-code";
+  const result = await runCommand({ command: uninstallCommand, timeoutMs: 300_000 });
+  if (installRoot && result.exitCode === 0) {
+    const binDir = process.env.FERRO_BIN_DIR ?? join(homedir(), ".local", "bin");
+    const launcher = join(binDir, "ferro");
+    if (existsSync(launcher)) {
+      try {
+        const contents = readFileSync(launcher, "utf8");
+        if (contents.includes("FERRO_INSTALL_ROOT=") && contents.includes("node_modules/ferro-code/bin/ferro.js")) {
+          unlinkSync(launcher);
+          process.stderr.write(`${ui.dim(`removed ${launcher}`)}\n`);
+        } else {
+          process.stderr.write(`${ui.warning("kept")} ${launcher}: it does not look like the Ferro installer launcher.\n`);
+        }
+      } catch (error) {
+        process.stderr.write(`${ui.warning("could not remove launcher")} ${launcher}: ${String(error)}\n`);
+      }
+    }
+  }
   if (result.exitCode !== 0) {
     process.stderr.write(`${ui.error("error:")} npm uninstall failed: ${(result.stderr || result.stdout).trim()}\n`);
   } else {
@@ -148,8 +205,8 @@ export function maintenanceHelp(): string {
        ferro uninstall [--yes] [--purge]
        ferro paths [--json]
 
-  upgrade     Install the latest published ferro-code with npm
-  uninstall   Remove the global command; --purge also deletes config, sessions and keys
+  upgrade     Update from GitHub for source installs, or npm for global npm installs
+  uninstall   Remove Ferro; --purge also deletes config, sessions and keys
   paths       Print config, data, database, auth and snapshot locations`;
 }
 
