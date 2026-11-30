@@ -1,4 +1,5 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
+import { realpathSync } from "node:fs";
 import { timingSafeEqual } from "node:crypto";
 import { resolve } from "node:path";
 import { AgentRuntime, type AgentEvent } from "../core/agent/runtime.js";
@@ -97,6 +98,19 @@ function statusFor(error: unknown): number {
 
 export async function startServer(options: ServerOptions): Promise<RunningServer> {
   const directory = resolve(options.directory);
+  let canonicalDirectory = directory;
+  try {
+    canonicalDirectory = realpathSync.native(directory);
+  } catch {
+    // The server will report a useful filesystem error when it accesses the project.
+  }
+  const isSessionInDirectory = (sessionDirectory: string): boolean => {
+    try {
+      return realpathSync.native(sessionDirectory) === canonicalDirectory;
+    } catch {
+      return resolve(sessionDirectory) === directory;
+    }
+  };
   const host = options.host ?? "127.0.0.1";
   const isLoopback = host === "localhost" || host === "127.0.0.1" || host === "::1";
   if (!options.token && !isLoopback) {
@@ -168,7 +182,7 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
     if (req.method === "GET" && sessionMatch) {
       const id = decodeURIComponent(sessionMatch[1]!);
       const session = store.getSession(id);
-      if (!session) {
+      if (!session || !isSessionInDirectory(session.directory)) {
         sendJson(res, 404, { error: `No session ${id}`, code: "SESSION" });
         return;
       }
@@ -193,6 +207,13 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
       const prompt = body.prompt ?? body.message ?? "";
       const sessionFromPath = /^\/sessions\/([^/]+)\/messages$/.exec(path)?.[1];
       const sessionId = body.sessionId ?? (sessionFromPath ? decodeURIComponent(sessionFromPath) : undefined);
+      if (sessionId) {
+        const existing = store.getSession(sessionId);
+        if (!existing || !isSessionInDirectory(existing.directory)) {
+          sendJson(res, 404, { error: `No session ${sessionId}`, code: "SESSION" });
+          return;
+        }
+      }
       const images = Array.isArray(body.images) ? body.images.filter((value): value is string => typeof value === "string") : [];
       if (!prompt.trim() && !images.length) {
         sendJson(res, 400, { error: "prompt is required", code: "USAGE" });
