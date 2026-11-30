@@ -29,7 +29,7 @@ test coverage and production readiness are recorded separately.
 | CLI | Select a project directory | Positional directory and `--directory` | Implemented | Add path edge-case tests. |
 | CLI | Non-interactive task execution | `ferro run`, text and JSONL events | Implemented | Test stdin, exit codes, scripts and cancellation. |
 | CLI | Command help, config, auth, models, agents, sessions, MCP, worktrees, stats, doctor | Dedicated commands | Implemented | Audit command flags and exit-code contract. |
-| CLI | Global installation, upgrade, uninstall | Source installer added; npm upgrade path exists | Partial | Verify curl installer end-to-end; align upgrade/uninstall with user-local installer; npm release not yet published. |
+| CLI | Global installation, upgrade, uninstall | Public curl installer builds from source into a user-local prefix; source upgrade/uninstall supported | Implemented | End-to-end CI verifies archive download, build, install, CLI start, upgrade dry-run and uninstall on Node 22/24. npm release is not yet published. |
 | TUI | Full-screen responsive terminal UI | Ink/React layout with terminal-size calculations | Implemented | Add resize and narrow-terminal integration tests. |
 | TUI | Streaming assistant output and tool events | Runtime events rendered in transcript | Implemented | Test long-running stream, errors and redraw on resize. |
 | TUI | Permission approval prompt and queue | Inline approval UI and permission queue | Implemented | Test multiple pending requests and cancellation. |
@@ -46,8 +46,8 @@ test coverage and production readiness are recorded separately.
 | Agent | Multi-step tasks, todos and child agents | Todo tool and task subagent | Partial | Subagents currently lack full background orchestration, parallel execution, result lifecycle and session controls. |
 | Agent | Read, write, edit files | Present | Implemented | Add permission and atomic-write failure tests. |
 | Agent | List, glob, grep | Present | Implemented | Add ignore rules, hidden-file policy and large-repository tests. |
-| Agent | Delete, move, rename files | No matching file tools found | Missing | Add permission-protected delete/move/rename tools with snapshots and symlink-safe path handling. |
-| Agent | Patch/apply-patch editing | No patch tool found | Missing | Add unified diff/apply patch with validation, snapshots and conflict handling. |
+| Agent | Delete, move, rename files | `delete` and `move` tools; move covers rename | Implemented | CI tests permission denial, symlink refusal, destination collision and snapshot undo/redo. Directory operations intentionally remain unsupported. |
+| Agent | Patch/apply-patch editing | `patch` tool applies unified diffs to regular text files | Implemented | CI tests clean apply and snapshot undo/redo; conflicts fail without changing the file. |
 | Agent | Self-check loop after build/test failures | Model can invoke bash repeatedly | Partial | Add explicit verify/fix loop policies, bounded retries and completion criteria. |
 | Context | Project instructions and AGENTS.md | Instruction loader and project context | Implemented | Verify ancestor discovery and precedence parity. |
 | Context | `@file` attachment | Basic text/image mentions | Partial | Add line/range references, nested project discovery and clear attachment limits. |
@@ -57,7 +57,7 @@ test coverage and production readiness are recorded separately.
 | Context | File watcher and live config reload | No watcher/reload subsystem found | Missing | Add file watching for config/instructions and safe reload boundaries. |
 | Terminal | Capture stdout/stderr, timeout and process abort | `runCommand` and bash tool | Implemented | Add process-tree, Windows, huge-output and timeout regression tests. |
 | Terminal | Interactive PTY and named/persistent terminal sessions | Not found | Missing | Add PTY management, terminal list/attach/interrupt/close and session persistence. |
-| Terminal | OS/container shell sandbox | Draft helper exists but is not wired to the run path | Missing | Integrate behind explicit opt-in, test Linux bubblewrap and macOS Seatbelt, document unsupported systems. |
+| Terminal | OS/container shell sandbox | Bash is wired to opt-in Linux bubblewrap/macOS Seatbelt; clean child environment; network off by default | Partial | Static policy tests pass. A real Linux bubblewrap isolation test is being added to CI; macOS Seatbelt runtime verification is still required. Do not claim cross-platform sandbox readiness yet. |
 | Permissions | Ask/allow/deny and session approvals | Present, with per-action configuration | Partial | Implement ordered rules, resource glob semantics, per-agent/session inheritance and policy precedence tests. |
 | Permissions | Tool, shell, subagent and external path policies | Basic permission engine | Partial | Separate action identifiers and cover read/glob/grep/skill/MCP tools; add a deny-by-default policy mode. |
 | Models | OpenAI-compatible streaming API | Present | Implemented | Add protocol compatibility fixtures and request option tests. |
@@ -77,7 +77,7 @@ test coverage and production readiness are recorded separately.
 | API | Local HTTP API with JSON/SSE run endpoints | Present, bearer token required off loopback | Implemented | Add API contract tests, concurrency limits and request cancellation tests. |
 | API | SDK/client library and Agent Client Protocol (ACP) | Not found | Missing | Add a versioned SDK or ACP adapter after the server contract stabilises. |
 | Sharing | Shareable hosted sessions, cloud sync | Not found | Missing | Decide hosting/privacy model; not required for offline CLI MVP but part of wider parity. |
-| Distribution | Public curl installer | `install.sh` exists and README documents command | Partial | Execute end-to-end in CI on Node 22/24; verify PATH, upgrade, uninstall and checksum/commit pinning. |
+| Distribution | Public curl installer | `install.sh` downloads public source and installs into a user-owned prefix; local upgrade/uninstall supported | Implemented | End-to-end CI passes on Node 22/24 including install, CLI smoke test, upgrade dry-run and uninstall. Add checksum/signature verification and a tagged release channel next. |
 | Distribution | npm package release | Package metadata and build-before-pack exist | Partial | Publish `ferro-code`, configure provenance, release tags and upgrade channel. |
 | Distribution | Homebrew and standalone binaries | Not found | Missing | Add macOS/Linux install channels after installer and release automation are stable. |
 | Quality | CI on Node 22 and 24 | Workflow exists | Implemented | Re-run after installer/sandbox commits; add macOS CI and shell integration tests. |
@@ -91,9 +91,9 @@ test coverage and production readiness are recorded separately.
 
 1. Add delete, move, rename and patch tools. Every operation must check permissions,
    resolve canonical paths, preserve before/after snapshots and reject symlink escapes.
-2. Integrate the sandbox helper into the actual Bash execution path. It must be
-   opt-in; network must remain disabled by default inside the sandbox. Do not claim
-   isolation until the commands have been tested on supported OS runners.
+2. Keep the sandbox integration opt-in; network must remain disabled by default.
+   Linux bubblewrap is being exercised as an actual process in CI; macOS Seatbelt
+   runtime tests remain required before claiming support on both platforms.
 3. Add crash recovery for active snapshots and unfinished assistant messages.
    Recovery must never silently overwrite user edits made after a crash.
 4. Add context compaction and recovery when the provider rejects an oversized
@@ -126,8 +126,9 @@ test coverage and production readiness are recorded separately.
 - A source-code implementation is not automatically "tested".
 - Each new tool/API/UI capability must have a focused regression test.
 - Platform claims require CI or documented manual verification on that platform.
-- "Sandboxed" is reserved for tested OS-level isolation, not merely a child process
-  with a filtered environment.
+- "Sandboxed" is reserved for verified OS-level isolation. The current CLI path
+  uses OS sandbox tools, but the new Linux runtime test and macOS Seatbelt validation
+  must pass before broad sandbox-readiness claims.
 - A feature moves to **Implemented** only after implementation, tests and
   documentation are present.
 - CI must pass on Node 22 and Node 24 after the latest commit. Linux and macOS
