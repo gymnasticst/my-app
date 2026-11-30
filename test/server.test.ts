@@ -128,3 +128,73 @@ test("serve: binds a dedicated port and reports it", async (t) => {
   assert.ok(server.port > 0);
   assert.equal(server.url, `http://127.0.0.1:${server.port}`);
 });
+
+test("serve: refuses unauthenticated non-loopback binds", async (t) => {
+  const project = tempProject();
+  t.after(() => project.cleanup());
+
+  await assert.rejects(
+    () =>
+      startServer({
+        directory: project.directory,
+        host: "0.0.0.0",
+        port: 0,
+        config: ConfigSchema.parse({}),
+      }),
+    /without authentication/,
+  );
+});
+
+test("serve: aborts provider work when an SSE client disconnects", async (t) => {
+  const project = tempProject();
+  t.after(() => project.cleanup());
+
+  let markStarted: () => void = () => undefined;
+  let markClosed: () => void = () => undefined;
+  const started = new Promise<void>((resolve) => {
+    markStarted = resolve;
+  });
+  const upstreamClosed = new Promise<void>((resolve) => {
+    markClosed = resolve;
+  });
+  const provider = await startMockProvider((_request, res) => {
+    openSse(res);
+    markStarted();
+    res.once("close", markClosed);
+  });
+  t.after(() => provider.close());
+
+  const store = new SessionStore(":memory:");
+  const server = await startServer({
+    directory: project.directory,
+    port: 0,
+    config: ConfigSchema.parse(mockConfig(provider.baseURL)),
+    store,
+    autoApprove: true,
+  });
+  t.after(async () => {
+    await server.close();
+    store.close();
+  });
+
+  const response = await fetch(`${server.url}/run`, {
+    method: "POST",
+    headers: { "content-type": "application/json", accept: "text/event-stream" },
+    body: JSON.stringify({ prompt: "cancel this run" }),
+  });
+  assert.equal(response.status, 200);
+  assert.ok(response.body);
+
+  const startedResult = await Promise.race([
+    started.then(() => true),
+    new Promise<boolean>((resolve) => setTimeout(() => resolve(false), 2000)),
+  ]);
+  assert.equal(startedResult, true, "agent reached the upstream model before the client disconnects");
+
+  await response.body.cancel();
+  const closedResult = await Promise.race([
+    upstreamClosed.then(() => true),
+    new Promise<boolean>((resolve) => setTimeout(() => resolve(false), 2000)),
+  ]);
+  assert.equal(closedResult, true, "upstream provider stream was closed after client disconnect");
+});
