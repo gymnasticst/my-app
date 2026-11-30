@@ -1,90 +1,227 @@
-# Ferro — build plan
+# Ferro — product roadmap and release plan
+
+Audit date: 2026-12-01  
+Product: **Ferro**  
+CLI command: **ferro**  
+npm package: **ferro-code**  
+Default branch: **main**
 
 ## Goal
 
-Ferro is an independent terminal AI coding agent with an OpenCode-style
-workflow under its own brand: a full-screen TUI, autonomous tool loop,
-resumable sessions, provider-agnostic models, agents, permissions, MCP,
-plugins and one ferro command.
+Build a standalone terminal AI coding agent under the Ferro brand, using the
+current OpenCode product and documentation as the feature reference. The goal
+is a practical CLI/TUI parity target, not a UI mock or a thin chat wrapper.
 
-A working release lets a developer install the package, configure an
-OpenAI- or Anthropic-compatible model, ask Ferro to work in a project,
-review permissions, inspect the changes, and undo file edits.
+The implementation must work against real project files, run real commands,
+persist sessions, request permissions and verify changes. A feature is not
+complete merely because a source file or menu item exists.
 
-## Architecture
+The full upstream comparison is maintained in
+[docs/OPENCODE_PARITY.md](docs/OPENCODE_PARITY.md). That file is the detailed
+feature-by-feature register and must be updated whenever parity work changes.
 
-- Runtime: TypeScript, ESM, Node.js >=22.5; Node 24 recommended.
-- TUI: Ink 6 + React 19.
-- Agent runtime: stream responses, invoke tools, request permissions,
-  persist sessions and checkpoints.
-- Providers: OpenAI-compatible streaming and Anthropic streaming;
-  custom providers implement one of these protocols.
-- Tools: filesystem, shell, web fetch, diagnostics, skills and
-  subagents; file writes are checkpointed.
-- Storage: SQLite via node:sqlite; paths configurable through
+## Product architecture
+
+- **Runtime:** TypeScript, ESM, Node.js >=22.5; Node 24 recommended.
+- **TUI:** Ink 6 + React 19.
+- **Agent runtime:** streamed model responses, tool loop, permissions, sessions,
+  event model, checkpoints and child agents.
+- **Providers:** OpenAI-compatible and Anthropic-compatible adapters; custom
+  endpoints are configurable.
+- **Tools:** project filesystem, shell, web fetch, diagnostics, skills and
+  subagents. The parity ledger lists tools still missing.
+- **Storage:** SQLite via node:sqlite, WAL mode; paths configurable through
   FERRO_HOME and FERRO_DB.
-- Configuration: Zod schemas, JSONC files and layered global/project
-  settings.
-- API: optional headless HTTP/SSE server; loopback by default and
-  bearer-token protected on non-loopback interfaces.
-- Distribution: npm package ferro-code, executable ferro.
-- Secrets: environment variables or local auth store (mode 0600).
+- **Configuration:** Zod schemas, JSON/JSONC and layered global/project config.
+- **API:** optional HTTP/SSE server, loopback by default, bearer-token protected
+  when bound to a non-loopback interface.
+- **Extensions:** local plugins, MCP servers, Markdown agents, commands and skills.
+- **Distribution:** source installer, planned npm/Homebrew/binary channels.
+- **Secrets:** environment variables or local auth store; POSIX auth files use
+  restrictive permissions.
 
-## Phase 1: Working agent CLI and TUI
+## Current baseline — implemented source surface
+
+These are present in the source tree; individual test status is tracked in the
+parity ledger and CI:
+
+- [x] CLI and non-interactive runner.
+- [x] Ink TUI with transcript, composer, permission prompts, command palette,
+  model/agent/session pickers, themes and up to nine session tabs.
+- [x] OpenAI-compatible and Anthropic streaming adapters.
+- [x] Custom provider endpoints, credential storage, retry and timeout handling.
+- [x] Agent tool loop with read/write/edit/list/glob/grep/bash/todo/task tools.
+- [x] Project instructions and AGENTS.md integration.
+- [x] SQLite sessions, resume, list/show/delete/export and file snapshots.
+- [x] File undo/redo, Git context and Git worktree management.
+- [x] Image attachments, LSP diagnostics, Markdown commands and skills.
+- [x] Local stdio and remote HTTP MCP tools.
+- [x] Local JavaScript plugin hooks.
+- [x] HTTP/SSE API and token authentication for external binds.
+- [x] Diagnostics, token/cost summaries and CLI update/uninstall commands.
+- [x] MIT LICENSE and independent-project NOTICE.
+
+## Phase 0 — research, design and compliance
+
+- [x] Inspect the upstream OpenCode repository and current official documentation.
+- [x] Record the main upstream feature areas for CLI/TUI parity.
+- [x] Confirm Ferro's independent brand and command names.
+- [x] Create a feature-by-feature implementation and verification ledger.
+- [ ] Complete a source-code-level architectural audit of all relevant upstream
+  packages and compare implementation trade-offs.
+- [ ] Generate a dependency license/SPDX inventory and check transitive licenses.
+- [ ] Record any source reuse and preserve all upstream copyright/license notices.
+- [ ] Review security implications of plugins, MCP, shell and remote API exposure.
+
+Acceptance: every feature in the scope appears in the parity ledger with a
+status, a gap description and a test/verification requirement.
+
+## Phase 1 — core CLI, TUI and agent
 
 - [x] OpenAI-compatible and Anthropic provider clients.
 - [x] Provider registry, model listing and credential store.
-- [x] Tool loop, permissions, approval prompts and checkpoints.
+- [x] Streamed tool loop, permissions and approval prompts.
 - [x] SQLite sessions, resume, export, undo and redo.
-- [x] Ink TUI, transcript, composer, pickers and command palette.
-- [x] CLI command surface and diagnostics.
-- [x] MCP client/manager, plugin host and AGENTS.md instructions.
-- [x] Unit, agent-loop, CLI and TUI tests.
-- [x] Strict TypeScript checks and production build.
+- [x] Ink TUI, transcript, composer, pickers, palette and session tabs.
+- [x] CLI commands, JSONL mode and diagnostics.
+- [x] MCP client/manager, local plugin host and AGENTS.md instructions.
+- [x] Unit, agent-loop, CLI, API and TUI test suites exist.
+- [ ] Add direct regression coverage for every implemented TUI tab operation,
+  provider failure mode and tool permission boundary.
+- [ ] Add cross-platform first-run and TUI smoke tests.
 
-Acceptance: an agent run can call a real tool against a mock provider,
-persist the session, and return a useful result; the packaged command
-starts and prints help.
+Acceptance: Ferro can complete an agent run against a mock streaming provider,
+execute a real tool, persist the transcript, resume the session and undo/redo a
+file change. The installed command starts and prints help.
 
-## Phase 2: Parity depth
+## Phase 2 — close functional parity gaps
 
-- [x] Headless ferro serve API with JSON and SSE runs.
-- [x] LSP diagnostics fed back into the agent tool loop.
-- [x] Skills and Markdown slash commands with frontmatter.
-- [x] Image attachments for vision-capable models.
-- [x] Token and estimated cost summaries through ferro stats.
+### P0: safe editing and recovery
 
-The API is not a hosted sharing service; it is a local/headless
-integration surface. Remote binding requires bearer-token auth.
+- [ ] Delete, move and rename file tools with explicit permission checks.
+- [ ] Unified patch/apply-patch tool with validation and checkpoint support.
+- [ ] Sandbox integration in the Bash execution path (Linux bubblewrap and macOS
+  Seatbelt); explicit opt-in, network disabled by default, clean environment.
+- [ ] Sandbox runtime tests on actual supported operating systems.
+- [ ] Crash recovery for interrupted runs and active/incomplete snapshots.
+- [ ] Recovery tests using abrupt process termination and a fresh process restart.
+- [ ] Automatic and manual context compaction with persisted summaries.
+- [ ] Ordered permission rules with action/resource matching and per-agent/session
+  precedence.
 
-## Phase 3: Distribution and hardening
+### P1: OpenCode parity depth
 
-- [ ] Homebrew tap and standalone binaries.
-- [ ] Opt-in shell sandbox using a container or OS sandbox (Seatbelt).
-- [x] ferro upgrade with semantic-version validation before install.
-- [ ] Crash recovery verification across interrupted runs and
-  interrupted checkpoints.
-- [ ] Telemetry opt-in (not implemented; no telemetry is sent).
-- [x] GitHub Actions verification on Node 22 and Node 24.
-- [x] npm package build-before-pack and installed CLI smoke check.
+- [ ] Provider catalog/adapters beyond the two built-in API protocols.
+- [ ] Model variants, capabilities, custom request headers/body and provider options.
+- [ ] Web search alongside the existing URL-fetch tool.
+- [ ] MCP OAuth, resources, prompts, notifications, reconnect and full lifecycle.
+- [ ] Plugin package loading, more lifecycle hooks and plugin-provided tools/agents.
+- [ ] OpenCode-compatible skills discovery paths, supporting resources and remote
+  skill catalogs.
+- [ ] File formatters and post-edit formatter reporting.
+- [ ] File watcher and safe configuration/instruction reload.
+- [ ] Full PTY terminal sessions with attach/interrupt/close lifecycle.
+- [ ] TUI prompt editor, queue/steer, shell mode, side questions and timeline.
+- [ ] Session fork/rename/move and message-level conversation revert.
+- [ ] More complete LSP features beyond post-edit diagnostics.
+- [ ] Optional browser automation after a separate security review.
 
-## Security constraints and known limitations
+### P2: external integrations
 
-- Shell commands run with the Ferro process's operating-system rights;
-  there is no true OS/container sandbox yet.
-- Shell, web fetch and MCP actions ask for approval by default.
-  --yes is an explicit approval bypass for trusted environments.
-- External filesystem paths require approval, including paths reached
-  through symlinks.
-- Only OpenAI-compatible and Anthropic-compatible provider protocols
-  are currently implemented.
-- The TUI requires a terminal. The headless API is intended for local
-  integrations and must be given a bearer token when exposed externally.
+- [ ] SDK or Agent Client Protocol adapter.
+- [ ] Versioned API schema and client compatibility tests.
+- [ ] Evaluate shareable sessions/cloud sync with a defined privacy model.
+- [ ] Evaluate desktop/mobile integrations separately; they are not part of CLI
+  acceptance unless explicitly requested.
 
-## Release acceptance
+Acceptance: every P0 item is implemented and tested; P1 features are either
+implemented with tests or explicitly excluded with a documented reason. No
+missing feature is described as complete.
 
-A release candidate is ready when CI passes on the supported Node
-versions, a packed npm artifact installs into a clean temporary prefix,
-the installed ferro --help command runs, and a separate recovery test
-proves that both a session and an interrupted file checkpoint can be
-resumed or safely restored.
+## Phase 3 — distribution and hardening
+
+- [ ] Public curl installer: source archive download, build, user-local install,
+  PATH instructions, upgrade and uninstall round-trip verified in CI.
+- [ ] npm package publication with provenance, release tags and upgrade channels.
+- [ ] Homebrew tap for macOS/Linux.
+- [ ] Standalone binaries for selected OS/architectures.
+- [ ] Cross-platform install/upgrade/uninstall tests.
+- [ ] Telemetry design and opt-in controls only if telemetry is actually needed.
+- [x] GitHub Actions matrix for Node 22 and Node 24 exists.
+- [x] npm build-before-pack and clean-prefix package smoke test exists.
+- [ ] Extend CI to run the installer and its PATH/upgrade/uninstall checks after
+  the most recent installer changes.
+- [ ] Add macOS CI and sandbox integration tests.
+
+Acceptance: a clean machine can install, run `ferro --help`, configure a model,
+complete a task, upgrade and uninstall without requiring sudo. CI passes on
+all advertised platforms.
+
+## Phase 4 — release qualification
+
+- [ ] Build, typecheck and all tests pass on supported Node versions.
+- [ ] First-run and model authentication tested with real provider credentials
+  in a secured/manual release checklist (never store keys in CI logs).
+- [ ] Streamed generation, tool calls, timeout, cancellation and rate-limit
+  handling tested.
+- [ ] File read/write/edit/delete/move/patch operations tested, including
+  symlink traversal and permission denial.
+- [ ] Git/worktree operations tested with clean and dirty worktrees.
+- [ ] Session create/switch/resume/fork/undo/redo/recovery tested.
+- [ ] Restart after normal exit, SIGINT and SIGKILL tested.
+- [ ] Linux/macOS install and uninstall tested from clean environments.
+- [ ] Documentation, license inventory, release notes and rollback procedure
+  reviewed.
+
+Acceptance: no unresolved P0 defects; all release checks have durable CI or
+manual evidence. Do not call the project a complete OpenCode equivalent while
+critical parity gaps remain.
+
+## Security constraints
+
+- Shell commands execute with the Ferro process's OS privileges unless the
+  opt-in OS sandbox is active.
+- `--yes` is an explicit approval bypass and is suitable only for trusted
+  projects and environments.
+- The TUI and headless API must not leak API keys into tool output, logs or
+  child-process environments.
+- Non-loopback API binds require a bearer token.
+- Sandbox claims require OS-level tests; a filtered environment alone is not a
+  sandbox.
+- Plugin/MCP processes are trusted code unless an OS sandbox is explicitly used.
+
+## Current limitations and scope
+
+- The supplied "additional changes" section is a placeholder and contains no
+  concrete extra requirements; keep the architecture extensible without
+  inventing extra product features.
+- The supplied technical brief was repeated verbatim; it is represented once.
+- Ferro remains the product name and `ferro` the command.
+- OpenCode Desktop/mobile/hosted cloud products are tracked separately from
+  terminal CLI parity.
+- Current providers: OpenAI-compatible and Anthropic-compatible adapters with
+  custom endpoints; this is not yet the broad multi-provider catalog advertised
+  by OpenCode.
+- Current MCP client supports tool discovery/calls over local stdio and remote
+  HTTP, not the full MCP authentication/resources/prompts lifecycle.
+- Current plugins are local JavaScript hooks, not full package-based extensions.
+- Current LSP integration reports diagnostics; it is not yet a complete LSP
+  feature surface.
+- Current sandbox helper is a draft and is not wired to Bash; treat sandbox as
+  not implemented until the integration and platform tests are complete.
+
+## Sources
+
+- Upstream repository: https://github.com/anomalyco/opencode
+- Official overview: https://opencode.ai/
+- TUI: https://opencode.ai/docs/cli/tui
+- Keybinds: https://opencode.ai/docs/cli/keybinds
+- Agents: https://opencode.ai/docs/agents
+- Permissions: https://opencode.ai/docs/permissions
+- Tools: https://opencode.ai/docs/tools
+- Configuration: https://opencode.ai/docs/config
+- Providers/models: https://opencode.ai/docs/providers and https://opencode.ai/docs/models
+- MCP: https://opencode.ai/docs/mcp-servers
+- Skills: https://opencode.ai/docs/skills
+- Plugins: https://opencode.ai/docs/build/plugins
+- Snapshots: https://opencode.ai/docs/snapshots
