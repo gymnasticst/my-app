@@ -4,6 +4,7 @@ import { defineTool, type Tool, type ToolResult } from "./types.js";
 import { ToolError } from "./tool-error.js";
 import { isWithinDirectory, resolveInDirectory } from "./path-utils.js";
 import { runCommand } from "../../util/process.js";
+import { sandboxCommand } from "../../util/sandbox.js";
 import { formatDuration, truncateMiddle } from "../../util/text.js";
 import { AbortedError } from "../../util/errors.js";
 
@@ -53,9 +54,14 @@ export const bashTool: Tool = defineTool({
     }
 
     const timeout = Math.min(input.timeout ?? DEFAULT_TIMEOUT, MAX_TIMEOUT);
+    const execution = context.sandbox
+      ? await sandboxCommand(input.command, cwd, context.sandboxNetwork ?? false)
+      : { command: input.command, cwd, env: undefined, inheritEnv: true as const };
     const result = await runCommand({
-      command: input.command,
-      cwd,
+      command: execution.command,
+      cwd: execution.cwd,
+      env: execution.env,
+      inheritEnv: execution.inheritEnv,
       timeoutMs: timeout,
       signal: context.signal,
       onData: context.onOutput,
