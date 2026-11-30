@@ -4,6 +4,8 @@ set -Eeuo pipefail
 REPO="gymnasticst/my-app"
 REF="${FERRO_REF:-main}"
 TMP_DIR=""
+INSTALL_ROOT="${FERRO_INSTALL_ROOT:-${HOME}/.local/opt/ferro}"
+BIN_DIR="${FERRO_BIN_DIR:-${HOME}/.local/bin}"
 
 cleanup() {
   if [[ -n "${TMP_DIR}" && -d "${TMP_DIR}" ]]; then
@@ -38,44 +40,65 @@ if [[ ! "$REF" =~ ^[A-Za-z0-9._/-]+$ || "$REF" == *".."* ]]; then
   fail "FERRO_REF must be a branch, tag or commit ref without path traversal."
 fi
 
-command -v git >/dev/null 2>&1 || printf 'Note: git is not installed; the installer downloads a source archive instead.\n' >&2
-
 TMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/ferro-install.XXXXXX")"
 ARCHIVE="$TMP_DIR/source.tar.gz"
 SOURCE_DIR="$TMP_DIR/source"
 mkdir -p "$SOURCE_DIR"
 
-URL="https://codeload.github.com/$REPO/tar.gz/refs/heads/$REF"
-if [[ "$REF" != "main" ]]; then
+if [[ "$REF" == "main" ]]; then
+  URL="https://codeload.github.com/$REPO/tar.gz/refs/heads/main"
+else
   URL="https://codeload.github.com/$REPO/tar.gz/$REF"
 fi
 
-printf 'Downloading Ferro (%s)...\n' "$REF"
-curl --fail --silent --show-error --location --retry 3 --proto '=https' --tlsv1.2 "$URL" -o "$ARCHIVE"   || fail "could not download source archive. Check the repository URL and your network connection."
+printf 'Downloading Ferro source (%s)...\n' "$REF"
+curl --fail --silent --show-error --location --retry 3 --proto '=https' --tlsv1.2 "$URL" -o "$ARCHIVE" \
+  || fail "could not download source archive. Check the repository URL and your network connection."
 
-tar -xzf "$ARCHIVE" --strip-components=1 -C "$SOURCE_DIR"   || fail "the downloaded source archive could not be unpacked."
+tar -xzf "$ARCHIVE" --strip-components=1 -C "$SOURCE_DIR" \
+  || fail "the downloaded source archive could not be unpacked."
 
 [[ -f "$SOURCE_DIR/package.json" ]] || fail "source archive does not contain package.json."
 [[ -f "$SOURCE_DIR/package-lock.json" ]] || fail "source archive does not contain package-lock.json."
 
 printf 'Installing build dependencies...\n'
-npm --prefix "$SOURCE_DIR" ci --no-audit --no-fund   || fail "dependency installation failed."
+npm --prefix "$SOURCE_DIR" ci --no-audit --no-fund \
+  || fail "dependency installation failed."
 
 printf 'Building Ferro...\n'
-npm --prefix "$SOURCE_DIR" run build   || fail "Ferro build failed."
+npm --prefix "$SOURCE_DIR" run build \
+  || fail "Ferro build failed."
 
 printf 'Creating installable package...\n'
-PACK_FILE="$(npm pack --silent --prefix "$SOURCE_DIR" --pack-destination "$TMP_DIR" | tail -n 1)"
+PACK_FILE="$(cd "$SOURCE_DIR" && npm pack --silent --pack-destination "$TMP_DIR")"
 [[ -f "$TMP_DIR/$PACK_FILE" ]] || fail "npm pack did not produce an installable package."
 
-printf 'Installing ferro globally...\n'
-npm install --global "$TMP_DIR/$PACK_FILE" --no-audit --no-fund   || fail "global installation failed. Check npm global permissions; do not run this installer with sudo."
+printf 'Installing Ferro in %s...\n' "$INSTALL_ROOT"
+mkdir -p "$INSTALL_ROOT" "$BIN_DIR"
+npm install --prefix "$INSTALL_ROOT" "$TMP_DIR/$PACK_FILE" --no-audit --no-fund \
+  || fail "package installation failed."
 
-if ! command -v ferro >/dev/null 2>&1; then
-  printf '\nFerro was installed, but its npm global bin directory is not in PATH.\n' >&2
-  printf 'Run: npm config get prefix\n' >&2
-else
-  printf '\nFerro %s installed successfully.\n' "$(ferro --version 2>/dev/null || printf 'version unavailable')"
-  printf 'Start with: ferro\n'
-  printf 'Check the installation with: ferro doctor\n'
-fi
+printf '%s\n' "$INSTALL_ROOT" > "$INSTALL_ROOT/.ferro-install-root"
+printf -v QUOTED_INSTALL_ROOT '%q' "$INSTALL_ROOT"
+cat > "$BIN_DIR/ferro" <<WRAPPER
+#!/usr/bin/env bash
+export FERRO_INSTALL_ROOT=$QUOTED_INSTALL_ROOT
+exec node "\$FERRO_INSTALL_ROOT/node_modules/ferro-code/bin/ferro.js" "\$@"
+WRAPPER
+chmod 0755 "$BIN_DIR/ferro"
+
+"$BIN_DIR/ferro" --version >/dev/null \
+  || fail "the installed Ferro executable did not start."
+
+printf '\nFerro installed successfully.\n'
+printf 'Executable: %s/ferro\n' "$BIN_DIR"
+printf 'Start with: ferro\n'
+printf 'Check the installation with: ferro doctor\n'
+
+case ":$PATH:" in
+  *":$BIN_DIR:"*) ;;
+  *)
+    printf '\nAdd this directory to PATH to run ferro from any shell:\n'
+    printf '  export PATH="%s:$PATH"\n' "$BIN_DIR"
+    ;;
+esac
