@@ -41,15 +41,16 @@ export function compareVersions(a: string, b: string): number {
     const match = VERSION_PATTERN.exec(value);
     if (!match) throw new Error(`Invalid semantic version: ${value}`);
     return {
-      core: [Number(match[1]), Number(match[2]), Number(match[3])],
+      core: [BigInt(match[1]!), BigInt(match[2]!), BigInt(match[3]!)],
       pre: match[4]?.split("."),
     };
   };
   const left = parse(a);
   const right = parse(b);
   for (let index = 0; index < 3; index++) {
-    const diff = (left.core[index] ?? 0) - (right.core[index] ?? 0);
-    if (diff !== 0) return diff;
+    const one = left.core[index] ?? 0n;
+    const two = right.core[index] ?? 0n;
+    if (one !== two) return one < two ? -1 : 1;
   }
   if (!left.pre && !right.pre) return 0;
   if (!left.pre) return 1;
@@ -64,7 +65,11 @@ export function compareVersions(a: string, b: string): number {
     if (one === two) continue;
     const oneNumeric = /^\d+$/.test(one);
     const twoNumeric = /^\d+$/.test(two);
-    if (oneNumeric && twoNumeric) return Number(one) - Number(two);
+    if (oneNumeric && twoNumeric) {
+      const numericOne = BigInt(one);
+      const numericTwo = BigInt(two);
+      return numericOne < numericTwo ? -1 : 1;
+    }
     if (oneNumeric !== twoNumeric) return oneNumeric ? -1 : 1;
     return one < two ? -1 : 1;
   }
