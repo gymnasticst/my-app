@@ -16,15 +16,15 @@
     "dist",
     "README.md",
     "LICENSE",
-    "NOTICE",
-    "docs"
+    "NOTICE"
   ],
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
     "dev": "tsx src/index.ts",
     "test": "tsx --test test/*.test.ts test/*.test.tsx",
-    "start": "node dist/index.js"
+    "start": "node dist/index.js",
+    "prepack": "npm run build"
   },
   "dependencies": {
     "diff": "^8.0.2",
@@ -45,5 +45,10 @@
     "cli",
     "tui",
     "coding"
-  ]
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/gymnasticst/my-app.git"
+  },
+  "homepage": "https://github.com/gymnasticst/my-app#readme"
 }
