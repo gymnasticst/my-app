@@ -86,7 +86,7 @@ export async function runCommand(args: Args): Promise<number> {
 
   const json = bool(args, "json");
   try {
-    const sandbox = bool(args, "sandbox") || bool(args, "sandbox-network");
+    const sandbox = bool(args, "sandbox") || bool(args, "sandbox-network") ? true : undefined;
     const result = await runtime.run({
       prompt,
       sessionId,
