@@ -1,4 +1,6 @@
 # Ferro
+[![CI](https://github.com/gymnasticst/my-app/actions/workflows/ci.yml/badge.svg)](https://github.com/gymnasticst/my-app/actions/workflows/ci.yml)
+
 
 Ferro is an AI coding agent for the terminal. It combines a full-screen TUI,
 an autonomous tool loop, resumable sessions, model providers, project
