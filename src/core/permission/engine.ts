@@ -21,10 +21,12 @@ const DEFAULTS: Record<PermissionAction, Effect> = {
   edit: "allow",
   write: "allow",
   read: "allow",
-  bash: "allow",
-  webfetch: "allow",
+  // Commands, network requests and external MCP tools can execute arbitrary
+  // code or access data outside the project. Require an explicit approval.
+  bash: "ask",
+  webfetch: "ask",
   external_directory: "ask",
-  mcp: "allow",
+  mcp: "ask",
   task: "allow",
 };
 
