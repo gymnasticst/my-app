@@ -119,7 +119,7 @@ current project, with project configuration taking precedence.
 | --- | --- |
 | ferro [dir] / ferro tui | Open the full-screen TUI |
 | ferro run [prompt] | Execute one task; --json streams machine-readable events, --yes approves prompts |
-| ferro sessions | List, inspect and delete sessions |
+| ferro sessions | List, inspect, delete and recover interrupted sessions |
 | ferro export | Export a session as Markdown or JSON |
 | ferro models | Show configured providers and available models |
 | ferro agents | List, inspect and manage agents |
@@ -214,7 +214,9 @@ cancels the associated run.
 - Sessions: SQLite under ~/.local/share/ferro; override locations with
   FERRO_HOME or FERRO_DB. Resume with ferro run --session <id> or from
   the TUI.
-- Checkpoints: file writes are snapshotted for undo and redo.
+- Checkpoints: file writes are snapshotted for undo and redo. After a crash,
+  use `ferro sessions recover` to list interrupted turns; select a checkpoint
+  to restore its pre-run files after explicit confirmation.
 - LSP: configured language servers can report diagnostics after edits.
 - MCP: local stdio and remote HTTP servers expose external tools.
 - Plugins: JavaScript modules can hook tool execution and session
