@@ -97,6 +97,15 @@ function statusFor(error: unknown): number {
 
 export async function startServer(options: ServerOptions): Promise<RunningServer> {
   const directory = resolve(options.directory);
+  const host = options.host ?? "127.0.0.1";
+  const isLoopback = host === "localhost" || host === "127.0.0.1" || host === "::1";
+  if (!options.token && !isLoopback) {
+    throw new FerroError(
+      "PERMISSION",
+      "Refusing to expose the Ferro API on " + host + " without authentication.",
+      { hint: "Set a strong --token or FERRO_SERVER_TOKEN, or bind to 127.0.0.1." },
+    );
+  }
   const loaded = options.loaded ?? loadConfig({ directory });
   const config = options.config ?? loaded.config;
   const ownsStore = !options.store;
@@ -261,15 +270,6 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
     });
   });
 
-  const host = options.host ?? "127.0.0.1";
-  const isLoopback = host === "localhost" || host === "127.0.0.1" || host === "::1";
-  if (!options.token && !isLoopback) {
-    throw new FerroError(
-      "PERMISSION",
-      "Refusing to expose the Ferro API on " + host + " without authentication.",
-      { hint: "Set a strong --token or FERRO_SERVER_TOKEN, or bind to 127.0.0.1." },
-    );
-  }
   const port = options.port ?? 4096;
   await new Promise<void>((resolvePromise, rejectPromise) => {
     server.once("error", rejectPromise);
