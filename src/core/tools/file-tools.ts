@@ -135,6 +135,8 @@ export const editTool: Tool = defineTool({
     if (input.oldString === input.newString) throw new ToolError("oldString and newString are identical; nothing to change.");
     const absolute = resolveInDirectory(context.directory, input.filePath);
     const rel = relativeTo(context.directory, absolute);
+    const denied = await ensureWritable(context, absolute, rel, `edit ${rel}`);
+    if (denied) return { title: rel, output: denied, isError: true, denied: true };
     if (!existsSync(absolute)) throw new ToolError(`File not found: ${rel}. Use write to create it.`);
     if (statSync(absolute).isDirectory()) throw new ToolError(`${rel} is a directory.`);
     const original = readFileSync(absolute, "utf8");
@@ -150,13 +152,6 @@ export const editTool: Tool = defineTool({
       );
     }
     const updated = input.replaceAll ? original.split(input.oldString).join(input.newString) : original.replace(input.oldString, input.newString);
-    const denied = await ensureWritable(
-      context,
-      absolute,
-      rel,
-      `edit ${rel}: ${occurrences} occurrence${occurrences === 1 ? "" : "s"} replaced`,
-    );
-    if (denied) return { title: rel, output: denied, isError: true, denied: true };
     backup(context, absolute);
     writeFileAtomic(absolute, updated, 0o644);
     const diff = createTwoFilesPatch(rel, rel, original, updated, "before", "after", { context: 3 });
