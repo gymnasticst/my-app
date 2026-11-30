@@ -1,0 +1,79 @@
+import assert from "node:assert/strict";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import test from "node:test";
+import { ConfigSchema } from "../src/core/config/schema.js";
+import { buildLinuxSandboxCommand, buildSeatbeltSandboxCommand, isWithinSandboxRoot } from "../src/util/sandbox.js";
+import { runCommand } from "../src/util/process.js";
+
+function projectDirectory(): string {
+  return mkdtempSync(join(tmpdir(), "ferro-sandbox-test-"));
+}
+
+test("sandbox config is opt-in and network is a separate option", () => {
+  assert.deepEqual(ConfigSchema.parse({}).sandbox, undefined);
+  assert.deepEqual(
+    ConfigSchema.parse({ sandbox: { enabled: true, network: false } }).sandbox,
+    { enabled: true, network: false },
+  );
+});
+
+test("Linux sandbox isolates network by default and only binds the project writable", (t) => {
+  const directory = projectDirectory();
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+
+  const sandbox = buildLinuxSandboxCommand("/usr/bin/bwrap", "touch created.txt", directory);
+  assert.equal(sandbox.inheritEnv, false);
+  assert.match(sandbox.command, /--unshare-net/);
+  assert.match(sandbox.command, /--ro-bind.*\/usr/);
+  assert.match(sandbox.command, /--bind.*\/workspace/);
+  assert.match(sandbox.command, /--chdir.*\/workspace/);
+  assert.doesNotMatch(sandbox.command, /--bind[^\n]*\/home/);
+  assert.equal(sandbox.env.HOME, "/tmp");
+  assert.equal(sandbox.env.FERRO_API_KEY, undefined);
+});
+
+test("Linux sandbox only enables networking when explicitly requested", (t) => {
+  const directory = projectDirectory();
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+
+  const sandbox = buildLinuxSandboxCommand("/usr/bin/bwrap", "curl example.com", directory, true);
+  assert.doesNotMatch(sandbox.command, /--unshare-net/);
+});
+
+test("macOS Seatbelt sandbox defaults to denied network access", (t) => {
+  const directory = projectDirectory();
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+
+  const sandbox = buildSeatbeltSandboxCommand("/usr/bin/sandbox-exec", "echo safe", directory);
+  assert.equal(sandbox.inheritEnv, false);
+  assert.match(sandbox.command, /\(deny network\*\)/);
+  assert.match(sandbox.command, /\(allow file-write\* \(subpath/);
+  assert.equal(sandbox.env.HOME, "/private/tmp");
+});
+
+test("sandbox root checks reject siblings and parent traversal", () => {
+  assert.equal(isWithinSandboxRoot("/workspace/project", "/workspace/project"), true);
+  assert.equal(isWithinSandboxRoot("/workspace/project", "/workspace/project/src/main.ts"), true);
+  assert.equal(isWithinSandboxRoot("/workspace/project", "/workspace/project-other/file.ts"), false);
+  assert.equal(isWithinSandboxRoot("/workspace/project", "/workspace/secret.txt"), false);
+});
+
+test("runCommand can avoid inheriting parent secrets", async (t) => {
+  const previous = process.env.FERRO_SANDBOX_TEST_SECRET;
+  process.env.FERRO_SANDBOX_TEST_SECRET = "must-not-leak";
+  t.after(() => {
+    if (previous === undefined) delete process.env.FERRO_SANDBOX_TEST_SECRET;
+    else process.env.FERRO_SANDBOX_TEST_SECRET = previous;
+  });
+
+  const result = await runCommand({
+    command: 'printf "%s" "${FERRO_SANDBOX_TEST_SECRET:-missing}"',
+    inheritEnv: false,
+    env: { PATH: process.env.PATH ?? "/usr/bin:/bin" },
+    timeoutMs: 5000,
+  });
+  assert.equal(result.exitCode, 0);
+  assert.equal(result.stdout, "missing");
+});
