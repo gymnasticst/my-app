@@ -163,9 +163,33 @@ ferro run --yes and ferro serve --yes explicitly auto-approve permission
 prompts. Use these flags only in environments where the model and the
 project contents are trusted.
 
-Bash commands run with the operating-system rights of the Ferro process.
-Ferro does not yet provide a true container/OS sandbox for shell commands.
-Do not run an untrusted agent with access to sensitive files or credentials.
+Bash commands normally run with the operating-system rights of the Ferro
+process. An opt-in OS sandbox is available for shell tools on Linux
+(bubblewrap) and macOS (Seatbelt):
+
+~~~bash
+ferro run --sandbox "inspect the project and run its tests"
+ferro run --sandbox --sandbox-network "install dependencies and run tests"
+~~~
+
+The first command runs without network access inside the sandbox. Network
+access is enabled only by the explicit `--sandbox-network` flag. TUI runs
+can enable the same default in `ferro.json`:
+
+~~~jsonc
+{
+  "sandbox": {
+    "enabled": true,
+    "network": false
+  }
+}
+~~~
+
+Sandbox support is opt-in and currently has platform-specific prerequisites;
+it is not available on native Windows (use WSL). Shell commands outside
+sandbox mode still have the operating-system rights of the Ferro process.
+Do not treat sandboxing as a replacement for reviewing commands, permissions
+or backups.
 
 The HTTP API binds to 127.0.0.1 by default. Binding to a non-loopback
 interface requires a bearer token:
