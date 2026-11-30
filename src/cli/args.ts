@@ -65,6 +65,8 @@ const BOOLEAN_FLAGS = new Set([
   "no-color",
   "debug",
   "purge",
+  "sandbox",
+  "sandbox-network",
   "local",
   "hidden",
 ]);
