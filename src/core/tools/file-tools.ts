@@ -4,7 +4,7 @@ import { z } from "zod";
 import { createTwoFilesPatch } from "diff";
 import { defineTool, type Tool, type ToolContext, type ToolResult } from "./types.js";
 import { ToolError } from "./tool-error.js";
-import { isBinary, relativeTo, resolveInDirectory, walkFiles, globToRegex } from "./path-utils.js";
+import { isBinary, isWithinDirectory, relativeTo, resolveInDirectory, walkFiles, globToRegex } from "./path-utils.js";
 import { runCommand, which } from "../../util/process.js";
 import { truncateMiddle } from "../../util/text.js";
 import { writeFileAtomic } from "../../util/atomic.js";
@@ -19,7 +19,7 @@ function formatLines(text: string, startLine: number): string {
 }
 
 async function ensureWritable(context: ToolContext, absolute: string, relativePath: string, details?: string): Promise<string | null> {
-  const outside = relative(context.directory, absolute).startsWith("..");
+  const outside = !isWithinDirectory(context.directory, absolute);
   if (outside) {
     const result = await context.permissions.ensure({
       sessionId: context.sessionId,
@@ -46,6 +46,17 @@ function backup(context: ToolContext, absolute: string): void {
   }
 }
 
+async function ensureReadable(context: ToolContext, absolute: string): Promise<string | null> {
+  if (isWithinDirectory(context.directory, absolute)) return null;
+  const result = await context.permissions.ensure({
+    sessionId: context.sessionId,
+    action: "external_directory",
+    resource: absolute,
+    title: `Read outside the project: ${absolute}`,
+  });
+  return result.allowed ? null : `Permission denied: reading outside ${context.directory} is not allowed.`;
+}
+
 export const readTool: Tool = defineTool({
   name: "read",
   description:
@@ -58,6 +69,8 @@ export const readTool: Tool = defineTool({
   async execute(input, context): Promise<ToolResult> {
     const absolute = resolveInDirectory(context.directory, input.filePath);
     const rel = relativeTo(context.directory, absolute);
+    const denied = await ensureReadable(context, absolute);
+    if (denied) return { title: rel, output: denied, isError: true, denied: true };
     if (!existsSync(absolute)) throw new ToolError(`File not found: ${rel}`);
     if (statSync(absolute).isDirectory()) throw new ToolError(`${rel} is a directory. Use the list tool.`);
     const buffer = readFileSync(absolute);
@@ -178,6 +191,8 @@ export const listTool: Tool = defineTool({
   }),
   async execute(input, context): Promise<ToolResult> {
     const root = resolveInDirectory(context.directory, input.path ?? ".");
+    const denied = await ensureReadable(context, root);
+    if (denied) return { title: input.path ?? ".", output: denied, isError: true, denied: true };
     if (!existsSync(root)) throw new ToolError(`Directory not found: ${input.path ?? "."}`);
     if (!statSync(root).isDirectory()) throw new ToolError(`${input.path ?? "."} is a file, not a directory.`);
     const depth = input.depth ?? 2;
@@ -217,6 +232,8 @@ export const globTool: Tool = defineTool({
   }),
   async execute(input, context): Promise<ToolResult> {
     const root = resolveInDirectory(context.directory, input.path ?? ".");
+    const denied = await ensureReadable(context, root);
+    if (denied) return { title: `glob ${input.pattern}`, output: denied, isError: true, denied: true };
     if (!existsSync(root)) throw new ToolError(`Directory not found: ${input.path ?? "."}`);
     const files = walkFiles(root, { maxFiles: 5000, signal: context.signal });
     const regex = globToRegex(input.pattern);
@@ -249,6 +266,8 @@ export const grepTool: Tool = defineTool({
   }),
   async execute(input, context): Promise<ToolResult> {
     const target = resolveInDirectory(context.directory, input.path ?? ".");
+    const denied = await ensureReadable(context, target);
+    if (denied) return { title: `grep ${input.pattern}`, output: denied, isError: true, denied: true };
     if (!existsSync(target)) throw new ToolError(`Path not found: ${input.path ?? "."}`);
     const rg = await which("rg");
     if (rg) {
