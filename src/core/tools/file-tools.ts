@@ -1,7 +1,7 @@
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { basename, dirname, join, relative } from "node:path";
+import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, unlinkSync } from "node:fs";
+import { basename, dirname, join, relative, resolve } from "node:path";
 import { z } from "zod";
-import { createTwoFilesPatch } from "diff";
+import { applyPatch, createTwoFilesPatch } from "diff";
 import { defineTool, type Tool, type ToolContext, type ToolResult } from "./types.js";
 import { ToolError } from "./tool-error.js";
 import { isBinary, isWithinDirectory, relativeTo, resolveInDirectory, walkFiles, globToRegex } from "./path-utils.js";
@@ -161,6 +161,106 @@ export const editTool: Tool = defineTool({
     return {
       title: `edit ${rel} (+${added} -${removed})`,
       output: `Edited ${rel}: +${added} -${removed} lines.\n\n${truncateMiddle(diff, 20_000)}`,
+      metadata: { path: rel, added, removed, diff },
+    };
+  },
+});
+
+export const deleteTool: Tool = defineTool({
+  name: "delete",
+  description: "Delete one regular file after permission approval. Directories and symbolic links are refused.",
+  schema: z.object({
+    filePath: z.string().min(1).describe("Path of the file to delete"),
+  }),
+  async execute(input, context): Promise<ToolResult> {
+    const absolute = resolveInDirectory(context.directory, input.filePath);
+    const rel = relativeTo(context.directory, absolute);
+    const denied = await ensureWritable(context, absolute, rel, "delete " + rel);
+    if (denied) return { title: rel, output: denied, isError: true, denied: true };
+    if (!existsSync(absolute)) throw new ToolError("File not found: " + rel);
+    const requested = resolve(context.directory, input.filePath);
+    if (lstatSync(requested).isSymbolicLink()) {
+      throw new ToolError("Refusing to delete symbolic link " + rel + "; target the intended file explicitly.");
+    }
+    if (!statSync(absolute).isFile()) throw new ToolError("Refusing to delete non-file path " + rel + ".");
+    backup(context, absolute);
+    unlinkSync(absolute);
+    context.logger.info("file deleted", { path: rel });
+    return { title: "delete " + rel, output: "Deleted " + rel + ".", metadata: { path: rel, deleted: true } };
+  },
+});
+
+export const moveTool: Tool = defineTool({
+  name: "move",
+  description: "Move or rename one regular file after permission approval. Destination must not already exist.",
+  schema: z.object({
+    from: z.string().min(1).describe("Current file path"),
+    to: z.string().min(1).describe("Destination path"),
+  }),
+  async execute(input, context): Promise<ToolResult> {
+    const source = resolveInDirectory(context.directory, input.from);
+    const destination = resolveInDirectory(context.directory, input.to);
+    const sourceRel = relativeTo(context.directory, source);
+    const destinationRel = relativeTo(context.directory, destination);
+    if (source === destination) throw new ToolError("Source and destination are the same path.");
+    const sourceDenied = await ensureWritable(context, source, sourceRel, "move " + sourceRel + " to " + destinationRel);
+    if (sourceDenied) return { title: sourceRel, output: sourceDenied, isError: true, denied: true };
+    const destinationDenied = await ensureWritable(context, destination, destinationRel, "move " + sourceRel + " to " + destinationRel);
+    if (destinationDenied) return { title: sourceRel, output: destinationDenied, isError: true, denied: true };
+    if (!existsSync(source)) throw new ToolError("Source file not found: " + sourceRel);
+    const requestedSource = resolve(context.directory, input.from);
+    if (lstatSync(requestedSource).isSymbolicLink()) throw new ToolError("Refusing to move symbolic link " + sourceRel + ".");
+    if (!statSync(source).isFile()) throw new ToolError("Refusing to move non-file path " + sourceRel + ".");
+    if (existsSync(destination)) throw new ToolError("Destination already exists: " + destinationRel + ".");
+    backup(context, source);
+    backup(context, destination);
+    mkdirSync(dirname(destination), { recursive: true });
+    try {
+      renameSync(source, destination);
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException).code;
+      throw new ToolError(
+        code === "EXDEV"
+          ? "Move crosses filesystem boundaries. Copy the file explicitly, verify it, then delete the source."
+          : "Could not move " + sourceRel + " to " + destinationRel + ": " + (error instanceof Error ? error.message : String(error)),
+      );
+    }
+    context.logger.info("file moved", { from: sourceRel, to: destinationRel });
+    return { title: "move " + sourceRel, output: "Moved " + sourceRel + " to " + destinationRel + ".", metadata: { from: sourceRel, to: destinationRel } };
+  },
+});
+
+export const patchTool: Tool = defineTool({
+  name: "patch",
+  description: "Apply a unified diff to one existing text file. The patch must apply cleanly; the original content is checkpointed first.",
+  schema: z.object({
+    filePath: z.string().min(1).describe("File path to patch"),
+    patch: z.string().min(1).describe("Unified diff for this file"),
+  }),
+  async execute(input, context): Promise<ToolResult> {
+    const absolute = resolveInDirectory(context.directory, input.filePath);
+    const rel = relativeTo(context.directory, absolute);
+    const denied = await ensureWritable(context, absolute, rel, "apply patch to " + rel);
+    if (denied) return { title: rel, output: denied, isError: true, denied: true };
+    if (!existsSync(absolute)) throw new ToolError("File not found: " + rel);
+    if (!statSync(absolute).isFile()) throw new ToolError("Refusing to patch non-file path " + rel + ".");
+    const buffer = readFileSync(absolute);
+    if (isBinary(buffer)) throw new ToolError("Refusing to patch binary file " + rel + ".");
+    const original = buffer.toString("utf8");
+    const updated = applyPatch(original, input.patch);
+    if (updated === false) {
+      throw new ToolError("Patch did not apply cleanly to " + rel + ". Read the current file and regenerate the diff.");
+    }
+    if (updated === original) return { title: rel, output: "Patch made no changes to " + rel + "." };
+    backup(context, absolute);
+    writeFileAtomic(absolute, updated, statSync(absolute).mode & 0o777);
+    const diff = createTwoFilesPatch(rel, rel, original, updated, "before", "after", { context: 3 });
+    const added = diff.split("\n").filter((line) => line.startsWith("+") && !line.startsWith("+++")).length;
+    const removed = diff.split("\n").filter((line) => line.startsWith("-") && !line.startsWith("---")).length;
+    context.logger.info("file patched", { path: rel, added, removed });
+    return {
+      title: "patch " + rel + " (+" + added + " -" + removed + ")",
+      output: "Patched " + rel + ": +" + added + " -" + removed + " lines.\n\n" + truncateMiddle(diff, 20_000),
       metadata: { path: rel, added, removed, diff },
     };
   },
@@ -346,4 +446,4 @@ export const grepTool: Tool = defineTool({
   },
 });
 
-export const fileTools: Tool[] = [readTool, writeTool, editTool, listTool, globTool, grepTool];
+export const fileTools: Tool[] = [readTool, writeTool, editTool, deleteTool, moveTool, patchTool, listTool, globTool, grepTool];
