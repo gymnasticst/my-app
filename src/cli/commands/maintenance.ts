@@ -30,7 +30,7 @@ export async function pathsCommand(args: Args): Promise<number> {
 }
 
 const VERSION_PATTERN =
-  /^v?(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)(?:-([0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*))?(?:\\+[0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*)?$/;
+  /^v?(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?(?:\\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/;
 
 export function isValidVersion(value: string): boolean {
   return VERSION_PATTERN.test(value);
@@ -62,8 +62,8 @@ export function compareVersions(a: string, b: string): number {
     if (one === undefined) return -1;
     if (two === undefined) return 1;
     if (one === two) continue;
-    const oneNumeric = /^\\d+$/.test(one);
-    const twoNumeric = /^\\d+$/.test(two);
+    const oneNumeric = /^\d+$/.test(one);
+    const twoNumeric = /^\d+$/.test(two);
     if (oneNumeric && twoNumeric) return Number(one) - Number(two);
     if (oneNumeric !== twoNumeric) return oneNumeric ? -1 : 1;
     return one < two ? -1 : 1;
