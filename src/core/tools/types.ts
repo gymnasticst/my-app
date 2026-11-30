@@ -18,6 +18,8 @@ export interface ToolContext {
   directory: string;
   sessionId: string;
   signal?: AbortSignal;
+  sandbox?: boolean;
+  sandboxNetwork?: boolean;
   config: Config;
   permissions: PermissionEngine;
   logger: Logger;
