@@ -115,10 +115,11 @@ Executes one task with the full toolset. Text streams to stdout, tool activity t
 --sandbox confines Bash tools to the project directory using bubblewrap (Linux) or Seatbelt (macOS).
 --sandbox-network explicitly allows network access from sandboxed Bash commands.`;
     case "sessions":
-      return `Usage: ferro sessions <list|show|delete|export> [id] [-d dir] [--all] [--limit N] [--json]
+      return `Usage: ferro sessions <list|show|delete|export|recover> [id] [-d dir] [--all] [--limit N] [--json] [--yes]
 
 Sessions are stored in SQLite and survive restarts. "last" selects the newest session
-in the current directory.`;
+in the current directory. "recover" lists incomplete runs with active file checkpoints;
+recover <checkpoint-id> restores pre-run file contents after confirmation.`;
     case "models":
       return `Usage: ferro models [provider] [--refresh] [--json]
 
