@@ -54,6 +54,8 @@ export interface RunInput {
   /** Image files (paths, relative to the project) attached to the user message. */
   images?: string[];
   signal?: AbortSignal;
+  sandbox?: boolean;
+  sandboxNetwork?: boolean;
   allowTask?: boolean;
   onEvent?: (event: AgentEvent) => void;
 }
@@ -384,6 +386,8 @@ export class AgentRuntime {
       directory: this.directory,
       sessionId: currentSession.id,
       signal,
+      sandbox: input.sandbox ?? this.config.sandbox?.enabled ?? false,
+      sandboxNetwork: input.sandboxNetwork ?? this.config.sandbox?.network ?? false,
       config: this.config,
       permissions,
       logger: log.child({ sessionId: currentSession.id }),
@@ -408,6 +412,8 @@ export class AgentRuntime {
           agent: subAgent.name,
           model: model.ref,
           signal,
+          sandbox: input.sandbox,
+          sandboxNetwork: input.sandboxNetwork,
           allowTask: false,
           onEvent: (event) => {
             if (event.sessionId === subSession.id && event.type === "text.delta") {
