@@ -26,6 +26,7 @@ import { createDiagnosticsTool } from "../tools/diagnostics.js";
 import { createLogger } from "../../util/log.js";
 import { truncateMiddle } from "../../util/text.js";
 import { isAbortError } from "../../util/process.js";
+import { isWithinDirectory, resolveInDirectory } from "../tools/path-utils.js";
 
 const log = createLogger("agent");
 
@@ -244,10 +245,13 @@ export class AgentRuntime {
     const images: Part[] = [];
     const seenImages = new Set<string>();
     const addImage = (imagePath: string) => {
-      const absolute = resolve(this.directory, imagePath);
+      const absolute = resolveInDirectory(this.directory, imagePath);
+      if (!isWithinDirectory(this.directory, absolute)) {
+        throw new FerroError("PERMISSION", `Image path resolves outside the project: ${imagePath}`);
+      }
       if (seenImages.has(absolute)) return;
       seenImages.add(absolute);
-      images.push(loadImage(imagePath, this.directory));
+      images.push(loadImage(absolute, this.directory));
     };
     for (const imagePath of input.images ?? []) addImage(imagePath);
     if (prompt.trim()) parts.push({ type: "text", text: prompt });
@@ -257,7 +261,7 @@ export class AgentRuntime {
         addImage(mention.path);
         continue;
       }
-      const filePart = readMention(mention.path, mention.token);
+      const filePart = readMention(mention.path, mention.token, this.directory);
       if (filePart) parts.push(filePart);
     }
     if (images.length && !model.attachment) {
@@ -647,15 +651,19 @@ function throwIfAborted(signal?: AbortSignal): void {
   if (signal?.aborted) throw new AbortedError();
 }
 
-function readMention(path: string, token: string): FilePart | undefined {
+function readMention(path: string, token: string, directory: string): FilePart | undefined {
   try {
-    if (!existsSync(path)) return undefined;
-    const stat = statSync(path);
+    const absolute = resolveInDirectory(directory, path);
+    if (!isWithinDirectory(directory, absolute)) {
+      return { type: "file", path: token, error: "File resolves outside the project and was not attached." };
+    }
+    if (!existsSync(absolute)) return undefined;
+    const stat = statSync(absolute);
     if (!stat.isFile()) return undefined;
     if (stat.size > 512 * 1024) {
       return { type: "file", path: token, error: "File is larger than 512KB and was not attached." };
     }
-    const buffer = readFileSync(path);
+    const buffer = readFileSync(absolute);
     if (buffer.includes(0)) {
       return { type: "file", path: token, error: "Binary file was not attached." };
     }
