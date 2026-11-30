@@ -2,7 +2,7 @@ import { existsSync, statSync } from "node:fs";
 import { z } from "zod";
 import { defineTool, type Tool, type ToolResult } from "./types.js";
 import { ToolError } from "./tool-error.js";
-import { resolveInDirectory } from "./path-utils.js";
+import { isWithinDirectory, resolveInDirectory } from "./path-utils.js";
 import { runCommand } from "../../util/process.js";
 import { formatDuration, truncateMiddle } from "../../util/text.js";
 import { AbortedError } from "../../util/errors.js";
@@ -22,6 +22,17 @@ export const bashTool: Tool = defineTool({
   }),
   async execute(input, context): Promise<ToolResult> {
     const cwd = resolveInDirectory(context.directory, input.workdir ?? ".");
+    if (!isWithinDirectory(context.directory, cwd)) {
+      const external = await context.permissions.ensure({
+        sessionId: context.sessionId,
+        action: "external_directory",
+        resource: cwd,
+        title: `Run a command outside the project: ${cwd}`,
+      });
+      if (!external.allowed) {
+        return { title: "bash", output: `Permission denied: working outside ${context.directory} is not allowed.`, isError: true, denied: true };
+      }
+    }
     if (!existsSync(cwd) || !statSync(cwd).isDirectory()) {
       throw new ToolError(`Working directory not found: ${input.workdir ?? "."}`);
     }
