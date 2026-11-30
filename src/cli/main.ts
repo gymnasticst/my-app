@@ -85,6 +85,8 @@ ${ui.bold("Options")}
   -s, --session <id>      Resume a session
       --json              Machine-readable output
   -y, --yes               Auto-approve permission prompts
+      --sandbox           Run Bash tools in an OS sandbox (requires bwrap on Linux)
+      --sandbox-network   Allow network access inside the OS sandbox
       --print-logs        Write structured logs to stderr
   -h, --help              Show help
   -v, --version           Show version
@@ -109,7 +111,9 @@ function commandHelp(command: string): string | undefined {
 
 Executes one task with the full toolset. Text streams to stdout, tool activity to stderr.
 --json emits one JSON object per line (text, tool, session, error, result).
---yes auto-approves permission prompts; without it, prompts are asked on a TTY and denied otherwise.`;
+--yes auto-approves permission prompts; without it, prompts are asked on a TTY and denied otherwise.
+--sandbox confines Bash tools to the project directory using bubblewrap (Linux) or Seatbelt (macOS).
+--sandbox-network explicitly allows network access from sandboxed Bash commands.`;
     case "sessions":
       return `Usage: ferro sessions <list|show|delete|export> [id] [-d dir] [--all] [--limit N] [--json]
 
