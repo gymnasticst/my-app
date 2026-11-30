@@ -22,10 +22,11 @@ Install the latest version directly from the public GitHub repository:
 curl -fsSL https://raw.githubusercontent.com/gymnasticst/my-app/main/install.sh | bash
 ~~~
 
-The installer downloads the source archive over HTTPS, installs build
-dependencies in a temporary directory, builds the CLI and installs the
-resulting package globally with npm. It does not require Git or sudo.
-After installation:
+The installer downloads the source archive over HTTPS, builds it in a
+temporary directory and installs it into `~/.local/opt/ferro`. The
+launcher is placed in `~/.local/bin/ferro`; no sudo or Git is required.
+When the installer reports that `~/.local/bin` is not in PATH, add the
+printed export line to your shell profile. After installation:
 
 ~~~bash
 ferro --help
@@ -37,7 +38,7 @@ ferro
 To install a particular branch, tag or commit:
 
 ~~~bash
-FERRO_REF=v0.1.0 curl -fsSL https://raw.githubusercontent.com/gymnasticst/my-app/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/gymnasticst/my-app/main/install.sh | FERRO_REF=v0.1.0 bash
 ~~~
 
 You can also install from npm once a published release is available:
