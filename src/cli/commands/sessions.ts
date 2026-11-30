@@ -80,7 +80,7 @@ export async function sessionsCommand(args: Args): Promise<number> {
       const snapshotId = rest[0];
       if (!snapshotId) {
         if (!candidates.length) {
-          process.stdout.write(ui.muted("No interrupted runs with recoverable checkpoints were found in this project.") + "\\n");
+          process.stdout.write(ui.muted("No interrupted runs with recoverable checkpoints were found in this project.") + "\n");
           return 0;
         }
         const rows = candidates.map(({ session, snapshot }) => [
@@ -90,11 +90,11 @@ export async function sessionsCommand(args: Args): Promise<number> {
           String(snapshot.files.length),
           session.title,
         ]);
-        process.stdout.write(table(["checkpoint", "session", "started", "files", "title"], rows) + "\\n");
+        process.stdout.write(table(["checkpoint", "session", "started", "files", "title"], rows) + "\n");
         process.stderr.write(
-          ui.warning("warning:") + " only recover after the Ferro process that created this checkpoint has stopped. Recovery overwrites current project files with their pre-run versions.\\n",
+          ui.warning("warning:") + " only recover after the Ferro process that created this checkpoint has stopped. Recovery overwrites current project files with their pre-run versions.\n",
         );
-        process.stderr.write(ui.muted("Run: ferro sessions recover <checkpoint-id> (add --yes to skip the confirmation).") + "\\n");
+        process.stderr.write(ui.muted("Run: ferro sessions recover <checkpoint-id> (add --yes to skip the confirmation).") + "\n");
         return 0;
       }
 
@@ -109,15 +109,15 @@ export async function sessionsCommand(args: Args): Promise<number> {
           "Recover checkpoint " + snapshotId + "? This restores " + candidate.snapshot.files.length + " file(s) to their pre-run state and may overwrite edits made after the interruption.",
         );
         if (!accepted) {
-          process.stderr.write("Cancelled. No files were changed.\\n");
+          process.stderr.write("Cancelled. No files were changed.\n");
           return 1;
         }
       }
       const result = snapshots.recoverInterrupted(snapshotId);
-      const rel = (paths: string[]) => paths.map((file) => file.replace(directory + "/", "")).join("\\n  ");
-      if (result.restored.length) process.stdout.write(ui.success("restored") + "\\n  " + rel(result.restored) + "\\n");
-      if (result.removed.length) process.stdout.write(ui.warning("removed") + "\\n  " + rel(result.removed) + "\\n");
-      process.stderr.write(ui.success("✓") + " recovered interrupted run " + snapshotId + ". The session transcript was marked as interrupted.\\n");
+      const rel = (paths: string[]) => paths.map((file) => file.replace(directory + "/", "")).join("\n  ");
+      if (result.restored.length) process.stdout.write(ui.success("restored") + "\n  " + rel(result.restored) + "\n");
+      if (result.removed.length) process.stdout.write(ui.warning("removed") + "\n  " + rel(result.removed) + "\n");
+      process.stderr.write(ui.success("✓") + " recovered interrupted run " + snapshotId + ". The session transcript was marked as interrupted.\n");
       return 0;
     }
 
