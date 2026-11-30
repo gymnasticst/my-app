@@ -12,13 +12,38 @@ OpenCode team.
 
 ## Requirements and installation
 
+- Linux or macOS.
 - Node.js 22.5 or newer (Node 24 is recommended).
-- Git is recommended for project history and worktree features.
+- curl and tar for the one-line installer. Git is recommended for project history and worktree features.
+
+Install the latest version directly from the public GitHub repository:
+
+~~~bash
+curl -fsSL https://raw.githubusercontent.com/gymnasticst/my-app/main/install.sh | bash
+~~~
+
+The installer downloads the source archive over HTTPS, installs build
+dependencies in a temporary directory, builds the CLI and installs the
+resulting package globally with npm. It does not require Git or sudo.
+After installation:
+
+~~~bash
+ferro --help
+ferro doctor
+cd /path/to/your/project
+ferro
+~~~
+
+To install a particular branch, tag or commit:
+
+~~~bash
+FERRO_REF=v0.1.0 curl -fsSL https://raw.githubusercontent.com/gymnasticst/my-app/main/install.sh | bash
+~~~
+
+You can also install from npm once a published release is available:
 
 ~~~bash
 npm install -g ferro-code
-cd /path/to/your/project
-ferro
 ~~~
 
 For a one-shot task:
