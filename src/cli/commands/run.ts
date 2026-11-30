@@ -86,7 +86,17 @@ export async function runCommand(args: Args): Promise<number> {
 
   const json = bool(args, "json");
   try {
-    const result = await runtime.run({ prompt, sessionId, agent, model, images, signal: controller.signal });
+    const sandbox = bool(args, "sandbox") || bool(args, "sandbox-network");
+    const result = await runtime.run({
+      prompt,
+      sessionId,
+      agent,
+      model,
+      images,
+      signal: controller.signal,
+      sandbox,
+      sandboxNetwork: bool(args, "sandbox-network") ? true : undefined,
+    });
     if (json) {
       process.stdout.write(
         `${JSON.stringify({
