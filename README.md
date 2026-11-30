@@ -206,8 +206,8 @@ cancels the associated run.
 
 ## How it works
 
-- Tools: read, write, edit, list, glob, grep, bash, todo, webfetch,
-  diagnostics, skills and task subagents.
+- Tools: read, write, edit, delete, move, patch, list, glob, grep, bash,
+  todo, webfetch, diagnostics, skills and task subagents.
 - Agents: build for implementation, plan for read-only planning and
   general for subagents. Custom agents use Markdown frontmatter under
   .ferro/agents/ or ~/.config/ferro/agents/.
