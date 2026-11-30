@@ -5,6 +5,8 @@ export interface RunOptions {
   command: string;
   cwd?: string;
   env?: Record<string, string>;
+  /** When false, do not inherit the parent process environment. */
+  inheritEnv?: boolean;
   timeoutMs?: number;
   signal?: AbortSignal;
   maxBytes?: number;
