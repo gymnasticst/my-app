@@ -36,6 +36,12 @@ import { parseCommandLine, validateMcpServerName } from "./mcp-input.js";
 import { readGlobalConfigFile, writeGlobalConfig } from "../core/config/loader.js";
 import { uiSettings, settingValue, updateSetting, cycleSetting, settingLabel } from "./settings.js";
 import { KEYBIND_DEFAULTS, keybindLabel, keybindLeaderMatches, keybindMatches } from "./keybind.js";
+import {
+  cycleTabIndex,
+  recordClosedTab,
+  reopenLastClosedTab,
+  type TabState,
+} from "./tab-state.js";
 
 type DialogKind = "palette" | "sessions" | "sessionActions" | "sessionRename" | "sessionDeleteConfirm" | "models" | "theme" | "agents" | "settings" | "keybindEdit" | "mcp" | "mcpAddName" | "mcpAddCommand" | "mcpAddRemoteName" | "mcpAddRemoteUrl" | "providers" | "providerAuth" | "status" | "usage" | "timeline" | "timelineActions" | "worktrees" | "diffs" | "diffView" | "help";
 
@@ -58,11 +64,6 @@ interface CompletionState {
   items: string[];
   index: number;
   kind: "file" | "command";
-}
-
-interface TabState {
-  sessionId?: string;
-  title: string;
 }
 
 interface PermissionQueueEntry {
@@ -221,6 +222,7 @@ export function App(props: AppProps): React.ReactNode {
   const flushRef = useRef<() => void>(() => undefined);
   const pendingRef = useRef<AgentEvent[]>([]);
   const permissionQueueRef = useRef<PermissionQueueEntry[]>([]);
+  const closedTabsRef = useRef<Array<{ tab: TabState; index: number }>>([]);
   const notifyTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const stopConfirmRef = useRef(false);
   const stopConfirmTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -363,6 +365,11 @@ export function App(props: AppProps): React.ReactNode {
     loadTab(tabsRef.current[index]!);
   };
 
+  const cycleTabs = (direction: 1 | -1) => {
+    const next = cycleTabIndex(tabsRef.current.length, activeRef.current, direction);
+    if (next !== undefined) switchTo(next);
+  };
+
   const newTab = () => {
     if (tabsRef.current.length >= 9) {
       notify("Maximum of 9 tabs — close one with ctrl+w.");
@@ -387,6 +394,10 @@ export function App(props: AppProps): React.ReactNode {
   const closeTab = () => {
     cancelRun();
     const index = activeRef.current;
+    const closing = tabsRef.current[index];
+    if (closing) {
+      closedTabsRef.current = recordClosedTab(closedTabsRef.current, closing, index);
+    }
     const next = tabsRef.current.slice();
     next.splice(index, 1);
     if (!next.length) next.push({ title: "new session" });
@@ -395,7 +406,35 @@ export function App(props: AppProps): React.ReactNode {
     activeRef.current = newIndex;
     setTabs(next);
     setActiveIndex(newIndex);
+    setDialog(undefined);
+    setCompletion(undefined);
     loadTab(next[newIndex]!);
+  };
+
+  const reopenTab = () => {
+    if (tabsRef.current.length >= 9) {
+      notify("Maximum of 9 tabs — close one before reopening a tab.");
+      return;
+    }
+    const restored = reopenLastClosedTab(
+      closedTabsRef.current,
+      tabsRef.current,
+      (tab) => !tab.sessionId || Boolean(store.getSession(tab.sessionId)),
+    );
+    if (!restored) {
+      notify("No recently closed tabs to reopen.");
+      return;
+    }
+    cancelRun();
+    closedTabsRef.current = restored.stack;
+    tabsRef.current = restored.tabs;
+    activeRef.current = restored.activeIndex;
+    setTabs(restored.tabs);
+    setActiveIndex(restored.activeIndex);
+    setDialog(undefined);
+    setCompletion(undefined);
+    loadTab(restored.tab);
+    notify(`Reopened ${restored.tab.title}.`);
   };
 
   const applyTheme = (name: string, persist = true) => {
@@ -2129,6 +2168,14 @@ export function App(props: AppProps): React.ReactNode {
       newTab();
       return;
     }
+    if (keybindMatches(appConfig.keybinds, "session.tab.next", typed, key, leaderPending)) {
+      cycleTabs(1);
+      return;
+    }
+    if (keybindMatches(appConfig.keybinds, "session.tab.previous", typed, key, leaderPending)) {
+      cycleTabs(-1);
+      return;
+    }
     if (keybindMatches(appConfig.keybinds, "session.list", typed, key, leaderPending)) {
       openDialog("sessions");
       return;
@@ -2179,6 +2226,10 @@ export function App(props: AppProps): React.ReactNode {
     }
     if (keybindMatches(appConfig.keybinds, "session.tab.close", typed, key, leaderPending)) {
       closeTab();
+      return;
+    }
+    if (keybindMatches(appConfig.keybinds, "session.tab.reopen", typed, key, leaderPending)) {
+      reopenTab();
       return;
     }
     if (key.ctrl && /^[1-9]$/.test(typed)) {
@@ -2841,8 +2892,10 @@ function helpLines(width: number): string[] {
     "tab            complete @files and /commands, or cycle agents",
     "shift+tab      cycle agents backwards (when no completion)",
     "ctrl+p         command palette · ctrl+, settings",
-    "ctrl+o         sessions  ·  ctrl+n new tab  ·  ctrl+w close tab  ·  ctrl+1..9 switch",
+    "ctrl+o         sessions  ·  ctrl+n new tab  ·  ctrl+w close tab",
+    "ctrl+tab       next tab  ·  ctrl+shift+tab previous  ·  ctrl+shift+t reopen",
     "ctrl+k         models    ·  ctrl+a agents    ·  ctrl+t theme",
+    "ctrl+1..9      switch to tab by number",
     "ctrl+e         expand or collapse tool output",
     "ctrl+r         show or hide reasoning",
     "pageup/down    scroll the transcript  ·  ctrl+u / ctrl+d half page",

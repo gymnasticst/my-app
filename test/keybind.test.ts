@@ -99,3 +99,15 @@ test("TUI help shortcuts match the default keybindings", () => {
   assert.equal(keybindMatches(undefined, "session.toggle.reasoning", "r", { ctrl: true }), true);
   assert.equal(keybindMatches(undefined, "theme.switch", "t", { ctrl: true }), true);
 });
+
+test("matches OpenCode session tab cycling and reopen shortcuts", () => {
+  assert.equal(KEYBIND_DEFAULTS["session.tab.next"], "ctrl+tab,alt+down");
+  assert.equal(KEYBIND_DEFAULTS["session.tab.previous"], "ctrl+shift+tab,alt+up");
+  assert.equal(KEYBIND_DEFAULTS["session.tab.reopen"], "ctrl+shift+t");
+
+  assert.equal(keybindMatches(undefined, "session.tab.next", "", { ctrl: true, tab: true }), true);
+  assert.equal(keybindMatches(undefined, "session.tab.next", "", { alt: true, downArrow: true }), true);
+  assert.equal(keybindMatches(undefined, "session.tab.previous", "", { ctrl: true, shift: true, tab: true }), true);
+  assert.equal(keybindMatches(undefined, "session.tab.previous", "", { alt: true, upArrow: true }), true);
+  assert.equal(keybindMatches(undefined, "session.tab.reopen", "t", { ctrl: true, shift: true }), true);
+});

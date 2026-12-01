@@ -202,6 +202,9 @@ is manual; CodeAgent does not silently roll back files on startup.
 | ctrl+p | Command palette |
 | ctrl+k | Model picker |
 | ctrl+o | Session picker |
+| ctrl+tab / ctrl+shift+tab | Switch to next / previous tab |
+| ctrl+shift+t | Reopen the most recently closed tab |
+| ctrl+1..9 | Switch to tab by number |
 | esc | Close a dialog; press twice within 3 seconds to stop a running task |
 
 TUI shortcuts can be overridden in the global `ca.json`:
@@ -221,8 +224,9 @@ TUI shortcuts can be overridden in the global `ca.json`:
 A binding accepts one shortcut, comma-separated alternatives, or `false`/`"none"`
 to disable that action. Prefix a shortcut with `<leader>` to create a two-key
 sequence; the default leader key is `ctrl+x` and its timeout is configurable
-with `leader.timeout`. Supported initial action IDs include
-`command.palette.show`, `session.new`, `session.list`, `model.list`,
+with `leader.timeout`. Supported action IDs include
+`command.palette.show`, `session.tab.next`, `session.tab.previous` and
+`session.tab.reopen`, `session.new`, `session.list`, `model.list`,
 `agent.list`, `theme.switch`, `settings.open` (legacy alias: `opencode.settings`), `session.tab.close`,
 `session.interrupt`, `session.page.up`, `session.page.down`,
 `agent.cycle`, `agent.cycle.reverse` and `app.exit`. Leader sequences are supported. The full OpenCode binding descriptor format is not yet implemented.
