@@ -51,3 +51,34 @@ test("tui: App renders a full frame with brand, composer, agents and status bar"
   }
   assert.ok(!/Failed to start agent runtime/.test(text), `runtime started:\n${text.slice(0, 1200)}`);
 });
+
+
+test("tui: App remains renderable in a narrow, short terminal", async (t) => {
+  const root = mkdtempSync(join(tmpdir(), "ferro-tui-small-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const store = new SessionStore(":memory:");
+  t.after(() => store.close());
+
+  const config = ConfigSchema.parse({ default_agent: "build" });
+  const setup = await testRender(
+    React.createElement(App, {
+      directory: root,
+      config,
+      store,
+      snapshots: new SnapshotStore(store, join(root, "snapshots")),
+      providers: new ProviderRegistry(config, {}),
+      agents: loadAgents(config, root),
+      initialAgent: "build",
+      initialTheme: getTheme("ferro").name,
+      git: { isRepo: false, branch: undefined, root: undefined, status: undefined, recentCommits: [] },
+    }),
+    { width: 40, height: 12 },
+  );
+  t.after(async () => setup.dispose());
+  await setup.flush();
+
+  const frame = stripAnsi(setup.captureCharFrame());
+  assert.ok(frame.includes("FERRO"), `brand remains visible in compact frame:\n${frame}`);
+  assert.ok(frame.includes("Ask Ferro"), `composer remains visible in compact frame:\n${frame}`);
+  assert.ok(frame.includes("No model configured"), `status remains visible in compact frame:\n${frame}`);
+});
