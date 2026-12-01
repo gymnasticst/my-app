@@ -2348,7 +2348,9 @@ export function App(props: AppProps): React.ReactNode {
               {dialog.kind === "help"
                 ? "esc closes"
                 : dialog.kind === "settings"
-                  ? "↑↓ navigate · ←→ change · enter change · ctrl+r reset · type to search · esc close"
+                  ? "↑↓ navigate · ←→ change · enter edit · ctrl+r reset · type to search · esc close"
+                  : dialog.kind === "keybindEdit"
+                    ? "type shortcut · enter save · none disable · empty reset · esc cancel"
                   : ["mcpAddName", "mcpAddRemoteName"].includes(dialog.kind)
                     ? "type server name · enter continue · esc cancel"
                     : dialog.kind === "mcpAddCommand"
