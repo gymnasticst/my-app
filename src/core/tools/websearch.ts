@@ -155,13 +155,13 @@ export const websearchTool: Tool = defineTool({
         String(index + 1) + ". " + result.title,
         "URL: " + result.url,
         ...snippets.map((snippet, snippetIndex) => (snippetIndex === 0 ? "Snippet: " : "More: ") + snippet),
-      ].join("\\n");
+      ].join("\n");
     });
     const original = typeof payload.query?.original === "string" ? payload.query.original : input.query;
     const more = payload.query?.more_results_available === true;
     return {
       title: "websearch: " + original + " (" + results.length + ")",
-      output: truncateMiddle("Search results for: " + original + "\\n\\n" + sections.join("\\n\\n") + (more ? "\\n\\nMore results are available; refine the query or request another page." : ""), 35_000),
+      output: truncateMiddle("Search results for: " + original + "\n\n" + sections.join("\n\n") + (more ? "\n\nMore results are available; refine the query or request another page." : ""), 35_000),
       metadata: {
         provider: "brave",
         count: results.length,
