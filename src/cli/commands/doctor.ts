@@ -10,7 +10,7 @@ import { checkAuthFilePermissions, authFilePath } from "../../core/auth/store.js
 import { getGitInfo } from "../../util/git.js";
 import { which } from "../../util/process.js";
 import { VERSION } from "../../brand.js";
-import { FerroError } from "../../util/errors.js";
+import { CodeAgentError } from "../../util/errors.js";
 
 type Status = "ok" | "warn" | "fail";
 interface Check {
@@ -180,4 +180,4 @@ export function ensureRunDirectory(): string {
   return directory;
 }
 
-export { FerroError };
+export { CodeAgentError };
