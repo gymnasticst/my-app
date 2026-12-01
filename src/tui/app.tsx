@@ -2196,7 +2196,7 @@ export function App(props: AppProps): React.ReactElement {
         <Box
           flexDirection="column"
           height={layout.dialogH}
-          width={dialog.kind === "settings" ? Math.max(48, Math.min(columns - 4, 112)) : undefined}
+          width={dialog.kind === "settings" ? Math.max(32, Math.min(columns - 4, 112)) : undefined}
           borderStyle="round"
           borderColor={colors.border}
           paddingX={1}
