@@ -1749,6 +1749,19 @@ export function App(props: AppProps): React.ReactElement {
       }
       return;
     }
+    if (state.kind === "settings" && !state.category && key.rightArrow) {
+      const selected = filterItems(dialogItems, state.query)[state.index];
+      if (selected) {
+        setDialog({ ...state, category: selected.value, query: "", index: 0 });
+        setDialogItems(itemsFor("settings", appConfig, selected.value));
+      }
+      return;
+    }
+    if (state.kind === "settings" && state.category && key.leftArrow) {
+      setDialog({ kind: "settings", query: "", index: 0 });
+      setDialogItems(itemsFor("settings", appConfig));
+      return;
+    }
     if (key.return) {
       selectDialogItem();
       return;
@@ -2294,6 +2307,43 @@ export function App(props: AppProps): React.ReactElement {
                 {line}
               </Text>
             ))
+          ) : dialog.kind === "settings" ? (
+            <Box flexDirection="row" flexGrow={1} gap={1} overflow="hidden">
+              <Box flexDirection="column" width={Math.max(18, Math.min(26, Math.floor(columns * 0.24)))} borderStyle="single" borderColor={colors.border} paddingX={1}>
+                <Text color={colors.dim} bold>PREFERENCES</Text>
+                {([...new Set(uiSettings().map((entry) => entry.category))]).map((category, index) => (
+                  <Text key={category} color={dialog.category === category || (!dialog.category && index === dialog.index) ? colors.accent : colors.muted} bold={dialog.category === category || (!dialog.category && index === dialog.index)} wrap="truncate-end">
+                    {dialog.category === category || (!dialog.category && index === dialog.index) ? "› " : "  "}{category}
+                  </Text>
+                ))}
+                <Text color={colors.dim}>↑↓ browse</Text>
+                <Text color={colors.dim}>→ open · ← back</Text>
+              </Box>
+              <Box flexDirection="column" flexGrow={1} borderStyle="single" borderColor={colors.border} paddingX={1} overflow="hidden">
+                <Text color={colors.accent} bold>{dialog.category ?? "Settings"}</Text>
+                <Text color={colors.dim} wrap="truncate-end">{dialog.category ? "Search settings · ← categories · ↑↓ select · ←→ change" : "Select a category to inspect and configure preferences."}</Text>
+                {dialog.category ? (
+                  <>
+                    <Text color={colors.dim}>{dialog.query ? "filter: " + dialog.query : " "}</Text>
+                    {filtered.slice(0, Math.max(1, dialogRows - 4)).map((item, index) => (
+                      <Text key={item.value + "-" + index} color={index === dialog.index ? colors.accent : colors.muted} bold={index === dialog.index} wrap="truncate-end">
+                        {index === dialog.index ? "› " : "  "}{item.label}
+                        <Text color={index === dialog.index ? colors.secondary : colors.dim}>  {item.hint ? " " + item.hint : ""}</Text>
+                      </Text>
+                    ))}
+                    {filtered.length === 0 ? <Text color={colors.dim}>No matching settings.</Text> : null}
+                    {filtered[dialog.index] ? (
+                      <Box flexDirection="column" borderStyle="single" borderColor={colors.border} paddingX={1}>
+                        <Text color={colors.text}>{uiSettings().find((entry) => entry.id === filtered[dialog.index]?.value)?.description ?? ""}</Text>
+                        <Text color={colors.dim}>Enter or ←/→ changes the selected value. Changes are saved immediately.</Text>
+                      </Box>
+                    ) : null}
+                  </>
+                ) : (
+                  <Text color={colors.dim}>Choose a category to inspect and configure its preferences.</Text>
+                )}
+              </Box>
+            </Box>
           ) : (
             <>
               <Text color={colors.dim} wrap="truncate-end">
