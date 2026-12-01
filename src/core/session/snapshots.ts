@@ -281,6 +281,38 @@ export class SnapshotStore {
     return { restored, removed };
   }
 
+  undoSnapshot(id: string): { snapshot: Snapshot; restored: string[]; removed: string[] } {
+    const snapshot = this.get(id);
+    if (!snapshot || snapshot.state !== "active") {
+      throw new FerroError("SESSION", "Checkpoint is not active and cannot be undone.");
+    }
+    const latest = this.lastActive(snapshot.sessionId);
+    if (latest?.id !== snapshot.id) {
+      throw new FerroError("SESSION", "Only the newest active checkpoint can be undone. Undo newer changes first.");
+    }
+    const result = this.restoreFrom(snapshot, "before");
+    snapshot.state = "undone";
+    this.save(snapshot);
+    log.info("snapshot undone from timeline", { id: snapshot.id, files: result.restored.length });
+    return { snapshot, ...result };
+  }
+
+  redoSnapshot(id: string): { snapshot: Snapshot; restored: string[]; removed: string[] } {
+    const snapshot = this.get(id);
+    if (!snapshot || snapshot.state !== "undone" || !snapshot.finalizedAt) {
+      throw new FerroError("SESSION", "Checkpoint is not ready to be redone.");
+    }
+    const latest = this.lastUndone(snapshot.sessionId);
+    if (latest?.id !== snapshot.id) {
+      throw new FerroError("SESSION", "Only the newest undone checkpoint can be redone.");
+    }
+    const result = this.restoreFrom(snapshot, "after");
+    snapshot.state = "active";
+    this.save(snapshot);
+    log.info("snapshot redone from timeline", { id: snapshot.id, files: result.restored.length });
+    return { snapshot, ...result };
+  }
+
   undo(sessionId?: string): { snapshot: Snapshot; restored: string[]; removed: string[] } {
     const snapshot = sessionId ? this.lastActive(sessionId) : this.lastAnyActive();
     if (!snapshot) throw new FerroError("SESSION", "Nothing to undo: no active checkpoint.", { exitCode: 1 });
