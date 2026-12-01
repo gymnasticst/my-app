@@ -3,7 +3,7 @@ import { dirname, join, parse, resolve } from "node:path";
 import { z } from "zod";
 import { ConfigSchema, formatConfigIssues, type Config } from "./schema.js";
 import { appPaths, ensureDir } from "../../util/paths.js";
-import { FerroError } from "../../util/errors.js";
+import { CodeAgentError } from "../../util/errors.js";
 import { parseJsonc } from "../../util/jsonc.js";
 import { writeFileAtomic } from "../../util/atomic.js";
 import { createLogger } from "../../util/log.js";
@@ -19,7 +19,7 @@ export interface LoadedConfig {
   projectFiles: string[];
 }
 
-const CONFIG_NAMES = ["ferro.json", "ferro.jsonc"];
+const CONFIG_NAMES = ["ca.json", "ca.jsonc"];
 
 function findConfigFile(directory: string): string | undefined {
   for (const name of CONFIG_NAMES) {
@@ -63,7 +63,7 @@ function readConfigFile(path: string, warnings: string[]): Record<string, unknow
     if (!isPlainObject(parsed)) throw new Error("Config root must be a JSON object");
     return parsed;
   } catch (error) {
-    throw new FerroError("CONFIG", `Cannot read config at ${path}: ${error instanceof Error ? error.message : String(error)}`, {
+    throw new CodeAgentError("CONFIG", `Cannot read config at ${path}: ${error instanceof Error ? error.message : String(error)}`, {
       hint: "Fix the JSON syntax or remove the file.",
     });
   }
@@ -109,7 +109,7 @@ export function loadConfig(options: LoadConfigOptions = {}): LoadedConfig {
     }
   }
   for (const dir of chain) {
-    const file = findConfigFile(join(dir, ".ferro"));
+    const file = findConfigFile(join(dir, ".ca"));
     if (file) {
       merged = deepMerge(merged, readConfigFile(file, warnings)) as Record<string, unknown>;
       sources.push(file);
@@ -122,18 +122,18 @@ export function loadConfig(options: LoadConfigOptions = {}): LoadedConfig {
     merged = deepMerge(merged, readConfigFile(file, warnings)) as Record<string, unknown>;
     sources.push(file);
   }
-  if (process.env.FERRO_CONFIG) {
-    const file = resolve(process.env.FERRO_CONFIG);
+  if (process.env.CODEAGENT_CONFIG) {
+    const file = resolve(process.env.CODEAGENT_CONFIG);
     merged = deepMerge(merged, readConfigFile(file, warnings)) as Record<string, unknown>;
     sources.push(file);
   }
 
-  if (process.env.FERRO_MODEL) merged.model = process.env.FERRO_MODEL;
-  if (process.env.FERRO_AGENT) merged.default_agent = process.env.FERRO_AGENT;
+  if (process.env.CODEAGENT_MODEL) merged.model = process.env.CODEAGENT_MODEL;
+  if (process.env.CODEAGENT_AGENT) merged.default_agent = process.env.CODEAGENT_AGENT;
 
   const parsed = ConfigSchema.safeParse(merged);
   if (!parsed.success) {
-    throw new FerroError("CONFIG", `Invalid Ferro configuration:\n${formatConfigIssues(parsed.error)}`, {
+    throw new CodeAgentError("CONFIG", `Invalid CodeAgent configuration:\n${formatConfigIssues(parsed.error)}`, {
       details: parsed.error.issues,
       hint: `Check ${sources.join(", ") || "your config"}.`,
     });
@@ -141,7 +141,7 @@ export function loadConfig(options: LoadConfigOptions = {}): LoadedConfig {
 
   const config = parsed.data;
   if (config.model === "") {
-    throw new FerroError("CONFIG", "`model` must not be empty. Use `provider/model`, for example `openai/gpt-4o`.");
+    throw new CodeAgentError("CONFIG", "`model` must not be empty. Use `provider/model`, for example `openai/gpt-4o`.");
   }
   for (const [name, agent] of Object.entries(config.agent ?? {})) {
     if (agent.mode === "all") continue;
@@ -151,10 +151,10 @@ export function loadConfig(options: LoadConfigOptions = {}): LoadedConfig {
   }
   for (const [name, server] of Object.entries(config.mcp ?? {})) {
     if (server.type === "local" && (!server.command || server.command.length === 0)) {
-      throw new FerroError("CONFIG", `mcp.${name}: local MCP server needs a command array.`);
+      throw new CodeAgentError("CONFIG", `mcp.${name}: local MCP server needs a command array.`);
     }
     if (server.type === "remote" && !server.url) {
-      throw new FerroError("CONFIG", `mcp.${name}: remote MCP server needs a url.`);
+      throw new CodeAgentError("CONFIG", `mcp.${name}: remote MCP server needs a url.`);
     }
   }
 
@@ -163,7 +163,7 @@ export function loadConfig(options: LoadConfigOptions = {}): LoadedConfig {
     sources,
     warnings,
     directory,
-    globalPath: globalFile ?? join(paths.configDir, "ferro.json"),
+    globalPath: globalFile ?? join(paths.configDir, "ca.json"),
     projectFiles,
   };
 }
@@ -171,7 +171,7 @@ export function loadConfig(options: LoadConfigOptions = {}): LoadedConfig {
 export function configPathForWrite(): string {
   const paths = appPaths();
   const existing = findConfigFile(paths.configDir);
-  return existing ?? join(paths.configDir, "ferro.json");
+  return existing ?? join(paths.configDir, "ca.json");
 }
 
 export function readGlobalConfigFile(): Record<string, unknown> {
@@ -203,7 +203,7 @@ export function getByPath(value: unknown, path: string): unknown {
 
 export function setByPath(target: Record<string, unknown>, path: string, value: unknown): void {
   const keys = path.split(".").filter(Boolean);
-  if (keys.length === 0) throw new FerroError("USAGE", "Config key is empty");
+  if (keys.length === 0) throw new CodeAgentError("USAGE", "Config key is empty");
   let cursor: Record<string, unknown> = target;
   for (let i = 0; i < keys.length - 1; i++) {
     const key = keys[i]!;
@@ -217,7 +217,7 @@ export function setByPath(target: Record<string, unknown>, path: string, value: 
 export function agentFiles(directory: string): string[] {
   const paths = appPaths();
   const files: string[] = [];
-  for (const base of [paths.agentsDir, join(directory, ".ferro", "agents"), join(directory, "agents")]) {
+  for (const base of [paths.agentsDir, join(directory, ".ca", "agents"), join(directory, "agents")]) {
     if (!existsSync(base)) continue;
     for (const entry of readdirSync(base)) {
       if (entry.endsWith(".md")) files.push(join(base, entry));
@@ -256,8 +256,8 @@ export function logConfigSources(loaded: LoadedConfig): void {
 
 export function assertConfigModel(config: Config): void {
   if (!config.model) {
-    throw new FerroError("CONFIG", "No model configured.", {
-      hint: "Run `ferro auth login openai`, then `ferro config set model openai/gpt-4o`, or pass --model provider/model.",
+    throw new CodeAgentError("CONFIG", "No model configured.", {
+      hint: "Run `ca auth login openai`, then `ca config set model openai/gpt-4o`, or pass --model provider/model.",
     });
   }
   void z;
