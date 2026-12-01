@@ -29,7 +29,7 @@ import { saveCredential } from "../core/auth/store.js";
 import { readGlobalConfigFile, writeGlobalConfig } from "../core/config/loader.js";
 import { uiSettings, settingValue, updateSetting, cycleSetting, settingLabel } from "./settings.js";
 
-type DialogKind = "palette" | "sessions" | "models" | "theme" | "agents" | "settings" | "mcp" | "providers" | "providerAuth" | "help";
+type DialogKind = "palette" | "sessions" | "models" | "theme" | "agents" | "settings" | "mcp" | "providers" | "providerAuth" | "status" | "usage" | "help";
 
 interface DialogState {
   kind: DialogKind;
@@ -71,6 +71,8 @@ const SLASH_COMMANDS: Array<{ name: string; hint: string }> = [
   { name: "/settings", hint: "open application settings" },
   { name: "/mcp", hint: "manage MCP servers" },
   { name: "/providers", hint: "connect AI providers and manage API keys" },
+  { name: "/status", hint: "show model, agent, project and runtime status" },
+  { name: "/usage", hint: "show token usage and estimated cost" },
   { name: "/undo", hint: "restore files changed by the last step" },
   { name: "/redo", hint: "re-apply the undone step" },
   { name: "/export", hint: "export conversation (md or json)" },
@@ -633,6 +635,12 @@ export function App(props: AppProps): React.ReactElement {
       case "providers":
         openDialog("providers");
         break;
+      case "status":
+        openDialog("status");
+        break;
+      case "usage":
+        openDialog("usage");
+        break;
       case "undo":
         doUndo();
         break;
@@ -820,6 +828,36 @@ export function App(props: AppProps): React.ReactElement {
           label: provider.name,
           hint: provider.configured ? `connected · ${provider.credentialSource ?? "configured"}` : "no API key · Enter to connect",
         }));
+      case "status": {
+        const active = tabs[activeIndex];
+        const currentSession = active?.sessionId ? store.getSession(active.sessionId) : undefined;
+        const selectedProvider = model?.split("/")[0] ?? "not selected";
+        return [
+          { value: "model", label: "Model", hint: model ?? "not configured" },
+          { value: "provider", label: "Provider", hint: selectedProvider },
+          { value: "agent", label: "Agent", hint: agentName },
+          { value: "project", label: "Project", hint: directory },
+          { value: "git", label: "Git", hint: git.isRepo ? `${git.branch ?? "detached"} · ${git.changedFiles?.length ?? 0} changed` : "not a Git repository" },
+          { value: "session", label: "Session", hint: currentSession?.id ?? "not started" },
+          { value: "sandbox", label: "Shell sandbox", hint: appConfig.sandbox?.enabled ? (appConfig.sandbox.network ? "enabled · network allowed" : "enabled · no network") : "disabled" },
+          { value: "mcp", label: "MCP servers", hint: `${Object.keys(appConfig.mcp ?? {}).filter((key) => appConfig.mcp?.[key]?.enabled !== false).length} enabled · ${Object.keys(appConfig.mcp ?? {}).length} configured` },
+        ];
+      }
+      case "usage": {
+        const summary = summarizeMessages(messages, appConfig.pricing);
+        return [
+          { value: "messages", label: "Assistant responses", hint: String(summary.messages) },
+          { value: "input", label: "Input tokens", hint: summary.input.toLocaleString() },
+          { value: "output", label: "Output tokens", hint: summary.output.toLocaleString() },
+          { value: "total", label: "Total tokens", hint: (summary.input + summary.output).toLocaleString() },
+          { value: "cost", label: "Estimated cost", hint: `${formatUsd(summary.cost)}${summary.priced ? "" : " · some models unpriced"}` },
+          ...summary.byModel.map((entry) => ({
+            value: entry.model,
+            label: entry.model,
+            hint: `${entry.messages} responses · ${(entry.input + entry.output).toLocaleString()} tokens · ${formatUsd(entry.cost)}`,
+          })),
+        ];
+      }
       case "palette":
         return paletteItems();
       default:
@@ -912,6 +950,8 @@ export function App(props: AppProps): React.ReactElement {
     { value: "settings", label: "Settings", hint: "ctrl+," },
     { value: "mcp", label: "MCP servers", hint: "/mcp" },
     { value: "providers", label: "Providers and API keys", hint: "/providers" },
+    { value: "status", label: "View runtime status", hint: "/status" },
+    { value: "usage", label: "Usage and estimated cost", hint: "/usage" },
     { value: "init", label: "Generate AGENTS.md", hint: "/init" },
     { value: "undo", label: "Undo last file changes", hint: "/undo" },
     { value: "redo", label: "Redo file changes", hint: "/redo" },
@@ -941,6 +981,18 @@ export function App(props: AppProps): React.ReactElement {
         break;
       case "settings":
         openDialog("settings");
+        break;
+      case "mcp":
+        openDialog("mcp");
+        break;
+      case "providers":
+        openDialog("providers");
+        break;
+      case "status":
+        openDialog("status");
+        break;
+      case "usage":
+        openDialog("usage");
         break;
       case "init":
         setDialog(undefined);
@@ -1046,6 +1098,10 @@ export function App(props: AppProps): React.ReactElement {
       case "providers":
         setDialog({ kind: "providerAuth", category: item.value, query: "", index: 0 });
         setDialogItems([]);
+        break;
+      case "status":
+      case "usage":
+        setDialog(undefined);
         break;
       case "providerAuth":
         if (state.category) connectProvider(state.category, state.query);
@@ -1565,7 +1621,11 @@ export function App(props: AppProps): React.ReactElement {
                   ? "Providers"
                   : dialog?.kind === "providerAuth"
                     ? `Connect ${dialog.category ?? "provider"}`
-                    : dialog?.kind === "help"
+                    : dialog?.kind === "status"
+                      ? "Status"
+                      : dialog?.kind === "usage"
+                        ? "Usage"
+                        : dialog?.kind === "help"
                 ? "Keyboard shortcuts"
                 : "Commands";
   const dialogRows = Math.max(1, layout.dialogH - (dialog?.kind === "help" ? 3 : dialog?.kind === "settings" ? 5 : dialog?.kind === "providerAuth" ? 5 : 4));
