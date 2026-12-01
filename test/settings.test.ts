@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { ConfigSchema } from "../src/core/config/schema.js";
-import { cycleSetting, settingLabel, settingValue, uiSettings, updateSetting } from "../src/tui/settings.js";
+import { cycleSetting, settingCategory, settingLabel, settingValue, uiSettings, updateSetting } from "../src/tui/settings.js";
 
 test("every TUI setting has a unique id and category", () => {
   const settings = uiSettings();
@@ -73,4 +73,13 @@ test("leader timeout is configurable and persisted as a number", () => {
   assert.equal((config.leader as Record<string, unknown>).timeout, 2000);
   assert.equal(settingValue(config, setting), "2000");
   assert.doesNotThrow(() => ConfigSchema.parse(config));
+});
+
+test("settings are grouped into OpenCode-style categories", () => {
+  assert.equal(settingCategory("theme"), "Appearance");
+  assert.equal(settingCategory("session.thinking"), "Session");
+  assert.equal(settingCategory("tabs.mode"), "Tabs");
+  assert.equal(settingCategory("permission.bash"), "Permissions");
+  assert.equal(settingCategory("keybind:session.new"), "Keybinds");
+  assert.equal(settingCategory("unknown.setting"), "Other");
 });
