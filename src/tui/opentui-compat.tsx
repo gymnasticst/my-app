@@ -179,9 +179,13 @@ export function useInput(
   });
 }
 
+const pasteDecoder = new TextDecoder();
+
 export function usePaste(handler: (text: string) => void): void {
   useOpenTuiPaste((event) => {
-    if (event.text) handler(event.text.replace(/\r\n/g, "\n").replace(/\r/g, "\n"));
+    if (event.metadata?.kind === "binary") return;
+    const text = pasteDecoder.decode(event.bytes).replace(/\r\n/g, "\n").replace(/\r/g, "\n");
+    if (text) handler(text);
   });
 }
 
