@@ -36,36 +36,36 @@ let cached: AppPaths | undefined;
 
 export function appPaths(): AppPaths {
   if (cached) return cached;
-  const homeOverride = envPath("FERRO_HOME");
+  const homeOverride = envPath("CODEAGENT_HOME");
   const home = homeOverride ? resolve(homeOverride) : homedir();
-  const configDir = envPath("FERRO_CONFIG_DIR")
-    ? resolve(envPath("FERRO_CONFIG_DIR")!)
+  const configDir = envPath("CODEAGENT_CONFIG_DIR")
+    ? resolve(envPath("CODEAGENT_CONFIG_DIR")!)
     : homeOverride
       ? join(home, "config")
-      : join(xdg("XDG_CONFIG_HOME", ".config"), "ferro");
-  const dataDir = envPath("FERRO_DATA_DIR")
-    ? resolve(envPath("FERRO_DATA_DIR")!)
+      : join(xdg("XDG_CONFIG_HOME", ".config"), "ca");
+  const dataDir = envPath("CODEAGENT_DATA_DIR")
+    ? resolve(envPath("CODEAGENT_DATA_DIR")!)
     : homeOverride
       ? join(home, "data")
-      : join(xdg("XDG_DATA_HOME", join(".local", "share")), "ferro");
-  const cacheDir = envPath("FERRO_CACHE_DIR")
-    ? resolve(envPath("FERRO_CACHE_DIR")!)
+      : join(xdg("XDG_DATA_HOME", join(".local", "share")), "ca");
+  const cacheDir = envPath("CODEAGENT_CACHE_DIR")
+    ? resolve(envPath("CODEAGENT_CACHE_DIR")!)
     : homeOverride
       ? join(home, "cache")
-      : join(xdg("XDG_CACHE_HOME", ".cache"), "ferro");
-  const stateDir = envPath("FERRO_STATE_DIR")
-    ? resolve(envPath("FERRO_STATE_DIR")!)
+      : join(xdg("XDG_CACHE_HOME", ".cache"), "ca");
+  const stateDir = envPath("CODEAGENT_STATE_DIR")
+    ? resolve(envPath("CODEAGENT_STATE_DIR")!)
     : homeOverride
       ? join(home, "state")
-      : join(xdg("XDG_STATE_HOME", join(".local", "state")), "ferro");
-  const dbOverride = envPath("FERRO_DB");
+      : join(xdg("XDG_STATE_HOME", join(".local", "state")), "ca");
+  const dbOverride = envPath("CODEAGENT_DB");
   const dbPath = dbOverride
     ? dbOverride === ":memory:"
       ? dbOverride
       : isAbsolute(dbOverride)
         ? dbOverride
         : resolve(dataDir, dbOverride)
-    : join(dataDir, "ferro.db");
+    : join(dataDir, "ca.db");
   cached = {
     home,
     configDir,
@@ -82,7 +82,7 @@ export function appPaths(): AppPaths {
     snapshotDir: join(dataDir, "snapshots"),
     worktreeDir: join(dataDir, "worktrees"),
     statePath: join(stateDir, "tui.json"),
-    projectDataDir: join(resolve(process.cwd()), ".ferro"),
+    projectDataDir: join(resolve(process.cwd()), ".ca"),
   };
   return cached;
 }
