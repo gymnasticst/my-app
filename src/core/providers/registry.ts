@@ -7,7 +7,7 @@ import { CodeAgentError } from "../../util/errors.js";
 import { resolveApiKey, credentialSource, hasCredential } from "../auth/store.js";
 import { OpenAIProvider } from "./openai.js";
 import { AnthropicProvider } from "./anthropic.js";
-import type { Provider, ProviderInfo, ProviderModel } from "./types.js";
+import { ProviderError, type Provider, type ProviderInfo, type ProviderModel } from "./types.js";
 import { createLogger } from "../../util/log.js";
 import { BRAND } from "../../brand.js";
 
@@ -140,6 +140,7 @@ export class ProviderRegistry {
         credentialSource: credentialSource({ provider: id, providerConfig: custom, builtinEnv: builtin?.env }),
         models: Object.keys(custom?.models ?? {}),
         builtin: Boolean(builtin),
+        local: Boolean(builtin?.local),
       };
     });
   }
@@ -299,18 +300,39 @@ export class ProviderRegistry {
     }
   }
 
-  async listModels(providerId: string, options: { refresh?: boolean } = {}): Promise<string[]> {
-    const cached = this.cachedModels(providerId);
-    const fresh = cached && Date.now() - cached.fetchedAt < 24 * 60 * 60 * 1000;
-    if (cached && fresh && !options.refresh) return cached.models;
+  async listModels(
+    providerId: string,
+    options: { refresh?: boolean; timeoutMs?: number } = {},
+  ): Promise<string[]> {
+    // Resolve credentials before consulting disk cache: a logged-out provider
+    // must not remain usable merely because its old model list is cached.
     const provider = this.getProvider(providerId);
-    const models = await provider.listModels();
+    const cached = this.cachedModels(providerId);
+    const fresh = cached && cached.models.length > 0 && Date.now() - cached.fetchedAt < 24 * 60 * 60 * 1000;
+    if (cached && fresh && !options.refresh) return cached.models;
+
+    const timeoutMs = options.timeoutMs ?? 15_000;
+    let models: string[];
     try {
-      ensureDir(join(appPaths().cacheDir, "models"));
-      writeFileAtomic(this.cachePath(providerId), JSON.stringify({ fetchedAt: Date.now(), models }, null, 2));
+      models = await provider.listModels(AbortSignal.timeout(timeoutMs));
     } catch (error) {
-      log.warn("cannot cache model list", { provider: providerId, error: String(error) });
+      if (error instanceof Error && error.name === "TimeoutError") {
+        throw new ProviderError(providerId, `Model listing timed out after ${timeoutMs}ms.`, undefined, { cause: error });
+      }
+      throw error;
     }
-    return models;
+
+    const normalized = [...new Set(models.map((id) => id.trim()).filter(Boolean))].sort();
+    // Avoid caching an empty result so transient or incompatible endpoints can
+    // be retried instead of hiding the failure for the full cache lifetime.
+    if (normalized.length) {
+      try {
+        ensureDir(join(appPaths().cacheDir, "models"));
+        writeFileAtomic(this.cachePath(providerId), JSON.stringify({ fetchedAt: Date.now(), models: normalized }, null, 2));
+      } catch (error) {
+        log.warn("cannot cache model list", { provider: providerId, error: String(error) });
+      }
+    }
+    return normalized;
   }
 }

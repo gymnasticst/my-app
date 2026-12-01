@@ -76,6 +76,7 @@ export interface ProviderInfo {
   credentialSource?: string;
   models: string[];
   builtin: boolean;
+  local: boolean;
 }
 
 export class ProviderError extends Error {

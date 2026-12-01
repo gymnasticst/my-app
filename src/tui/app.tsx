@@ -31,7 +31,7 @@ import { loadImage } from "../core/attachments.js";
 import { summarizeMessages } from "../core/usage/stats.js";
 import { formatUsd } from "../core/usage/pricing.js";
 import { listWorktrees, type GitInfo } from "../util/git.js";
-import { saveCredential } from "../core/auth/store.js";
+import { credentialSource, saveCredential } from "../core/auth/store.js";
 import { parseCommandLine, validateMcpServerName } from "./mcp-input.js";
 import { readGlobalConfigFile, writeGlobalConfig } from "../core/config/loader.js";
 import { uiSettings, settingValue, updateSetting, cycleSetting, settingLabel } from "./settings.js";
@@ -225,6 +225,7 @@ export function App(props: AppProps): React.ReactNode {
   const pendingRef = useRef<AgentEvent[]>([]);
   const permissionQueueRef = useRef<PermissionQueueEntry[]>([]);
   const closedTabsRef = useRef<Array<{ tab: TabState; index: number }>>([]);
+  const modelFetchRef = useRef(0);
   const queuedPromptsRef = useRef<QueuedPrompt[]>([]);
   const submitPromptRef = useRef<(text: string, images?: string[]) => Promise<void>>(async () => undefined);
   const notifyTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -1000,7 +1001,11 @@ export function App(props: AppProps): React.ReactNode {
         return providers.info().map((provider) => ({
           value: provider.id,
           label: provider.name,
-          hint: provider.configured ? `connected · ${provider.credentialSource ?? "configured"}` : "no API key · Enter to connect",
+          hint: provider.local
+            ? "local endpoint · Enter to discover models"
+            : provider.configured
+              ? `connected · ${provider.credentialSource ?? "configured"}`
+              : "no API key · Enter to connect",
         }));
       case "status": {
         const active = tabs[activeIndex];
@@ -1216,20 +1221,62 @@ export function App(props: AppProps): React.ReactNode {
     }
   };
 
-  const connectProvider = (provider: string, key: string) => {
+  const connectProvider = async (provider: string, key: string) => {
     if (!key.trim()) {
       notify("API key cannot be empty.");
       return;
     }
+
+    let saved = false;
     try {
       saveCredential(provider, key);
+      saved = true;
       providers.refresh(provider);
       setAppConfig({ ...appConfig });
-      setDialog(undefined);
-      setDialogItems([]);
-      notify(`API key saved for ${provider}. You can now choose its models with ctrl+k.`);
+
+      const source = credentialSource({
+        provider,
+        providerConfig: providers.providerConfigFor(provider),
+        builtinEnv: providers.builtinFor(provider)?.env,
+      });
+      if (source?.startsWith("env:")) {
+        notify(`Checking ${provider}; ${source.slice(4)} overrides the key saved in CodeAgent.`);
+      } else {
+        notify(`Checking ${provider} credentials and fetching its model list…`);
+      }
+
+      const models = await providers.listModels(provider, { refresh: true, timeoutMs: 15_000 });
+      const next = { kind: "models" as const, query: "", index: 0 };
+      dialogRef.current = next;
+      setDialog(next);
+      setDialogItems(models.map((id) => ({
+        value: `${provider}/${id}`,
+        label: `${provider}/${id}`,
+        hint: `${provider} · ${`${provider}/${id}` === modelRef.current ? "current" : "select to use"}`,
+      })));
+      if (models.length) {
+        notify(`Connected ${provider}: ${models.length} models loaded. Select one to use it.`);
+      } else {
+        notify(`${provider} accepted the connection but returned no models from its /models endpoint.`);
+      }
     } catch (error) {
-      notify(`Could not save API key: ${errorMessage(error)}`);
+      providers.refresh(provider);
+      if (saved) setAppConfig({ ...appConfig });
+      const source = credentialSource({
+        provider,
+        providerConfig: providers.providerConfigFor(provider),
+        builtinEnv: providers.builtinFor(provider)?.env,
+      });
+      const override = source?.startsWith("env:")
+        ? ` ${source.slice(4)} takes precedence over the key saved in CodeAgent.`
+        : "";
+      const next = { kind: "providers" as const, query: "", index: 0 };
+      dialogRef.current = next;
+      setDialog(next);
+      setDialogItems(itemsFor("providers"));
+      notify(saved
+        ? `Key saved for ${provider}, but model loading failed: ${errorMessage(error)}.${override}`
+        : `Could not save API key: ${errorMessage(error)}`);
     }
   };
 
@@ -1370,8 +1417,61 @@ export function App(props: AppProps): React.ReactNode {
     }
   };
 
+  const openModelsDialog = async (providerIds?: string[], refresh = false) => {
+    const requestId = ++modelFetchRef.current;
+    const next = { kind: "models" as const, query: "", index: 0 };
+    dialogRef.current = next;
+    setDialog(next);
+
+    const staticItems = itemsFor("models");
+    setDialogItems(staticItems);
+    const connected = providers.info().filter((entry) => entry.configured || entry.local);
+    const targets = providerIds ?? connected.map((entry) => entry.id);
+
+    if (!targets.length) {
+      notify("No connected providers. Open Providers from the palette and connect an API key first.");
+      return;
+    }
+
+    const results = await Promise.all(targets.map(async (providerId) => {
+      try {
+        const models = await providers.listModels(providerId, { refresh, timeoutMs: 15_000 });
+        return { providerId, models, error: undefined as string | undefined };
+      } catch (error) {
+        return { providerId, models: [] as string[], error: errorMessage(error) };
+      }
+    }));
+
+    if (requestId !== modelFetchRef.current || dialogRef.current?.kind !== "models") return;
+
+    const known = new Set(staticItems.map((entry) => entry.value));
+    const dynamic = results.flatMap(({ providerId, models }) => models.map((id) => ({
+      value: `${providerId}/${id}`,
+      label: `${providerId}/${id}`,
+      hint: `${providerId} · ${`${providerId}/${id}` === modelRef.current ? "current" : "select to use"}`,
+    }))).filter((item) => !known.has(item.value));
+    setDialogItems([...staticItems, ...dynamic].sort((a, b) => a.value.localeCompare(b.value)));
+
+    const failures = results.filter((entry) => entry.error).map((entry) => `${entry.providerId}: ${entry.error}`);
+    if (failures.length) {
+      notify(`Could not load models from ${failures.join(" · ")}`);
+    } else if (!staticItems.length && !dynamic.length) {
+      notify("Connected providers returned no models. Check their /models API endpoint.");
+    } else if (dynamic.length) {
+      notify(`Loaded ${dynamic.length} models from connected providers.`);
+    }
+  };
+
   const openDialog = (kind: DialogKind) => {
-    setDialog({ kind, query: "", index: 0, ...(kind === "theme" ? { category: themeRef.current.name } : {}) });
+    if (kind === "models") {
+      void openModelsDialog();
+      setCompletion(undefined);
+      return;
+    }
+    modelFetchRef.current++;
+    const next = { kind, query: "", index: 0, ...(kind === "theme" ? { category: themeRef.current.name } : {}) };
+    dialogRef.current = next;
+    setDialog(next);
     setDialogItems(itemsFor(kind));
     setCompletion(undefined);
 
@@ -1390,34 +1490,7 @@ export function App(props: AppProps): React.ReactNode {
       }
     }
 
-    if (kind === "models") {
-      const staticModels = providers.configuredModels();
-      const known = new Set(staticModels.map((entry) => entry.ref));
-      const providerIds = providers.providerIds();
-      void Promise.all(
-        providerIds.map(async (providerId) => {
-          try {
-            const models = await providers.listModels(providerId);
-            return models.map((modelId) => ({
-              value: `${providerId}/${modelId}`,
-              label: `${providerId}/${modelId}`,
-              hint: [
-                providers.info().find((info) => info.id === providerId)?.name ?? providerId,
-                `${providerId}/${modelId}`,
-                `${providerId}/${modelId}` === model ? "current" : "",
-              ].filter(Boolean).join(" · "),
-            }));
-          } catch {
-            return [];
-          }
-        }),
-      ).then((groups) => {
-        if (dialogRef.current?.kind !== "models") return;
-        const dynamic = groups.flat().filter((entry) => !known.has(entry.value));
-        const currentItems = itemsFor("models").filter((entry) => !entry.value.endsWith("/"));
-        setDialogItems([...currentItems, ...dynamic].sort((a, b) => a.value.localeCompare(b.value)));
-      });
-    }
+
   };
 
   const switchSession = (id: string) => {
@@ -1555,10 +1628,18 @@ export function App(props: AppProps): React.ReactNode {
         else if (item.value === "__add_remote__") setDialog({ kind: "mcpAddRemoteName", query: "", index: 0 });
         else toggleMcpServer(item.value);
         break;
-      case "providers":
-        setDialog({ kind: "providerAuth", category: item.value, query: "", index: 0 });
-        setDialogItems([]);
+      case "providers": {
+        const selected = providers.info().find((entry) => entry.id === item.value);
+        if (selected?.local) {
+          void openModelsDialog([item.value], true);
+        } else {
+          const next = { kind: "providerAuth" as const, category: item.value, query: "", index: 0 };
+          dialogRef.current = next;
+          setDialog(next);
+          setDialogItems([]);
+        }
         break;
+      }
       case "status":
       case "usage":
         setDialog(undefined);
@@ -1597,7 +1678,7 @@ export function App(props: AppProps): React.ReactNode {
         setDialog(undefined);
         break;
       case "providerAuth":
-        if (state.category) connectProvider(state.category, state.query);
+        if (state.category) void connectProvider(state.category, state.query);
         break;
       case "palette":
         runPaletteAction(item.value);
@@ -1955,7 +2036,7 @@ export function App(props: AppProps): React.ReactNode {
         return;
       }
       if (key.return) {
-        if (state.category) connectProvider(state.category, state.query);
+        if (state.category) void connectProvider(state.category, state.query);
         return;
       }
       if (key.backspace || key.delete) {
@@ -2021,6 +2102,7 @@ export function App(props: AppProps): React.ReactNode {
       return;
     }
     if (key.escape) {
+      if (state.kind === "models") modelFetchRef.current++;
       if (state.kind === "theme" && state.category) applyTheme(state.category, false);
       if (state.kind === "sessionActions" && state.category) {
         setDialog({ kind: "sessions", query: "", index: 0 });

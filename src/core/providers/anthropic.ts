@@ -166,10 +166,20 @@ export class AnthropicProvider implements Provider {
 
   async listModels(signal?: AbortSignal): Promise<string[]> {
     const fetchImpl = this.fetchImpl ?? fetch;
-    const res = await fetchImpl(`${this.baseURL}/models?limit=1000`, { headers: this.headersFor({} as StreamRequest), signal });
-    if (!res.ok) throw new ProviderError(this.id, `Model listing failed: ${res.status} ${res.statusText}`, res.status);
+    const res = await fetchImpl(`${this.baseURL}/models?limit=1000`, {
+      method: "GET",
+      headers: this.headersFor({} as StreamRequest),
+      signal,
+    });
+    if (!res.ok) {
+      const body = await res.text().catch(() => "");
+      const detail = extractErrorMessage(body) ?? `${res.status} ${res.statusText}`;
+      throw new ProviderError(this.id, providerMessage(this.id, res.status, `model listing failed: ${detail}`), res.status);
+    }
     const data = (await res.json()) as { data?: { id?: string }[] };
-    return (data.data ?? []).map((item) => item.id).filter((id): id is string => Boolean(id));
+    return [...new Set((data.data ?? [])
+      .map((item) => item.id?.trim())
+      .filter((id): id is string => Boolean(id)))].sort();
   }
 }
 

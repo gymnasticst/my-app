@@ -189,10 +189,16 @@ export class OpenAIProvider implements Provider {
     const fetchImpl = this.fetchImpl ?? fetch;
     const headers: Record<string, string> = { ...this.headers };
     if (this.apiKey) headers.authorization = `Bearer ${this.apiKey}`;
-    const res = await fetchImpl(`${this.baseURL}/models`, { headers, signal });
-    if (!res.ok) throw new ProviderError(this.id, `Model listing failed: ${res.status} ${res.statusText}`, res.status);
-    const data = (await res.json()) as { data?: { id?: string }[] };
-    return (data.data ?? []).map((item) => item.id).filter((id): id is string => Boolean(id)).sort();
+    const res = await fetchImpl(`${this.baseURL}/models`, { method: "GET", headers, signal });
+    if (!res.ok) {
+      const body = await res.text().catch(() => "");
+      const detail = extractErrorMessage(body) ?? `${res.status} ${res.statusText}`;
+      throw new ProviderError(this.id, providerMessage(this.id, res.status, `model listing failed: ${detail}`), res.status);
+    }
+    const data = (await res.json()) as { data?: { id?: string }[]; models?: { id?: string }[] };
+    return [...new Set((data.data ?? data.models ?? [])
+      .map((item) => item.id?.trim())
+      .filter((id): id is string => Boolean(id)))].sort();
   }
 
   private wrap(error: unknown): Error {
@@ -272,7 +278,7 @@ export function extractErrorMessage(body: string): string | undefined {
 
 export function providerMessage(provider: string, status: number, detail: string): string {
   if (status === 401 || status === 403) {
-    return `${provider}: authentication failed (${status}). Run \`ferro auth login ${provider}\` or set ${provider.toUpperCase()}_API_KEY.`;
+    return `${provider}: authentication failed (${status}). Run \`ca auth login ${provider}\` or check the API key and environment variables.`;
   }
   if (status === 429) return `${provider}: rate limited (429). Retried with backoff; try again shortly.`;
   if (status === 404) return `${provider}: not found (404). Check the base URL and model id. ${detail}`;
