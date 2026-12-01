@@ -2057,7 +2057,7 @@ export function App(props: AppProps): React.ReactNode {
       openDialog("theme");
       return;
     }
-    if (keybindMatches(appConfig.keybinds, "opencode.settings", typed, key, leaderPending)) {
+    if (keybindMatches(appConfig.keybinds, "settings.open", typed, key, leaderPending)) {
       openDialog("settings");
       return;
     }
