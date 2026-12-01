@@ -25,8 +25,10 @@ import { loadImage } from "../core/attachments.js";
 import { summarizeMessages } from "../core/usage/stats.js";
 import { formatUsd } from "../core/usage/pricing.js";
 import type { GitInfo } from "../util/git.js";
+import { readGlobalConfigFile, writeGlobalConfig } from "../core/config/loader.js";
+import { uiSettings, settingValue, updateSetting, cycleSetting, settingLabel, type UiSetting } from "./settings.js";
 
-type DialogKind = "palette" | "sessions" | "models" | "theme" | "agents" | "help";
+type DialogKind = "palette" | "sessions" | "models" | "theme" | "agents" | "settings" | "help";
 
 interface DialogState {
   kind: DialogKind;
@@ -203,6 +205,7 @@ export interface AppProps {
 
 export function App(props: AppProps): React.ReactElement {
   const { directory, store, snapshots, providers, agents, git, config } = props;
+  const [appConfig, setAppConfig] = useState<Config>(config);
   const { exit } = useApp();
   const { columns, rows } = useTerminalSize();
 
@@ -233,7 +236,7 @@ export function App(props: AppProps): React.ReactElement {
   const [completion, setCompletion] = useState<CompletionState | undefined>();
   const [scrollOffset, setScrollOffset] = useState(0);
   const [expanded, setExpanded] = useState(false);
-  const [showReasoning, setShowReasoning] = useState(true);
+  const [showReasoning, setShowReasoning] = useState(config.session?.thinking ? config.session.thinking === "show" : true);
   const [permission, setPermission] = useState<PermissionRequest | undefined>();
   const [spinnerFrame, setSpinnerFrame] = useState(0);
   const [startedAt, setStartedAt] = useState<number>(Date.now());
