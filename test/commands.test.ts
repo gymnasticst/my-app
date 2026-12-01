@@ -89,8 +89,8 @@ test("project context and agents: .ca files are canonical and .ferro remains a f
   const project = tempProject({
     ".ferro/AGENTS.md": "Legacy project instructions.",
     ".ca/AGENTS.md": "Canonical project instructions.",
-    ".ferro/agents/reviewer.md": "---\\ndescription: Legacy reviewer\\n---\\nLegacy reviewer prompt.",
-    ".ca/agents/reviewer.md": "---\\ndescription: Canonical reviewer\\n---\\nCanonical reviewer prompt.",
+    ".ferro/agents/reviewer.md": "---\ndescription: Legacy reviewer\n---\nLegacy reviewer prompt.",
+    ".ca/agents/reviewer.md": "---\ndescription: Canonical reviewer\n---\nCanonical reviewer prompt.",
   });
   t.after(() => project.cleanup());
 
