@@ -1664,13 +1664,21 @@ export function App(props: AppProps): React.ReactNode {
     const todoH = todos.length ? Math.min(todos.length, 4) + 1 : 0;
     const completionH = completion ? Math.min(completion.items.length, 5) + 1 : 0;
     const permissionH = permission ? 4 : 0;
-    const dialogH = dialog ? Math.min(dialog.kind === "settings" ? Math.max(18, Math.floor(rows * 0.72)) : ["providerAuth", "sessionRename", "sessionDeleteConfirm", "mcpAddName", "mcpAddCommand", "mcpAddRemoteName", "mcpAddRemoteUrl"].includes(dialog.kind) ? 9 : 14, Math.max(6, rows - 7)) : 0;
     const statusH = 1;
     const footerH = 1;
-    const transcriptH = Math.max(
-      3,
-      rows - headerH - tabsH - promptH - todoH - completionH - permissionH - dialogH - statusH - footerH,
-    );
+    // Reserve the transcript's minimum height before sizing dialogs. The
+    // previous rows - 7 cap ignored tabs, task lists, completions and
+    // permission prompts, so the children could exceed the terminal height.
+    const fixedH = headerH + tabsH + promptH + todoH + completionH + permissionH + statusH + footerH;
+    const desiredDialogH = dialog
+      ? dialog.kind === "settings"
+        ? Math.max(18, Math.floor(rows * 0.72))
+        : ["providerAuth", "sessionRename", "sessionDeleteConfirm", "mcpAddName", "mcpAddCommand", "mcpAddRemoteName", "mcpAddRemoteUrl"].includes(dialog.kind)
+          ? 9
+          : 14
+      : 0;
+    const dialogH = dialog ? Math.min(desiredDialogH, Math.max(0, rows - fixedH - 3)) : 0;
+    const transcriptH = Math.max(3, rows - fixedH - dialogH);
     return { headerH, tabsH, promptH, todoH, completionH, permissionH, dialogH, statusH, footerH, transcriptH };
   })();
   transcriptHeightRef.current = layout.transcriptH;
