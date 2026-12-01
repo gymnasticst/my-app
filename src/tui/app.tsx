@@ -25,10 +25,11 @@ import { loadImage } from "../core/attachments.js";
 import { summarizeMessages } from "../core/usage/stats.js";
 import { formatUsd } from "../core/usage/pricing.js";
 import type { GitInfo } from "../util/git.js";
+import { saveCredential } from "../core/auth/store.js";
 import { readGlobalConfigFile, writeGlobalConfig } from "../core/config/loader.js";
 import { uiSettings, settingValue, updateSetting, cycleSetting, settingLabel } from "./settings.js";
 
-type DialogKind = "palette" | "sessions" | "models" | "theme" | "agents" | "settings" | "help";
+type DialogKind = "palette" | "sessions" | "models" | "theme" | "agents" | "settings" | "mcp" | "providers" | "providerAuth" | "help";
 
 interface DialogState {
   kind: DialogKind;
@@ -68,6 +69,8 @@ const SLASH_COMMANDS: Array<{ name: string; hint: string }> = [
   { name: "/agent", hint: "change agent" },
   { name: "/theme", hint: "change theme" },
   { name: "/settings", hint: "open application settings" },
+  { name: "/mcp", hint: "manage MCP servers" },
+  { name: "/providers", hint: "connect AI providers and manage API keys" },
   { name: "/undo", hint: "restore files changed by the last step" },
   { name: "/redo", hint: "re-apply the undone step" },
   { name: "/export", hint: "export conversation (md or json)" },
@@ -624,6 +627,12 @@ export function App(props: AppProps): React.ReactElement {
       case "settings":
         openDialog("settings");
         break;
+      case "mcp":
+        openDialog("mcp");
+        break;
+      case "providers":
+        openDialog("providers");
+        break;
       case "undo":
         doUndo();
         break;
@@ -799,6 +808,18 @@ export function App(props: AppProps): React.ReactElement {
             hint: settingLabel(setting, settingValue(source as unknown as Record<string, unknown>, setting)),
           }));
       }
+      case "mcp":
+        return Object.entries(source.mcp ?? {}).map(([name, server]) => ({
+          value: name,
+          label: name,
+          hint: `${server.type} · ${server.enabled === false ? "disabled" : "enabled"} · ${server.type === "remote" ? server.url ?? "" : (server.command ?? []).join(" ")}`,
+        }));
+      case "providers":
+        return providers.info().map((provider) => ({
+          value: provider.id,
+          label: provider.name,
+          hint: provider.configured ? `connected · ${provider.credentialSource ?? "configured"}` : "no API key · Enter to connect",
+        }));
       case "palette":
         return paletteItems();
       default:
@@ -849,6 +870,8 @@ export function App(props: AppProps): React.ReactElement {
     { value: "agents", label: "Change agent", hint: "ctrl+a" },
     { value: "theme", label: "Change theme", hint: "ctrl+t" },
     { value: "settings", label: "Settings", hint: "ctrl+," },
+    { value: "mcp", label: "MCP servers", hint: "/mcp" },
+    { value: "providers", label: "Providers and API keys", hint: "/providers" },
     { value: "init", label: "Generate AGENTS.md", hint: "/init" },
     { value: "undo", label: "Undo last file changes", hint: "/undo" },
     { value: "redo", label: "Redo file changes", hint: "/redo" },
