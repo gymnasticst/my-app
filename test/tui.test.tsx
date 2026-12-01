@@ -88,7 +88,7 @@ test("tui: App remains renderable in a narrow, short terminal", async (t) => {
 test("tui: first Tab completes slash commands and @files", async (t) => {
   const root = mkdtempSync(join(tmpdir(), "codeagent-tui-complete-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));
-  writeFileSync(join(root, "hello.ts"), "export const hello = true;\\n", "utf8");
+  writeFileSync(join(root, "hello.ts"), "export const hello = true;\n", "utf8");
 
   const store = new SessionStore(":memory:");
   t.after(() => store.close());
@@ -113,14 +113,14 @@ test("tui: first Tab completes slash commands and @files", async (t) => {
   await setup.mockInput.typeText("/th");
   setup.mockInput.pressTab();
   await setup.flush();
-  assert.match(stripAnsi(setup.captureCharFrame()), /\\/theme/, "first Tab completes a slash command");
+  assert.ok(stripAnsi(setup.captureCharFrame()).includes("/theme"), "first Tab completes a slash command");
 
   setup.mockInput.pressEscape();
   await setup.flush();
   await setup.mockInput.typeText("@hel");
   setup.mockInput.pressTab();
   await setup.flush();
-  assert.match(stripAnsi(setup.captureCharFrame()), /@hello\\.ts/, "first Tab completes a project file mention");
+  assert.ok(stripAnsi(setup.captureCharFrame()).includes("@hello.ts"), "first Tab completes a project file mention");
 });
 
 test("tui: completed reply replaces the welcome transcript", async (t) => {
