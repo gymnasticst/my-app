@@ -1,5 +1,5 @@
 import { createInterface } from "node:readline";
-import { FerroError } from "../util/errors.js";
+import { CodeAgentError } from "../util/errors.js";
 
 export async function askLine(question: string): Promise<string> {
   const rl = createInterface({ input: process.stdin, output: process.stderr });
@@ -14,7 +14,7 @@ export async function askLine(question: string): Promise<string> {
 
 export async function confirm(question: string, options: { defaultYes?: boolean } = {}): Promise<boolean> {
   if (!process.stdin.isTTY) {
-    throw new FerroError("USAGE", "Confirmation required, but stdin is not a terminal.", {
+    throw new CodeAgentError("USAGE", "Confirmation required, but stdin is not a terminal.", {
       hint: "Pass --yes to confirm non-interactively.",
     });
   }
@@ -29,7 +29,7 @@ export async function promptSecret(label: string): Promise<string> {
     const chunks: Buffer[] = [];
     for await (const chunk of process.stdin) chunks.push(Buffer.from(chunk));
     const value = Buffer.concat(chunks).toString("utf8").trim();
-    if (!value) throw new FerroError("USAGE", "No API key received on stdin.");
+    if (!value) throw new CodeAgentError("USAGE", "No API key received on stdin.");
     return value;
   }
   process.stderr.write(label);
@@ -51,7 +51,7 @@ export async function promptSecret(label: string): Promise<string> {
           if (char === "\u0003") {
             cleanup();
             process.stderr.write("\n");
-            reject(new FerroError("ABORTED", "Cancelled"));
+            reject(new CodeAgentError("ABORTED", "Cancelled"));
             return;
           }
           if (char === "\u007f" || char === "\b") {
