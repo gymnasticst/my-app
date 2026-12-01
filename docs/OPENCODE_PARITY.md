@@ -30,7 +30,7 @@ test coverage and production readiness are recorded separately.
 | CLI | Non-interactive task execution | `ca run`, text and JSONL events | Implemented | Test stdin, exit codes, scripts and cancellation. |
 | CLI | Command help, config, auth, models, agents, sessions, MCP, worktrees, stats, doctor | Dedicated commands | Implemented | Audit command flags and exit-code contract. |
 | CLI | Global installation, upgrade, uninstall | Public curl installer builds from source into a user-local prefix; source upgrade/uninstall supported | Implemented | End-to-end CI verifies archive download, build, install, CLI start, upgrade dry-run and uninstall on Node 26.4.0. npm release is not yet published. |
-| TUI | Full-screen responsive terminal UI | Ink/React layout with terminal-size calculations | Implemented | Add resize and narrow-terminal integration tests. |
+| TUI | Full-screen responsive terminal UI | OpenTUI/React layout with terminal-size calculations | Implemented | Add resize and narrow-terminal integration tests. |
 | TUI | Streaming assistant output and tool events | Runtime events rendered in transcript | Implemented | Test long-running stream, errors and redraw on resize. |
 | TUI | Permission approval prompt and queue | Inline approval UI and permission queue | Implemented | Test multiple pending requests and cancellation. |
 | TUI | Command palette, slash commands, themes | Searchable palette includes session/tab navigation, model/agent/theme/settings, runtime tools, agent cycling and conditional stop-run; theme picker previews the highlighted theme and restores the original on Escape | Partial | Add custom theme discovery/import, theme metadata, command argument prompts and full keybind parity. |
