@@ -17,7 +17,7 @@ import { buildSystemPrompt, contextBudget, estimateMessagesTokens, toProviderMes
 import { projectContext } from "../context/instructions.js";
 import { extractFileMentions } from "../context/instructions.js";
 import { newId } from "../../util/ids.js";
-import { AbortedError, FerroError, errorMessage, isFerroError } from "../../util/errors.js";
+import { AbortedError, CodeAgentError, errorMessage, isCodeAgentError } from "../../util/errors.js";
 import { loadCommands, loadSkills, skillsPrompt, type CommandDefinition, type SkillDefinition } from "../commands/loader.js";
 import { LspManager } from "../lsp/manager.js";
 import { loadImage, isImagePath } from "../attachments.js";
@@ -237,7 +237,7 @@ export class AgentRuntime {
     const agent = resolveAgent(agents, agentName, this.config);
     const modelRef = input.model ?? session?.model ?? agent.model ?? this.config.model;
     if (!modelRef) {
-      throw new FerroError("CONFIG", "No model configured.", {
+      throw new CodeAgentError("CONFIG", "No model configured.", {
         hint: "Set `model` in ferro.json (e.g. \"openai/gpt-4o\"), run `ferro models`, or pass --model provider/model.",
       });
     }
@@ -249,7 +249,7 @@ export class AgentRuntime {
     const addImage = (imagePath: string) => {
       const absolute = resolveInDirectory(this.directory, imagePath);
       if (!isWithinDirectory(this.directory, absolute)) {
-        throw new FerroError("PERMISSION", `Image path resolves outside the project: ${imagePath}`);
+        throw new CodeAgentError("PERMISSION", `Image path resolves outside the project: ${imagePath}`);
       }
       if (seenImages.has(absolute)) return;
       seenImages.add(absolute);
@@ -267,13 +267,13 @@ export class AgentRuntime {
       if (filePart) parts.push(filePart);
     }
     if (images.length && !model.attachment) {
-      throw new FerroError("CONFIG", `Model ${model.ref} does not accept image attachments.`, {
+      throw new CodeAgentError("CONFIG", `Model ${model.ref} does not accept image attachments.`, {
         hint: "Choose a vision-capable model, or remove the image.",
       });
     }
     parts.unshift(...images);
     if (!parts.length) {
-      throw new FerroError("USAGE", "Message is empty");
+      throw new CodeAgentError("USAGE", "Message is empty");
     }
 
     if (!session) {
@@ -512,7 +512,7 @@ export class AgentRuntime {
               type: "error",
               sessionId: currentSession.id,
               error: hadError,
-              code: isFerroError(stepError) ? stepError.code : "PROVIDER",
+              code: isCodeAgentError(stepError) ? stepError.code : "PROVIDER",
             }, sink);
           }
           break;
@@ -610,7 +610,7 @@ export class AgentRuntime {
         type: "error",
         sessionId: currentSession.id,
         error: hadError,
-        code: isFerroError(error) ? error.code : "INTERNAL",
+        code: isCodeAgentError(error) ? error.code : "INTERNAL",
       }, sink);
     } finally {
       saveNow();
