@@ -62,8 +62,8 @@ test("commands and skills: CodeAgent .ca paths are canonical and override legacy
     ".ferro/commands/review.md": "Legacy review command.",
     ".ca/commands/review.md": "Canonical review command.",
     ".ferro/commands/legacy-only.md": "Legacy command remains available.",
-    ".ferro/skills/release/SKILL.md": "---\\nname: release\\ndescription: Legacy release skill\\n---\\nLegacy body.",
-    ".ca/skills/release/SKILL.md": "---\\nname: release\\ndescription: Canonical release skill\\n---\\nCanonical body.",
+    ".ferro/skills/release/SKILL.md": "---\nname: release\ndescription: Legacy release skill\n---\nLegacy body.",
+    ".ca/skills/release/SKILL.md": "---\nname: release\ndescription: Canonical release skill\n---\nCanonical body.",
   });
   t.after(() => project.cleanup());
 
