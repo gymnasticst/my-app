@@ -12,7 +12,7 @@ import {
   saveCredential,
   resolveApiKey,
 } from "../../core/auth/store.js";
-import { FerroError } from "../../util/errors.js";
+import { CodeAgentError } from "../../util/errors.js";
 import { maskSecret } from "../../util/text.js";
 import { BUILTIN_PROVIDERS } from "../../core/providers/registry.js";
 
@@ -48,12 +48,12 @@ export async function authCommand(args: Args): Promise<number> {
 
   if (sub === "login") {
     if (!provider) {
-      throw new FerroError("USAGE", "Usage: ferro auth login <provider> [--key KEY]", {
+      throw new CodeAgentError("USAGE", "Usage: ferro auth login <provider> [--key KEY]", {
         hint: `Providers: ${registry.providerIds().join(", ")}. Prefer piping the key: printf '%s' \"$KEY\" | ferro auth login ${"openai"}.`,
       });
     }
     if (!registry.providerIds().includes(provider)) {
-      throw new FerroError("USAGE", `Unknown provider: ${provider}`, {
+      throw new CodeAgentError("USAGE", `Unknown provider: ${provider}`, {
         hint: "Define a custom provider in ferro.json under `provider`.",
       });
     }
@@ -67,7 +67,7 @@ export async function authCommand(args: Args): Promise<number> {
         key = Buffer.concat(chunks).toString("utf8").trim();
       }
     }
-    if (!key) throw new FerroError("USAGE", "API key is empty.");
+    if (!key) throw new CodeAgentError("USAGE", "API key is empty.");
     saveCredential(provider, key);
 
     const verify = registry.getProvider(provider);
@@ -83,13 +83,13 @@ export async function authCommand(args: Args): Promise<number> {
   }
 
   if (sub === "logout") {
-    if (!provider) throw new FerroError("USAGE", "Usage: ferro auth logout <provider>");
+    if (!provider) throw new CodeAgentError("USAGE", "Usage: ferro auth logout <provider>");
     const removed = removeCredential(provider);
     utils(removed, provider);
     return 0;
   }
 
-  throw new FerroError("USAGE", `Unknown auth subcommand: ${sub}`, { hint: "Use: ferro auth list | login <provider> | logout <provider>" });
+  throw new CodeAgentError("USAGE", `Unknown auth subcommand: ${sub}`, { hint: "Use: ferro auth list | login <provider> | logout <provider>" });
 }
 
 function utils(removed: boolean, provider: string): void {
