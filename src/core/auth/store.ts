@@ -1,7 +1,7 @@
 import { chmodSync, existsSync, statSync } from "node:fs";
 import { appPaths, ensureDir } from "../../util/paths.js";
 import { writeFileAtomic, readFileIfExists } from "../../util/atomic.js";
-import { FerroError } from "../../util/errors.js";
+import { CodeAgentError } from "../../util/errors.js";
 import { maskSecret } from "../../util/text.js";
 import { createLogger } from "../../util/log.js";
 import type { ProviderConfig } from "../config/schema.js";
@@ -36,7 +36,7 @@ function readAuth(): AuthFile {
     }
     return { version: 1, credentials: parsed.credentials };
   } catch (error) {
-    throw new FerroError("AUTH", `Cannot read ${path}: ${error instanceof Error ? error.message : String(error)}`, {
+    throw new CodeAgentError("AUTH", `Cannot read ${path}: ${error instanceof Error ? error.message : String(error)}`, {
       hint: "Remove the file and run `ferro auth login <provider>` again.",
     });
   }
@@ -49,7 +49,7 @@ function writeAuth(auth: AuthFile): void {
 }
 
 export function saveCredential(provider: string, key: string): void {
-  if (!key.trim()) throw new FerroError("USAGE", "API key is empty");
+  if (!key.trim()) throw new CodeAgentError("USAGE", "API key is empty");
   const auth = readAuth();
   auth.credentials[provider] = { type: "api", key: key.trim(), addedAt: Date.now() };
   writeAuth(auth);
