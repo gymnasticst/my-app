@@ -31,3 +31,19 @@ test("supports configurable leader sequences and timeout-independent matching", 
   assert.equal(keybindLeaderMatches({ leader: "alt+space" }, " ", { alt: true }), true);
   assert.equal(keybindLeaderMatches({ leader: false }, "x", { ctrl: true }), false);
 });
+
+
+test("supports array alternatives and structured key strokes", () => {
+  assert.equal(keybindMatches({ "command.palette.show": ["ctrl+p", "alt+k"] }, "command.palette.show", "k", { alt: true }), true);
+  assert.equal(keybindMatches({ "command.palette.show": { name: "p", ctrl: true } }, "command.palette.show", "p", { ctrl: true }), true);
+});
+
+test("supports OpenCode binding descriptors and release filtering", () => {
+  assert.equal(keybindMatches({ paste: { key: "ctrl+v", preventDefault: false } }, "paste", "v", { ctrl: true }), true);
+  assert.equal(keybindMatches({ paste: { key: "ctrl+v", event: "release" } }, "paste", "v", { ctrl: true }), false);
+  assert.equal(keybindMatches({ paste: [{ key: { name: "v", ctrl: true }, fallthrough: true }] }, "paste", "v", { ctrl: true }), true);
+});
+
+test("formats structured bindings for the settings label", () => {
+  assert.equal(keybindLabel({ paste: ["ctrl+v", { key: "shift+insert" }] }, "paste"), "ctrl+v, {\"key\":\"shift+insert\"}");
+});
