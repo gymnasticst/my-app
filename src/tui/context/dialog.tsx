@@ -50,7 +50,7 @@ export function DialogProvider(props: { children: React.ReactNode }) {
     setEntries((previous) => {
       const current = previous.at(-1);
       const resolved = typeof next === "function" ? next(current?.state) : next;
-      if (!resolved) return previous.slice(0, -1);
+      if (!resolved) return [];
       const entry = { state: resolved, items: current?.items ?? [] };
       return previous.length ? [...previous.slice(0, -1), entry] : [entry];
     });
