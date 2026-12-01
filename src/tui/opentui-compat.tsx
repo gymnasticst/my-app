@@ -131,7 +131,10 @@ export function useApp() {
 
 export interface InputKey {
   ctrl: boolean;
+  alt: boolean;
   meta: boolean;
+  super: boolean;
+  hyper: boolean;
   shift: boolean;
   escape: boolean;
   return: boolean;
@@ -144,38 +147,54 @@ export interface InputKey {
   rightArrow: boolean;
   pageUp: boolean;
   pageDown: boolean;
+  home: boolean;
+  end: boolean;
 }
 
-export function useInput(
-  handler: (input: string, key: InputKey) => void,
-): void {
+type OpenTuiKeyEvent = {
+  name: string;
+  ctrl: boolean;
+  shift: boolean;
+  meta: boolean;
+  option: boolean;
+  super?: boolean;
+  hyper?: boolean;
+};
+
+/** Convert OpenTUI key events to OpenCode-compatible key fields. */
+export function mapInputKey(event: OpenTuiKeyEvent): InputKey {
+  const name = event.name.toLowerCase();
+  return {
+    ctrl: event.ctrl,
+    // OpenTUI reports terminal Alt/Option through meta/option.
+    alt: event.meta || event.option,
+    // The platform Meta key is exposed separately as super.
+    meta: false,
+    super: Boolean(event.super),
+    hyper: Boolean(event.hyper),
+    shift: event.shift,
+    escape: name === "escape",
+    return: name === "return" || name === "enter",
+    tab: name === "tab",
+    backspace: name === "backspace",
+    delete: name === "delete",
+    upArrow: name === "up",
+    downArrow: name === "down",
+    leftArrow: name === "left",
+    rightArrow: name === "right",
+    pageUp: name === "pageup",
+    pageDown: name === "pagedown",
+    home: name === "home",
+    end: name === "end",
+  };
+}
+
+export function useInput(handler: (input: string, key: InputKey) => void): void {
   useKeyboard((event) => {
     if (event.eventType === "release") return;
     const name = event.name.toLowerCase();
-    const input = name === "space"
-      ? " "
-      : name === "linefeed"
-        ? "\n"
-        : name.length === 1
-          ? name
-          : "";
-
-    handler(input, {
-      ctrl: event.ctrl,
-      meta: event.meta || event.option,
-      shift: event.shift,
-      escape: name === "escape",
-      return: name === "return" || name === "enter",
-      tab: name === "tab",
-      backspace: name === "backspace",
-      delete: name === "delete",
-      upArrow: name === "up",
-      downArrow: name === "down",
-      leftArrow: name === "left",
-      rightArrow: name === "right",
-      pageUp: name === "pageup",
-      pageDown: name === "pagedown",
-    });
+    const input = name === "space" ? " " : name === "linefeed" ? "\n" : name.length === 1 ? name : "";
+    handler(input, mapInputKey(event));
   });
 }
 
