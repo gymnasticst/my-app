@@ -65,8 +65,8 @@ export function Box({
     <box
       style={style}
       border={Boolean(borderStyle)}
-      borderStyle={normalizedBorder}
-      borderColor={borderColor}
+      borderStyle={borderStyle ? normalizedBorder : undefined}
+      borderColor={borderStyle ? borderColor : undefined}
     >
       {children}
     </box>
