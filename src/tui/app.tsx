@@ -44,7 +44,8 @@ import {
 } from "./tab-state.js";
 import { enqueuePrompt, dequeuePrompt, type QueuedPrompt } from "./prompt-queue.js";
 import { sessionFrameLayout, sessionSidebarFits } from "./layout.js";
-import { SessionHeader, SessionTabsBar } from "./components/session-chrome.js";
+import { SessionHeader } from "./components/session-chrome.js";
+import { SessionTabsBar } from "./components/session-tabs.js";
 import { DialogFrame } from "./components/dialog-frame.js";
 import { RouteProvider, useRoute } from "./context/route.js";
 import { DialogProvider, useDialog, type DialogKind, type DialogItem } from "./context/dialog.js";
