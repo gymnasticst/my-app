@@ -46,6 +46,9 @@ import { enqueuePrompt, dequeuePrompt, type QueuedPrompt } from "./prompt-queue.
 import { sessionFrameLayout, sessionSidebarFits } from "./layout.js";
 import { SessionFrame, SessionHeader, SessionTabsBar } from "./components/session-chrome.js";
 import { DialogFrame } from "./components/dialog-frame.js";
+import { RouteProvider, useRoute } from "./context/route.js";
+import { HomeScreen } from "./routes/home.js";
+import { SessionScreen } from "./routes/session.js";
 
 type DialogKind = "palette" | "sessions" | "sessionActions" | "sessionRename" | "sessionDeleteConfirm" | "models" | "theme" | "agents" | "settings" | "keybindEdit" | "mcp" | "mcpAddName" | "mcpAddCommand" | "mcpAddRemoteName" | "mcpAddRemoteUrl" | "providers" | "providerAuth" | "status" | "usage" | "timeline" | "timelineActions" | "worktrees" | "diffs" | "diffView" | "help";
 
@@ -158,7 +161,15 @@ export interface AppProps {
 }
 
 export function App(props: AppProps): React.ReactNode {
+  const initialRoute = props.initialSessionId
+    ? { type: "session" as const, sessionId: props.initialSessionId }
+    : { type: "home" as const };
+  return <RouteProvider initialRoute={initialRoute}><AppContent {...props} /></RouteProvider>;
+}
+
+function AppContent(props: AppProps): React.ReactNode {
   const { directory, store, snapshots, providers, agents, git, config } = props;
+  const route = useRoute();
   const [appConfig, setAppConfig] = useState<Config>(config);
   const { renderer, exit, suspend, resume } = useApp();
   const [clipboard] = useState(() => createTuiClipboard(renderer));
@@ -206,6 +217,7 @@ export function App(props: AppProps): React.ReactNode {
   const [queuedCount, setQueuedCount] = useState(0);
 
   const sessionId = tabs[activeIndex]?.sessionId;
+  useEffect(() => { route.navigate(sessionId ? { type: "session", sessionId } : { type: "home" }); }, [sessionId]);
   const sessionIdRef = useRef<string | undefined>(sessionId);
   const tabsRef = useRef(tabs);
   const activeRef = useRef(activeIndex);
@@ -2611,24 +2623,24 @@ export function App(props: AppProps): React.ReactNode {
         onSelect={switchTo}
       />
 
-      <SessionFrame
-        height={layout.transcriptH}
-        sidebarWidth={sidebarWidth}
-        showSidebar={showSidebar}
-        showScrollbar={showScrollbar}
-        sessions={showSidebar ? store.listSessions({
-          directory,
-          allDirectories: appConfig.tabs?.scope === "global",
-          limit: 12,
-        }) : []}
-        currentSessionId={sessionId}
-        onSelectSession={switchSession}
-        lines={visibleTranscript}
-        totalLines={transcriptLines.length}
-        scrollOffset={scrollOffset}
-        aboveLine={aboveLine}
-        colors={colors}
-      />
+      {route.data.type === "home" ? (
+        <HomeScreen height={layout.transcriptH} lines={visibleTranscript} totalLines={transcriptLines.length} scrollOffset={scrollOffset} aboveLine={aboveLine} colors={colors} />
+      ) : (
+        <SessionScreen
+          height={layout.transcriptH}
+          sidebarWidth={sidebarWidth}
+          showSidebar={showSidebar}
+          showScrollbar={showScrollbar}
+          sessions={showSidebar ? store.listSessions({ directory, allDirectories: appConfig.tabs?.scope === "global", limit: 12 }) : []}
+          currentSessionId={sessionId}
+          onSelectSession={switchSession}
+          lines={visibleTranscript}
+          totalLines={transcriptLines.length}
+          scrollOffset={scrollOffset}
+          aboveLine={aboveLine}
+          colors={colors}
+        />
+      )}
 
       {todos.length ? (
         <Box flexDirection="column" height={layout.todoH} paddingX={1}>
