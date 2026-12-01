@@ -24,8 +24,8 @@ export interface Theme {
 
 export const THEMES: Theme[] = [
   {
-    name: "ferro",
-    label: "Ferro (graphite + amber)",
+    name: "codeagent",
+    label: "CodeAgent (graphite + amber)",
     colors: {
       bg: "#0f1115",
       surface: "#1a1f27",
