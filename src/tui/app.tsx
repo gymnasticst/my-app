@@ -924,6 +924,32 @@ export function App(props: AppProps): React.ReactElement {
     }
   };
 
+  const resetSetting = (id: string) => {
+    const setting = uiSettings().find((entry) => entry.id === id);
+    if (!setting) return;
+    if (busyRef.current) {
+      notify("Stop the active run before changing runtime settings.");
+      return;
+    }
+    try {
+      if (setting.id === "theme") {
+        applyTheme(setting.defaultValue);
+      } else if (setting.id === "animations") {
+        writeSettings(updateSetting(readSettings(), setting, setting.defaultValue));
+      } else {
+        writeGlobalConfig(updateSetting(readGlobalConfigFile(), setting, setting.defaultValue));
+      }
+      const nextRuntime = updateSetting(appConfig as unknown as Record<string, unknown>, setting, setting.defaultValue) as Config;
+      setAppConfig(nextRuntime);
+      if (setting.id === "session.thinking") setShowReasoning(setting.defaultValue === "show");
+      if (setting.id === "session.tool_output") setExpanded(setting.defaultValue === "full");
+      setDialogItems(itemsFor("settings", nextRuntime, dialogRef.current?.category));
+      notify(`${setting.title} reset to default: ${settingLabel(setting, setting.defaultValue)}`);
+    } catch (error) {
+      notify(`Could not reset ${setting.title}: ${errorMessage(error)}`);
+    }
+  };
+
   const changeSetting = (id: string, direction = 1) => {
     const setting = uiSettings().find((entry) => entry.id === id);
     if (!setting) {
@@ -1762,6 +1788,11 @@ export function App(props: AppProps): React.ReactElement {
       setDialogItems(itemsFor("settings", appConfig));
       return;
     }
+    if (state.kind === "settings" && state.category && key.ctrl && typed.toLowerCase() === "r") {
+      const selected = filterItems(dialogItems, state.query)[state.index];
+      if (selected) resetSetting(selected.value);
+      return;
+    }
     if (key.return) {
       selectDialogItem();
       return;
@@ -2321,7 +2352,7 @@ export function App(props: AppProps): React.ReactElement {
               </Box>
               <Box flexDirection="column" flexGrow={1} borderStyle="single" borderColor={colors.border} paddingX={1} overflow="hidden">
                 <Text color={colors.accent} bold>{dialog.category ?? "Settings"}</Text>
-                <Text color={colors.dim} wrap="truncate-end">{dialog.category ? "Search settings · ← categories · ↑↓ select · ←→ change" : "Select a category to inspect and configure preferences."}</Text>
+                <Text color={colors.dim} wrap="truncate-end">{dialog.category ? "Search · ↑↓ select · ←→ change · Ctrl+R reset · Esc back" : "Select a category to inspect and configure preferences."}</Text>
                 {dialog.category ? (
                   <>
                     <Text color={colors.dim}>{dialog.query ? "filter: " + dialog.query : " "}</Text>
@@ -2335,7 +2366,7 @@ export function App(props: AppProps): React.ReactElement {
                     {filtered[dialog.index] ? (
                       <Box flexDirection="column" borderStyle="single" borderColor={colors.border} paddingX={1}>
                         <Text color={colors.text}>{uiSettings().find((entry) => entry.id === filtered[dialog.index]?.value)?.description ?? ""}</Text>
-                        <Text color={colors.dim}>Enter or ←/→ changes the selected value. Changes are saved immediately.</Text>
+                        <Text color={colors.dim}>Enter or ←/→ changes · Ctrl+R resets this setting · changes save immediately.</Text>
                       </Box>
                     ) : null}
                   </>
