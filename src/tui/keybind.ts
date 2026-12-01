@@ -27,7 +27,7 @@ export type KeybindDescriptor = {
   fallthrough?: boolean;
 };
 
-export type KeybindValue = string | false | KeyStrokeConfig | KeybindDescriptor | Array<string | KeyStrokeConfig | KeybindDescriptor>;
+export type KeybindValue = string | boolean | KeyStrokeConfig | KeybindDescriptor | Array<string | KeyStrokeConfig | KeybindDescriptor>;
 export type KeybindConfig = Record<string, KeybindValue | undefined>;
 
 export const DEFAULT_LEADER = "ctrl+x";
@@ -129,7 +129,7 @@ function isKeyStroke(value: unknown): value is KeyStrokeConfig {
 }
 
 function isDescriptor(value: unknown): value is KeybindDescriptor {
-  return Boolean(value) && typeof value === "object" && !Array.isArray(value) &&
+  return value !== null && typeof value === "object" && !Array.isArray(value) &&
     "key" in value;
 }
 
@@ -167,7 +167,7 @@ export function keybindMatches(
 ): boolean {
   const configured = config?.[id];
   const value = configured === undefined ? KEYBIND_DEFAULTS[id] : configured;
-  if (value === false || value === "none" || value === undefined) return false;
+  if (value === false || value === true || value === "none" || value === undefined) return false;
   return bindingItems(value).some((item) => itemMatches(item, typed, key, leaderPending));
 }
 
