@@ -35,6 +35,7 @@ test coverage and production readiness are recorded separately.
 | TUI | Permission approval prompt and queue | Inline approval UI and permission queue | Implemented | Test multiple pending requests and cancellation. |
 | TUI | Command palette, slash commands, themes | Palette, file commands, five built-in themes | Implemented | Add theme persistence and command parity tests. |
 | TUI | Model and agent picker | Pickers and direct model/agent switching | Implemented | Add recent-model cycling and unsupported-model tests. |
+| TUI | Settings navigation and editor | Category-based settings browser with searchable options and persisted changes | Partial | The current implementation is a compact list dialog, not the dedicated full settings workspace in OpenCode. Dialog now expands to a responsive wide/tall panel; still add a two-pane category/settings layout, setting groups/search parity, reset-to-default, config-file action, live reload and exact keybind navigation. |
 | TUI | Multiple open session tabs | Up to nine tabs in current TUI | Implemented | Add deterministic tests for switching, closing, reopening and simultaneous runs. |
 | TUI | Prompt history and file completion | Prompt history, `@` and slash completion | Partial | Add cursor-aware completion and file range completion. |
 | TUI | External editor integration | Not found | Missing | Add `$EDITOR` / `$VISUAL` prompt editing workflow. |
