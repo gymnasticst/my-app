@@ -8,7 +8,7 @@ export const BRAND = {
   command: "ca",
   tagline: "AI coding agent for the terminal",
   description: "CodeAgent is a terminal-native AI coding agent: it reads your project, edits files, runs commands and verifies its own work.",
-  website: "https://ca.dev",
+  website: "https://github.com/gymnasticst/my-app",
   configEnv: "CODEAGENT_CONFIG_DIR",
   dataEnv: "CODEAGENT_DATA_DIR",
   homeEnv: "CODEAGENT_HOME",
@@ -27,14 +27,7 @@ export const BRAND = {
     warning: "#e6c07b",
     error: "#ef6b73",
   },
-  wordmark: [
-    "███████╗███████╗██████╗ ██████╗  ██████╗ ",
-    "██╔════╝██╔════╝██╔══██╗██╔══██╗██╔═══██╗",
-    "█████╗  █████╗  ██████╔╝██████╔╝██║   ██║",
-    "██╔══╝  ██╔══╝  ██╔══██╗██╔══██╗██║   ██║",
-    "██║     ███████╗██║  ██║██║  ██║╚██████╔╝",
-    "╚═╝     ╚══════╝╚═╝  ╚═╝╚═╝  ╚═╝ ╚═════╝ ",
-  ],
+  wordmark: ["CodeAgent"],
 } as const;
 
 export const VERSION = BRAND.version;
