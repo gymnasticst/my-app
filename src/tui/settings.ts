@@ -17,10 +17,10 @@ export function uiSettings(): UiSetting[] {
       id: "theme",
       category: "Appearance",
       title: "Theme",
-      description: "Color theme used across the Ferro terminal interface.",
+      description: "Color theme used across the CodeAgent terminal interface.",
       values: THEMES.map((theme) => theme.name),
       labels: THEMES.map((theme) => theme.label),
-      defaultValue: "ferro",
+      defaultValue: "codeagent",
       keywords: ["colors", "color scheme", "appearance"],
     },
     {
