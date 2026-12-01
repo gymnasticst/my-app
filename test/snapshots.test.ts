@@ -26,25 +26,21 @@ test("timeline checkpoint undo and redo restore only the newest applicable snaps
 
   assert.throws(() => snapshots.undoSnapshot(first.id), /newest active checkpoint/);
   const undoneSecond = snapshots.undoSnapshot(second.id);
-  assert.equal(readFileSync(file, "utf8"), "first change\n");
+  assert.equal(readFileSync(file, "utf8"), "first change\\n");
   assert.equal(undoneSecond.snapshot.state, "undone");
 
-  assert.throws(() => snapshots.redoSnapshot(first.id), /newest undone checkpoint/);
-  const redoneSecond = snapshots.redoSnapshot(second.id);
-  assert.equal(readFileSync(file, "utf8"), "second change\n");
-  assert.equal(redoneSecond.snapshot.state, "active");
-
-  const undoneAgain = snapshots.undoSnapshot(second.id);
-  assert.equal(readFileSync(file, "utf8"), "first change\n");
-  assert.equal(undoneAgain.snapshot.state, "undone");
-
   const undoneFirst = snapshots.undoSnapshot(first.id);
-  assert.equal(readFileSync(file, "utf8"), "initial\n");
+  assert.equal(readFileSync(file, "utf8"), "initial\\n");
   assert.equal(undoneFirst.snapshot.state, "undone");
 
+  assert.throws(() => snapshots.redoSnapshot(second.id), /oldest undone checkpoint/);
   const redoneFirst = snapshots.redoSnapshot(first.id);
-  assert.equal(readFileSync(file, "utf8"), "first change\n");
+  assert.equal(readFileSync(file, "utf8"), "first change\\n");
   assert.equal(redoneFirst.snapshot.state, "active");
+
+  const redoneSecond = snapshots.redoSnapshot(second.id);
+  assert.equal(readFileSync(file, "utf8"), "second change\\n");
+  assert.equal(redoneSecond.snapshot.state, "active");
 });
 
 test("timeline session cleanup removes snapshot blobs before session deletion", (t) => {
