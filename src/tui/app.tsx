@@ -1423,11 +1423,9 @@ function AppContent(props: AppProps): React.ReactNode {
   const openModelsDialog = async (providerIds?: string[], refresh = false) => {
     const requestId = ++modelFetchRef.current;
     const next = { kind: "models" as const, query: "", index: 0 };
-    dialogRef.current = next;
-    setDialog(next);
-
     const staticItems = itemsFor("models");
-    setDialogItems(staticItems);
+    dialogRef.current = next;
+    openDialogState(next, staticItems);
     const connected = providers.info().filter((entry) => entry.configured || entry.local);
     const targets = providerIds ?? connected.map((entry) => entry.id);
 
