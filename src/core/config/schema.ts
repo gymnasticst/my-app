@@ -206,7 +206,7 @@ const KeybindDescriptorSchema = z.looseObject({
 
 export const KeybindValueSchema = z.union([
   z.string(),
-  z.boolean(),
+  z.literal(false),
   KeyStrokeConfigSchema,
   KeybindDescriptorSchema,
   z.array(z.union([z.string(), KeyStrokeConfigSchema, KeybindDescriptorSchema])),
