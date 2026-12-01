@@ -2197,8 +2197,9 @@ export function App(props: AppProps): React.ReactNode {
       return;
     }
     if (keybindMatches(appConfig.keybinds, "agent.cycle", typed, key, leaderPending)) {
-      if (completion) acceptCompletion();
-      else cycleAgent(1);
+      // acceptCompletion computes candidates on the first Tab press; when the
+      // current input has no completion candidates it falls back to cycling agents.
+      acceptCompletion();
       return;
     }
     if (key.leftArrow) {
