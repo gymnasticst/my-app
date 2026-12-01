@@ -82,7 +82,7 @@ export function uiSettings(): UiSetting[] {
       id: "terminal.title",
       category: "Terminal",
       title: "Window title",
-      description: "Set the terminal window title to the active Ferro session and project.",
+      description: "Set the terminal window title to the active CodeAgent session and project.",
       values: ["on", "off"],
       defaultValue: "on",
       keywords: ["terminal tab", "title"],
