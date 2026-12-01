@@ -2604,9 +2604,16 @@ function AppContent(props: AppProps): React.ReactNode {
         height={layout.tabsH}
         vertical={tabsVertical}
         terminalWidth={columns}
-        tabs={tabs}
+        tabs={tabs.map((tab, index) => ({
+          ...tab,
+          busy: busy && index === activeIndex,
+          attention: index === activeIndex
+            ? permission ? "permission" as const : errorText ? "error" as const : undefined
+            : undefined,
+        }))}
         activeIndex={activeIndex}
         indicators={appConfig.tabs?.indicators}
+        spinnerFrame={spinnerFrame}
         colors={colors}
         onSelect={switchTo}
       />
