@@ -21,6 +21,8 @@ export interface TranscriptOptions {
   markdown?: "source" | "rendered";
   verbosity?: "low" | "medium" | "high";
   grouping?: "auto" | "none";
+  imagePreview?: boolean;
+  tps?: boolean;
 }
 
 function sanitize(text: string): string {
@@ -98,6 +100,9 @@ export function buildTranscript(messages: SessionMessage[], options: TranscriptO
         } else if (part.type === "file") {
           const label = part.error ? `@${part.path} — ${part.error}` : `@${part.path} attached`;
           lines.push({ text: truncate(`  ${label}`, width), color: part.error ? theme.warning : theme.dim });
+        } else if (part.type === "image" && options.imagePreview) {
+          const label = part.path ? `image · ${part.path}` : `image · ${part.mediaType}`;
+          lines.push({ text: truncate(`  ▧ ${label}`, width), color: theme.dim });
         }
       }
       continue;
@@ -232,6 +237,20 @@ export function buildTranscript(messages: SessionMessage[], options: TranscriptO
         }
         continue;
       }
+    }
+
+    if (
+      options.tps &&
+      message.role === "assistant" &&
+      message.usage?.output !== undefined &&
+      message.completedAt !== undefined
+    ) {
+      const elapsedSeconds = Math.max(0.001, (message.completedAt - message.createdAt) / 1000);
+      const rate = message.usage.output / elapsedSeconds;
+      lines.push({
+        text: truncate(`  ${Math.round(rate).toLocaleString()} tokens/s · ${message.usage.output.toLocaleString()} output tokens`, width),
+        color: theme.dim,
+      });
     }
 
     if (message.error) {
