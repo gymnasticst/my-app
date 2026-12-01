@@ -1072,7 +1072,8 @@ export function App(props: AppProps): React.ReactElement {
   const switchSession = (id: string) => {
     const existing = tabsRef.current.findIndex((tab) => tab.sessionId === id);
     if (existing >= 0) {
-      switchTo(existing);
+      if (existing === activeRef.current) setDialog(undefined);
+      else switchTo(existing);
       return;
     }
     const session = store.getSession(id);
