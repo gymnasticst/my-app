@@ -29,7 +29,7 @@ import { saveCredential } from "../core/auth/store.js";
 import { readGlobalConfigFile, writeGlobalConfig } from "../core/config/loader.js";
 import { uiSettings, settingValue, updateSetting, cycleSetting, settingLabel } from "./settings.js";
 
-type DialogKind = "palette" | "sessions" | "models" | "theme" | "agents" | "settings" | "mcp" | "providers" | "providerAuth" | "status" | "usage" | "help";
+type DialogKind = "palette" | "sessions" | "sessionActions" | "sessionRename" | "sessionDeleteConfirm" | "models" | "theme" | "agents" | "settings" | "mcp" | "providers" | "providerAuth" | "status" | "usage" | "help";
 
 interface DialogState {
   kind: DialogKind;
@@ -493,8 +493,8 @@ export function App(props: AppProps): React.ReactElement {
     }
   };
 
-  const exportConversation = (format: "md" | "json") => {
-    const id = sessionIdRef.current;
+  const exportConversation = (format: "md" | "json", sessionId?: string) => {
+    const id = sessionId ?? sessionIdRef.current;
     if (!id) {
       notify("Nothing to export yet.");
       return;
@@ -765,11 +765,19 @@ export function App(props: AppProps): React.ReactElement {
   const itemsFor = (kind: DialogKind, source: Config = appConfig, settingsCategory?: string): DialogItem[] => {
     switch (kind) {
       case "sessions":
-        return store.listSessions({ directory, allDirectories: source.tabs?.scope === "global", limit: 60 }).map((session) => ({
+        return store.listSessions({ directory, limit: 60 }).map((session) => ({
           value: session.id,
           label: session.title,
           hint: `${session.model ?? "no model"} · ${relativeTime(session.updatedAt)}`,
         }));
+      case "sessionActions":
+        return [
+          { value: "open", label: "Open session", hint: "switch to this conversation" },
+          { value: "rename", label: "Rename session" },
+          { value: "fork", label: "Fork session", hint: "create a copy with its history" },
+          { value: "export", label: "Export conversation" },
+          { value: "delete", label: "Delete session", hint: "requires confirmation" },
+        ];
       case "models": {
         const models = providers.configuredModels();
         const items: DialogItem[] = models.map((entry) => ({
@@ -1087,6 +1095,58 @@ export function App(props: AppProps): React.ReactElement {
     loadTab(next[index]!);
   };
 
+  const forkSession = (id: string) => {
+    if (busyRef.current) {
+      notify("Stop the active run before forking a session.");
+      return;
+    }
+    const original = store.getSession(id);
+    if (!original) {
+      notify("Session not found.");
+      return;
+    }
+    const fork = store.createSession({
+      directory: original.directory,
+      title: `Fork: ${original.title}`,
+      agent: original.agent,
+      model: original.model,
+      parentId: original.id,
+    });
+    for (const message of store.listMessages(id)) {
+      store.appendMessage({ ...message, id: "", sessionId: fork.id });
+    }
+    notify(`Forked session ${original.id.slice(-8)} → ${fork.id.slice(-8)}`);
+    switchSession(fork.id);
+  };
+
+  const deleteSession = (id: string) => {
+    if (busyRef.current) {
+      notify("Stop the active run before deleting a session.");
+      return;
+    }
+    const session = store.getSession(id);
+    if (!session) {
+      notify("Session not found.");
+      setDialog(undefined);
+      return;
+    }
+    const tabIndex = tabsRef.current.findIndex((tab) => tab.sessionId === id);
+    if (tabIndex === activeRef.current) {
+      closeTab();
+    } else if (tabIndex >= 0) {
+      const next = tabsRef.current.filter((tab) => tab.sessionId !== id);
+      const nextActive = Math.max(0, activeRef.current - (tabIndex < activeRef.current ? 1 : 0));
+      tabsRef.current = next;
+      activeRef.current = nextActive;
+      setTabs(next);
+      setActiveIndex(nextActive);
+    }
+    snapshots.removeSession(id);
+    store.deleteSession(id);
+    notify(`Deleted session: ${session.title}`);
+    setDialog(undefined);
+  };
+
   const selectDialogItem = () => {
     const state = dialogRef.current;
     if (!state) return;
@@ -1098,7 +1158,22 @@ export function App(props: AppProps): React.ReactElement {
     }
     switch (state.kind) {
       case "sessions":
-        switchSession(item.value);
+        setDialog({ kind: "sessionActions", category: item.value, query: "", index: 0 });
+        setDialogItems(itemsFor("sessionActions"));
+        break;
+      case "sessionActions":
+        if (!state.category) break;
+        if (item.value === "open") switchSession(state.category);
+        else if (item.value === "rename") {
+          const session = store.getSession(state.category);
+          setDialog({ kind: "sessionRename", category: state.category, query: session?.title ?? "", index: 0 });
+        } else if (item.value === "fork") forkSession(state.category);
+        else if (item.value === "export") {
+          exportConversation("md", state.category);
+          setDialog(undefined);
+        } else if (item.value === "delete") {
+          setDialog({ kind: "sessionDeleteConfirm", category: state.category, query: "", index: 0 });
+        }
         break;
       case "models":
         applyModel(item.value);
