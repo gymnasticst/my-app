@@ -5,7 +5,7 @@ import { loadConfig } from "../../core/config/loader.js";
 import { McpServerSchema, ConfigSchema } from "../../core/config/schema.js";
 import { McpManager } from "../../core/mcp/manager.js";
 import { resolveDirectory } from "../util.js";
-import { FerroError } from "../../util/errors.js";
+import { CodeAgentError } from "../../util/errors.js";
 
 export async function mcpCommand(args: Args): Promise<number> {
   const sub = args.positionals[0] ?? "list";
@@ -30,19 +30,19 @@ export async function mcpCommand(args: Args): Promise<number> {
 
   if (sub === "add") {
     const name = args.positionals[1];
-    if (!name) throw new FerroError("USAGE", "Usage: ferro mcp add <name> -- <command...>  |  ferro mcp add <name> --url <url>");
+    if (!name) throw new CodeAgentError("USAGE", "Usage: ferro mcp add <name> -- <command...>  |  ferro mcp add <name> --url <url>");
     const url = flag(args, "url");
     const command = args.positionals.slice(2);
     const raw = url
       ? { type: "remote" as const, url, enabled: true }
       : { type: "local" as const, command, enabled: true };
     if (!url && !command.length) {
-      throw new FerroError("USAGE", "Local MCP server needs a command after `--`.", {
+      throw new CodeAgentError("USAGE", "Local MCP server needs a command after `--`.", {
         hint: "Example: ferro mcp add files -- npx -y @modelcontextprotocol/server-filesystem /tmp",
       });
     }
     const parsed = McpServerSchema.safeParse(raw);
-    if (!parsed.success) throw new FerroError("CONFIG", parsed.error.issues.map((issue) => issue.message).join("; "));
+    if (!parsed.success) throw new CodeAgentError("CONFIG", parsed.error.issues.map((issue) => issue.message).join("; "));
     const next = readGlobalConfigFile();
     const mcp = { ...((next.mcp as Record<string, unknown>) ?? {}), [name]: parsed.data };
     next.mcp = mcp;
@@ -54,10 +54,10 @@ export async function mcpCommand(args: Args): Promise<number> {
 
   if (sub === "remove" || sub === "rm") {
     const name = args.positionals[1];
-    if (!name) throw new FerroError("USAGE", "Usage: ferro mcp remove <name>");
+    if (!name) throw new CodeAgentError("USAGE", "Usage: ferro mcp remove <name>");
     const next = readGlobalConfigFile();
     const mcp = (next.mcp as Record<string, unknown> | undefined) ?? {};
-    if (!(name in mcp)) throw new FerroError("USAGE", `MCP server not configured: ${name}`);
+    if (!(name in mcp)) throw new CodeAgentError("USAGE", `MCP server not configured: ${name}`);
     delete mcp[name];
     next.mcp = mcp;
     writeGlobalConfig(next);
@@ -97,14 +97,14 @@ export async function mcpCommand(args: Args): Promise<number> {
     }
   }
 
-  throw new FerroError("USAGE", `Unknown mcp subcommand: ${sub}`, {
+  throw new CodeAgentError("USAGE", `Unknown mcp subcommand: ${sub}`, {
     hint: "Use: ferro mcp list | add <name> -- <command...> | add <name> --url <url> | remove <name> | tools",
   });
 }
 
 function validate(config: Record<string, unknown>): void {
   const parsed = ConfigSchema.safeParse(config);
-  if (!parsed.success) throw new FerroError("CONFIG", parsed.error.issues.map((issue) => `${issue.path.join(".")}: ${issue.message}`).join("\n"));
+  if (!parsed.success) throw new CodeAgentError("CONFIG", parsed.error.issues.map((issue) => `${issue.path.join(".")}: ${issue.message}`).join("\n"));
 }
 
 export function mcpHelp(): string {
