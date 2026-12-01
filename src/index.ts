@@ -2,7 +2,7 @@ import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { runCli } from "./cli/main.js";
 import { printError } from "./cli/format.js";
-import { isFerroError } from "./util/errors.js";
+import { isCodeAgentError } from "./util/errors.js";
 
 export async function main(argv: string[]): Promise<void> {
   try {
@@ -10,7 +10,7 @@ export async function main(argv: string[]): Promise<void> {
     process.exitCode = code;
   } catch (error) {
     printError(error);
-    process.exitCode = isFerroError(error) ? error.exitCode : 1;
+    process.exitCode = isCodeAgentError(error) ? error.exitCode : 1;
   }
 }
 
