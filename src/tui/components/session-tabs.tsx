@@ -4,7 +4,7 @@ import { Box, Text } from "../opentui-compat.js";
 import { truncate } from "../../util/text.js";
 import type { ThemeColors } from "../themes.js";
 
-export type SessionTabLabel = { title: string };
+export type SessionTabLabel = { title: string; busy?: boolean; attention?: "permission" | "question" | "error" };
 
 export interface SessionTabsWindow {
   start: number;
@@ -45,6 +45,7 @@ export function SessionTabsBar(props: {
   tabs: readonly SessionTabLabel[];
   activeIndex: number;
   indicators?: string;
+  spinnerFrame?: number;
   colors: ThemeColors;
   onSelect: (index: number) => void;
 }) {
@@ -76,11 +77,26 @@ export function SessionTabsBar(props: {
           : Math.max(8, Math.floor((props.terminalWidth - 8) / Math.max(1, capacity)) - 3);
         const indicator = props.indicators === "numbers"
           ? String(index + 1)
-          : selected ? "●" : "○";
+          : tab.attention === "permission"
+            ? "!"
+            : tab.attention === "question"
+              ? "?"
+              : tab.attention === "error"
+                ? "×"
+                : tab.busy
+                  ? ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"][(props.spinnerFrame ?? 0) % 10]
+                  : selected ? "●" : "○";
+        const color = tab.attention === "error"
+          ? props.colors.error
+          : tab.attention
+            ? props.colors.warning
+            : selected || tab.busy
+              ? props.colors.accent
+              : props.colors.dim;
         return (
           <Text
             key={index}
-            color={selected ? props.colors.accent : props.colors.dim}
+            color={color}
             bold={selected}
             wrap="truncate-end"
             onMouseUp={() => props.onSelect(index)}
