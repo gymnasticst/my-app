@@ -52,7 +52,7 @@ export const KEYBIND_DEFAULTS: Record<string, string> = {
   "model.list": "<leader>m",
   "agent.list": "<leader>a",
   "theme.switch": "<leader>t",
-  "opencode.settings": "ctrl+,",
+  "settings.open": "ctrl+,",
   "session.toggle.tool_output": "none",
   "session.toggle.reasoning": "none",
   "session.tab.close": "<leader>w",
@@ -170,14 +170,17 @@ export function keybindMatches(
   key: KeyModifiers,
   leaderPending = false,
 ): boolean {
-  const configured = config?.[id];
+  const legacyId = id === "settings.open" ? "opencode.settings" : undefined;
+  const configured = config?.[id] ?? (legacyId ? config?.[legacyId] : undefined);
   const value = configured === undefined ? KEYBIND_DEFAULTS[id] : configured;
   if (value === false || value === true || value === "none" || value === undefined) return false;
   return bindingItems(value).some((item) => itemMatches(item, typed, key, leaderPending));
 }
 
 export function keybindLabel(config: KeybindConfig | undefined, id: string): string {
-  const value = config?.[id] === undefined ? KEYBIND_DEFAULTS[id] : config[id];
+  const legacyId = id === "settings.open" ? "opencode.settings" : undefined;
+  const configured = config?.[id] ?? (legacyId ? config?.[legacyId] : undefined);
+  const value = configured === undefined ? KEYBIND_DEFAULTS[id] : configured;
   if (value === false || value === "none") return "disabled";
   if (typeof value === "string") return value;
   if (Array.isArray(value)) return value.map((item) => typeof item === "string" ? item : JSON.stringify(item)).join(", ");
