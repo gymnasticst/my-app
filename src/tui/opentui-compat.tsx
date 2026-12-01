@@ -4,6 +4,7 @@ import { mapInputKey, type InputKey } from "./input.js";
 import {
   TextAttributes,
   type BorderStyle,
+  type MouseEvent,
 } from "@opentui/core";
 import {
   useKeyboard,
@@ -84,6 +85,8 @@ type TextProps = {
   inverse?: boolean;
   underline?: boolean;
   wrap?: "truncate-end" | "wrap";
+  onMouseMove?: (event: MouseEvent) => void;
+  onMouseUp?: (event: MouseEvent) => void;
 };
 
 export function Text({
@@ -95,6 +98,8 @@ export function Text({
   inverse,
   underline,
   wrap,
+  onMouseMove,
+  onMouseUp,
 }: TextProps) {
   const depth = useContext(TextDepth);
   let attributes = TextAttributes.NONE;
@@ -119,6 +124,8 @@ export function Text({
       attributes={attributes}
       wrapMode={wrap === "truncate-end" ? "none" : "word"}
       truncate={wrap === "truncate-end"}
+      onMouseMove={onMouseMove}
+      onMouseUp={onMouseUp}
     >
       {content}
     </text>
