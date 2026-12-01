@@ -23,6 +23,8 @@ export interface TranscriptOptions {
   grouping?: "auto" | "none";
   imagePreview?: boolean;
   tps?: boolean;
+  diffStyle?: "unified" | "compact";
+  diffWrap?: boolean;
 }
 
 function sanitize(text: string): string {
@@ -42,11 +44,27 @@ function pushWrapped(lines: ViewLine[], text: string, width: number, style: Omit
   }
 }
 
-function outputLines(lines: ViewLine[], output: string, width: number, theme: ThemeColors, limit: number): void {
-  const all = sanitize(output).replace(/\n+$/, "").split("\n");
+function outputLines(
+  lines: ViewLine[],
+  output: string,
+  width: number,
+  theme: ThemeColors,
+  limit: number,
+  options: { wrap?: boolean; compactDiff?: boolean } = {},
+): void {
+  let all = sanitize(output).replace(/\n+$/, "").split("\n");
+  if (options.compactDiff) {
+    let inDiff = false;
+    all = all.filter((line) => {
+      if (line.startsWith("---") || line.startsWith("+++") || line.startsWith("@@")) inDiff = true;
+      if (inDiff && line.startsWith(" ")) return false;
+      return true;
+    });
+  }
   const shown = all.slice(0, limit);
   for (const line of shown) {
-    pushWrapped(lines, line, width, { color: theme.muted }, "  │ ");
+    if (options.wrap === false) lines.push({ text: truncate("  │ " + line, width), color: theme.muted });
+    else pushWrapped(lines, line, width, { color: theme.muted }, "  │ ");
   }
   if (all.length > shown.length) {
     lines.push({ text: truncate(`  … ${all.length - shown.length} more lines (ctrl+e)`, width), color: theme.dim });
@@ -230,7 +248,11 @@ export function buildTranscript(messages: SessionMessage[], options: TranscriptO
           lines.push({ text: truncate("    denied by permission policy", width), color: theme.warning });
         }
         if (part.output && part.status !== "running") {
-          outputLines(lines, part.output, width, theme, toolOutputLimit);
+          const isDiff = typeof part.metadata?.diff === "string";
+          outputLines(lines, part.output, width, theme, toolOutputLimit, {
+            wrap: !isDiff || options.diffWrap !== false,
+            compactDiff: isDiff && options.diffStyle === "compact",
+          });
         }
         if (part.status === "error" && part.error) {
           lines.push({ text: truncate(`    ${part.error}`, width), color: theme.error });
