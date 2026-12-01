@@ -140,7 +140,7 @@ export interface FileMention {
 export function parseFileLineRange(input: string): { base: string; lineRange?: FileLineRange } {
   const hash = input.lastIndexOf("#");
   if (hash <= 0) return { base: input };
-  const match = input.slice(hash + 1).match(/^(\\d+)(?:-(\\d*))?$/);
+  const match = input.slice(hash + 1).match(/^(\d+)(?:-(\d*))?$/);
   if (!match) return { base: input };
 
   const startLine = Number(match[1]);
@@ -159,7 +159,7 @@ export function selectFileLines(
 ): { content: string; lineRange?: FileLineRange & { totalLines: number }; error?: string } {
   if (!lineRange) return { content };
 
-  const lines = content.split(/\\r\\n|\\n|\\r/);
+  const lines = content.split(/\r\n|\n|\r/);
   const totalLines = lines.length;
   if (lineRange.startLine > totalLines) {
     return { content: "", error: "Requested line " + lineRange.startLine + " is beyond end of file (" + totalLines + " lines)." };
@@ -170,12 +170,12 @@ export function selectFileLines(
   const selected = lines
     .slice(startLine - 1, endLine)
     .map((line, index) => String(startLine + index) + ": " + line)
-    .join("\\n");
+    .join("\n");
   const heading = lineRange.endLine === undefined
     ? "Lines " + startLine + "-" + endLine + " of " + totalLines
     : "Lines " + startLine + "-" + endLine + " of " + totalLines + " (requested)";
   return {
-    content: "// " + heading + "\\n" + selected,
+    content: "// " + heading + "\n" + selected,
     lineRange: { startLine, endLine, totalLines },
   };
 }
@@ -184,7 +184,7 @@ export function selectFileLines(
 export function extractFileMentions(text: string, directory: string): FileMention[] {
   const results: FileMention[] = [];
   const seen = new Set<string>();
-  const regex = /(^|[\\s(])@([^\\s()"'\\x60,;]+)/g;
+  const regex = /(^|[\s(])@([^\s()"'\x60,;]+)/g;
   let match: RegExpExecArray | null;
   while ((match = regex.exec(text))) {
     const token = match[2]!.replace(/[.,:;!?]+$/, "");

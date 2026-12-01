@@ -70,8 +70,8 @@ function fileContext(
   const lines = lineRange
     ? ' lines="' + lineRange.startLine + "-" + (lineRange.endLine ?? lineRange.startLine) + " of " + (lineRange.totalLines ?? "unknown") + '"'
     : "";
-  return "\\n\\n<file path=\"" + path + "\"" + lines + ">\\n" +
-    truncateMiddle(content, FILE_CONTENT_LIMIT) + (truncated ? "\\n… (truncated)" : "") + "\\n</file>";
+  return "\n\n<file path=\"" + path + "\"" + lines + ">\n" +
+    truncateMiddle(content, FILE_CONTENT_LIMIT) + (truncated ? "\n… (truncated)" : "") + "\n</file>";
 }
 
 export function messageToProviderMessages(message: SessionMessage): ProviderMessage[] {

@@ -27,19 +27,19 @@ test("parses OpenCode file line selectors", () => {
 });
 
 test("selects requested source lines and keeps original line numbers", () => {
-  const selected = selectFileLines("one\\ntwo\\nthree\\nfour\\nfive", { startLine: 2, endLine: 4 });
-  assert.equal(selected.content, "// Lines 2-4 of 5 (requested)\\n2: two\\n3: three\\n4: four");
+  const selected = selectFileLines("one\ntwo\nthree\nfour\nfive", { startLine: 2, endLine: 4 });
+  assert.equal(selected.content, "// Lines 2-4 of 5 (requested)\n2: two\n3: three\n4: four");
   assert.deepEqual(selected.lineRange, { startLine: 2, endLine: 4, totalLines: 5 });
 });
 
 test("single line and oversized range selections stay within the file", () => {
   assert.equal(
-    selectFileLines("one\\ntwo\\nthree", { startLine: 2 }).content,
-    "// Lines 2-2 of 3\\n2: two",
+    selectFileLines("one\ntwo\nthree", { startLine: 2 }).content,
+    "// Lines 2-2 of 3\n2: two",
   );
   assert.equal(
-    selectFileLines("one\\ntwo\\nthree", { startLine: 2, endLine: 99 }).content,
-    "// Lines 2-3 of 3 (requested)\\n2: two\\n3: three",
+    selectFileLines("one\ntwo\nthree", { startLine: 2, endLine: 99 }).content,
+    "// Lines 2-3 of 3 (requested)\n2: two\n3: three",
   );
   assert.match(selectFileLines("one", { startLine: 3 }).error ?? "", /beyond end of file/);
 });
@@ -48,7 +48,7 @@ test("extracts file mentions with independent line ranges", (t) => {
   const root = mkdtempSync(join(tmpdir(), "codeagent-mentions-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   mkdirSync(join(root, "src"), { recursive: true });
-  writeFileSync(join(root, "src", "app.ts"), "export const app = true;\\n");
+  writeFileSync(join(root, "src", "app.ts"), "export const app = true;\n");
 
   const mentions = extractFileMentions(
     "Review @src/app.ts#1-4, then compare @src/app.ts#8 and @src/app.ts",
