@@ -3,7 +3,7 @@
 Audit date: 2026-12-01  
 Product: **CodeAgent**  
 CLI command: **ca**  
-npm package: **ca-code**  
+npm package: **codeagent**  
 Default branch: **main**
 
 ## Goal
@@ -23,7 +23,7 @@ feature-by-feature register and must be updated whenever parity work changes.
 ## Product architecture
 
 - **Runtime:** TypeScript, ESM, Node.js >=26.4.0 (required by the OpenTUI renderer).
-- **TUI:** Ink 6 + React 19.
+- **TUI:** OpenTUI + React 19 (with Ink retained only where compatibility code requires it).
 - **Agent runtime:** streamed model responses, tool loop, permissions, sessions,
   event model, checkpoints and child agents.
 - **Providers:** OpenAI-compatible and Anthropic-compatible adapters; custom
