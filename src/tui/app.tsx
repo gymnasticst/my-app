@@ -804,23 +804,12 @@ export function App(props: AppProps): React.ReactNode {
             label: agent.name,
             hint: truncate(agent.description, Math.max(20, columns - 40)),
           }));
-      case "settings": {
-        const settings = uiSettings();
-        if (!settingsCategory) {
-          return [...new Set(settings.map((setting) => setting.category))].map((category) => ({
-            value: category,
-            label: category,
-            hint: `${settings.filter((setting) => setting.category === category).length} settings`,
-          }));
-        }
-        return settings
-          .filter((setting) => setting.category === settingsCategory)
-          .map((setting) => ({
-            value: setting.id,
-            label: setting.title,
-            hint: settingLabel(setting, settingValue(source as unknown as Record<string, unknown>, setting)),
-          }));
-      }
+      case "settings":
+        return uiSettings().map((setting) => ({
+          value: setting.id,
+          label: setting.title,
+          hint: `${setting.category} · ${settingLabel(setting, settingValue(source as unknown as Record<string, unknown>, setting))}`,
+        }));
       case "mcp":
         return [
           { value: "__add_local__", label: "+ Add local server", hint: "stdio · command and arguments" },
@@ -927,7 +916,7 @@ export function App(props: AppProps): React.ReactNode {
       setAppConfig(nextRuntime);
       if (setting.id === "session.thinking") setShowReasoning(setting.defaultValue === "show");
       if (setting.id === "session.tool_output") setExpanded(setting.defaultValue === "full");
-      setDialogItems(itemsFor("settings", nextRuntime, dialogRef.current?.category));
+      setDialogItems(itemsFor("settings", nextRuntime));
       notify(`${setting.title} reset to default: ${settingLabel(setting, setting.defaultValue)}`);
     } catch (error) {
       notify(`Could not reset ${setting.title}: ${errorMessage(error)}`);
@@ -963,7 +952,7 @@ export function App(props: AppProps): React.ReactNode {
       if (setting.id === "tabs.mode" || setting.id === "tabs.layout" || setting.id === "tabs.indicators") {
         setReloadTick((tick) => tick + 1);
       }
-      setDialogItems(itemsFor("settings", nextRuntime, dialogRef.current?.category));
+      setDialogItems(itemsFor("settings", nextRuntime));
       notify(`${setting.title}: ${settingLabel(setting, next)}`);
     } catch (error) {
       notify(`Could not save ${setting.title}: ${errorMessage(error)}`);
@@ -1305,12 +1294,7 @@ export function App(props: AppProps): React.ReactNode {
         applyAgent(item.value);
         break;
       case "settings":
-        if (!state.category) {
-          setDialog({ ...state, category: item.value, query: "", index: 0 });
-          setDialogItems(itemsFor("settings", appConfig, item.value));
-        } else {
-          changeSetting(item.value, 1);
-        }
+        changeSetting(item.value, 1);
         break;
       case "mcp":
         if (item.value === "__add_local__") setDialog({ kind: "mcpAddName", query: "", index: 0 });
@@ -1742,10 +1726,7 @@ export function App(props: AppProps): React.ReactNode {
       return;
     }
     if (key.escape) {
-      if (state.kind === "settings" && state.category) {
-        setDialog({ kind: "settings", query: "", index: 0 });
-        setDialogItems(itemsFor("settings", appConfig));
-      } else if (state.kind === "sessionActions" && state.category) {
+      if (state.kind === "sessionActions" && state.category) {
         setDialog({ kind: "sessions", query: "", index: 0 });
         setDialogItems(itemsFor("sessions"));
       } else if (state.kind === "timelineActions") {
@@ -1759,20 +1740,7 @@ export function App(props: AppProps): React.ReactNode {
       }
       return;
     }
-    if (state.kind === "settings" && !state.category && key.rightArrow) {
-      const selected = filterItems(dialogItems, state.query)[state.index];
-      if (selected) {
-        setDialog({ ...state, category: selected.value, query: "", index: 0 });
-        setDialogItems(itemsFor("settings", appConfig, selected.value));
-      }
-      return;
-    }
-    if (state.kind === "settings" && state.category && key.leftArrow) {
-      setDialog({ kind: "settings", query: "", index: 0 });
-      setDialogItems(itemsFor("settings", appConfig));
-      return;
-    }
-    if (state.kind === "settings" && state.category && key.ctrl && typed.toLowerCase() === "r") {
+    if (state.kind === "settings" && key.ctrl && typed.toLowerCase() === "r") {
       const selected = filterItems(dialogItems, state.query)[state.index];
       if (selected) resetSetting(selected.value);
       return;
@@ -1790,7 +1758,7 @@ export function App(props: AppProps): React.ReactNode {
       setDialog({ ...state, index: Math.min(Math.max(0, count - 1), state.index + 1) });
       return;
     }
-    if (state.kind === "settings" && state.category && (key.leftArrow || key.rightArrow)) {
+    if (state.kind === "settings" && (key.leftArrow || key.rightArrow)) {
       const selected = filterItems(dialogItems, state.query)[state.index];
       if (selected) changeSetting(selected.value, key.leftArrow ? -1 : 1);
       return;
@@ -2017,7 +1985,7 @@ export function App(props: AppProps): React.ReactNode {
           : dialog?.kind === "agents"
             ? "Agents"
             : dialog?.kind === "settings"
-              ? dialog.category ? `Settings · ${dialog.category}` : "Settings"
+              ? "Settings"
               : dialog?.kind === "mcp"
                 ? "MCP servers"
                 : dialog?.kind === "providers"
@@ -2237,9 +2205,7 @@ export function App(props: AppProps): React.ReactNode {
               {dialog.kind === "help"
                 ? "esc closes"
                 : dialog.kind === "settings"
-                  ? dialog.category
-                    ? "↑↓ move · ←→ change · enter change · esc back · type to filter"
-                    : "↑↓ category · enter open · type to filter · esc close"
+                  ? "↑↓ navigate · ←→ change · enter change · ctrl+r reset · type to search · esc close"
                   : ["mcpAddName", "mcpAddRemoteName"].includes(dialog.kind)
                     ? "type server name · enter continue · esc cancel"
                     : dialog.kind === "mcpAddCommand"
@@ -2323,38 +2289,31 @@ export function App(props: AppProps): React.ReactNode {
               </Text>
             ))
           ) : dialog.kind === "settings" ? (
-            <Box flexDirection="row" flexGrow={1} gap={1} overflow="hidden">
-              <Box flexDirection="column" width={Math.max(18, Math.min(26, Math.floor(columns * 0.24)))} borderStyle="single" borderColor={colors.border} paddingX={1}>
-                <Text color={colors.dim} bold>PREFERENCES</Text>
-                {([...new Set(uiSettings().map((entry) => entry.category))]).map((category, index) => (
-                  <Text key={category} color={dialog.category === category || (!dialog.category && index === dialog.index) ? colors.accent : colors.muted} bold={dialog.category === category || (!dialog.category && index === dialog.index)} wrap="truncate-end">
-                    {dialog.category === category || (!dialog.category && index === dialog.index) ? "› " : "  "}{category}
+            <Box flexDirection="column" flexGrow={1} borderStyle="single" borderColor={colors.border} paddingX={1} overflow="hidden">
+              <Text color={colors.dim}>{dialog.query ? `Search: ${dialog.query}` : "Search settings…"}</Text>
+              {filtered.slice(
+                Math.max(0, Math.min(dialog.index - Math.max(1, dialogRows - 4) + 1, filtered.length - Math.max(1, dialogRows - 4))),
+                Math.max(0, Math.min(dialog.index - Math.max(1, dialogRows - 4) + 1, filtered.length - Math.max(1, dialogRows - 4))) + Math.max(1, dialogRows - 4),
+              ).map((item, visibleIndex) => {
+                const start = Math.max(0, Math.min(dialog.index - Math.max(1, dialogRows - 4) + 1, filtered.length - Math.max(1, dialogRows - 4)));
+                const index = start + visibleIndex;
+                return (
+                  <Text key={item.value} color={index === dialog.index ? colors.accent : colors.muted} bold={index === dialog.index} wrap="truncate-end">
+                    {index === dialog.index ? "› " : "  "}{item.label}
+                    <Text color={index === dialog.index ? colors.secondary : colors.dim}>  {item.hint ?? ""}</Text>
                   </Text>
-                ))}
-                <Text color={colors.dim}>↑↓ browse</Text>
-                <Text color={colors.dim}>→ open · ← back</Text>
-              </Box>
-              <Box flexDirection="column" flexGrow={1} borderStyle="single" borderColor={colors.border} paddingX={1} overflow="hidden">
-                <Text color={colors.accent} bold>{dialog.category ?? "Settings"}</Text>
-                <Text color={colors.dim} wrap="truncate-end">{dialog.category ? "Search · ↑↓ select · ←→ change · Ctrl+R reset · Esc back" : "Select a category to inspect and configure preferences."}</Text>
-                {dialog.category ? (
-                  <>
-                    <Text color={colors.dim}>{dialog.query ? "filter: " + dialog.query : " "}</Text>
-                    {filtered.slice(0, Math.max(1, dialogRows - 4)).map((item, index) => (
-                      <Text key={item.value + "-" + index} color={index === dialog.index ? colors.accent : colors.muted} bold={index === dialog.index} wrap="truncate-end">
-                        {index === dialog.index ? "› " : "  "}{item.label}
-                        <Text color={index === dialog.index ? colors.secondary : colors.dim}>  {item.hint ? " " + item.hint : ""}</Text>
-                      </Text>
-                    ))}
-                    {filtered.length === 0 ? <Text color={colors.dim}>No matching settings.</Text> : null}
-                    {filtered[dialog.index] ? (
-                      <Box flexDirection="column" borderStyle="single" borderColor={colors.border} paddingX={1}>
-                        <Text color={colors.text}>{uiSettings().find((entry) => entry.id === filtered[dialog.index]?.value)?.description ?? ""}</Text>
-                        <Text color={colors.dim}>Enter or ←/→ changes · Ctrl+R resets this setting · changes save immediately.</Text>
-                      </Box>
-                    ) : null}
-                  </>
-                ) : (
+                );
+              })}
+              {filtered.length === 0 ? <Text color={colors.dim}>No matching settings.</Text> : null}
+              {filtered[dialog.index] ? (
+                <Box flexDirection="column" borderStyle="single" borderColor={colors.border} paddingX={1}>
+                  <Text color={colors.text}>
+                    {uiSettings().find((entry) => entry.id === filtered[dialog.index]?.value)?.description ?? ""}
+                  </Text>
+                  <Text color={colors.dim}>←/→ or Enter changes the value · Ctrl+R restores the default · changes save immediately.</Text>
+                </Box>
+              ) : null}
+            </Box>          ) : (
                   <Text color={colors.dim}>Choose a category to inspect and configure its preferences.</Text>
                 )}
               </Box>
