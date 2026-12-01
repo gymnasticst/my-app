@@ -1857,9 +1857,9 @@ export function App(props: AppProps): React.ReactNode {
       return;
     }
 
-    if (keybindMatches(appConfig.keybinds, "app.exit", typed, key) && (typed === "c" || typed === "d")) {
-      if (busyRef.current && typed === "c") cancelRun("Stopped.");
-      else if (!inputRef.current || typed === "c") quit();
+    if (keybindMatches(appConfig.keybinds, "app.exit", typed, key)) {
+      if (busyRef.current) cancelRun("Stopped.");
+      else if (typed !== "d" || !inputRef.current) quit();
       return;
     }
     if (key.ctrl && typed === "d" && !inputRef.current) {
