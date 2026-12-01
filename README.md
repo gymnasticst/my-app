@@ -197,6 +197,28 @@ is manual; Ferro does not silently roll back files on startup.
 | ctrl+o | Session picker |
 | esc | Cancel the current run or close a dialog |
 
+TUI shortcuts can be overridden in the project or global `ferro.json`:
+
+~~~jsonc
+{
+  "keybinds": {
+    "command.palette.show": "ctrl+shift+p",
+    "session.new": "alt+n",
+    "session.list": false,
+    "app.exit": "ctrl+q"
+  }
+}
+~~~
+
+A binding accepts one shortcut, comma-separated alternatives, or `false`/`"none"`
+to disable that action. Supported initial action IDs include
+`command.palette.show`, `session.new`, `session.list`, `model.list`,
+`agent.list`, `theme.switch`, `opencode.settings`, `session.tab.close`,
+`session.interrupt`, `session.page.up`, `session.page.down`,
+`agent.cycle`, `agent.cycle.reverse` and `app.exit`. This is an initial
+subset; leader sequences and the full OpenCode binding descriptor format are
+not implemented yet.
+
 ## Security and permissions
 
 Ferro asks before shell commands, web requests and MCP tool calls by
