@@ -2,6 +2,9 @@ import assert from "node:assert/strict";
 import { join } from "node:path";
 import test from "node:test";
 import { findCommand, loadCommands, loadSkills, projectCommandsDir, projectSkillsDir, renderCommand, skillsPrompt } from "../src/core/commands/loader.js";
+import { agentFilesFor, loadInstructions } from "../src/core/context/instructions.js";
+import { loadAgents } from "../src/core/agent/agents.js";
+import { ConfigSchema } from "../src/core/config/schema.js";
 import { tempProject } from "./helpers.js";
 
 test("commands: loads project and global markdown, frontmatter and argument substitution", (t) => {
@@ -79,4 +82,31 @@ test("commands and skills: CodeAgent .ca paths are canonical and override legacy
   assert.deepEqual(skills.map((skill) => skill.name), ["release"]);
   assert.equal(skills[0]?.description, "Canonical release skill");
   assert.equal(skills[0]?.body, "Canonical body.");
+});
+
+
+test("project context and agents: .ca files are canonical and .ferro remains a fallback", (t) => {
+  const project = tempProject({
+    ".ferro/AGENTS.md": "Legacy project instructions.",
+    ".ca/AGENTS.md": "Canonical project instructions.",
+    ".ferro/agents/reviewer.md": "---\\ndescription: Legacy reviewer\\n---\\nLegacy reviewer prompt.",
+    ".ca/agents/reviewer.md": "---\\ndescription: Canonical reviewer\\n---\\nCanonical reviewer prompt.",
+  });
+  t.after(() => project.cleanup());
+
+  const config = ConfigSchema.parse({});
+  const instructionFiles = loadInstructions(config, project.directory)
+    .filter((file) => file.path.startsWith(project.directory));
+  assert.deepEqual(
+    instructionFiles.map((file) => file.content.trim()),
+    ["Legacy project instructions.", "Canonical project instructions."],
+  );
+
+  const projectAgentFiles = agentFilesFor(project.directory).filter((path) => path.startsWith(project.directory));
+  assert.ok(projectAgentFiles.some((path) => path.includes("/.ferro/agents/")));
+  assert.ok(projectAgentFiles.some((path) => path.includes("/.ca/agents/")));
+
+  const agents = loadAgents(config, project.directory);
+  assert.equal(agents.get("reviewer")?.description, "Canonical reviewer");
+  assert.equal(agents.get("reviewer")?.prompt, "Canonical reviewer prompt.");
 });
