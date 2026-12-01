@@ -187,6 +187,31 @@ export const SandboxConfigSchema = z.looseObject({
 });
 export type SandboxConfig = z.infer<typeof SandboxConfigSchema>;
 
+const KeyStrokeConfigSchema = z.looseObject({
+  name: z.string(),
+  ctrl: z.boolean().optional(),
+  shift: z.boolean().optional(),
+  alt: z.boolean().optional(),
+  meta: z.boolean().optional(),
+  super: z.boolean().optional(),
+  hyper: z.boolean().optional(),
+});
+
+const KeybindDescriptorSchema = z.looseObject({
+  key: z.union([z.string(), KeyStrokeConfigSchema]),
+  event: z.enum(["press", "release"]).optional(),
+  preventDefault: z.boolean().optional(),
+  fallthrough: z.boolean().optional(),
+});
+
+export const KeybindValueSchema = z.union([
+  z.string(),
+  z.boolean(),
+  KeyStrokeConfigSchema,
+  KeybindDescriptorSchema,
+  z.array(z.union([z.string(), KeyStrokeConfigSchema, KeybindDescriptorSchema])),
+]);
+
 export const ConfigSchema = z.looseObject({
   $schema: z.string().optional(),
   model: z.string().optional(),
@@ -202,7 +227,7 @@ export const ConfigSchema = z.looseObject({
   websearch: WebSearchConfigSchema.optional(),
   instructions: z.array(z.string()).optional(),
   theme: z.string().optional(),
-  keybinds: z.record(z.string(), z.union([z.string(), z.boolean()])).optional(),
+  keybinds: z.record(z.string(), KeybindValueSchema).optional(),
   tui: TuiConfigSchema.optional(),
   session: SessionConfigSchema.optional(),
   tabs: TabsConfigSchema.optional(),
