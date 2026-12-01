@@ -168,7 +168,7 @@ const openCodeThemes: Theme[] = OPENCODE_THEME_PALETTES.flatMap(
       colors: {
         bg: colors.neutral,
         surface: colors.neutral,
-        border: mixHex(colors.neutral, colors.ink, 0.2),
+        border: mixHex(colors.neutral, colors.ink, 0.65),
         text: colors.ink,
         muted: validHex(syntaxComment) ? syntaxComment : mixHex(colors.neutral, colors.ink, 0.58),
         dim: mixHex(colors.neutral, colors.ink, 0.68),
