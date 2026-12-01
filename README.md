@@ -218,9 +218,7 @@ with `leader.timeout`. Supported initial action IDs include
 `command.palette.show`, `session.new`, `session.list`, `model.list`,
 `agent.list`, `theme.switch`, `opencode.settings`, `session.tab.close`,
 `session.interrupt`, `session.page.up`, `session.page.down`,
-`agent.cycle`, `agent.cycle.reverse` and `app.exit`. This is an initial
-subset; leader sequences and the full OpenCode binding descriptor format are
-not implemented yet.
+`agent.cycle`, `agent.cycle.reverse` and `app.exit`. Leader sequences are supported. The full OpenCode binding descriptor format is not yet implemented.
 
 ## Security and permissions
 
