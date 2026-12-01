@@ -6,13 +6,13 @@ import { resolveDirectory } from "../util.js";
 import { confirm } from "../prompt.js";
 import { getGitInfo, git, listWorktrees } from "../../util/git.js";
 import { appPaths, projectName } from "../../util/paths.js";
-import { FerroError } from "../../util/errors.js";
+import { CodeAgentError } from "../../util/errors.js";
 
 export async function worktreeCommand(args: Args): Promise<number> {
   const sub = args.positionals[0] ?? "list";
   const directory = resolveDirectory(flag(args, "directory"));
   const info = await getGitInfo(directory);
-  if (!info.isRepo || !info.root) throw new FerroError("USAGE", `${directory} is not a git repository.`);
+  if (!info.isRepo || !info.root) throw new CodeAgentError("USAGE", `${directory} is not a git repository.`);
 
   if (sub === "list" || sub === "ls") {
     const worktrees = await listWorktrees(info.root);
@@ -31,12 +31,12 @@ export async function worktreeCommand(args: Args): Promise<number> {
 
   if (sub === "add" || sub === "new") {
     const branch = args.positionals[1];
-    if (!branch) throw new FerroError("USAGE", "Usage: ferro worktree add <branch> [path]");
+    if (!branch) throw new CodeAgentError("USAGE", "Usage: ferro worktree add <branch> [path]");
     const target = resolve(
       directory,
       args.positionals[2] ?? join(appPaths().worktreeDir, projectName(info.root), branch.replace(/[^a-zA-Z0-9._-]/g, "-")),
     );
-    if (existsSync(target)) throw new FerroError("USAGE", `Path already exists: ${target}`);
+    if (existsSync(target)) throw new CodeAgentError("USAGE", `Path already exists: ${target}`);
     mkdirSync(join(target, ".."), { recursive: true });
     const exists = await git(info.root, ["rev-parse", "--verify", `refs/heads/${branch}`], 10_000);
     const result =
@@ -44,7 +44,7 @@ export async function worktreeCommand(args: Args): Promise<number> {
         ? await git(info.root, ["worktree", "add", target, branch], 120_000)
         : await git(info.root, ["worktree", "add", "-b", branch, target], 120_000);
     if (result.exitCode !== 0) {
-      throw new FerroError("IO", `git worktree add failed: ${(result.stderr || result.stdout).trim()}`);
+      throw new CodeAgentError("IO", `git worktree add failed: ${(result.stderr || result.stdout).trim()}`);
     }
     process.stderr.write(`${ui.success("✓")} worktree ${branch} at ${target}\n`);
     process.stdout.write(`${target}\n`);
@@ -53,19 +53,19 @@ export async function worktreeCommand(args: Args): Promise<number> {
 
   if (sub === "remove" || sub === "rm") {
     const target = args.positionals[1];
-    if (!target) throw new FerroError("USAGE", "Usage: ferro worktree remove <path> [--force]");
+    if (!target) throw new CodeAgentError("USAGE", "Usage: ferro worktree remove <path> [--force]");
     const absolute = resolve(directory, target);
     if (!bool(args, "yes")) {
       const confirmed = await confirm(`Remove worktree ${absolute}?`);
       if (!confirmed) return 1;
     }
     const result = await git(info.root, ["worktree", "remove", ...(bool(args, "force") ? ["--force"] : []), absolute], 60_000);
-    if (result.exitCode !== 0) throw new FerroError("IO", `git worktree remove failed: ${(result.stderr || result.stdout).trim()}`);
+    if (result.exitCode !== 0) throw new CodeAgentError("IO", `git worktree remove failed: ${(result.stderr || result.stdout).trim()}`);
     process.stderr.write(`${ui.success("✓")} removed ${absolute}\n`);
     return 0;
   }
 
-  throw new FerroError("USAGE", `Unknown worktree subcommand: ${sub}`, {
+  throw new CodeAgentError("USAGE", `Unknown worktree subcommand: ${sub}`, {
     hint: "Use: ferro worktree list | add <branch> [path] | remove <path>",
   });
 }
