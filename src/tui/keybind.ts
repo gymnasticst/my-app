@@ -41,6 +41,7 @@ export function keybindLeaderMatches(config: KeybindConfig | undefined, typed: s
 
 export const KEYBIND_DEFAULTS: Record<string, string> = {
   "command.palette.show": "ctrl+p",
+  "editor.open": "<leader>e",
   "session.new": "ctrl+n",
   "session.list": "ctrl+o",
   "model.list": "ctrl+k",
