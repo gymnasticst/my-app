@@ -22,6 +22,7 @@ export interface DialogItem {
 
 type DialogSetter = React.Dispatch<React.SetStateAction<DialogState | undefined>>;
 type ItemsSetter = React.Dispatch<React.SetStateAction<DialogItem[]>>;
+type DialogEntry = { state: DialogState; items: DialogItem[] };
 
 type DialogContextValue = {
   dialog: DialogState | undefined;
@@ -39,30 +40,43 @@ const DialogContext = createContext<DialogContextValue | undefined>(undefined);
 
 /** Shared dialog state and stack, independent of the screen currently being rendered. */
 export function DialogProvider(props: { children: React.ReactNode }) {
-  const [stack, setStack] = useState<DialogState[]>([]);
-  const [dialogItems, setDialogItems] = useState<DialogItem[]>([]);
-  const dialog = stack.at(-1);
+  const [entries, setEntries] = useState<DialogEntry[]>([]);
+  const top = entries.at(-1);
+  const dialog = top?.state;
+  const dialogItems = top?.items ?? [];
+  const stack = useMemo(() => entries.map((entry) => entry.state), [entries]);
+
   const setDialog = useCallback<DialogSetter>((next) => {
-    setStack((previous) => {
+    setEntries((previous) => {
       const current = previous.at(-1);
-      const resolved = typeof next === "function" ? next(current) : next;
+      const resolved = typeof next === "function" ? next(current?.state) : next;
       if (!resolved) return previous.slice(0, -1);
-      return previous.length ? [...previous.slice(0, -1), resolved] : [resolved];
+      const entry = { state: resolved, items: current?.items ?? [] };
+      return previous.length ? [...previous.slice(0, -1), entry] : [entry];
     });
   }, []);
+
+  const setDialogItems = useCallback<ItemsSetter>((next) => {
+    setEntries((previous) => {
+      const current = previous.at(-1);
+      if (!current) return previous;
+      const items = typeof next === "function" ? next(current.items) : next;
+      return [...previous.slice(0, -1), { ...current, items }];
+    });
+  }, []);
+
   const open = useCallback((state: DialogState, items: DialogItem[] = []) => {
-    setStack([state]);
-    setDialogItems(items);
+    setEntries([{ state, items }]);
   }, []);
   const push = useCallback((state: DialogState, items: DialogItem[] = []) => {
-    setStack((previous) => [...previous, state]);
-    setDialogItems(items);
+    setEntries((previous) => [...previous, { state, items }]);
   }, []);
-  const pop = useCallback(() => setStack((previous) => previous.slice(0, -1)), []);
-  const close = useCallback(() => setStack([]), []);
+  const pop = useCallback(() => setEntries((previous) => previous.slice(0, -1)), []);
+  const close = useCallback(() => setEntries([]), []);
+
   const value = useMemo(
     () => ({ dialog, setDialog, dialogItems, setDialogItems, stack, open, push, pop, close }),
-    [dialog, setDialog, dialogItems, stack, open, push, pop, close],
+    [dialog, setDialog, dialogItems, setDialogItems, stack, open, push, pop, close],
   );
   return <DialogContext.Provider value={value}>{props.children}</DialogContext.Provider>;
 }
