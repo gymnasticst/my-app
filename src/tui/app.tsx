@@ -863,6 +863,46 @@ export function App(props: AppProps): React.ReactElement {
     }
   };
 
+  const toggleMcpServer = (name: string) => {
+    const current = appConfig.mcp?.[name];
+    if (!current) {
+      notify("MCP server not found: " + name);
+      return;
+    }
+    if (busyRef.current) {
+      notify("Stop the active run before changing MCP server state.");
+      return;
+    }
+    const nextServer = { ...current, enabled: current.enabled === false };
+    const nextRuntime = { ...appConfig, mcp: { ...(appConfig.mcp ?? {}), [name]: nextServer } };
+    try {
+      const global = readGlobalConfigFile();
+      const savedMcp = (global.mcp && typeof global.mcp === "object" ? global.mcp : {}) as Record<string, unknown>;
+      writeGlobalConfig({ ...global, mcp: { ...savedMcp, [name]: nextServer } });
+      setAppConfig(nextRuntime);
+      setDialogItems(itemsFor("mcp", nextRuntime));
+      notify(`MCP ${name}: ${nextServer.enabled ? "enabled" : "disabled"}`);
+    } catch (error) {
+      notify(`Could not update MCP ${name}: ${errorMessage(error)}`);
+    }
+  };
+
+  const connectProvider = (provider: string, key: string) => {
+    if (!key.trim()) {
+      notify("API key cannot be empty.");
+      return;
+    }
+    try {
+      saveCredential(provider, key);
+      setAppConfig({ ...appConfig });
+      setDialog(undefined);
+      setDialogItems([]);
+      notify(`API key saved for ${provider}. You can now choose its models with ctrl+k.`);
+    } catch (error) {
+      notify(`Could not save API key: ${errorMessage(error)}`);
+    }
+  };
+
   const paletteItems = (): DialogItem[] => [
     { value: "new", label: "New session", hint: "ctrl+n" },
     { value: "sessions", label: "Switch session", hint: "ctrl+o" },
@@ -999,6 +1039,16 @@ export function App(props: AppProps): React.ReactElement {
         } else {
           changeSetting(item.value, 1);
         }
+        break;
+      case "mcp":
+        toggleMcpServer(item.value);
+        break;
+      case "providers":
+        setDialog({ kind: "providerAuth", category: item.value, query: "", index: 0 });
+        setDialogItems([]);
+        break;
+      case "providerAuth":
+        if (state.category) connectProvider(state.category, state.query);
         break;
       case "palette":
         runPaletteAction(item.value);
@@ -1251,6 +1301,25 @@ export function App(props: AppProps): React.ReactElement {
   const handleDialogKey = (typed: string, key: Parameters<Parameters<typeof useInput>[0]>[1]) => {
     const state = dialogRef.current;
     if (!state) return;
+    if (state.kind === "providerAuth") {
+      if (key.escape) {
+        setDialog({ kind: "providers", query: "", index: 0 });
+        setDialogItems(itemsFor("providers"));
+        return;
+      }
+      if (key.return) {
+        if (state.category) connectProvider(state.category, state.query);
+        return;
+      }
+      if (key.backspace || key.delete) {
+        setDialog({ ...state, query: state.query.slice(0, -1) });
+        return;
+      }
+      if (!key.ctrl && !key.meta && typed) {
+        setDialog({ ...state, query: state.query + typed });
+      }
+      return;
+    }
     if (key.escape) {
       if (state.kind === "settings" && state.category) {
         setDialog({ kind: "settings", query: "", index: 0 });
@@ -1490,7 +1559,13 @@ export function App(props: AppProps): React.ReactElement {
             ? "Agents"
             : dialog?.kind === "settings"
               ? dialog.category ? `Settings · ${dialog.category}` : "Settings"
-              : dialog?.kind === "help"
+              : dialog?.kind === "mcp"
+                ? "MCP servers"
+                : dialog?.kind === "providers"
+                  ? "Providers"
+                  : dialog?.kind === "providerAuth"
+                    ? `Connect ${dialog.category ?? "provider"}`
+                    : dialog?.kind === "help"
                 ? "Keyboard shortcuts"
                 : "Commands";
   const dialogRows = Math.max(1, layout.dialogH - (dialog?.kind === "help" ? 3 : dialog?.kind === "settings" ? 5 : 4));
