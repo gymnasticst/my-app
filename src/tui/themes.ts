@@ -28,7 +28,6 @@ type OpenCodePalette = {
   neutral: string;
   ink: string;
   primary: string;
-  accent: string;
   success: string;
   warning: string;
   error: string;
