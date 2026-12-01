@@ -78,3 +78,9 @@ test("maps OpenTUI Alt, Meta, Super and navigation keys without conflating modif
   assert.equal(mapInputKey({ name: "home", ctrl: false, shift: false, meta: false, option: false }).home, true);
   assert.equal(mapInputKey({ name: "end", ctrl: false, shift: false, meta: false, option: false }).end, true);
 });
+
+test("uses neutral settings action while preserving the legacy config alias", () => {
+  assert.equal(keybindMatches(undefined, "settings.open", ",", { ctrl: true }), true);
+  assert.equal(keybindMatches({ "opencode.settings": "alt+," }, "settings.open", ",", { alt: true }), true);
+  assert.equal(keybindLabel({ "opencode.settings": "alt+," }, "settings.open"), "alt+,");
+});
