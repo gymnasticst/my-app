@@ -181,7 +181,9 @@ export function useInput(
 export function useTerminalSize(): { columns: number; rows: number } {
   const { width, height } = useTerminalDimensions();
   return {
-    columns: Math.max(40, width),
-    rows: Math.max(16, height),
+    // Use the renderer's real dimensions. Artificial minimums make the root
+    // layout wider/taller than small terminal windows and cause clipping.
+    columns: Math.max(1, width),
+    rows: Math.max(1, height),
   };
 }
