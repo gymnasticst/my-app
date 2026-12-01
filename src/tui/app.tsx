@@ -34,6 +34,7 @@ interface DialogState {
   kind: DialogKind;
   query: string;
   index: number;
+  category?: string;
 }
 
 interface DialogItem {
@@ -744,7 +745,7 @@ export function App(props: AppProps): React.ReactElement {
     setCompletion(undefined);
   };
 
-  const itemsFor = (kind: DialogKind, source: Config = appConfig): DialogItem[] => {
+  const itemsFor = (kind: DialogKind, source: Config = appConfig, settingsCategory?: string): DialogItem[] => {
     switch (kind) {
       case "sessions":
         return store.listSessions({ directory, allDirectories: source.tabs?.scope === "global", limit: 60 }).map((session) => ({
@@ -781,12 +782,23 @@ export function App(props: AppProps): React.ReactElement {
             label: agent.name,
             hint: truncate(agent.description, Math.max(20, columns - 40)),
           }));
-      case "settings":
-        return uiSettings().map((setting) => ({
-          value: setting.id,
-          label: setting.title,
-          hint: `${setting.category} · ${settingLabel(setting, settingValue(source as unknown as Record<string, unknown>, setting))}`,
-        }));
+      case "settings": {
+        const settings = uiSettings();
+        if (!settingsCategory) {
+          return [...new Set(settings.map((setting) => setting.category))].map((category) => ({
+            value: category,
+            label: category,
+            hint: `${settings.filter((setting) => setting.category === category).length} settings`,
+          }));
+        }
+        return settings
+          .filter((setting) => setting.category === settingsCategory)
+          .map((setting) => ({
+            value: setting.id,
+            label: setting.title,
+            hint: settingLabel(setting, settingValue(source as unknown as Record<string, unknown>, setting)),
+          }));
+      }
       case "palette":
         return paletteItems();
       default:
@@ -823,7 +835,7 @@ export function App(props: AppProps): React.ReactElement {
       if (setting.id === "tabs.mode" || setting.id === "tabs.layout" || setting.id === "tabs.indicators") {
         setReloadTick((tick) => tick + 1);
       }
-      setDialogItems(itemsFor("settings", nextRuntime));
+      setDialogItems(itemsFor("settings", nextRuntime, dialogRef.current?.category));
       notify(`${setting.title}: ${settingLabel(setting, next)}`);
     } catch (error) {
       notify(`Could not save ${setting.title}: ${errorMessage(error)}`);
@@ -958,7 +970,12 @@ export function App(props: AppProps): React.ReactElement {
         applyAgent(item.value);
         break;
       case "settings":
-        changeSetting(item.value, 1);
+        if (!state.category) {
+          setDialog({ ...state, category: item.value, query: "", index: 0 });
+          setDialogItems(itemsFor("settings", appConfig, item.value));
+        } else {
+          changeSetting(item.value, 1);
+        }
         break;
       case "palette":
         runPaletteAction(item.value);
@@ -1212,7 +1229,12 @@ export function App(props: AppProps): React.ReactElement {
     const state = dialogRef.current;
     if (!state) return;
     if (key.escape) {
-      setDialog(undefined);
+      if (state.kind === "settings" && state.category) {
+        setDialog({ kind: "settings", query: "", index: 0 });
+        setDialogItems(itemsFor("settings", appConfig));
+      } else {
+        setDialog(undefined);
+      }
       return;
     }
     if (key.return) {
@@ -1228,7 +1250,7 @@ export function App(props: AppProps): React.ReactElement {
       setDialog({ ...state, index: Math.min(Math.max(0, count - 1), state.index + 1) });
       return;
     }
-    if (state.kind === "settings" && (key.leftArrow || key.rightArrow)) {
+    if (state.kind === "settings" && state.category && (key.leftArrow || key.rightArrow)) {
       const selected = filterItems(dialogItems, state.query)[state.index];
       if (selected) changeSetting(selected.value, key.leftArrow ? -1 : 1);
       return;
@@ -1442,7 +1464,7 @@ export function App(props: AppProps): React.ReactElement {
           : dialog?.kind === "agents"
             ? "Agents"
             : dialog?.kind === "settings"
-              ? "Settings"
+              ? dialog.category ? `Settings · ${dialog.category}` : "Settings"
               : dialog?.kind === "help"
                 ? "Keyboard shortcuts"
                 : "Commands";
@@ -1627,7 +1649,9 @@ export function App(props: AppProps): React.ReactElement {
               {dialog.kind === "help"
                 ? "esc closes"
                 : dialog.kind === "settings"
-                  ? "↑↓ move · ←→ change · enter change · type to filter · esc close"
+                  ? dialog.category
+                    ? "↑↓ move · ←→ change · enter change · esc back · type to filter"
+                    : "↑↓ category · enter open · type to filter · esc close"
                   : "type to filter · enter selects · esc closes"}
             </Text>
           </Text>
@@ -1642,18 +1666,25 @@ export function App(props: AppProps): React.ReactElement {
               <Text color={colors.dim} wrap="truncate-end">
                 {dialog.query ? `filter: ${dialog.query}` : "filter: …"}
               </Text>
-              {filtered.slice(0, Math.max(1, dialogRows - (dialog.kind === "settings" ? 4 : 1))).map((item, index) => (
-                <Text
-                  key={`${item.value}-${index}`}
-                  color={index === dialog.index ? colors.accent : colors.muted}
-                  bold={index === dialog.index}
-                  wrap="truncate-end"
-                >
-                  {index === dialog.index ? "› " : "  "}
-                  {item.label}
-                  {item.hint ? <Text color={colors.dim}> — {item.hint}</Text> : null}
-                </Text>
-              ))}
+              {filtered.slice(
+                Math.max(0, Math.min(dialog.index - Math.max(1, dialogRows - (dialog.kind === "settings" ? 4 : 1)) + 1, filtered.length - Math.max(1, dialogRows - (dialog.kind === "settings" ? 4 : 1)))),
+                Math.max(0, Math.min(dialog.index - Math.max(1, dialogRows - (dialog.kind === "settings" ? 4 : 1)) + 1, filtered.length - Math.max(1, dialogRows - (dialog.kind === "settings" ? 4 : 1)))) + Math.max(1, dialogRows - (dialog.kind === "settings" ? 4 : 1)),
+              ).map((item, visibleIndex) => {
+                const start = Math.max(0, Math.min(dialog.index - Math.max(1, dialogRows - (dialog.kind === "settings" ? 4 : 1)) + 1, filtered.length - Math.max(1, dialogRows - (dialog.kind === "settings" ? 4 : 1))));
+                const index = start + visibleIndex;
+                return (
+                  <Text
+                    key={`${item.value}-${index}`}
+                    color={index === dialog.index ? colors.accent : colors.muted}
+                    bold={index === dialog.index}
+                    wrap="truncate-end"
+                  >
+                    {index === dialog.index ? "› " : "  "}
+                    {item.label}
+                    {item.hint ? <Text color={colors.dim}> — {item.hint}</Text> : null}
+                  </Text>
+                );
+              })}
               {filtered.length === 0 ? (
                 <Text color={colors.dim}>  no matches</Text>
               ) : null}
