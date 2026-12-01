@@ -30,8 +30,8 @@ done
 
 node -e '
 const [major, minor] = process.versions.node.split(".").map(Number);
-if (major < 22 || (major === 22 && minor < 5)) {
-  console.error("Ferro requires Node.js 22.5 or newer (Node 24 recommended).");
+if (major < 26 || (major === 26 && minor < 4)) {
+  console.error("Ferro TUI requires Node.js 26.4 or newer (OpenTUI native FFI).");
   process.exit(1);
 }
 ' || exit 1
@@ -62,7 +62,7 @@ tar -xzf "$ARCHIVE" --strip-components=1 -C "$SOURCE_DIR" \
 [[ -f "$SOURCE_DIR/package-lock.json" ]] || fail "source archive does not contain package-lock.json."
 
 printf 'Installing build dependencies...\n'
-npm --prefix "$SOURCE_DIR" ci --no-audit --no-fund \
+npm --prefix "$SOURCE_DIR" install --no-audit --no-fund \
   || fail "dependency installation failed."
 
 printf 'Building Ferro...\n'
