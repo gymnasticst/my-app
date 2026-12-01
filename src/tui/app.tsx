@@ -66,6 +66,7 @@ const SLASH_COMMANDS: Array<{ name: string; hint: string }> = [
   { name: "/model", hint: "change model (or /model provider/model)" },
   { name: "/agent", hint: "change agent" },
   { name: "/theme", hint: "change theme" },
+  { name: "/settings", hint: "open application settings" },
   { name: "/undo", hint: "restore files changed by the last step" },
   { name: "/redo", hint: "re-apply the undone step" },
   { name: "/export", hint: "export conversation (md or json)" },
@@ -615,6 +616,9 @@ export function App(props: AppProps): React.ReactElement {
         if (arg) applyTheme(arg);
         else openDialog("theme");
         break;
+      case "settings":
+        openDialog("settings");
+        break;
       case "undo":
         doUndo();
         break;
@@ -773,6 +777,12 @@ export function App(props: AppProps): React.ReactElement {
             label: agent.name,
             hint: truncate(agent.description, Math.max(20, columns - 40)),
           }));
+      case "settings":
+        return uiSettings().map((setting) => ({
+          value: setting.id,
+          label: setting.title,
+          hint: `${setting.category} · ${settingLabel(setting, settingValue(appConfig as unknown as Record<string, unknown>, setting))}`,
+        }));
       case "palette":
         return paletteItems();
       default:
@@ -786,6 +796,7 @@ export function App(props: AppProps): React.ReactElement {
     { value: "models", label: "Change model", hint: "ctrl+k" },
     { value: "agents", label: "Change agent", hint: "ctrl+a" },
     { value: "theme", label: "Change theme", hint: "ctrl+t" },
+    { value: "settings", label: "Settings", hint: "ctrl+," },
     { value: "init", label: "Generate AGENTS.md", hint: "/init" },
     { value: "undo", label: "Undo last file changes", hint: "/undo" },
     { value: "redo", label: "Redo file changes", hint: "/redo" },
@@ -812,6 +823,9 @@ export function App(props: AppProps): React.ReactElement {
         break;
       case "theme":
         openDialog("theme");
+        break;
+      case "settings":
+        openDialog("settings");
         break;
       case "init":
         setDialog(undefined);
@@ -903,6 +917,9 @@ export function App(props: AppProps): React.ReactElement {
       case "agents":
         applyAgent(item.value);
         break;
+      case "settings":
+        changeSetting(item.value, 1);
+        break;
       case "palette":
         runPaletteAction(item.value);
         break;
@@ -991,13 +1008,15 @@ export function App(props: AppProps): React.ReactElement {
         if (first) setPermission(first.request);
       });
 
+    setRuntimeReady(false);
     AgentRuntime.create({
-      config: props.config,
+      config: appConfig,
       directory,
       store,
       snapshots,
       providers,
       ask,
+      autoApprove: appConfig.session?.permissions === "autoaccept",
       onEvent: (event) => eventRef.current(event),
     })
       .then((instance) => {
@@ -1024,7 +1043,7 @@ export function App(props: AppProps): React.ReactElement {
       runtimeRef.current = undefined;
       if (notifyTimerRef.current) clearTimeout(notifyTimerRef.current);
     };
-  }, [props.config, directory, store, snapshots, providers]);
+  }, [appConfig, directory, store, snapshots, providers]);
 
   const handleEvent = (event: AgentEvent) => {
     if (event.type === "session.created") {
@@ -1122,7 +1141,7 @@ export function App(props: AppProps): React.ReactElement {
     const todoH = todos.length ? Math.min(todos.length, 4) + 1 : 0;
     const completionH = completion ? Math.min(completion.items.length, 5) + 1 : 0;
     const permissionH = permission ? 4 : 0;
-    const dialogH = dialog ? Math.min(14, Math.max(6, rows - 18)) : 0;
+    const dialogH = dialog ? Math.min(dialog.kind === "settings" ? 18 : 14, Math.max(6, rows - 10)) : 0;
     const statusH = 1;
     const footerH = 1;
     const transcriptH = Math.max(
@@ -1600,7 +1619,7 @@ function helpLines(width: number): string[] {
     "ctrl+j         insert a newline",
     "tab            complete @files and /commands, or cycle agents",
     "shift+tab      cycle agents backwards (when no completion)",
-    "ctrl+p         command palette",
+    "ctrl+p         command palette · ctrl+, settings",
     "ctrl+o         sessions  ·  ctrl+n new tab  ·  ctrl+w close tab  ·  ctrl+1..9 switch",
     "ctrl+k         models    ·  ctrl+a agents    ·  ctrl+t theme",
     "ctrl+e         expand or collapse tool output",
