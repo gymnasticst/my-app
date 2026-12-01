@@ -2635,44 +2635,55 @@ function welcomeLines(
   const { theme, directory, git, model, agentName, providersConfigured } = options;
   const colors = theme.colors;
   const lines: ViewLine[] = [];
-  const showLogo = width >= 64;
-  // Put the accessible text brand first so it remains visible even when a
-  // short terminal viewport clips the decorative multi-line block logo.
-  lines.push({ text: `  ${BRAND.upper}`, color: colors.accent, bold: true });
-  if (showLogo) {
-    for (const row of BRAND.wordmark) {
-      lines.push({ text: `  ${row}`, color: colors.accent, bold: true });
-    }
+  const centered = (text: string) => {
+    const visible = Math.min(width, text.length);
+    return " ".repeat(Math.max(0, Math.floor((width - visible) / 2))) + text;
+  };
+
+  // Compact terminals need a deliberately short welcome state: otherwise the
+  // bottom-aligned transcript window hides the brand and the first-run hint.
+  if (width < 64) {
+    lines.push({ text: BRAND.upper, color: colors.accent, bold: true });
+    lines.push({ text: `model · ${model ?? "not configured"}`, color: model ? colors.secondary : colors.warning });
+    lines.push({ text: `agent · ${agentName}`, color: colors.muted });
+    if (!model) lines.push({ text: "No model configured yet.", color: colors.warning, bold: true });
+    lines.push({ text: "Ask Ferro to build, fix or explain something.", color: colors.text });
+    return lines;
   }
+
+  // The large welcome mark and its supporting copy are centered like the
+  // OpenCode start screen while the actual composer remains docked below.
   lines.push({ text: "" });
-  lines.push({ text: `  ${BRAND.tagline}`, color: colors.muted });
+  lines.push({ text: "" });
+  lines.push({ text: "" });
+  lines.push({ text: centered(BRAND.upper), color: colors.accent, bold: true });
+  for (const row of BRAND.wordmark) {
+    lines.push({ text: centered(row.trimEnd()), color: colors.accent, bold: true });
+  }
+  lines.push({ text: centered(BRAND.tagline), color: colors.muted });
+  lines.push({ text: "" });
   lines.push({
-    text: `  model    ${model ?? "not configured"}`,
+    text: centered(`model  ·  ${model ?? "not configured"}  ·  ${agentName}`),
     color: model ? colors.secondary : colors.warning,
   });
-  lines.push({ text: `  agent    ${agentName}`, color: colors.muted });
-  lines.push({ text: `  project  ${shortPath(directory)}`, color: colors.muted });
+  if (!model) {
+    lines.push({ text: centered("No model configured yet · press ctrl+k to choose one"), color: colors.warning, bold: true });
+    if (!providersConfigured) {
+      lines.push({ text: centered("Connect a provider with ferro auth login"), color: colors.dim });
+    }
+  } else {
+    lines.push({ text: centered(`project  ·  ${shortPath(directory)}`), color: colors.muted });
+  }
   if (git.isRepo) {
     const changed = git.changedFiles?.length ?? 0;
     lines.push({
-      text: `  git      ${git.branch ?? "detached"}${changed ? ` · ${changed} changed` : ""}`,
+      text: centered(`git  ·  ${git.branch ?? "detached"}${changed ? ` · ${changed} changed` : ""}`),
       color: colors.muted,
     });
   }
   lines.push({ text: "" });
-  if (!model) {
-    lines.push({ text: "  No model configured yet.", color: colors.warning, bold: true });
-    if (providersConfigured) {
-      lines.push({ text: "    Press ctrl+k to pick one of your configured models.", color: colors.dim });
-    } else {
-      lines.push({ text: "    1. ferro auth login openai      (or anthropic, openrouter, …)", color: colors.text });
-      lines.push({ text: "    2. ferro config set model openai/gpt-4o", color: colors.text });
-      lines.push({ text: "    3. press ctrl+k here to switch models any time.", color: colors.dim });
-    }
-    lines.push({ text: "" });
-  }
-  lines.push({ text: "  Ask Ferro to build, fix or explain something.", color: colors.text });
-  lines.push({ text: "  Type @ to attach a file · / for commands · ctrl+p opens the palette.", color: colors.dim });
-  lines.push({ text: "  Ferro edits real files, runs commands and verifies its work.", color: colors.dim });
+  lines.push({ text: centered("Ask Ferro to build, fix or explain something."), color: colors.text });
+  lines.push({ text: centered("Type @ for files · / for commands · ctrl+p for the palette"), color: colors.dim });
+  lines.push({ text: centered("Ferro edits files, runs commands and verifies its work."), color: colors.dim });
   return lines;
 }
