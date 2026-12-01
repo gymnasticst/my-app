@@ -1,7 +1,8 @@
 import type { Tool } from "./types.js";
 import { fileTools } from "./file-tools.js";
 import { bashTool } from "./bash.js";
-import { webfetchTool } from "./webfetch.js";\nimport { websearchTool } from "./websearch.js";
+import { webfetchTool } from "./webfetch.js";
+import { websearchTool } from "./websearch.js";
 import { todoTool } from "./todo.js";
 import { taskTool } from "./task.js";
 
