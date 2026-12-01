@@ -39,7 +39,7 @@ test("timeline checkpoint undo and redo restore only the newest applicable snaps
   assert.equal(redoneFirst.snapshot.state, "active");
 
   const redoneSecond = snapshots.redoSnapshot(second.id);
-  assert.equal(readFileSync(file, "utf8"), "second change\\n");
+  assert.equal(readFileSync(file, "utf8"), "second change\n");
   assert.equal(redoneSecond.snapshot.state, "active");
 });
 
