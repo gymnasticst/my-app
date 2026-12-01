@@ -27,3 +27,17 @@ test("theme lookup and cycling are stable for OpenCode theme names", () => {
   assert.equal(getTheme("unknown-theme").name, "codeagent");
   assert.equal(nextTheme("catppuccin").name, "catppuccin-light");
 });
+
+function luminance(hex: string): number {
+  const channels = hex.slice(1).match(/../g)!.map((part) => Number.parseInt(part, 16) / 255).map((value) => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
+  return channels[0]! * 0.2126 + channels[1]! * 0.7152 + channels[2]! * 0.0722;
+}
+
+test("default and light themes keep secondary text readable", () => {
+  for (const name of ["codeagent", "paper"]) {
+    const { bg, dim } = getTheme(name).colors;
+    const values = [luminance(bg), luminance(dim)].sort((a, b) => b - a);
+    const contrast = (values[0]! + 0.05) / (values[1]! + 0.05);
+    assert.ok(contrast >= 4.5, `${name}.dim contrast is ${contrast.toFixed(2)}:1`);
+  }
+});
