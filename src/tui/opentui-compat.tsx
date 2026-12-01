@@ -1,5 +1,6 @@
 /** @jsxImportSource @opentui/react */
 import React, { createContext, useContext } from "react";
+import { mapInputKey, type InputKey } from "./input.js";
 import {
   TextAttributes,
   type BorderStyle,
@@ -127,65 +128,6 @@ export function Text({
 export function useApp() {
   const renderer = useRenderer();
   return { exit: () => renderer.destroy() };
-}
-
-export interface InputKey {
-  ctrl: boolean;
-  alt: boolean;
-  meta: boolean;
-  super: boolean;
-  hyper: boolean;
-  shift: boolean;
-  escape: boolean;
-  return: boolean;
-  tab: boolean;
-  backspace: boolean;
-  delete: boolean;
-  upArrow: boolean;
-  downArrow: boolean;
-  leftArrow: boolean;
-  rightArrow: boolean;
-  pageUp: boolean;
-  pageDown: boolean;
-  home: boolean;
-  end: boolean;
-}
-
-type OpenTuiKeyEvent = {
-  name: string;
-  ctrl: boolean;
-  shift: boolean;
-  meta: boolean;
-  option: boolean;
-  super?: boolean;
-  hyper?: boolean;
-};
-
-/** Convert OpenTUI key events to OpenCode-compatible key fields. */
-export function mapInputKey(event: OpenTuiKeyEvent): InputKey {
-  const name = event.name.toLowerCase();
-  return {
-    ctrl: event.ctrl,
-    // OpenTUI exposes Alt as option and Meta as meta; keep them distinct.
-    alt: event.option,
-    meta: event.meta,
-    super: Boolean(event.super),
-    hyper: Boolean(event.hyper),
-    shift: event.shift,
-    escape: name === "escape",
-    return: name === "return" || name === "enter",
-    tab: name === "tab",
-    backspace: name === "backspace",
-    delete: name === "delete",
-    upArrow: name === "up",
-    downArrow: name === "down",
-    leftArrow: name === "left",
-    rightArrow: name === "right",
-    pageUp: name === "pageup",
-    pageDown: name === "pagedown",
-    home: name === "home",
-    end: name === "end",
-  };
 }
 
 export function useInput(handler: (input: string, key: InputKey) => void): void {
