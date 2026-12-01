@@ -39,7 +39,9 @@ test("tui: App renders a full frame with brand, composer, agents and status bar"
       initialTheme: getTheme("codeagent").name,
       git: { isRepo: false, branch: undefined, root: undefined, status: undefined, recentCommits: [] },
     }),
-    { width: 110, height: 30 },
+    // At 110 columns OpenCode's 42-column vertical session rail is visible.
+    // Keep this full-frame shortcut assertion below that responsive breakpoint.
+    { width: 104, height: 30 },
   );
   t.after(async () => setup.dispose());
   await setup.flush();
