@@ -2470,11 +2470,11 @@ export function App(props: AppProps): React.ReactNode {
             Working directory: {truncate(shortPath(directory), columns - 24)}
           </Text>
           <Text>
-            <Text color={colors.success} inverse={permissionChoice === 0}>[y] allow</Text>
+            <Text color={colors.success} inverse={permissionChoice === 0}>{permissionChoice === 0 ? "› [y] allow" : "  [y] allow"}</Text>
             <Text color={colors.dim}> · </Text>
-            <Text color={colors.accent} inverse={permissionChoice === 1}>[a] always this session</Text>
+            <Text color={colors.accent} inverse={permissionChoice === 1}>{permissionChoice === 1 ? "› [a] always this session" : "  [a] always this session"}</Text>
             <Text color={colors.dim}> · </Text>
-            <Text color={colors.error} inverse={permissionChoice === 2}>[n] deny</Text>
+            <Text color={colors.error} inverse={permissionChoice === 2}>{permissionChoice === 2 ? "› [n] deny" : "  [n] deny"}</Text>
           </Text>
           <Text color={colors.dim}>Use ←/→ or ↑/↓, then Enter · y/a/n shortcuts</Text>
         </Box>
