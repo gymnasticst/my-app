@@ -83,6 +83,32 @@ ferro auth login openai
 Keys stored by Ferro are written with restrictive file permissions
 (mode 0600 on POSIX systems). Environment variables take precedence.
 
+Enable web search by setting a Brave Search API key. The API key is read from
+`BRAVE_SEARCH_API_KEY` (or `BRAVE_API_KEY`); it is not sent to custom endpoints
+unless you explicitly set `websearch.apiKey` for that endpoint.
+
+~~~bash
+export BRAVE_SEARCH_API_KEY=...
+~~~
+
+Optionally configure result targeting in `ferro.json`:
+
+~~~jsonc
+{
+  "websearch": {
+    "provider": "brave",
+    "country": "UA",
+    "searchLang": "uk",
+    "safeSearch": "moderate"
+  }
+}
+~~~
+
+The `websearch` tool searches the web and returns source URLs/snippets;
+`webfetch` separately retrieves a known URL. Web searches require permission
+and are not performed when permission is denied. Brave Search API requires
+an active API key and plan.
+
 Choose a model in the TUI with ctrl+k or set one in ferro.json:
 
 ~~~jsonc
@@ -227,7 +253,7 @@ cancels the associated run.
 ## How it works
 
 - Tools: read, write, edit, delete, move, patch, list, glob, grep, bash,
-  todo, webfetch, diagnostics, skills and task subagents.
+  todo, websearch, webfetch, diagnostics, skills and task subagents.
 - Agents: build for implementation, plan for read-only planning and
   general for subagents. Custom agents use Markdown frontmatter under
   .ferro/agents/ or ~/.config/ferro/agents/.
