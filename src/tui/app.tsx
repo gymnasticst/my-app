@@ -1436,6 +1436,8 @@ export function App(props: AppProps): React.ReactElement {
     markdown: appConfig.session?.markdown ?? "rendered",
     verbosity: appConfig.session?.verbosity ?? "medium",
     grouping: appConfig.session?.grouping ?? "auto",
+    imagePreview: appConfig.session?.image_preview ?? false,
+    tps: appConfig.session?.tps ?? true,
   };
   const transcriptLines: ViewLine[] =
     messages.length > 0
