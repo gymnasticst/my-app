@@ -1879,7 +1879,24 @@ export function App(props: AppProps): React.ReactNode {
   // OpenTUI emits bracketed paste as a separate event, not as keypresses.
   // Route it through the same cursor-aware insertion path as typed text.
   usePaste((text) => {
-    if (permission || dialogRef.current || !text) return;
+    if (permission || !text) return;
+    const activeDialog = dialogRef.current;
+    if (activeDialog) {
+      const textDialogs: DialogKind[] = [
+        "sessionRename",
+        "mcpAddName",
+        "mcpAddCommand",
+        "mcpAddRemoteName",
+        "mcpAddRemoteUrl",
+        "providerAuth",
+        "keybindEdit",
+        "sessionDeleteConfirm",
+      ];
+      if (textDialogs.includes(activeDialog.kind)) {
+        setDialog((current) => current ? { ...current, query: current.query + text } : current);
+      }
+      return;
+    }
     insertText(text);
   });
 
