@@ -166,10 +166,9 @@ export function mapInputKey(event: OpenTuiKeyEvent): InputKey {
   const name = event.name.toLowerCase();
   return {
     ctrl: event.ctrl,
-    // OpenTUI reports terminal Alt/Option through meta/option.
-    alt: event.meta || event.option,
-    // The platform Meta key is exposed separately as super.
-    meta: false,
+    // OpenTUI exposes Alt as option and Meta as meta; keep them distinct.
+    alt: event.option,
+    meta: event.meta,
     super: Boolean(event.super),
     hyper: Boolean(event.hyper),
     shift: event.shift,
