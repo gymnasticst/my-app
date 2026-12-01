@@ -30,6 +30,7 @@ import { saveCredential } from "../core/auth/store.js";
 import { parseCommandLine, validateMcpServerName } from "./mcp-input.js";
 import { readGlobalConfigFile, writeGlobalConfig } from "../core/config/loader.js";
 import { uiSettings, settingValue, updateSetting, cycleSetting, settingLabel } from "./settings.js";
+import { keybindMatches } from "./keybind.js";
 
 type DialogKind = "palette" | "sessions" | "sessionActions" | "sessionRename" | "sessionDeleteConfirm" | "models" | "theme" | "agents" | "settings" | "mcp" | "mcpAddName" | "mcpAddCommand" | "mcpAddRemoteName" | "mcpAddRemoteUrl" | "providers" | "providerAuth" | "status" | "usage" | "timeline" | "timelineActions" | "worktrees" | "diffs" | "diffView" | "help";
 
@@ -1856,52 +1857,52 @@ export function App(props: AppProps): React.ReactNode {
       return;
     }
 
-    if (key.ctrl && typed === "c") {
-      if (busyRef.current) cancelRun("Stopped.");
-      else quit();
+    if (keybindMatches(appConfig.keybinds, "app.exit", typed, key) && (typed === "c" || typed === "d")) {
+      if (busyRef.current && typed === "c") cancelRun("Stopped.");
+      else if (!inputRef.current || typed === "c") quit();
       return;
     }
     if (key.ctrl && typed === "d" && !inputRef.current) {
       quit();
       return;
     }
-    if (key.ctrl && typed === "p") {
+    if (keybindMatches(appConfig.keybinds, "command.palette.show", typed, key)) {
       openDialog("palette");
       return;
     }
-    if (key.ctrl && typed === "n") {
+    if (keybindMatches(appConfig.keybinds, "session.new", typed, key)) {
       newTab();
       return;
     }
-    if (key.ctrl && typed === "o") {
+    if (keybindMatches(appConfig.keybinds, "session.list", typed, key)) {
       openDialog("sessions");
       return;
     }
-    if (key.ctrl && typed === "k") {
+    if (keybindMatches(appConfig.keybinds, "model.list", typed, key)) {
       openDialog("models");
       return;
     }
-    if (key.ctrl && typed === "a") {
+    if (keybindMatches(appConfig.keybinds, "agent.list", typed, key)) {
       openDialog("agents");
       return;
     }
-    if (key.ctrl && typed === "t") {
+    if (keybindMatches(appConfig.keybinds, "theme.switch", typed, key)) {
       openDialog("theme");
       return;
     }
-    if (key.ctrl && typed === ",") {
+    if (keybindMatches(appConfig.keybinds, "opencode.settings", typed, key)) {
       openDialog("settings");
       return;
     }
-    if (key.ctrl && typed === "e") {
+    if (keybindMatches(appConfig.keybinds, "session.toggle.tool_output", typed, key)) {
       setExpanded((value) => !value);
       return;
     }
-    if (key.ctrl && typed === "r") {
+    if (keybindMatches(appConfig.keybinds, "session.toggle.reasoning", typed, key)) {
       setShowReasoning((value) => !value);
       return;
     }
-    if (key.ctrl && typed === "w") {
+    if (keybindMatches(appConfig.keybinds, "session.tab.close", typed, key)) {
       closeTab();
       return;
     }
@@ -1917,15 +1918,15 @@ export function App(props: AppProps): React.ReactNode {
       insertText("\n");
       return;
     }
-    if (key.pageUp) {
+    if (keybindMatches(appConfig.keybinds, "session.page.up", typed, key)) {
       scrollBy(appConfig.tui?.scrollStep ?? Math.max(1, Math.floor(layout.transcriptH / 2)));
       return;
     }
-    if (key.pageDown) {
+    if (keybindMatches(appConfig.keybinds, "session.page.down", typed, key)) {
       scrollBy(-(appConfig.tui?.scrollStep ?? Math.max(1, Math.floor(layout.transcriptH / 2))));
       return;
     }
-    if (key.escape) {
+    if (keybindMatches(appConfig.keybinds, "session.interrupt", typed, key)) {
       if (busyRef.current) cancelRun("Stopped.");
       else {
         setInput("");
@@ -1942,9 +1943,13 @@ export function App(props: AppProps): React.ReactNode {
       insertText("\n");
       return;
     }
-    if (key.tab) {
-      if (key.shift) cycleAgent(-1);
-      else acceptCompletion();
+    if (keybindMatches(appConfig.keybinds, "agent.cycle.reverse", typed, key)) {
+      cycleAgent(-1);
+      return;
+    }
+    if (keybindMatches(appConfig.keybinds, "agent.cycle", typed, key)) {
+      if (completion) acceptCompletion();
+      else cycleAgent(1);
       return;
     }
     if (key.leftArrow) {
