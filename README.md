@@ -1,12 +1,12 @@
-# Ferro
+# CodeAgent
 [![CI](https://github.com/gymnasticst/my-app/actions/workflows/ci.yml/badge.svg)](https://github.com/gymnasticst/my-app/actions/workflows/ci.yml)
 
 
-Ferro is an AI coding agent for the terminal. It combines a full-screen TUI,
+CodeAgent is an AI coding agent for the terminal. It combines a full-screen TUI,
 an autonomous tool loop, resumable sessions, model providers, project
-instructions, agents, MCP servers and plugins in one ferro command.
+instructions, agents, MCP servers and plugins in one ca command.
 
-Ferro is an independent project inspired by the workflow and feature set
+CodeAgent is an independent project inspired by the workflow and feature set
 of OpenCode. It is not built by, endorsed by or affiliated with the
 OpenCode team.
 
@@ -23,34 +23,34 @@ curl -fsSL https://raw.githubusercontent.com/gymnasticst/my-app/main/install.sh 
 ~~~
 
 The installer downloads the source archive over HTTPS, builds it in a
-temporary directory and installs it into `~/.local/opt/ferro`. The
-launcher is placed in `~/.local/bin/ferro`; no sudo or Git is required.
+temporary directory and installs it into `~/.local/opt/ca`. The
+launcher is placed in `~/.local/bin/ca`; no sudo or Git is required.
 When the installer reports that `~/.local/bin` is not in PATH, add the
 printed export line to your shell profile. After installation:
 
 ~~~bash
-ferro --help
-ferro doctor
+ca --help
+ca doctor
 cd /path/to/your/project
-ferro
+ca
 ~~~
 
 To install a particular branch, tag or commit:
 
 ~~~bash
-curl -fsSL https://raw.githubusercontent.com/gymnasticst/my-app/main/install.sh | FERRO_REF=v0.1.0 bash
+curl -fsSL https://raw.githubusercontent.com/gymnasticst/my-app/main/install.sh | CODEAGENT_REF=v0.1.0 bash
 ~~~
 
 You can also install from npm once a published release is available:
 
 ~~~bash
-npm install -g ferro-code
+npm install -g codeagent
 ~~~
 
 For a one-shot task:
 
 ~~~bash
-ferro run --yes "fix the failing tests and explain the changes"
+ca run --yes "fix the failing tests and explain the changes"
 ~~~
 
 The npm package builds its TypeScript output before packing. To build
@@ -64,23 +64,23 @@ node --experimental-ffi dist/index.js --help
 
 ## Connect a model
 
-Ferro supports OpenAI-compatible and Anthropic-compatible APIs,
+CodeAgent supports OpenAI-compatible and Anthropic-compatible APIs,
 including custom endpoints that implement either protocol.
 
 Credentials can be supplied using environment variables:
 
 ~~~bash
 export OPENAI_API_KEY=...
-# or ANTHROPIC_API_KEY / FERRO_API_KEY_<PROVIDER>
+# or ANTHROPIC_API_KEY / CODEAGENT_API_KEY_<PROVIDER>
 ~~~
 
-Or store a credential in Ferro's local auth store:
+Or store a credential in CodeAgent's local auth store:
 
 ~~~bash
-ferro auth login openai
+ca auth login openai
 ~~~
 
-Keys stored by Ferro are written with restrictive file permissions
+Keys stored by CodeAgent are written with restrictive file permissions
 (mode 0600 on POSIX systems). Environment variables take precedence.
 
 Enable web search by setting a Brave Search API key. The API key is read from
@@ -91,7 +91,7 @@ unless you explicitly set `websearch.apiKey` for that endpoint.
 export BRAVE_SEARCH_API_KEY=...
 ~~~
 
-Optionally configure result targeting in `ferro.json`:
+Optionally configure result targeting in `ca.json`:
 
 ~~~jsonc
 {
@@ -109,7 +109,7 @@ The `websearch` tool searches the web and returns source URLs/snippets;
 and are not performed when permission is denied. Brave Search API requires
 an active API key and plan.
 
-Choose a model in the TUI with ctrl+k or set one in ferro.json:
+Choose a model in the TUI with ctrl+k or set one in ca.json:
 
 ~~~jsonc
 {
@@ -134,8 +134,8 @@ Choose a model in the TUI with ctrl+k or set one in ferro.json:
 }
 ~~~
 
-Set model to local/coder to use the example provider. Both ferro.json and
-ferro.jsonc are supported, including comments and trailing commas.
+Set model to local/coder to use the example provider. Both ca.json and
+ca.jsonc are supported, including comments and trailing commas.
 Configuration merges from global settings, parent directories and the
 current project, with project configuration taking precedence.
 
@@ -143,47 +143,47 @@ current project, with project configuration taking precedence.
 
 | Command | Purpose |
 | --- | --- |
-| ferro [dir] / ferro tui | Open the full-screen TUI |
-| ferro run [prompt] | Execute one task; --json streams machine-readable events, --yes approves prompts |
-| ferro sessions | List, inspect, delete and recover interrupted sessions |
-| ferro export | Export a session as Markdown or JSON |
-| ferro models | Show configured providers and available models |
-| ferro agents | List, inspect and manage agents |
-| ferro auth | Store and inspect API keys |
-| ferro config | Read and change configuration |
-| ferro commands | List file-based slash commands and skills |
-| ferro stats | Token and estimated cost summaries |
-| ferro mcp | Configure MCP servers |
-| ferro serve | Start the headless HTTP API |
-| ferro init | Generate project instructions in AGENTS.md |
-| ferro undo / ferro redo | Restore or reapply file checkpoints |
-| ferro worktree | Manage Git worktrees |
-| ferro doctor | Diagnose Node, config, storage and connectivity |
-| ferro paths | Print configuration and data locations |
-| ferro upgrade | Check npm and install a newer release |
-| ferro uninstall | Remove the CLI; --purge also deletes local data |
+| ca [dir] / ca tui | Open the full-screen TUI |
+| ca run [prompt] | Execute one task; --json streams machine-readable events, --yes approves prompts |
+| ca sessions | List, inspect, delete and recover interrupted sessions |
+| ca export | Export a session as Markdown or JSON |
+| ca models | Show configured providers and available models |
+| ca agents | List, inspect and manage agents |
+| ca auth | Store and inspect API keys |
+| ca config | Read and change configuration |
+| ca commands | List file-based slash commands and skills |
+| ca stats | Token and estimated cost summaries |
+| ca mcp | Configure MCP servers |
+| ca serve | Start the headless HTTP API |
+| ca init | Generate project instructions in AGENTS.md |
+| ca undo / ca redo | Restore or reapply file checkpoints |
+| ca worktree | Manage Git worktrees |
+| ca doctor | Diagnose Node, config, storage and connectivity |
+| ca paths | Print configuration and data locations |
+| ca upgrade | Check npm and install a newer release |
+| ca uninstall | Remove the CLI; --purge also deletes local data |
 
-Every command supports --help; ferro --help lists the command surface.
+Every command supports --help; ca --help lists the command surface.
 
 ### Recover an interrupted run
 
-If Ferro or the terminal process is killed during a file-editing run, list
+If CodeAgent or the terminal process is killed during a file-editing run, list
 checkpoints whose assistant turn did not finish:
 
 ~~~bash
-ferro sessions recover
+ca sessions recover
 ~~~
 
-Stop the original Ferro process first. Select the checkpoint ID and run:
+Stop the original CodeAgent process first. Select the checkpoint ID and run:
 
 ~~~bash
-ferro sessions recover <checkpoint-id>
+ca sessions recover <checkpoint-id>
 ~~~
 
-Ferro asks for confirmation before restoring the pre-run file versions. This
+CodeAgent asks for confirmation before restoring the pre-run file versions. This
 can overwrite project edits made after the crash. Missing backups and paths
 that now resolve through a symlink outside the project are refused. Recovery
-is manual; Ferro does not silently roll back files on startup.
+is manual; CodeAgent does not silently roll back files on startup.
 
 ## TUI keys
 
@@ -197,7 +197,7 @@ is manual; Ferro does not silently roll back files on startup.
 | ctrl+o | Session picker |
 | esc | Cancel the current run or close a dialog |
 
-TUI shortcuts can be overridden in the global `ferro.json`:
+TUI shortcuts can be overridden in the global `ca.json`:
 
 ~~~jsonc
 {
@@ -224,28 +224,28 @@ not implemented yet.
 
 ## Security and permissions
 
-Ferro asks before shell commands, web requests and MCP tool calls by
+CodeAgent asks before shell commands, web requests and MCP tool calls by
 default. The TUI presents approval prompts inline. External filesystem
 paths also require approval; paths reached through symbolic links are
 resolved before project-boundary checks. Project-local file operations
 remain available by default.
 
-ferro run --yes and ferro serve --yes explicitly auto-approve permission
+ca run --yes and ca serve --yes explicitly auto-approve permission
 prompts. Use these flags only in environments where the model and the
 project contents are trusted.
 
-Bash commands normally run with the operating-system rights of the Ferro
+Bash commands normally run with the operating-system rights of the CodeAgent
 process. An opt-in OS sandbox is available for shell tools on Linux
 (bubblewrap) and macOS (Seatbelt):
 
 ~~~bash
-ferro run --sandbox "inspect the project and run its tests"
-ferro run --sandbox --sandbox-network "install dependencies and run tests"
+ca run --sandbox "inspect the project and run its tests"
+ca run --sandbox --sandbox-network "install dependencies and run tests"
 ~~~
 
 The first command runs without network access inside the sandbox. Network
 access is enabled only by the explicit `--sandbox-network` flag. TUI runs
-can enable the same default in `ferro.json`:
+can enable the same default in `ca.json`:
 
 ~~~jsonc
 {
@@ -258,7 +258,7 @@ can enable the same default in `ferro.json`:
 
 Sandbox support is opt-in and currently has platform-specific prerequisites;
 it is not available on native Windows (use WSL). Shell commands outside
-sandbox mode still have the operating-system rights of the Ferro process.
+sandbox mode still have the operating-system rights of the CodeAgent process.
 Do not treat sandboxing as a replacement for reviewing commands, permissions
 or backups.
 
@@ -266,8 +266,8 @@ The HTTP API binds to 127.0.0.1 by default. Binding to a non-loopback
 interface requires a bearer token:
 
 ~~~bash
-export FERRO_SERVER_TOKEN="$(openssl rand -hex 32)"
-ferro serve --host 0.0.0.0 --port 4096
+export CODEAGENT_SERVER_TOKEN="$(openssl rand -hex 32)"
+ca serve --host 0.0.0.0 --port 4096
 ~~~
 
 Send the token as Authorization: Bearer <token>. The API provides
@@ -281,17 +281,17 @@ cancels the associated run.
   todo, websearch, webfetch, diagnostics, skills and task subagents.
 - Agents: build for implementation, plan for read-only planning and
   general for subagents. Custom agents use Markdown frontmatter under
-  .ferro/agents/ or ~/.config/ferro/agents/.
-- Sessions: SQLite under ~/.local/share/ferro; override locations with
-  FERRO_HOME or FERRO_DB. Resume with ferro run --session <id> or from
+  .ca/agents/ or ~/.config/ca/agents/.
+- Sessions: SQLite under ~/.local/share/ca; override locations with
+  CODEAGENT_HOME or CODEAGENT_DB. Resume with ca run --session <id> or from
   the TUI.
 - Checkpoints: file writes are snapshotted for undo and redo. After a crash,
-  use `ferro sessions recover` to list interrupted turns; select a checkpoint
+  use `ca sessions recover` to list interrupted turns; select a checkpoint
   to restore its pre-run files after explicit confirmation.
 - LSP: configured language servers can report diagnostics after edits.
 - MCP: local stdio and remote HTTP servers expose external tools.
 - Plugins: JavaScript modules can hook tool execution and session
-  lifecycle events under ~/.config/ferro/plugins/ or .ferro/plugins/.
+  lifecycle events under ~/.config/ca/plugins/ or .ca/plugins/.
 
 ## Development and verification
 
