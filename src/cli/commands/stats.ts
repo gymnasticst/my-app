@@ -6,7 +6,7 @@ import { SessionStore } from "../../core/session/db.js";
 import type { Session } from "../../core/session/model.js";
 import { summarizeMessages, summarizeSessions, type UsageSummary } from "../../core/usage/stats.js";
 import { formatUsd } from "../../core/usage/pricing.js";
-import { FerroError } from "../../util/errors.js";
+import { CodeAgentError } from "../../util/errors.js";
 
 function tokens(summary: { input: number; output: number }): number {
   return summary.input + summary.output;
@@ -38,7 +38,7 @@ export async function statsCommand(args: Args): Promise<number> {
     const daysFlag = flag(args, "days");
     const days = daysFlag !== undefined ? Number(daysFlag) : undefined;
     if (days !== undefined && (!Number.isFinite(days) || days <= 0)) {
-      throw new FerroError("USAGE", "--days must be a positive number of days");
+      throw new CodeAgentError("USAGE", "--days must be a positive number of days");
     }
     const cutoff = days !== undefined ? Date.now() - days * 86_400_000 : undefined;
 
@@ -90,7 +90,7 @@ export async function statsCommand(args: Args): Promise<number> {
     let session: Session | undefined;
     if (target) {
       session = store.getSession(target) ?? store.listSessions({ directory, limit: 500 }).find((entry) => entry.id.startsWith(target));
-      if (!session) throw new FerroError("SESSION", `No session matching "${target}".`, { hint: "Run `ferro sessions` to list them." });
+      if (!session) throw new CodeAgentError("SESSION", `No session matching "${target}".`, { hint: "Run `ferro sessions` to list them." });
     } else {
       session = store.latestSession(directory);
     }
