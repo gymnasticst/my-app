@@ -46,6 +46,7 @@ import { enqueuePrompt, dequeuePrompt, type QueuedPrompt } from "./prompt-queue.
 import { sessionFrameLayout, sessionSidebarFits } from "./layout.js";
 import { SessionHeader } from "./components/session-chrome.js";
 import { SessionTabsBar } from "./components/session-tabs.js";
+import { PromptComposer } from "./components/composer.js";
 import { DialogFrame } from "./components/dialog-frame.js";
 import { RouteProvider, useRoute } from "./context/route.js";
 import { DialogProvider, useDialog, type DialogKind, type DialogState, type DialogItem } from "./context/dialog.js";
@@ -2936,28 +2937,15 @@ function AppContent(props: AppProps): React.ReactNode {
         </DialogFrame>
       ) : null}
 
-      <Box
+      <PromptComposer
         height={layout.promptH}
-        borderStyle="round"
         borderColor={dialog ? colors.border : colors.accent}
-        paddingX={1}
-        flexDirection="column"
-      >
-        {visiblePromptLines.map((line, index) => (
-          <Text key={index} wrap="truncate-end">
-            {input.length === 0 && index === 0 ? (
-              <>
-                <Text inverse> </Text>
-                <Text color={colors.dim}>Ask CodeAgent to build, fix or explain… (@ files, / commands, /image)</Text>
-              </>
-            ) : index === cursorInWindow ? (
-              renderCursorLine(line, wrapped.cursorColumn)
-            ) : (
-              line || " "
-            )}
-          </Text>
-        ))}
-      </Box>
+        input={input}
+        lines={visiblePromptLines}
+        cursorLine={cursorInWindow}
+        cursorColumn={wrapped.cursorColumn}
+        colors={colors}
+      />
 
       <Box height={layout.statusH} paddingX={1}>
         <Text color={statusColor} wrap="truncate-end">
@@ -2980,25 +2968,6 @@ function AppContent(props: AppProps): React.ReactNode {
         </Text>
       </Box>
     </Box>
-  );
-}
-
-function renderCursorLine(line: string, column: number): React.ReactNode {
-  if (column >= line.length) {
-    return (
-      <>
-        {line}
-        <Text inverse> </Text>
-      </>
-    );
-  }
-  const char = line[column] ?? " ";
-  return (
-    <>
-      {line.slice(0, column)}
-      <Text inverse>{char}</Text>
-      {line.slice(column + 1)}
-    </>
   );
 }
 
