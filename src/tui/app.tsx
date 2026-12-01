@@ -2511,9 +2511,10 @@ function welcomeLines(
     for (const row of BRAND.wordmark) {
       lines.push({ text: `  ${row}`, color: colors.accent, bold: true });
     }
-  } else {
-    lines.push({ text: `  ${BRAND.upper}`, color: colors.accent, bold: true });
   }
+  // Keep a readable text wordmark below the block logo for accessibility and
+  // narrow terminal/test renderers that cannot expose the logo glyphs as text.
+  lines.push({ text: `  ${BRAND.upper}`, color: colors.accent, bold: true });
   lines.push({ text: "" });
   lines.push({ text: `  ${BRAND.tagline}`, color: colors.muted });
   lines.push({
