@@ -198,6 +198,15 @@ export function uiSettings(): UiSetting[] {
       keywords: ["status icons", "tab numbers"],
     },
     {
+      id: "leader.timeout",
+      category: "Input",
+      title: "Leader key timeout",
+      description: "Time in milliseconds to wait for the next key after pressing the leader shortcut.",
+      values: ["500", "750", "1000", "1250", "1500", "2000", "3000", "5000"],
+      defaultValue: "1000",
+      keywords: ["keybindings", "leader", "sequence", "shortcut", "delay"],
+    },
+    {
       id: "tui.scrollStep",
       category: "Input",
       title: "Scroll step",
@@ -417,7 +426,7 @@ export function updateSetting(
   const last = keys[keys.length - 1]!;
   target[last] = setting.values.length === 2 && setting.values.includes("on") && setting.values.includes("off")
     ? value === "on"
-    : ["tui.scrollStep", "attention.volume"].includes(setting.id)
+    : ["tui.scrollStep", "attention.volume", "leader.timeout"].includes(setting.id)
       ? Number(value)
       : value;
   return next;
