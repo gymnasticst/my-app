@@ -33,8 +33,8 @@ function luminance(hex: string): number {
   return channels[0]! * 0.2126 + channels[1]! * 0.7152 + channels[2]! * 0.0722;
 }
 
-test("default and light themes keep secondary text readable", () => {
-  for (const name of ["codeagent", "paper"]) {
+test("all native themes keep dim text readable", () => {
+  for (const name of ["codeagent", "ocean", "amber", "paper", "mono"]) {
     const { bg, dim } = getTheme(name).colors;
     const values = [luminance(bg), luminance(dim)].sort((a, b) => b - a);
     const contrast = (values[0]! + 0.05) / (values[1]! + 0.05);
