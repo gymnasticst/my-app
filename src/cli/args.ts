@@ -181,7 +181,7 @@ export function requireFlag(args: Args, name: string, hint?: string): string {
 export function rejectUnknown(args: Args): void {
   if (args.unknown.length) {
     throw new FerroError("USAGE", `Unknown option${args.unknown.length > 1 ? "s" : ""}: ${args.unknown.join(", ")}`, {
-      hint: "Run `ferro --help` for usage.",
+      hint: "Run `ca --help` for usage.",
     });
   }
 }
