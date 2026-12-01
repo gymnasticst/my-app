@@ -2,7 +2,7 @@ import { bool, flag, rejectUnknown, type Args } from "../args.js";
 import { ui, table } from "../format.js";
 import { resolveDirectory } from "../util.js";
 import { loadCommands, loadSkills } from "../../core/commands/loader.js";
-import { FerroError } from "../../util/errors.js";
+import { CodeAgentError } from "../../util/errors.js";
 
 export async function commandsCommand(args: Args): Promise<number> {
   rejectUnknown(args);
@@ -12,11 +12,11 @@ export async function commandsCommand(args: Args): Promise<number> {
   const skills = loadSkills(directory);
 
   if (sub === "show") {
-    if (!name) throw new FerroError("USAGE", "Usage: ferro commands show <name>");
+    if (!name) throw new CodeAgentError("USAGE", "Usage: ferro commands show <name>");
     const command = commands.find((entry) => entry.name === name);
     if (!command) {
       const available = commands.map((entry) => entry.name).join(", ") || "none";
-      throw new FerroError("USAGE", `Unknown command "${name}". Available commands: ${available}.`);
+      throw new CodeAgentError("USAGE", `Unknown command "${name}". Available commands: ${available}.`);
     }
     process.stdout.write(`${ui.bold(`/${command.name}`)}${command.description ? ` — ${command.description}` : ""}\n`);
     process.stdout.write(`${ui.muted(command.source)}\n\n${command.template}\n`);
@@ -24,7 +24,7 @@ export async function commandsCommand(args: Args): Promise<number> {
   }
 
   if (sub !== "list") {
-    throw new FerroError("USAGE", `Unknown commands subcommand: ${sub}`, { hint: "ferro commands [list|show <name>]" });
+    throw new CodeAgentError("USAGE", `Unknown commands subcommand: ${sub}`, { hint: "ferro commands [list|show <name>]" });
   }
 
   if (bool(args, "json")) {
