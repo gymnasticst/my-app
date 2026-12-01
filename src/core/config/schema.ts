@@ -154,8 +154,7 @@ export type Config = z.infer<typeof ConfigSchema>;
 export function formatConfigIssues(error: z.ZodError): string {
   return error.issues
     .map((issue) => `- ${issue.path.length ? issue.path.join(".") : "<root>"}: ${issue.message}`)
-    .join("
-");
+    .join("\n");
 }
 
 export const DEFAULT_AGENT = "build";
