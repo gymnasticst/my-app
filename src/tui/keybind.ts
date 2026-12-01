@@ -15,6 +15,7 @@ export const DEFAULT_LEADER = "ctrl+x";
 
 export function keybindLeaderMatches(config: KeybindConfig | undefined, typed: string, key: KeyModifiers): boolean {
   const leader = config?.leader;
+  if (leader === false || leader === "none") return false;
   const value = typeof leader === "string" ? leader : DEFAULT_LEADER;
   return value.split(",").some((stroke) => matchesStroke(stroke, typed, key));
 }
