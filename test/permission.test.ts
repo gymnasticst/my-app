@@ -72,8 +72,9 @@ test("always approval is reused by later turns in the same session", async () =>
   };
   const firstTurn = PermissionEngine.forSession(config, undefined, approvals, {
     sessionId: "ses_test",
-    ask: async () => {
+    ask: async (permissionRequest) => {
       askCount += 1;
+      approvals.add(`${permissionRequest.action}:${permissionRequest.resource}`);
       return "always";
     },
   });
