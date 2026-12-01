@@ -9,7 +9,7 @@ import { SessionStore } from "../core/session/db.js";
 import { sessionToJson, sessionToMarkdown } from "../core/session/export.js";
 import { ProviderRegistry } from "../core/providers/registry.js";
 import { VERSION } from "../brand.js";
-import { FerroError, errorMessage, isFerroError } from "../util/errors.js";
+import { CodeAgentError, errorMessage, isCodeAgentError } from "../util/errors.js";
 import { createLogger } from "../util/log.js";
 
 const log = createLogger("server");
@@ -63,24 +63,24 @@ async function readBody(req: IncomingMessage): Promise<Record<string, unknown>> 
   for await (const chunk of req) {
     const buffer = chunk as Buffer;
     size += buffer.length;
-    if (size > BODY_LIMIT) throw new FerroError("USAGE", "Request body is too large", { exitCode: 413 });
+    if (size > BODY_LIMIT) throw new CodeAgentError("USAGE", "Request body is too large", { exitCode: 413 });
     chunks.push(buffer);
   }
   if (!size) return {};
   try {
     const parsed = JSON.parse(Buffer.concat(chunks).toString("utf8")) as unknown;
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
-      throw new FerroError("USAGE", "Request body must be a JSON object");
+      throw new CodeAgentError("USAGE", "Request body must be a JSON object");
     }
     return parsed as Record<string, unknown>;
   } catch (error) {
-    if (error instanceof FerroError) throw error;
-    throw new FerroError("USAGE", "Request body is not valid JSON");
+    if (error instanceof CodeAgentError) throw error;
+    throw new CodeAgentError("USAGE", "Request body is not valid JSON");
   }
 }
 
 function statusFor(error: unknown): number {
-  if (!isFerroError(error)) return 500;
+  if (!isCodeAgentError(error)) return 500;
   if (error.exitCode === 413) return 413;
   switch (error.code) {
     case "USAGE":
@@ -114,7 +114,7 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
   const host = options.host ?? "127.0.0.1";
   const isLoopback = host === "localhost" || host === "127.0.0.1" || host === "::1";
   if (!options.token && !isLoopback) {
-    throw new FerroError(
+    throw new CodeAgentError(
       "PERMISSION",
       "Refusing to expose the Ferro API on " + host + " without authentication.",
       { hint: "Set a strong --token or FERRO_SERVER_TOKEN, or bind to 127.0.0.1." },
@@ -287,7 +287,7 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
         res.end();
         return;
       }
-      sendJson(res, statusFor(error), { error: errorMessage(error), code: isFerroError(error) ? error.code : "INTERNAL" });
+      sendJson(res, statusFor(error), { error: errorMessage(error), code: isCodeAgentError(error) ? error.code : "INTERNAL" });
     });
   });
 
