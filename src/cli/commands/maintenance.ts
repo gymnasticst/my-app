@@ -116,7 +116,7 @@ export async function upgradeCommand(args: Args): Promise<number> {
     return 0;
   }
   process.stderr.write(`${ui.muted(`${BRAND.name} ${VERSION} · checking npm registry…`)}\n`);
-  const view = await runCommand({ command: "npm view ca-code version", timeoutMs: 120_000 });
+  const view = await runCommand({ command: "npm view codeagent version", timeoutMs: 120_000 });
   if (view.exitCode !== 0) {
     throw new CodeAgentError("IO", `Cannot read the published version: ${(view.stderr || view.stdout).trim()}`, {
       hint: "Check network access, or install from source: npm install -g .",
@@ -124,13 +124,13 @@ export async function upgradeCommand(args: Args): Promise<number> {
   }
   const latest = view.stdout.trim();
   if (!isValidVersion(latest)) {
-    throw new CodeAgentError("IO", `npm returned an invalid version for ca-code: ${JSON.stringify(latest)}`);
+    throw new CodeAgentError("IO", `npm returned an invalid version for codeagent: ${JSON.stringify(latest)}`);
   }
   if (compareVersions(latest, VERSION) <= 0 && !bool(args, "force")) {
     process.stdout.write(`${ui.success("✓")} ${BRAND.name} ${VERSION} is up to date (latest ${latest}).\n`);
     return 0;
   }
-  const command = `npm install -g ca-code@${latest}`;
+  const command = `npm install -g codeagent@${latest}`;
   if (dryRun) {
     process.stdout.write(`${ui.muted("Would run:")} ${command}\n`);
     return 0;
@@ -155,8 +155,8 @@ export async function uninstallCommand(args: Args): Promise<number> {
   }
   const installRoot = localInstallRoot();
   const uninstallCommand = installRoot
-    ? `npm uninstall --prefix ${shellQuote(installRoot)} ca-code`
-    : "npm uninstall -g ca-code";
+    ? `npm uninstall --prefix ${shellQuote(installRoot)} codeagent`
+    : "npm uninstall -g codeagent";
   const result = await runCommand({ command: uninstallCommand, timeoutMs: 300_000 });
   if (installRoot && result.exitCode === 0) {
     const binDir = process.env.CODEAGENT_BIN_DIR ?? join(homedir(), ".local", "bin");
@@ -164,7 +164,7 @@ export async function uninstallCommand(args: Args): Promise<number> {
     if (existsSync(launcher)) {
       try {
         const contents = readFileSync(launcher, "utf8");
-        if (contents.includes("CODEAGENT_INSTALL_ROOT=") && contents.includes("node_modules/ca-code/bin/ca.js")) {
+        if (contents.includes("CODEAGENT_INSTALL_ROOT=") && contents.includes("node_modules/codeagent/bin/ca.js")) {
           unlinkSync(launcher);
           process.stderr.write(`${ui.dim(`removed ${launcher}`)}\n`);
         } else {
