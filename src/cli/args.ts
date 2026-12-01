@@ -1,4 +1,4 @@
-import { FerroError } from "../util/errors.js";
+import { CodeAgentError } from "../util/errors.js";
 
 const ALIASES: Record<string, string> = {
   m: "model",
@@ -85,7 +85,7 @@ export function parseArgs(argv: string[]): Args {
   const take = (): string => {
     index++;
     const value = argv[index];
-    if (value === undefined) throw new FerroError("USAGE", "Missing value for option");
+    if (value === undefined) throw new CodeAgentError("USAGE", "Missing value for option");
     return value;
   };
 
@@ -174,13 +174,13 @@ export function bool(args: Args, name: string): boolean {
 
 export function requireFlag(args: Args, name: string, hint?: string): string {
   const value = flag(args, name);
-  if (!value) throw new FerroError("USAGE", `Missing --${name}.${hint ? ` ${hint}` : ""}`);
+  if (!value) throw new CodeAgentError("USAGE", `Missing --${name}.${hint ? ` ${hint}` : ""}`);
   return value;
 }
 
 export function rejectUnknown(args: Args): void {
   if (args.unknown.length) {
-    throw new FerroError("USAGE", `Unknown option${args.unknown.length > 1 ? "s" : ""}: ${args.unknown.join(", ")}`, {
+    throw new CodeAgentError("USAGE", `Unknown option${args.unknown.length > 1 ? "s" : ""}: ${args.unknown.join(", ")}`, {
       hint: "Run `ca --help` for usage.",
     });
   }
