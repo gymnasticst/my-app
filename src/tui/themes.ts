@@ -43,10 +43,6 @@ function mixHex(foreground: string, background: string, amount: number): string 
   return `#${[16, 8, 0].map((shift) => channel(shift).toString(16).padStart(2, "0")).join("")}`;
 }
 
-function validHex(value: string): boolean {
-  return /^#[0-9a-f]{6}$/i.test(value);
-}
-
 export const THEMES: Theme[] = [
   {
     name: "codeagent",
@@ -170,8 +166,8 @@ const openCodeThemes: Theme[] = OPENCODE_THEME_PALETTES.flatMap(
         surface: colors.neutral,
         border: mixHex(colors.neutral, colors.ink, 0.65),
         text: colors.ink,
-        muted: validHex(syntaxComment) ? syntaxComment : mixHex(colors.neutral, colors.ink, 0.58),
-        dim: mixHex(colors.neutral, colors.ink, 0.68),
+        muted: mixHex(colors.neutral, colors.ink, 0.85),
+        dim: mixHex(colors.neutral, colors.ink, 0.85),
         accent: colors.primary,
         secondary: colors.info,
         success: colors.success,
