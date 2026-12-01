@@ -47,7 +47,7 @@ import { sessionFrameLayout, sessionSidebarFits } from "./layout.js";
 import { SessionHeader } from "./components/session-chrome.js";
 import { SessionTabsBar } from "./components/session-tabs.js";
 import { PromptComposer } from "./components/composer.js";
-import { DialogFrame } from "./components/dialog-frame.js";
+import { DialogFrame, DialogHeader } from "./components/dialog-frame.js";
 import { RouteProvider, useRoute } from "./context/route.js";
 import { DialogProvider, useDialog, type DialogKind, type DialogState, type DialogItem } from "./context/dialog.js";
 import { HomeScreen } from "./routes/home.js";
@@ -2732,35 +2732,8 @@ function AppContent(props: AppProps): React.ReactNode {
           width={dialog.kind === "settings" ? Math.max(1, Math.min(Math.max(1, columns - 2), 112)) : undefined}
           colors={colors}
         >
-          <Text color={colors.accent} bold>
-            {dialogTitle}
-            <Text color={colors.dim}>
-              {"  "}
-              {dialog.kind === "help"
-                ? "esc closes"
-                : dialog.kind === "settings"
-                  ? "↑↓ navigate · ←→ change · enter edit · ctrl+r reset · type to search · esc close"
-                  : dialog.kind === "keybindEdit"
-                    ? "type shortcut · enter save · none disable · empty reset · esc cancel"
-                  : ["mcpAddName", "mcpAddRemoteName"].includes(dialog.kind)
-                    ? "type server name · enter continue · esc cancel"
-                    : dialog.kind === "mcpAddCommand"
-                      ? "type executable and args · enter save · esc cancel"
-                      : dialog.kind === "mcpAddRemoteUrl"
-                        ? "type HTTP(S) URL · enter save · esc cancel"
-                        : dialog.kind === "providerAuth"
-                          ? "type API key · enter save · esc cancel"
-                    : dialog.kind === "timelineActions"
-                      ? "enter apply · esc back"
-                      : dialog.kind === "worktrees"
-                        ? "enter inspect path · esc close"
-                        : dialog.kind === "sessionRename"
-                          ? "edit title · enter save · esc cancel"
-                      : dialog.kind === "sessionDeleteConfirm"
-                        ? "type DELETE · enter confirm · esc cancel"
-                        : "type to filter · enter selects · esc closes"}
-            </Text>
-          </Text>
+          <DialogHeader title={dialogTitle} kind={dialog.kind} colors={colors} />
+
           {dialog.kind === "diffView" ? (
             <Box flexDirection="column" paddingX={1} overflow="hidden">
               {activeDiff?.type === "tool" ? (
