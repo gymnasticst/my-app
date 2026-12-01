@@ -16,7 +16,7 @@ test("every TUI setting has a unique id and category", () => {
   }
 });
 
-test("every setting default maps to a valid typed Ferro config", () => {
+test("every setting default maps to a valid typed CodeAgent config", () => {
   for (const setting of uiSettings()) {
     const next = updateSetting({}, setting, setting.defaultValue);
     const parsed = ConfigSchema.safeParse(next);
