@@ -24,6 +24,17 @@ export interface Theme {
   colors: ThemeColors;
 }
 
+type OpenCodePalette = {
+  neutral: string;
+  ink: string;
+  primary: string;
+  accent: string;
+  success: string;
+  warning: string;
+  error: string;
+  info: string;
+};
+
 export const THEMES: Theme[] = [
   {
     name: "codeagent",
@@ -137,7 +148,7 @@ const openCodeThemes: Theme[] = OPENCODE_THEME_PALETTES.flatMap(
     const makeTheme = (
       themeName: string,
       label: string,
-      colors: typeof palette,
+      colors: OpenCodePalette,
       syntaxComment: string,
     ): Theme => ({
       name: themeName,
