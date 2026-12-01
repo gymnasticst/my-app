@@ -6,6 +6,7 @@ import {
 } from "@opentui/core";
 import {
   useKeyboard,
+  usePaste as useOpenTuiPaste,
   useRenderer,
   useTerminalDimensions,
 } from "@opentui/react";
@@ -175,6 +176,12 @@ export function useInput(
       pageUp: name === "pageup",
       pageDown: name === "pagedown",
     });
+  });
+}
+
+export function usePaste(handler: (text: string) => void): void {
+  useOpenTuiPaste((event) => {
+    if (event.text) handler(event.text.replace(/\r\n/g, "\n").replace(/\r/g, "\n"));
   });
 }
 
