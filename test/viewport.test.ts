@@ -1,0 +1,91 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import type { SessionMessage } from "../src/core/session/model.js";
+import { getTheme } from "../src/tui/themes.js";
+import { buildTranscript } from "../src/tui/viewport.js";
+
+const theme = getTheme("ferro");
+
+function assistant(parts: SessionMessage["parts"]): SessionMessage {
+  return {
+    id: "message-test",
+    sessionId: "session-test",
+    role: "assistant",
+    agent: "build",
+    parts,
+    createdAt: 1,
+    completedAt: 2,
+  };
+}
+
+function render(message: SessionMessage, options: Partial<Parameters<typeof buildTranscript>[1]> = {}): string {
+  return buildTranscript([message], {
+    width: 80,
+    theme,
+    expanded: false,
+    showReasoning: true,
+    ...options,
+  }).map((line) => line.text).join("\n");
+}
+
+test("transcript markdown preference renders raw markdown source", () => {
+  const message = assistant([{ type: "text", text: "## Heading\n- first item\n- second item" }]);
+  const rendered = render(message, { markdown: "rendered" });
+  const source = render(message, { markdown: "source" });
+
+  assert.match(rendered, /Heading/);
+  assert.doesNotMatch(rendered, /## Heading/);
+  assert.match(source, /## Heading/);
+  assert.match(source, /- first item/);
+});
+
+test("transcript verbosity controls visible tool output", () => {
+  const output = Array.from({ length: 30 }, (_, index) => "line-" + index).join("\n");
+  const message = assistant([{
+    type: "tool",
+    callId: "tool-call",
+    name: "bash",
+    input: { command: "npm test" },
+    status: "completed",
+    output,
+  }]);
+
+  const low = render(message, { verbosity: "low" });
+  const medium = render(message, { verbosity: "medium" });
+  const high = render(message, { verbosity: "high" });
+
+  assert.match(low, /line-0/);
+  assert.doesNotMatch(low, /line-3/);
+  assert.match(medium, /line-5/);
+  assert.doesNotMatch(medium, /line-7/);
+  assert.match(high, /line-20/);
+});
+
+test("transcript tool grouping combines consecutive read and search operations", () => {
+  const message = assistant([
+    {
+      type: "tool",
+      callId: "read-1",
+      name: "read",
+      input: { filePath: "src/main.ts" },
+      status: "completed",
+      output: "file contents",
+    },
+    {
+      type: "tool",
+      callId: "grep-1",
+      name: "grep",
+      input: { pattern: "TODO" },
+      status: "completed",
+      output: "src/main.ts:1: TODO",
+    },
+  ]);
+
+  const grouped = render(message, { grouping: "auto" });
+  const separate = render(message, { grouping: "none" });
+
+  assert.match(grouped, /2 file and search operations/);
+  assert.match(grouped, /read src\/main.ts/);
+  assert.match(grouped, /grep TODO/);
+  assert.doesNotMatch(separate, /2 file and search operations/);
+});
