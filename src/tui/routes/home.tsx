@@ -1,6 +1,7 @@
 /** @jsxImportSource @opentui/react */
 import React from "react";
-import { SessionFrame, type SessionListItem } from "../components/session-chrome.js";
+import { Box } from "../opentui-compat.js";
+import { TranscriptViewport } from "../components/transcript-viewport.js";
 import type { ThemeColors } from "../themes.js";
 import type { ViewLine } from "../viewport.js";
 
@@ -14,18 +15,8 @@ export function HomeScreen(props: {
   colors: ThemeColors;
 }) {
   return (
-    <SessionFrame
-      height={props.height}
-      sidebarWidth={0}
-      showSidebar={false}
-      showScrollbar={false}
-      sessions={[]}
-      onSelectSession={() => undefined}
-      lines={props.lines}
-      totalLines={props.totalLines}
-      scrollOffset={props.scrollOffset}
-      aboveLine={props.aboveLine}
-      colors={props.colors}
-    />
+    <Box flexDirection="row" height={props.height} paddingX={1} overflow="hidden" gap={1}>
+      <TranscriptViewport {...props} showScrollbar={false} />
+    </Box>
   );
 }
