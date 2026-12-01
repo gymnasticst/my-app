@@ -4,7 +4,7 @@ import { parseCommandLine, validateMcpServerName } from "../src/tui/mcp-input.js
 
 test("MCP command input respects single and double quoted arguments", () => {
   assert.deepEqual(
-    parseCommandLine('npx -y "some mcp package" --config 'path with spaces.json''),
+    parseCommandLine(`npx -y "some mcp package" --config 'path with spaces.json'`),
     ["npx", "-y", "some mcp package", "--config", "path with spaces.json"],
   );
 });
