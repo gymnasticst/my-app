@@ -105,8 +105,13 @@ file change. The installed command starts and prints help.
   Seatbelt); explicit opt-in, network disabled by default, clean environment.
 - [ ] Verify Linux bubblewrap with a real isolated process in CI and macOS
   Seatbelt on a macOS runner before advertising both platforms as supported.
-- [ ] Crash recovery for interrupted runs and active/incomplete snapshots.
-- [ ] Recovery tests using abrupt process termination and a fresh process restart.
+- [x] Detect unfinished assistant turns with active checkpoints after reopening
+  the SQLite database; list and explicitly restore them with
+  `ferro sessions recover <checkpoint-id>`.
+- [x] Recovery preflights backups and refuses missing blobs or paths redirected
+  outside the project; rollback requires confirmation.
+- [ ] Add process-level SIGKILL tests, recovery for interrupted messages created
+  before snapshot registration, and concurrent-process/session lease handling.
 - [ ] Automatic and manual context compaction with persisted summaries.
 - [ ] Ordered permission rules with action/resource matching and per-agent/session
   precedence.
@@ -172,7 +177,8 @@ all advertised platforms.
   symlink traversal and permission denial.
 - [ ] Git/worktree operations tested with clean and dirty worktrees.
 - [ ] Session create/switch/resume/fork/undo/redo/recovery tested.
-- [ ] Restart after normal exit, SIGINT and SIGKILL tested.
+- [ ] Restart after normal exit and SIGINT tested.
+- [ ] Full SIGKILL-level integration and concurrent process recovery tested.
 - [ ] Linux/macOS install and uninstall tested from clean environments.
 - [ ] Documentation, license inventory, release notes and rollback procedure
   reviewed.
@@ -211,9 +217,8 @@ critical parity gaps remain.
 - Current plugins are local JavaScript hooks, not full package-based extensions.
 - Current LSP integration reports diagnostics; it is not yet a complete LSP
   feature surface.
-- Bash sandbox integration is now wired and opt-in. Keep the feature marked
-  provisional until Linux runtime isolation and macOS Seatbelt are verified on
-  real OS runners.
+- Bash sandbox integration is now wired and opt-in. Linux bubblewrap isolation
+  passes a real CI runtime test; macOS Seatbelt runtime validation is still open.
 
 ## Sources
 
