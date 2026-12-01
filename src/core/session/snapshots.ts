@@ -150,14 +150,14 @@ export class SnapshotStore {
 
   lastActive(sessionId: string): Snapshot | undefined {
     const row = this.store.db
-      .prepare("SELECT * FROM snapshots WHERE session_id = ? AND state = 'active' ORDER BY created_at DESC LIMIT 1")
+      .prepare("SELECT * FROM snapshots WHERE session_id = ? AND state = 'active' ORDER BY created_at ASC, rowid ASC LIMIT 1")
       .get(sessionId) as SnapshotRow | undefined;
     return row ? rowToSnapshot(row) : undefined;
   }
 
   lastUndone(sessionId: string): Snapshot | undefined {
     const row = this.store.db
-      .prepare("SELECT * FROM snapshots WHERE session_id = ? AND state = 'undone' ORDER BY created_at DESC LIMIT 1")
+      .prepare("SELECT * FROM snapshots WHERE session_id = ? AND state = 'undone' ORDER BY created_at DESC, rowid DESC LIMIT 1")
       .get(sessionId) as SnapshotRow | undefined;
     return row ? rowToSnapshot(row) : undefined;
   }
@@ -304,7 +304,7 @@ export class SnapshotStore {
     }
     const latest = this.lastUndone(snapshot.sessionId);
     if (latest?.id !== snapshot.id) {
-      throw new FerroError("SESSION", "Only the newest undone checkpoint can be redone.");
+      throw new FerroError("SESSION", "Only the oldest undone checkpoint can be redone. Redo older changes first.");
     }
     const result = this.restoreFrom(snapshot, "after");
     snapshot.state = "active";
@@ -338,14 +338,14 @@ export class SnapshotStore {
 
   private lastAnyActive(): Snapshot | undefined {
     const row = this.store.db
-      .prepare("SELECT * FROM snapshots WHERE state = 'active' ORDER BY created_at DESC LIMIT 1")
+      .prepare("SELECT * FROM snapshots WHERE state = 'active' ORDER BY created_at ASC, rowid ASC LIMIT 1")
       .get() as SnapshotRow | undefined;
     return row ? rowToSnapshot(row) : undefined;
   }
 
   private lastAnyUndone(): Snapshot | undefined {
     const row = this.store.db
-      .prepare("SELECT * FROM snapshots WHERE state = 'undone' ORDER BY created_at DESC LIMIT 1")
+      .prepare("SELECT * FROM snapshots WHERE state = 'undone' ORDER BY created_at DESC, rowid DESC LIMIT 1")
       .get() as SnapshotRow | undefined;
     return row ? rowToSnapshot(row) : undefined;
   }
