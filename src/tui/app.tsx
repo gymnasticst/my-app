@@ -1653,7 +1653,7 @@ export function App(props: AppProps): React.ReactNode {
 
   // ---- input ---------------------------------------------------------------
 
-  const wrapped = wrappedInputLines(input, cursor, Math.max(20, columns - 6));
+  const wrapped = wrappedInputLines(input, cursor, Math.max(1, columns - 6));
   const promptLines = Math.max(1, Math.min(4, wrapped.lines.length));
   const tabsVisible = appConfig.tabs?.mode === "on" || (appConfig.tabs?.mode !== "off" && tabs.length > 1);
   const tabsVertical = appConfig.tabs?.layout === "vertical";
@@ -2083,7 +2083,7 @@ export function App(props: AppProps): React.ReactNode {
   const showSidebar = appConfig.session?.sidebar !== "hide" && columns >= 120;
   const sidebarWidth = showSidebar ? 27 : 0;
   const showScrollbar = appConfig.session?.scrollbar === true;
-  const transcriptWidth = Math.max(28, columns - sidebarWidth - (showSidebar ? 3 : 0) - (showScrollbar ? 3 : 0) - 2);
+  const transcriptWidth = Math.max(1, columns - sidebarWidth - (showSidebar ? 3 : 0) - (showScrollbar ? 3 : 0) - 2);
   const transcriptOptions = {
     width: transcriptWidth,
     theme,
