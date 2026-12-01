@@ -1696,7 +1696,7 @@ export function App(props: AppProps): React.ReactNode {
     const promptH = promptLines + 2;
     const todoH = todos.length ? Math.min(todos.length, 4) + 1 : 0;
     const completionH = completion ? Math.min(completion.items.length, 5) + 1 : 0;
-    const permissionH = permission ? 4 : 0;
+    const permissionH = permission ? 9 : 0;
     const statusH = 1;
     const footerH = 1;
     // Reserve the transcript's minimum height before sizing dialogs. The
@@ -2426,8 +2426,16 @@ export function App(props: AppProps): React.ReactNode {
           <Text color={colors.text} wrap="truncate-end">
             {permission.title}
           </Text>
+          <Text color={colors.text} wrap="truncate-end">
+            Resource: {truncate(permission.resource, columns - 16)}
+          </Text>
+          {permission.details && permission.details !== permission.resource ? (
+            <Text color={colors.muted} wrap="truncate-end">
+              Details: {truncate(permission.details, columns - 16)}
+            </Text>
+          ) : null}
           <Text color={colors.dim} wrap="truncate-end">
-            {truncate(permission.details ?? permission.resource, columns - 6)}
+            Working directory: {truncate(shortPath(directory), columns - 24)}
           </Text>
           <Text>
             <Text color={colors.success} inverse={permissionChoice === 0}>[y] allow</Text>
