@@ -2551,23 +2551,19 @@ export function App(props: AppProps): React.ReactNode {
                 const category = settingCategory(item.value);
                 const previousCategory = index > 0 ? settingCategory(filtered[index - 1]!.value) : undefined;
                 return (
-                  <React.Fragment key={item.value}>
-                    {category !== previousCategory ? (
-                      <Text color={colors.accent} bold wrap="truncate-end">
-                        {category.toUpperCase()}
-                      </Text>
-                    ) : null}
-                    <Text
-                      color={index === dialog.index ? colors.accent : colors.muted}
-                      bold={index === dialog.index}
-                      wrap="truncate-end"
-                      onMouseMove={() => setDialogIndex(index)}
-                      onMouseUp={() => selectDialogItemAt(index)}
-                    >
-                      {index === dialog.index ? "› " : "  "}{item.label}
-                      <Text color={index === dialog.index ? colors.secondary : colors.dim}>  {item.hint ?? ""}</Text>
-                    </Text>
-                  </React.Fragment>
+                  <Text
+                    key={item.value}
+                    color={index === dialog.index ? colors.accent : colors.muted}
+                    bold={index === dialog.index}
+                    wrap="truncate-end"
+                    onMouseMove={() => setDialogIndex(index)}
+                    onMouseUp={() => selectDialogItemAt(index)}
+                  >
+                    {index === dialog.index ? "› " : "  "}
+                    {category !== previousCategory ? <Text color={colors.accent} bold>{category.toUpperCase()} · </Text> : null}
+                    {item.label}
+                    <Text color={index === dialog.index ? colors.secondary : colors.dim}>  {item.hint ?? ""}</Text>
+                  </Text>
                 );
               })}
               {filtered.length === 0 ? <Text color={colors.dim}>No matching settings.</Text> : null}
