@@ -780,8 +780,12 @@ export function App(props: AppProps): React.ReactNode {
         const models = providers.configuredModels();
         const items: DialogItem[] = models.map((entry) => ({
           value: entry.ref,
-          label: entry.ref,
-          hint: `${entry.name} · ${Math.round(entry.contextLimit / 1000)}k context`,
+          label: entry.name,
+          hint: [
+            entry.provider,
+            `${Math.round(entry.contextLimit / 1000)}k context`,
+            entry.ref === model ? "current" : "",
+          ].filter(Boolean).join(" · "),
         }));
         if (!items.length) {
           for (const provider of providers.info()) {
@@ -803,7 +807,10 @@ export function App(props: AppProps): React.ReactNode {
           .map((agent) => ({
             value: agent.name,
             label: agent.name,
-            hint: truncate(agent.description, Math.max(20, columns - 40)),
+            hint: [
+              truncate(agent.description, Math.max(20, columns - 40)),
+              agent.name === agentName ? "current" : "",
+            ].filter(Boolean).join(" · "),
           }));
       case "settings":
         return uiSettings().map((setting) => ({
@@ -1162,7 +1169,11 @@ export function App(props: AppProps): React.ReactNode {
             return models.map((modelId) => ({
               value: `${providerId}/${modelId}`,
               label: `${providerId}/${modelId}`,
-              hint: `available from ${providers.info().find((info) => info.id === providerId)?.name ?? providerId}`,
+              hint: [
+                providers.info().find((info) => info.id === providerId)?.name ?? providerId,
+                `${providerId}/${modelId}`,
+                `${providerId}/${modelId}` === model ? "current" : "",
+              ].filter(Boolean).join(" · "),
             }));
           } catch {
             return [];
