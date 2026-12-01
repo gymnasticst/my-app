@@ -90,7 +90,7 @@ export async function statsCommand(args: Args): Promise<number> {
     let session: Session | undefined;
     if (target) {
       session = store.getSession(target) ?? store.listSessions({ directory, limit: 500 }).find((entry) => entry.id.startsWith(target));
-      if (!session) throw new CodeAgentError("SESSION", `No session matching "${target}".`, { hint: "Run `ferro sessions` to list them." });
+      if (!session) throw new CodeAgentError("SESSION", `No session matching "${target}".`, { hint: "Run `ca sessions` to list them." });
     } else {
       session = store.latestSession(directory);
     }
@@ -116,7 +116,7 @@ export async function statsCommand(args: Args): Promise<number> {
     );
     process.stdout.write(`\n${summaryLine(summary)}\n`);
     if (!summary.priced) {
-      process.stdout.write(`${ui.muted("Some models have no published price; set `pricing` in ferro.json to fill the cost in.")}\n`);
+      process.stdout.write(`${ui.muted("Some models have no published price; set `pricing` in ca.json to fill the cost in.")}\n`);
     }
     return 0;
   } catch (error) {

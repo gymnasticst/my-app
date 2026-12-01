@@ -37,7 +37,7 @@ export async function modelsCommand(args: Args): Promise<number> {
     process.stdout.write(`${table(["model", "config", "context"], rows)}\n`);
     if (!live.length) {
       process.stdout.write(
-        `${ui.muted("No models returned. Add models under provider." + providerId + ".models in ferro.json, or run with --refresh.")}\n`,
+        `${ui.muted("No models returned. Add models under provider." + providerId + ".models in ca.json, or run with --refresh.")}\n`,
       );
     }
     return 0;
@@ -76,12 +76,12 @@ export async function modelsCommand(args: Args): Promise<number> {
   }
   const current = loaded.config.model;
   process.stdout.write(
-    `\n${current ? `model: ${ui.accent(current)}` : ui.warning("No model configured. Set `model` in ferro.json.")}\n`,
+    `\n${current ? `model: ${ui.accent(current)}` : ui.warning("No model configured. Set `model` in ca.json.")}\n`,
   );
   process.stdout.write(
     `${ui.muted(`Defaults for unconfigured limits: context ${DEFAULT_CONTEXT}, output ${DEFAULT_OUTPUT}.`)}\n`,
   );
-  process.stdout.write(`${ui.muted("List a provider's live models: ferro models openai --refresh")}\n`);
+  process.stdout.write(`${ui.muted("List a provider's live models: ca models openai --refresh")}\n`);
   return 0;
 }
 
@@ -90,7 +90,7 @@ function cached(registry: ProviderRegistry, providerId: string): boolean {
 }
 
 export function modelsHelp(): string {
-  return `Usage: ferro models [provider] [--refresh] [--json]
+  return `Usage: ca models [provider] [--refresh] [--json]
 
 Without arguments: providers, configured models and the current model.
 With a provider: live model ids from the provider's API (cached for 24h; --refresh bypasses cache).`;

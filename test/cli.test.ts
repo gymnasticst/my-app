@@ -7,6 +7,7 @@ import test from "node:test";
 import { parseArgs, bool, flag } from "../src/cli/args.js";
 import { parseJsonc, stripJsonc } from "../src/util/jsonc.js";
 import { SessionStore } from "../src/core/session/db.js";
+import { envKeyName, resolveApiKey } from "../src/core/auth/store.js";
 import {
   finishChunk,
   mockConfig,
@@ -130,4 +131,44 @@ test("cli: --help lists the command surface", async () => {
   for (const command of ["run", "tui", "auth", "models", "sessions", "mcp", "agents", "config", "doctor"]) {
     assert.ok(output.includes(command), `--help mentions ${command}`);
   }
+});
+
+
+test("auth: CODEAGENT_API_KEY is canonical and FERRO_API_KEY remains a fallback", () => {
+  const names = ["CODEAGENT_API_KEY_EXAMPLE", "FERRO_API_KEY_EXAMPLE", "EXAMPLE_API_KEY"];
+  const previous = names.map((name) => [name, process.env[name]] as const);
+  try {
+    for (const name of names) delete process.env[name];
+    process.env.CODEAGENT_API_KEY_EXAMPLE = "codeagent-key";
+    process.env.FERRO_API_KEY_EXAMPLE = "legacy-key";
+    process.env.EXAMPLE_API_KEY = "provider-key";
+    assert.equal(envKeyName("example"), "CODEAGENT_API_KEY_EXAMPLE");
+    assert.equal(resolveApiKey({ provider: "example", builtinEnv: ["EXAMPLE_API_KEY"] }), "codeagent-key");
+
+    delete process.env.CODEAGENT_API_KEY_EXAMPLE;
+    assert.equal(resolveApiKey({ provider: "example", builtinEnv: ["EXAMPLE_API_KEY"] }), "legacy-key");
+
+    delete process.env.FERRO_API_KEY_EXAMPLE;
+    assert.equal(resolveApiKey({ provider: "example", builtinEnv: ["EXAMPLE_API_KEY"] }), "provider-key");
+  } finally {
+    for (const [name, value] of previous) {
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+    }
+  }
+});
+
+test("cli: sessions show accepts the 10-character suffix shown by sessions list", async (t) => {
+  const project = tempProject();
+  t.after(() => project.cleanup());
+  const store = new SessionStore(join(project.home, "data", "ca.db"));
+  const session = store.createSession({ directory: project.directory, title: "Short session ID works" });
+  store.close();
+
+  const result = await runCli(["sessions", "show", session.id.slice(-10)], {
+    cwd: project.directory,
+    env: { CODEAGENT_HOME: project.home, NO_COLOR: "1" },
+  });
+  assert.equal(result.code, 0, `stderr: ${result.stderr}`);
+  assert.match(result.stdout, /Short session ID works/);
 });

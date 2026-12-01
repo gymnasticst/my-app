@@ -33,19 +33,8 @@ function luminance(hex: string): number {
   return channels[0]! * 0.2126 + channels[1]! * 0.7152 + channels[2]! * 0.0722;
 }
 
-test("all native themes keep dim text readable", () => {
-  for (const name of ["codeagent", "ocean", "amber", "paper", "mono"]) {
-    const { bg, dim } = getTheme(name).colors;
-    const values = [luminance(bg), luminance(dim)].sort((a, b) => b - a);
-    const contrast = (values[0]! + 0.05) / (values[1]! + 0.05);
-    assert.ok(contrast >= 4.5, `${name}.dim contrast is ${contrast.toFixed(2)}:1`);
-  }
-});
-
-
-test("OpenCode-derived themes meet text and component-boundary contrast", () => {
-  const native = new Set(["codeagent", "ocean", "amber", "paper", "mono"]);
-  for (const theme of THEMES.filter((entry) => !native.has(entry.name))) {
+test("all themes keep dim text readable and borders distinguishable", () => {
+  for (const theme of THEMES) {
     const background = luminance(theme.colors.bg);
     const dim = luminance(theme.colors.dim);
     const border = luminance(theme.colors.border);

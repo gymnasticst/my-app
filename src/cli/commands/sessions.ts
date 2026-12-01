@@ -11,9 +11,20 @@ import { CodeAgentError } from "../../util/errors.js";
 import { formatRelativeTime } from "../../util/text.js";
 
 function resolveSession(store: SessionStore, directory: string, id?: string) {
-  if (id && id !== "last") return store.requireSession(id);
+  if (id && id !== "last") {
+    const exact = store.getSession(id);
+    if (exact) return exact;
+    const matches = store.findSessionsBySuffix(id, directory);
+    if (matches.length === 1) return matches[0]!;
+    if (matches.length > 1) {
+      throw new CodeAgentError("SESSION", `Session ID suffix "${id}" is ambiguous.`, {
+        hint: "Use a longer suffix or the full session ID.",
+      });
+    }
+    return store.requireSession(id);
+  }
   const latest = store.latestSession(directory);
-  if (!latest) throw new CodeAgentError("SESSION", "No sessions in this directory yet.", { hint: "Run `ferro run \"...\"` or `ferro`." });
+  if (!latest) throw new CodeAgentError("SESSION", "No sessions in this directory yet.", { hint: "Run `ca run \"...\"` or `ca`." });
   return latest;
 }
 
@@ -36,7 +47,7 @@ export async function sessionsCommand(args: Args): Promise<number> {
         return 0;
       }
       if (!sessions.length) {
-        process.stdout.write(`${ui.muted("No sessions yet. Start one with `ferro` or `ferro run \"...\"`.")}\n`);
+        process.stdout.write(`${ui.muted("No sessions yet. Start one with `ca` or `ca run \"...\"`.")}\n`);
         return 0;
       }
       const rows = sessions.map((session) => [
@@ -92,16 +103,16 @@ export async function sessionsCommand(args: Args): Promise<number> {
         ]);
         process.stdout.write(table(["checkpoint", "session", "started", "files", "title"], rows) + "\n");
         process.stderr.write(
-          ui.warning("warning:") + " only recover after the Ferro process that created this checkpoint has stopped. Recovery overwrites current project files with their pre-run versions.\n",
+          ui.warning("warning:") + " only recover after the CodeAgent process that created this checkpoint has stopped. Recovery overwrites current project files with their pre-run versions.\n",
         );
-        process.stderr.write(ui.muted("Run: ferro sessions recover <checkpoint-id> (add --yes to skip the confirmation).") + "\n");
+        process.stderr.write(ui.muted("Run: ca sessions recover <checkpoint-id> (add --yes to skip the confirmation).") + "\n");
         return 0;
       }
 
       const candidate = candidates.find((item) => item.snapshot.id === snapshotId);
       if (!candidate) {
         throw new CodeAgentError("SESSION", "Interrupted checkpoint " + snapshotId + " was not found in " + directory + ".", {
-          hint: "Run ferro sessions recover to list recoverable checkpoints in the current project.",
+          hint: "Run ca sessions recover to list recoverable checkpoints in the current project.",
         });
       }
       if (!bool(args, "yes")) {
@@ -137,7 +148,7 @@ export async function sessionsCommand(args: Args): Promise<number> {
     }
 
     throw new CodeAgentError("USAGE", `Unknown sessions subcommand: ${sub}`, {
-      hint: "Use: ferro sessions list | show <id> | delete <id> | export <id> | recover [checkpoint-id]",
+      hint: "Use: ca sessions list | show <id> | delete <id> | export <id> | recover [checkpoint-id]",
     });
   } finally {
     store.close();
@@ -198,7 +209,7 @@ async function checkpointCommand(args: Args, action: "undo" | "redo"): Promise<n
 }
 
 export function sessionHelp(): string {
-  return `Usage: ferro sessions <list|show|delete|export|recover> [id] [options]
+  return `Usage: ca sessions <list|show|delete|export|recover> [id] [options]
 
   list                List sessions in the current directory (--all for everything, --limit N)
   show [id|last]      Print a session transcript

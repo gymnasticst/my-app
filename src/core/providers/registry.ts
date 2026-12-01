@@ -9,6 +9,7 @@ import { OpenAIProvider } from "./openai.js";
 import { AnthropicProvider } from "./anthropic.js";
 import type { Provider, ProviderInfo, ProviderModel } from "./types.js";
 import { createLogger } from "../../util/log.js";
+import { BRAND } from "../../brand.js";
 
 const log = createLogger("providers");
 
@@ -39,7 +40,7 @@ export const BUILTIN_PROVIDERS: Record<string, BuiltinProvider> = {
     api: "openai",
     baseURL: "https://openrouter.ai/api/v1",
     env: ["OPENROUTER_API_KEY"],
-    headers: { "HTTP-Referer": "https://ferro.dev", "X-Title": "Ferro" },
+    headers: { "HTTP-Referer": BRAND.website, "X-Title": BRAND.name },
   },
   groq: {
     name: "Groq",
@@ -166,20 +167,20 @@ export class ProviderRegistry {
     const custom = this.config.provider?.[id];
     if (!builtin && !custom) {
       throw new CodeAgentError("CONFIG", `Unknown provider "${id}".`, {
-        hint: `Add it under provider.${id} in ferro.json or use one of: ${Object.keys(BUILTIN_PROVIDERS).join(", ")}.`,
+        hint: `Add it under provider.${id} in ca.json or use one of: ${Object.keys(BUILTIN_PROVIDERS).join(", ")}.`,
       });
     }
     const api = custom?.api ?? builtin?.api ?? "openai";
     const baseURL = (custom?.options?.baseURL ?? builtin?.baseURL ?? "").replace(/\/+$/, "");
     if (!baseURL) {
       throw new CodeAgentError("CONFIG", `Provider "${id}" has no baseURL.`, {
-        hint: `Set provider.${id}.options.baseURL in ferro.json.`,
+        hint: `Set provider.${id}.options.baseURL in ca.json.`,
       });
     }
     const apiKey = resolveApiKey({ provider: id, providerConfig: custom, builtinEnv: builtin?.env });
     if (!apiKey && !builtin?.local) {
       throw new CodeAgentError("AUTH", `No API key for provider "${id}".`, {
-        hint: `Run \`ferro auth login ${id}\` or set ${builtin?.env?.[0] ?? `FERRO_API_KEY_${id.toUpperCase()}`}.`,
+        hint: `Run \`ca auth login ${id}\` or set ${builtin?.env?.[0] ?? `CODEAGENT_API_KEY_${id.toUpperCase()}`}.`,
       });
     }
     const headers = { ...(builtin?.headers ?? {}), ...(custom?.options?.headers ?? {}) };
@@ -212,7 +213,7 @@ export class ProviderRegistry {
       const provider = trimmed.slice(0, slash);
       if (!BUILTIN_PROVIDERS[provider] && !this.config.provider?.[provider]) {
         throw new CodeAgentError("CONFIG", `Unknown provider "${provider}" in model "${ref}".`, {
-          hint: "Use provider/model, e.g. openai/gpt-4o, or define the provider in ferro.json.",
+          hint: "Use provider/model, e.g. openai/gpt-4o, or define the provider in ca.json.",
         });
       }
       return { provider, model: trimmed.slice(slash + 1) };
@@ -235,7 +236,7 @@ export class ProviderRegistry {
     const modelRef = ref ?? this.config.model;
     if (!modelRef) {
       throw new CodeAgentError("CONFIG", "No model configured.", {
-        hint: "Run `ferro auth login openai`, then set `model` in ferro.json (e.g. \"openai/gpt-4o\") or pass --model.",
+        hint: "Run `ca auth login openai`, then set `model` in ca.json (e.g. \"openai/gpt-4o\") or pass --model.",
       });
     }
     const { provider, model } = this.splitModelRef(modelRef);

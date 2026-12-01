@@ -116,8 +116,8 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
   if (!options.token && !isLoopback) {
     throw new CodeAgentError(
       "PERMISSION",
-      "Refusing to expose the Ferro API on " + host + " without authentication.",
-      { hint: "Set a strong --token or FERRO_SERVER_TOKEN, or bind to 127.0.0.1." },
+      "Refusing to expose the CodeAgent API on " + host + " without authentication.",
+      { hint: "Set a strong --token or CODEAGENT_SERVER_TOKEN (legacy FERRO_SERVER_TOKEN is also accepted), or bind to 127.0.0.1." },
     );
   }
   const loaded = options.loaded ?? loadConfig({ directory });
@@ -159,7 +159,7 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
     }
 
     if (req.method === "GET" && (path === "/health" || path === "/")) {
-      sendJson(res, 200, { status: "ok", name: "ferro", version: VERSION, directory });
+      sendJson(res, 200, { status: "ok", name: "codeagent", version: VERSION, directory });
       return;
     }
 

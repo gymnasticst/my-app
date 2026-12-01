@@ -48,13 +48,13 @@ export async function authCommand(args: Args): Promise<number> {
 
   if (sub === "login") {
     if (!provider) {
-      throw new CodeAgentError("USAGE", "Usage: ferro auth login <provider> [--key KEY]", {
-        hint: `Providers: ${registry.providerIds().join(", ")}. Prefer piping the key: printf '%s' \"$KEY\" | ferro auth login ${"openai"}.`,
+      throw new CodeAgentError("USAGE", "Usage: ca auth login <provider> [--key KEY]", {
+        hint: `Providers: ${registry.providerIds().join(", ")}. Prefer piping the key: printf '%s' \"$KEY\" | ca auth login ${"openai"}.`,
       });
     }
     if (!registry.providerIds().includes(provider)) {
       throw new CodeAgentError("USAGE", `Unknown provider: ${provider}`, {
-        hint: "Define a custom provider in ferro.json under `provider`.",
+        hint: "Define a custom provider in ca.json under `provider`.",
       });
     }
     let key = flag(args, "key");
@@ -83,13 +83,13 @@ export async function authCommand(args: Args): Promise<number> {
   }
 
   if (sub === "logout") {
-    if (!provider) throw new CodeAgentError("USAGE", "Usage: ferro auth logout <provider>");
+    if (!provider) throw new CodeAgentError("USAGE", "Usage: ca auth logout <provider>");
     const removed = removeCredential(provider);
     utils(removed, provider);
     return 0;
   }
 
-  throw new CodeAgentError("USAGE", `Unknown auth subcommand: ${sub}`, { hint: "Use: ferro auth list | login <provider> | logout <provider>" });
+  throw new CodeAgentError("USAGE", `Unknown auth subcommand: ${sub}`, { hint: "Use: ca auth list | login <provider> | logout <provider>" });
 }
 
 function utils(removed: boolean, provider: string): void {
@@ -99,14 +99,14 @@ function utils(removed: boolean, provider: string): void {
 }
 
 export function authHelp(): string {
-  return `Usage: ferro auth <list|login|logout> [provider] [--key KEY]
+  return `Usage: ca auth <list|login|logout> [provider] [--key KEY]
 
   login <provider>    Store an API key (0600) for a provider; verifies it against the provider API
   logout <provider>   Remove a stored key
   list                Show providers, credential source and masked keys
 
 Environment variables always win over stored keys: OPENAI_API_KEY, ANTHROPIC_API_KEY,
-FERRO_API_KEY_<PROVIDER> and provider-specific variables.`;
+CODEAGENT_API_KEY_<PROVIDER> and provider-specific variables.`;
 }
 
 export { resolveApiKey };

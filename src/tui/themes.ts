@@ -43,6 +43,27 @@ function mixHex(foreground: string, background: string, amount: number): string 
   return `#${[16, 8, 0].map((shift) => channel(shift).toString(16).padStart(2, "0")).join("")}`;
 }
 
+function luminance(hex: string): number {
+  const channels = hex.slice(1).match(/../g)!.map((part) => Number.parseInt(part, 16) / 255);
+  const linear = channels.map((value) => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
+  return linear[0]! * 0.2126 + linear[1]! * 0.7152 + linear[2]! * 0.0722;
+}
+
+function contrastRatio(first: string, second: string): number {
+  const values = [luminance(first), luminance(second)].sort((a, b) => b - a);
+  return (values[0]! + 0.05) / (values[1]! + 0.05);
+}
+
+function ensureContrast(foreground: string, background: string, minimum: number): string {
+  if (contrastRatio(foreground, background) >= minimum) return foreground;
+  const target = contrastRatio("#000000", background) >= contrastRatio("#ffffff", background) ? "#000000" : "#ffffff";
+  for (let step = 1; step <= 100; step++) {
+    const candidate = mixHex(foreground, target, step / 100);
+    if (contrastRatio(candidate, background) >= minimum) return candidate;
+  }
+  return target;
+}
+
 export const THEMES: Theme[] = [
   {
     name: "codeagent",
@@ -186,6 +207,13 @@ const openCodeThemes: Theme[] = OPENCODE_THEME_PALETTES.flatMap(
 );
 
 THEMES.push(...openCodeThemes);
+
+// Preserve each palette hue while ensuring essential terminal boundaries and dim text
+// remain legible against the theme background.
+for (const theme of THEMES) {
+  theme.colors.dim = ensureContrast(theme.colors.dim, theme.colors.bg, 4.5);
+  theme.colors.border = ensureContrast(theme.colors.border, theme.colors.bg, 3);
+}
 
 export function getTheme(name: string | undefined): Theme {
   return THEMES.find((theme) => theme.name === name) ?? THEMES[0]!;

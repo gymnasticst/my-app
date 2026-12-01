@@ -92,7 +92,7 @@ export class SessionStore {
       this.db = new DatabaseSync(this.path);
     } catch (error) {
       throw new CodeAgentError("SESSION", `Cannot open session database ${this.path}: ${error instanceof Error ? error.message : String(error)}`, {
-        hint: "Check that FERRO_HOME/FERRO_DATA_DIR is writable.",
+        hint: "Check that CODEAGENT_HOME/CODEAGENT_DATA_DIR is writable.",
       });
     }
     this.db.exec("PRAGMA journal_mode = WAL;");
@@ -167,9 +167,24 @@ export class SessionStore {
     return row ? rowToSession(row) : undefined;
   }
 
+  findSessionsBySuffix(suffix: string, directory?: string): Session[] {
+    const normalized = suffix.trim();
+    if (!normalized) return [];
+    const clauses = ["length(id) >= ?", "substr(id, -?) = ?"];
+    const params: (string | number)[] = [normalized.length, normalized.length, normalized];
+    if (directory) {
+      clauses.push("directory = ?");
+      params.push(directory);
+    }
+    const rows = this.stmt(
+      `SELECT * FROM sessions WHERE ${clauses.join(" AND ")} ORDER BY updated_at DESC LIMIT 2`,
+    ).all(...params) as unknown as SessionRow[];
+    return rows.map(rowToSession);
+  }
+
   requireSession(id: string): Session {
     const session = this.getSession(id);
-    if (!session) throw new CodeAgentError("SESSION", `Session ${id} not found.`, { hint: "Run `ferro sessions list`." });
+    if (!session) throw new CodeAgentError("SESSION", `Session ${id} not found.`, { hint: "Run `ca sessions list`." });
     return session;
   }
 

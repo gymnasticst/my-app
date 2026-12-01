@@ -15,7 +15,7 @@ export async function mcpCommand(args: Args): Promise<number> {
   if (sub === "list" || sub === "ls") {
     const entries = Object.entries(loaded.config.mcp ?? {});
     if (!entries.length) {
-      process.stdout.write(`${ui.muted("No MCP servers configured. Add one: ferro mcp add <name> -- <command...>")}\n`);
+      process.stdout.write(`${ui.muted("No MCP servers configured. Add one: ca mcp add <name> -- <command...>")}\n`);
       return 0;
     }
     const rows = entries.map(([name, server]) => [
@@ -30,7 +30,7 @@ export async function mcpCommand(args: Args): Promise<number> {
 
   if (sub === "add") {
     const name = args.positionals[1];
-    if (!name) throw new CodeAgentError("USAGE", "Usage: ferro mcp add <name> -- <command...>  |  ferro mcp add <name> --url <url>");
+    if (!name) throw new CodeAgentError("USAGE", "Usage: ca mcp add <name> -- <command...>  |  ca mcp add <name> --url <url>");
     const url = flag(args, "url");
     const command = args.positionals.slice(2);
     const raw = url
@@ -38,7 +38,7 @@ export async function mcpCommand(args: Args): Promise<number> {
       : { type: "local" as const, command, enabled: true };
     if (!url && !command.length) {
       throw new CodeAgentError("USAGE", "Local MCP server needs a command after `--`.", {
-        hint: "Example: ferro mcp add files -- npx -y @modelcontextprotocol/server-filesystem /tmp",
+        hint: "Example: ca mcp add files -- npx -y @modelcontextprotocol/server-filesystem /tmp",
       });
     }
     const parsed = McpServerSchema.safeParse(raw);
@@ -54,7 +54,7 @@ export async function mcpCommand(args: Args): Promise<number> {
 
   if (sub === "remove" || sub === "rm") {
     const name = args.positionals[1];
-    if (!name) throw new CodeAgentError("USAGE", "Usage: ferro mcp remove <name>");
+    if (!name) throw new CodeAgentError("USAGE", "Usage: ca mcp remove <name>");
     const next = readGlobalConfigFile();
     const mcp = (next.mcp as Record<string, unknown> | undefined) ?? {};
     if (!(name in mcp)) throw new CodeAgentError("USAGE", `MCP server not configured: ${name}`);
@@ -98,7 +98,7 @@ export async function mcpCommand(args: Args): Promise<number> {
   }
 
   throw new CodeAgentError("USAGE", `Unknown mcp subcommand: ${sub}`, {
-    hint: "Use: ferro mcp list | add <name> -- <command...> | add <name> --url <url> | remove <name> | tools",
+    hint: "Use: ca mcp list | add <name> -- <command...> | add <name> --url <url> | remove <name> | tools",
   });
 }
 
@@ -108,7 +108,7 @@ function validate(config: Record<string, unknown>): void {
 }
 
 export function mcpHelp(): string {
-  return `Usage: ferro mcp <list|add|remove|tools|status>
+  return `Usage: ca mcp <list|add|remove|tools|status>
 
   list                          Show configured MCP servers
   add <name> -- <command...>    Add a local stdio server
@@ -116,7 +116,7 @@ export function mcpHelp(): string {
   remove <name>                 Remove a server from the global config
   tools                         Connect every server and list their tools (--json)
 
-Servers are configured under "mcp" in ferro.json; tools are exposed to the agent as
+Servers are configured under "mcp" in ca.json; tools are exposed to the agent as
 <server>_<tool> and obey the "mcp" permission rules.`;
 }
 

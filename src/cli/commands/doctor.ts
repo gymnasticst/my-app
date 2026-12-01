@@ -26,12 +26,12 @@ export async function doctorCommand(args: Args): Promise<number> {
   const directory = process.cwd();
 
   const [nodeMajor, nodeMinor] = process.versions.node.split(".").map(Number);
-  const nodeSupported = (nodeMajor ?? 0) > 22 || ((nodeMajor ?? 0) === 22 && (nodeMinor ?? 0) >= 5);
+  const nodeSupported = (nodeMajor ?? 0) > 26 || ((nodeMajor ?? 0) === 26 && (nodeMinor ?? 0) >= 4);
   checks.push({
     name: "node",
     status: nodeSupported ? "ok" : "fail",
     detail: `${process.version} (${process.platform} ${process.arch})`,
-    hint: nodeSupported ? undefined : "Ferro requires Node 22.5+ with node:sqlite (Node 24 recommended).",
+    hint: nodeSupported ? undefined : "CodeAgent requires Node 26.4+ for the OpenTUI runtime and node:sqlite.",
   });
 
   try {
@@ -87,7 +87,7 @@ export async function doctorCommand(args: Args): Promise<number> {
       name: "providers",
       status: withKeys.length ? "ok" : "warn",
       detail: withKeys.length ? withKeys.map((info) => info.id).join(", ") : "no credentials found",
-      hint: withKeys.length ? undefined : "Run `ferro auth login <provider>` or export OPENAI_API_KEY.",
+      hint: withKeys.length ? undefined : "Run `ca auth login <provider>` or export OPENAI_API_KEY.",
     });
     if (loaded.config.model) {
       try {
@@ -101,7 +101,7 @@ export async function doctorCommand(args: Args): Promise<number> {
         checks.push({ name: "model", status: "warn", detail: error instanceof Error ? error.message : String(error) });
       }
     } else {
-      checks.push({ name: "model", status: "warn", detail: "no model configured", hint: "ferro config set model openai/gpt-4o" });
+      checks.push({ name: "model", status: "warn", detail: "no model configured", hint: "ca config set model openai/gpt-4o" });
     }
     const mcpCount = Object.keys(loaded.config.mcp ?? {}).length;
     checks.push({ name: "mcp", status: "ok", detail: mcpCount ? `${mcpCount} server(s) configured` : "none configured" });
@@ -164,7 +164,7 @@ export async function doctorCommand(args: Args): Promise<number> {
 }
 
 export function doctorHelp(): string {
-  return `Usage: ferro doctor [--json]
+  return `Usage: ca doctor [--json]
 
 Checks Node and node:sqlite, config parsing, directories, database, provider
 credentials, the configured model, git, ripgrep, shell and the auth file mode.`;

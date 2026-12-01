@@ -50,8 +50,8 @@ export async function configCommand(args: Args): Promise<number> {
 
   if (sub === "set") {
     if (!key || rawValue === undefined) {
-      throw new CodeAgentError("USAGE", "Usage: ferro config set <key> <value>", {
-        hint: "Example: ferro config set model openai/gpt-4o",
+      throw new CodeAgentError("USAGE", "Usage: ca config set <key> <value>", {
+        hint: "Example: ca config set model openai/gpt-4o",
       });
     }
     let value: unknown = rawValue;
@@ -70,7 +70,7 @@ export async function configCommand(args: Args): Promise<number> {
   }
 
   if (sub === "unset" || sub === "delete") {
-    if (!key) throw new CodeAgentError("USAGE", "Usage: ferro config unset <key>");
+    if (!key) throw new CodeAgentError("USAGE", "Usage: ca config unset <key>");
     const current = readGlobalConfigFile();
     if (!deleteByPath(current, key)) throw new CodeAgentError("USAGE", `Key not set in global config: ${key}`);
     validate(current);
@@ -103,7 +103,7 @@ export async function configCommand(args: Args): Promise<number> {
     const theme = args.positionals[1];
     if (!theme) {
       const loaded = loadConfig({ directory: flag(args, "directory") });
-      process.stdout.write(`${loaded.config.tui?.theme ?? loaded.config.theme ?? "ferro"}\n`);
+      process.stdout.write(`${loaded.config.tui?.theme ?? loaded.config.theme ?? "codeagent"}\n`);
       return 0;
     }
     writeSettings({ ...readSettingsSafe(), theme });
@@ -118,7 +118,7 @@ export async function configCommand(args: Args): Promise<number> {
   }
 
   throw new CodeAgentError("USAGE", `Unknown config subcommand: ${sub}`, {
-    hint: "Use: ferro config path | list | get <key> | set <key> <value> | unset <key> | edit",
+    hint: "Use: ca config path | list | get <key> | set <key> <value> | unset <key> | edit",
   });
 }
 
@@ -158,7 +158,7 @@ function deleteByPath(target: Record<string, unknown>, path: string): boolean {
 }
 
 export function configHelp(): string {
-  return `Usage: ferro config <path|list|get|set|unset|edit|theme> [key] [value]
+  return `Usage: ca config <path|list|get|set|unset|edit|theme> [key] [value]
 
   path                Show config, auth, database and log locations
   list                Print the merged configuration
@@ -168,7 +168,7 @@ export function configHelp(): string {
   edit                Open the global config in $EDITOR and validate it
   theme [name]        Show or set the TUI theme
 
-Project config: ferro.json / ferro.jsonc in the project root or any parent, plus .ferro/ferro.json.`;
+Project config: ca.json / ca.jsonc in the project root or any parent, plus .ca/ca.json.`;
 }
 
 export { updateGlobalConfig };
