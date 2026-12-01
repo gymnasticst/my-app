@@ -139,6 +139,26 @@ current project, with project configuration taking precedence.
 
 Every command supports --help; ferro --help lists the command surface.
 
+### Recover an interrupted run
+
+If Ferro or the terminal process is killed during a file-editing run, list
+checkpoints whose assistant turn did not finish:
+
+~~~bash
+ferro sessions recover
+~~~
+
+Stop the original Ferro process first. Select the checkpoint ID and run:
+
+~~~bash
+ferro sessions recover <checkpoint-id>
+~~~
+
+Ferro asks for confirmation before restoring the pre-run file versions. This
+can overwrite project edits made after the crash. Missing backups and paths
+that now resolve through a symlink outside the project are refused. Recovery
+is manual; Ferro does not silently roll back files on startup.
+
 ## TUI keys
 
 | Key | Action |
