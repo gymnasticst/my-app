@@ -202,7 +202,7 @@ export const ConfigSchema = z.looseObject({
   websearch: WebSearchConfigSchema.optional(),
   instructions: z.array(z.string()).optional(),
   theme: z.string().optional(),
-  keybinds: z.record(z.string(), z.string()).optional(),
+  keybinds: z.record(z.string(), z.union([z.string(), z.boolean()])).optional(),
   tui: TuiConfigSchema.optional(),
   session: SessionConfigSchema.optional(),
   tabs: TabsConfigSchema.optional(),
