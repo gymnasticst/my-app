@@ -1862,10 +1862,6 @@ export function App(props: AppProps): React.ReactNode {
       else if (typed !== "d" || !inputRef.current) quit();
       return;
     }
-    if (key.ctrl && typed === "d" && !inputRef.current) {
-      quit();
-      return;
-    }
     if (keybindMatches(appConfig.keybinds, "command.palette.show", typed, key)) {
       openDialog("palette");
       return;
