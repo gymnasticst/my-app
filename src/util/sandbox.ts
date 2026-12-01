@@ -1,6 +1,6 @@
 import { existsSync, realpathSync } from "node:fs";
 import { dirname, relative, resolve, sep } from "node:path";
-import { FerroError } from "./errors.js";
+import { CodeAgentError } from "./errors.js";
 import { which } from "./process.js";
 
 const MINIMAL_PATH = "/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin";
@@ -24,7 +24,7 @@ function canonicalDirectory(directory: string): string {
   try {
     return realpathSync.native(directory);
   } catch {
-    throw new FerroError("CONFIG", `Sandbox project directory does not exist: ${directory}`);
+    throw new CodeAgentError("CONFIG", `Sandbox project directory does not exist: ${directory}`);
   }
 }
 
@@ -156,7 +156,7 @@ export async function sandboxCommand(
   if (process.platform === "linux") {
     const binary = await which("bwrap");
     if (!binary) {
-      throw new FerroError("CONFIG", "Sandbox mode requires bubblewrap (bwrap).", {
+      throw new CodeAgentError("CONFIG", "Sandbox mode requires bubblewrap (bwrap).", {
         hint: "Install it with your system package manager (for example: sudo apt install bubblewrap), then retry.",
       });
     }
@@ -166,12 +166,12 @@ export async function sandboxCommand(
   if (process.platform === "darwin") {
     const binary = await which("sandbox-exec");
     if (!binary) {
-      throw new FerroError("CONFIG", "Sandbox mode requires macOS sandbox-exec (Seatbelt).");
+      throw new CodeAgentError("CONFIG", "Sandbox mode requires macOS sandbox-exec (Seatbelt).");
     }
     return buildSeatbeltSandboxCommand(binary, command, directory, network);
   }
 
-  throw new FerroError("CONFIG", "The shell sandbox currently supports Linux (bubblewrap) and macOS (Seatbelt) only.", {
+  throw new CodeAgentError("CONFIG", "The shell sandbox currently supports Linux (bubblewrap) and macOS (Seatbelt) only.", {
     hint: "On Windows, use WSL and run Ferro inside Linux.",
   });
 }
