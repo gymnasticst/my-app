@@ -503,7 +503,9 @@ export function App(props: AppProps): React.ReactNode {
     }
 
     setInput("");
+    inputRef.current = "";
     setCursor(0);
+    cursorRef.current = 0;
     setCompletion(undefined);
     setErrorText(undefined);
     if (appConfig.session?.submit_scroll !== "keep") setScrollOffset(0);
@@ -587,6 +589,7 @@ export function App(props: AppProps): React.ReactNode {
       setInput(edited);
       inputRef.current = edited;
       setCursor(edited.length);
+      cursorRef.current = edited.length;
       cursorRef.current = edited.length;
       setCompletion(undefined);
     } catch (error) {
@@ -729,7 +732,9 @@ export function App(props: AppProps): React.ReactNode {
     if (!value.trim()) return;
     if (value.startsWith("/")) {
       setInput("");
+      inputRef.current = "";
       setCursor(0);
+      cursorRef.current = 0;
       setCompletion(undefined);
       runSlash(value);
       return;
@@ -788,7 +793,9 @@ export function App(props: AppProps): React.ReactNode {
       setHistoryIndex(-1);
       historyIndexRef.current = -1;
       setInput(draftRef.current);
+      inputRef.current = draftRef.current;
       setCursor(draftRef.current.length);
+      cursorRef.current = draftRef.current.length;
       return;
     }
     if (index < 0) index = 0;
@@ -796,7 +803,9 @@ export function App(props: AppProps): React.ReactNode {
     setHistoryIndex(index);
     historyIndexRef.current = index;
     setInput(value);
+    inputRef.current = value;
     setCursor(value.length);
+    cursorRef.current = value.length;
     setCompletion(undefined);
   };
 
@@ -2179,7 +2188,9 @@ export function App(props: AppProps): React.ReactNode {
       if (busyRef.current) cancelRun("Stopped.");
       else {
         setInput("");
+        inputRef.current = "";
         setCursor(0);
+        cursorRef.current = 0;
         setCompletion(undefined);
       }
       return;
@@ -2203,11 +2214,15 @@ export function App(props: AppProps): React.ReactNode {
       return;
     }
     if (key.leftArrow) {
-      setCursor((position) => Math.max(0, position - 1));
+      const next = Math.max(0, cursorRef.current - 1);
+      cursorRef.current = next;
+      setCursor(next);
       return;
     }
     if (key.rightArrow) {
-      setCursor((position) => Math.min(inputRef.current.length, position + 1));
+      const next = Math.min(inputRef.current.length, cursorRef.current + 1);
+      cursorRef.current = next;
+      setCursor(next);
       return;
     }
     if (key.upArrow) {
