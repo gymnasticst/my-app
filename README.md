@@ -13,7 +13,7 @@ OpenCode team.
 ## Requirements and installation
 
 - Linux or macOS.
-- Node.js 22.5 or newer (Node 24 is recommended).
+- Node.js 26.4 or newer for the OpenTUI renderer (the launcher enables `--experimental-ffi`). Bun 1.3.14 or newer is also supported when running from source.
 - curl and tar for the one-line installer. Git is recommended for project history and worktree features.
 
 Install the latest version directly from the public GitHub repository:
@@ -57,9 +57,9 @@ The npm package builds its TypeScript output before packing. To build
 from a checkout:
 
 ~~~bash
-npm ci
+npm install
 npm run build
-node dist/index.js --help
+node --experimental-ffi dist/index.js --help
 ~~~
 
 ## Connect a model
