@@ -24,12 +24,12 @@ import { loadCommands, renderCommand } from "../core/commands/loader.js";
 import { loadImage } from "../core/attachments.js";
 import { summarizeMessages } from "../core/usage/stats.js";
 import { formatUsd } from "../core/usage/pricing.js";
-import type { GitInfo } from "../util/git.js";
+import { listWorktrees, type GitInfo } from "../util/git.js";
 import { saveCredential } from "../core/auth/store.js";
 import { readGlobalConfigFile, writeGlobalConfig } from "../core/config/loader.js";
 import { uiSettings, settingValue, updateSetting, cycleSetting, settingLabel } from "./settings.js";
 
-type DialogKind = "palette" | "sessions" | "sessionActions" | "sessionRename" | "sessionDeleteConfirm" | "models" | "theme" | "agents" | "settings" | "mcp" | "providers" | "providerAuth" | "status" | "usage" | "help";
+type DialogKind = "palette" | "sessions" | "sessionActions" | "sessionRename" | "sessionDeleteConfirm" | "models" | "theme" | "agents" | "settings" | "mcp" | "providers" | "providerAuth" | "status" | "usage" | "timeline" | "timelineActions" | "worktrees" | "help";
 
 interface DialogState {
   kind: DialogKind;
@@ -73,6 +73,8 @@ const SLASH_COMMANDS: Array<{ name: string; hint: string }> = [
   { name: "/providers", hint: "connect AI providers and manage API keys" },
   { name: "/status", hint: "show model, agent, project and runtime status" },
   { name: "/usage", hint: "show token usage and estimated cost" },
+  { name: "/timeline", hint: "view file checkpoints and undo or redo changes" },
+  { name: "/worktrees", hint: "list Git worktrees" },
   { name: "/undo", hint: "restore files changed by the last step" },
   { name: "/redo", hint: "re-apply the undone step" },
   { name: "/export", hint: "export conversation (md or json)" },
@@ -641,6 +643,12 @@ export function App(props: AppProps): React.ReactElement {
       case "usage":
         openDialog("usage");
         break;
+      case "timeline":
+        openDialog("timeline");
+        break;
+      case "worktrees":
+        openDialog("worktrees");
+        break;
       case "undo":
         doUndo();
         break;
@@ -866,6 +874,26 @@ export function App(props: AppProps): React.ReactElement {
           })),
         ];
       }
+      case "timeline": {
+        const activeSession = sessionIdRef.current;
+        if (!activeSession) return [];
+        return snapshots.list(activeSession, 100).map((snapshot) => ({
+          value: snapshot.id,
+          label: `${snapshot.state === "undone" ? "Undone" : "Applied"} · ${relativeTime(snapshot.createdAt)}`,
+          hint: `${snapshot.files.length} file(s) · ${snapshot.id.slice(-8)}`,
+        }));
+      }
+      case "timelineActions": {
+        const snapshot = settingsCategory ? snapshots.get(settingsCategory) : undefined;
+        if (!snapshot) return [];
+        return snapshot.state === "active"
+          ? [{ value: "undo", label: "Undo checkpoint", hint: `${snapshot.files.length} file(s) will be restored` }]
+          : snapshot.finalizedAt
+            ? [{ value: "redo", label: "Redo checkpoint", hint: "restore the post-run state" }]
+            : [];
+      }
+      case "worktrees":
+        return [];
       case "palette":
         return paletteItems();
       default:
@@ -961,6 +989,8 @@ export function App(props: AppProps): React.ReactElement {
     { value: "providers", label: "Providers and API keys", hint: "/providers" },
     { value: "status", label: "View runtime status", hint: "/status" },
     { value: "usage", label: "Usage and estimated cost", hint: "/usage" },
+    { value: "timeline", label: "Session timeline", hint: "/timeline" },
+    { value: "worktrees", label: "Git worktrees", hint: "/worktrees" },
     { value: "init", label: "Generate AGENTS.md", hint: "/init" },
     { value: "undo", label: "Undo last file changes", hint: "/undo" },
     { value: "redo", label: "Redo file changes", hint: "/redo" },
@@ -1003,6 +1033,12 @@ export function App(props: AppProps): React.ReactElement {
       case "usage":
         openDialog("usage");
         break;
+      case "timeline":
+        openDialog("timeline");
+        break;
+      case "worktrees":
+        openDialog("worktrees");
+        break;
       case "init":
         setDialog(undefined);
         void submitPrompt(INIT_PROMPT);
@@ -1042,6 +1078,21 @@ export function App(props: AppProps): React.ReactElement {
     setDialog({ kind, query: "", index: 0 });
     setDialogItems(itemsFor(kind));
     setCompletion(undefined);
+
+    if (kind === "worktrees") {
+      if (!git.isRepo || !git.root) {
+        notify("Open a Git repository to view its worktrees.");
+      } else {
+        void listWorktrees(git.root).then((worktrees) => {
+          if (dialogRef.current?.kind !== "worktrees") return;
+          setDialogItems(worktrees.map((worktree) => ({
+            value: worktree.path,
+            label: worktree.branch ?? "detached HEAD",
+            hint: `${worktree.path} · ${worktree.head?.slice(0, 8) ?? ""}`,
+          })));
+        }).catch((error) => notify("Could not list worktrees: " + errorMessage(error)));
+      }
+    }
 
     if (kind === "models") {
       const staticModels = providers.configuredModels();
