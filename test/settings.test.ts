@@ -64,3 +64,13 @@ test("settings cycle in both directions and wrap at the ends", () => {
   assert.equal(cycleSetting(setting, "low", -1), "high");
   assert.equal(cycleSetting(setting, "high", 1), "low");
 });
+
+
+test("leader timeout is configurable and persisted as a number", () => {
+  const setting = uiSettings().find((entry) => entry.id === "leader.timeout");
+  assert.ok(setting);
+  const config = updateSetting({}, setting, "2000");
+  assert.equal((config.leader as Record<string, unknown>).timeout, 2000);
+  assert.equal(settingValue(config, setting), "2000");
+  assert.doesNotThrow(() => ConfigSchema.parse(config));
+});
