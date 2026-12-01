@@ -1446,6 +1446,19 @@ export function App(props: AppProps): React.ReactNode {
     }
   };
 
+  const setDialogIndex = (index: number) => {
+    const current = dialogRef.current;
+    if (!current || current.index === index) return;
+    const next = { ...current, index };
+    dialogRef.current = next;
+    setDialog(next);
+  };
+
+  const selectDialogItemAt = (index: number) => {
+    setDialogIndex(index);
+    selectDialogItem();
+  };
+
   const computeCompletion = (): CompletionState | undefined => {
     const value = inputRef.current;
     const at = cursorRef.current;
@@ -2265,7 +2278,7 @@ export function App(props: AppProps): React.ReactNode {
       {tabsVisible ? (
         <Box height={layout.tabsH} paddingX={1} gap={tabsVertical ? 0 : 2} flexDirection={tabsVertical ? "column" : "row"}>
           {tabs.slice(0, tabsVertical ? 4 : 9).map((tab, index) => (
-            <Text key={index} color={index === activeIndex ? colors.accent : colors.dim} bold={index === activeIndex} wrap="truncate-end">
+            <Text key={index} color={index === activeIndex ? colors.accent : colors.dim} bold={index === activeIndex} wrap="truncate-end" onMouseUp={() => switchTo(index)}>
               {appConfig.tabs?.indicators === "numbers" ? index + 1 : index === activeIndex ? "●" : "○"} {truncate(tab.title, tabsVertical ? Math.max(12, columns - 8) : 22)}
             </Text>
           ))}
@@ -2290,6 +2303,7 @@ export function App(props: AppProps): React.ReactNode {
                 color={session.id === sessionId ? colors.accent : colors.muted}
                 bold={session.id === sessionId}
                 wrap="truncate-end"
+                onMouseUp={() => switchSession(session.id)}
               >
                 {session.id === sessionId ? "› " : "  "}{truncate(session.title, sidebarWidth - 7)}
               </Text>
@@ -2514,7 +2528,14 @@ export function App(props: AppProps): React.ReactNode {
                 const start = Math.max(0, Math.min(dialog.index - Math.max(1, dialogRows - 4) + 1, filtered.length - Math.max(1, dialogRows - 4)));
                 const index = start + visibleIndex;
                 return (
-                  <Text key={item.value} color={index === dialog.index ? colors.accent : colors.muted} bold={index === dialog.index} wrap="truncate-end">
+                  <Text
+                    key={item.value}
+                    color={index === dialog.index ? colors.accent : colors.muted}
+                    bold={index === dialog.index}
+                    wrap="truncate-end"
+                    onMouseMove={() => setDialogIndex(index)}
+                    onMouseUp={() => selectDialogItemAt(index)}
+                  >
                     {index === dialog.index ? "› " : "  "}{item.label}
                     <Text color={index === dialog.index ? colors.secondary : colors.dim}>  {item.hint ?? ""}</Text>
                   </Text>
@@ -2550,6 +2571,8 @@ export function App(props: AppProps): React.ReactNode {
                     color={index === dialog.index ? colors.accent : colors.muted}
                     bold={index === dialog.index}
                     wrap="truncate-end"
+                    onMouseMove={() => setDialogIndex(index)}
+                    onMouseUp={() => selectDialogItemAt(index)}
                   >
                     {index === dialog.index ? "› " : "  "}
                     {item.label}
