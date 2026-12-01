@@ -29,7 +29,7 @@ import { saveCredential } from "../core/auth/store.js";
 import { readGlobalConfigFile, writeGlobalConfig } from "../core/config/loader.js";
 import { uiSettings, settingValue, updateSetting, cycleSetting, settingLabel } from "./settings.js";
 
-type DialogKind = "palette" | "sessions" | "sessionActions" | "sessionRename" | "sessionDeleteConfirm" | "models" | "theme" | "agents" | "settings" | "mcp" | "providers" | "providerAuth" | "status" | "usage" | "timeline" | "timelineActions" | "worktrees" | "help";
+type DialogKind = "palette" | "sessions" | "sessionActions" | "sessionRename" | "sessionDeleteConfirm" | "models" | "theme" | "agents" | "settings" | "mcp" | "providers" | "providerAuth" | "status" | "usage" | "timeline" | "timelineActions" | "worktrees" | "diffs" | "diffView" | "help";
 
 interface DialogState {
   kind: DialogKind;
@@ -75,6 +75,7 @@ const SLASH_COMMANDS: Array<{ name: string; hint: string }> = [
   { name: "/usage", hint: "show token usage and estimated cost" },
   { name: "/timeline", hint: "view file checkpoints and undo or redo changes" },
   { name: "/worktrees", hint: "list Git worktrees" },
+  { name: "/diffs", hint: "review file changes from agent tool calls" },
   { name: "/undo", hint: "restore files changed by the last step" },
   { name: "/redo", hint: "re-apply the undone step" },
   { name: "/export", hint: "export conversation (md or json)" },
@@ -649,6 +650,9 @@ export function App(props: AppProps): React.ReactElement {
       case "worktrees":
         openDialog("worktrees");
         break;
+      case "diffs":
+        openDialog("diffs");
+        break;
       case "undo":
         doUndo();
         break;
@@ -894,6 +898,20 @@ export function App(props: AppProps): React.ReactElement {
       }
       case "worktrees":
         return [];
+      case "diffs":
+        return messages.flatMap((message) =>
+          message.parts.flatMap((part) => {
+            if (part.type !== "tool" || typeof part.metadata?.diff !== "string") return [];
+            const data = part.metadata as Record<string, unknown>;
+            const path = typeof data.path === "string" ? data.path : part.title ?? part.name;
+            return [{
+              value: `${message.id}:${part.callId}`,
+              label: path,
+              hint: part.title ?? part.name,
+            }];
+          }),
+        ).reverse();
+
       case "palette":
         return paletteItems();
       default:
@@ -991,6 +1009,7 @@ export function App(props: AppProps): React.ReactElement {
     { value: "usage", label: "Usage and estimated cost", hint: "/usage" },
     { value: "timeline", label: "Session timeline", hint: "/timeline" },
     { value: "worktrees", label: "Git worktrees", hint: "/worktrees" },
+    { value: "diffs", label: "Review file changes", hint: "/diffs" },
     { value: "init", label: "Generate AGENTS.md", hint: "/init" },
     { value: "undo", label: "Undo last file changes", hint: "/undo" },
     { value: "redo", label: "Redo file changes", hint: "/redo" },
@@ -1038,6 +1057,9 @@ export function App(props: AppProps): React.ReactElement {
         break;
       case "worktrees":
         openDialog("worktrees");
+        break;
+      case "diffs":
+        openDialog("diffs");
         break;
       case "init":
         setDialog(undefined);
@@ -1280,6 +1302,13 @@ export function App(props: AppProps): React.ReactElement {
       }
       case "worktrees":
         notify("Worktree: " + item.value);
+        setDialog(undefined);
+        break;
+      case "diffs":
+        setDialog({ kind: "diffView", category: item.value, query: "", index: 0 });
+        setDialogItems([]);
+        break;
+      case "diffView":
         setDialog(undefined);
         break;
       case "providerAuth":
@@ -1816,6 +1845,8 @@ export function App(props: AppProps): React.ReactElement {
     markdown: appConfig.session?.markdown ?? "rendered",
     verbosity: appConfig.session?.verbosity ?? "medium",
     grouping: appConfig.session?.grouping ?? "auto",
+    diffStyle: appConfig.diffs?.style ?? "unified",
+    diffWrap: appConfig.diffs?.wrap ?? true,
     imagePreview: appConfig.session?.image_preview ?? false,
     tps: appConfig.session?.tps ?? true,
   };
@@ -1863,7 +1894,11 @@ export function App(props: AppProps): React.ReactElement {
                             ? "Checkpoint actions"
                             : dialog?.kind === "worktrees"
                               ? "Git worktrees"
-                              : dialog?.kind === "sessionActions"
+                              : dialog?.kind === "diffs"
+                                ? "File changes"
+                                : dialog?.kind === "diffView"
+                                  ? "Diff viewer"
+                                  : dialog?.kind === "sessionActions"
                           ? "Session actions"
                           : dialog?.kind === "sessionRename"
                             ? "Rename session"
