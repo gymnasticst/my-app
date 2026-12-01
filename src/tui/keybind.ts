@@ -140,21 +140,20 @@ function bindingItems(value: KeybindValue | undefined): BindingItem[] {
 }
 
 function itemMatches(item: BindingItem, typed: string, key: KeyModifiers, leaderPending: boolean): boolean {
-  let stroke: string;
-  if (typeof item === "string") {
-    stroke = item;
-  } else if (isKeyStroke(item)) {
-    stroke = strokeFromObject(item);
-  } else {
-    if (item.event === "release") return false;
-    stroke = typeof item.key === "string" ? item.key : strokeFromObject(item.key);
-  }
+  const strokes = typeof item === "string"
+    ? item.split(",")
+    : [isKeyStroke(item) ? strokeFromObject(item) : item.event === "release"
+      ? ""
+      : typeof item.key === "string" ? item.key : strokeFromObject(item.key)];
 
-  const leaderSequence = stroke.trim().toLowerCase().startsWith("<leader>");
-  if (leaderSequence && !leaderPending) return false;
-  if (!leaderSequence && leaderPending) return false;
-  const resolved = leaderSequence ? stroke.trim().slice("<leader>".length) : stroke;
-  return matchesStroke(resolved, typed, key);
+  return strokes.some((stroke) => {
+    if (!stroke) return false;
+    const leaderSequence = stroke.trim().toLowerCase().startsWith("<leader>");
+    if (leaderSequence && !leaderPending) return false;
+    if (!leaderSequence && leaderPending) return false;
+    const resolved = leaderSequence ? stroke.trim().slice("<leader>".length) : stroke;
+    return matchesStroke(resolved, typed, key);
+  });
 }
 
 /** Match OpenCode-compatible strings, arrays, key strokes and binding descriptors. */
