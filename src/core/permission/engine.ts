@@ -4,7 +4,7 @@ import { createLogger } from "../../util/log.js";
 
 const log = createLogger("permission");
 
-export type PermissionAction = "edit" | "write" | "read" | "bash" | "webfetch" | "external_directory" | "mcp" | "task";
+export type PermissionAction = "edit" | "write" | "read" | "bash" | "webfetch" | "websearch" | "external_directory" | "mcp" | "task";
 
 export interface PermissionRequest {
   sessionId?: string;
@@ -25,6 +25,7 @@ const DEFAULTS: Record<PermissionAction, Effect> = {
   // code or access data outside the project. Require an explicit approval.
   bash: "ask",
   webfetch: "ask",
+  websearch: "ask",
   external_directory: "ask",
   mcp: "ask",
   task: "allow",
@@ -60,7 +61,7 @@ function matches(pattern: string, value: string): boolean {
 }
 
 function mergePermission(global: PermissionConfig | undefined, agent: PermissionConfig | undefined): PermissionConfig {
-  const actions: PermissionAction[] = ["edit", "write", "read", "bash", "webfetch", "external_directory", "mcp", "task"];
+  const actions: PermissionAction[] = ["edit", "write", "read", "bash", "webfetch", "websearch", "external_directory", "mcp", "task"];
   const merged: Record<string, PermissionValue | undefined> = {};
   for (const action of actions) {
     const agentValue = agent?.[action];
