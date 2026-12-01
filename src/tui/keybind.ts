@@ -4,7 +4,9 @@ export type KeyModifiers = {
   alt?: boolean;
   meta?: boolean;
   super?: boolean;
-  [key: string]: unknown;
+  return?: boolean; escape?: boolean; tab?: boolean; backspace?: boolean; delete?: boolean;
+  upArrow?: boolean; downArrow?: boolean; leftArrow?: boolean; rightArrow?: boolean;
+  pageUp?: boolean; pageDown?: boolean; home?: boolean; end?: boolean;
 };
 
 export type KeybindConfig = Record<string, string | boolean | undefined>;
