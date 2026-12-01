@@ -332,6 +332,15 @@ export class SnapshotStore {
     return readFileSync(path, "utf8");
   }
 
+  /** Remove filesystem checkpoint blobs for one session before its SQLite row is deleted. */
+  removeSession(sessionId: string): number {
+    const snapshots = this.list(sessionId, 5000);
+    for (const snapshot of snapshots) {
+      rmSync(this.snapshotDir(snapshot.id), { recursive: true, force: true });
+    }
+    return snapshots.length;
+  }
+
   /** Used by tests and maintenance: drop snapshot data left by deleted sessions. */
   pruneOrphans(knownSessionIds: Set<string>): number {
     const rows = this.store.db.prepare("SELECT id, session_id FROM snapshots").all() as unknown as SnapshotRow[];
