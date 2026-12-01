@@ -52,7 +52,3 @@ export class AbortedError extends CodeAgentError {
 export function throwIfAborted(signal?: AbortSignal): void {
   if (signal?.aborted) throw new AbortedError();
 }
-
-// Backwards-compatible aliases for internal modules being migrated.
-export { CodeAgentError as FerroError };
-export const isFerroError = isCodeAgentError;
