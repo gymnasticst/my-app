@@ -150,14 +150,14 @@ export class SnapshotStore {
 
   lastActive(sessionId: string): Snapshot | undefined {
     const row = this.store.db
-      .prepare("SELECT * FROM snapshots WHERE session_id = ? AND state = 'active' ORDER BY created_at ASC, rowid ASC LIMIT 1")
+      .prepare("SELECT * FROM snapshots WHERE session_id = ? AND state = 'active' ORDER BY created_at DESC, rowid DESC LIMIT 1")
       .get(sessionId) as SnapshotRow | undefined;
     return row ? rowToSnapshot(row) : undefined;
   }
 
   lastUndone(sessionId: string): Snapshot | undefined {
     const row = this.store.db
-      .prepare("SELECT * FROM snapshots WHERE session_id = ? AND state = 'undone' ORDER BY created_at DESC, rowid DESC LIMIT 1")
+      .prepare("SELECT * FROM snapshots WHERE session_id = ? AND state = 'undone' ORDER BY created_at ASC, rowid ASC LIMIT 1")
       .get(sessionId) as SnapshotRow | undefined;
     return row ? rowToSnapshot(row) : undefined;
   }
