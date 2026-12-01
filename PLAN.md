@@ -1,14 +1,14 @@
-# Ferro — product roadmap and release plan
+# CodeAgent — product roadmap and release plan
 
 Audit date: 2026-12-01  
-Product: **Ferro**  
-CLI command: **ferro**  
-npm package: **ferro-code**  
+Product: **CodeAgent**  
+CLI command: **ca**  
+npm package: **ca-code**  
 Default branch: **main**
 
 ## Goal
 
-Build a standalone terminal AI coding agent under the Ferro brand, using the
+Build a standalone terminal AI coding agent under the CodeAgent brand, using the
 current OpenCode product and documentation as the feature reference. The goal
 is a practical CLI/TUI parity target, not a UI mock or a thin chat wrapper.
 
@@ -22,7 +22,7 @@ feature-by-feature register and must be updated whenever parity work changes.
 
 ## Product architecture
 
-- **Runtime:** TypeScript, ESM, Node.js >=22.5; Node 24 recommended.
+- **Runtime:** TypeScript, ESM, Node.js >=26.4.0 (required by the OpenTUI renderer).
 - **TUI:** Ink 6 + React 19.
 - **Agent runtime:** streamed model responses, tool loop, permissions, sessions,
   event model, checkpoints and child agents.
@@ -31,7 +31,7 @@ feature-by-feature register and must be updated whenever parity work changes.
 - **Tools:** project filesystem, shell, web fetch, diagnostics, skills and
   subagents. The parity ledger lists tools still missing.
 - **Storage:** SQLite via node:sqlite, WAL mode; paths configurable through
-  FERRO_HOME and FERRO_DB.
+  CODEAGENT_HOME and CODEAGENT_DB.
 - **Configuration:** Zod schemas, JSON/JSONC and layered global/project config.
 - **API:** optional HTTP/SSE server, loopback by default, bearer-token protected
   when bound to a non-loopback interface.
@@ -65,7 +65,7 @@ parity ledger and CI:
 
 - [x] Inspect the upstream OpenCode repository and current official documentation.
 - [x] Record the main upstream feature areas for CLI/TUI parity.
-- [x] Confirm Ferro's independent brand and command names.
+- [x] Confirm CodeAgent's independent brand and command names.
 - [x] Create a feature-by-feature implementation and verification ledger.
 - [ ] Complete a source-code-level architectural audit of all relevant upstream
   packages and compare implementation trade-offs.
@@ -90,7 +90,7 @@ status, a gap description and a test/verification requirement.
   provider failure mode and tool permission boundary.
 - [ ] Add cross-platform first-run and TUI smoke tests.
 
-Acceptance: Ferro can complete an agent run against a mock streaming provider,
+Acceptance: CodeAgent can complete an agent run against a mock streaming provider,
 execute a real tool, persist the transcript, resume the session and undo/redo a
 file change. The installed command starts and prints help.
 
@@ -107,7 +107,7 @@ file change. The installed command starts and prints help.
   Seatbelt on a macOS runner before advertising both platforms as supported.
 - [x] Detect unfinished assistant turns with active checkpoints after reopening
   the SQLite database; list and explicitly restore them with
-  `ferro sessions recover <checkpoint-id>`.
+  `ca sessions recover <checkpoint-id>`.
 - [x] Recovery preflights backups and refuses missing blobs or paths redirected
   outside the project; rollback requires confirmation.
 - [ ] Add process-level SIGKILL tests, recovery for interrupted messages created
@@ -149,20 +149,20 @@ missing feature is described as complete.
 
 - [x] Public curl installer: source archive download, build, user-local install,
   PATH instructions, local upgrade and uninstall round-trip verified in CI on
-  Node 22 and Node 24.
+  Node 26.4.0.
 - [ ] npm package publication with provenance, release tags and upgrade channels.
 - [ ] Homebrew tap for macOS/Linux.
 - [ ] Standalone binaries for selected OS/architectures.
 - [ ] Cross-platform install/upgrade/uninstall tests.
 - [ ] Telemetry design and opt-in controls only if telemetry is actually needed.
-- [x] GitHub Actions matrix for Node 22 and Node 24 exists.
+- [x] GitHub Actions matrix for Node 26.4.0 exists.
 - [x] npm build-before-pack and clean-prefix package smoke test exists.
 - [x] CI runs the public installer and PATH/upgrade/uninstall smoke checks.
 - [ ] Add macOS CI and verify Seatbelt runtime isolation there.
 - [ ] Verify Linux bubblewrap runtime isolation in CI (test introduced; current
   runner result pending).
 
-Acceptance: a clean machine can install, run `ferro --help`, configure a model,
+Acceptance: a clean machine can install, run `ca --help`, configure a model,
 complete a task, upgrade and uninstall without requiring sudo. CI passes on
 all advertised platforms.
 
@@ -189,7 +189,7 @@ critical parity gaps remain.
 
 ## Security constraints
 
-- Shell commands execute with the Ferro process's OS privileges unless the
+- Shell commands execute with the CodeAgent process's OS privileges unless the
   opt-in OS sandbox is active.
 - `--yes` is an explicit approval bypass and is suitable only for trusted
   projects and environments.
@@ -206,7 +206,7 @@ critical parity gaps remain.
   concrete extra requirements; keep the architecture extensible without
   inventing extra product features.
 - The supplied technical brief was repeated verbatim; it is represented once.
-- Ferro remains the product name and `ferro` the command.
+- CodeAgent remains the product name and `ca` the command.
 - OpenCode Desktop/mobile/hosted cloud products are tracked separately from
   terminal CLI parity.
 - Current providers: OpenAI-compatible and Anthropic-compatible adapters with

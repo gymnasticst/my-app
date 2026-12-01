@@ -304,7 +304,7 @@ npm pack
 Tests exercise the provider stream and agent tool loop against a local
 mock HTTP server, along with CLI, session, API, permission, path and TUI
 behaviour. GitHub Actions runs type-checking, tests, build and packaged
-CLI installation checks on Node 22 and Node 24.
+CLI installation checks on Node 26.4.0.
 
 ## License
 

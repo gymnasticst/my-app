@@ -1,19 +1,19 @@
-# Ferro ↔ OpenCode feature parity
+# CodeAgent ↔ OpenCode feature parity
 
 Audit date: 2026-12-01  
-Ferro repository: https://github.com/gymnasticst/my-app  
+CodeAgent repository: https://github.com/gymnasticst/my-app  
 Upstream reference: https://github.com/anomalyco/opencode  
 Documentation reference: https://opencode.ai/docs/
 
 This ledger compares the current public OpenCode documentation and source
-surface with the actual Ferro source tree. It is intentionally conservative:
+surface with the actual CodeAgent source tree. It is intentionally conservative:
 a feature is not marked complete merely because a similarly named file or
-command exists. "Implemented" means a meaningful path exists in Ferro;
+command exists. "Implemented" means a meaningful path exists in CodeAgent;
 test coverage and production readiness are recorded separately.
 
 ## Status legend
 
-- **Implemented** — usable functionality exists in Ferro.
+- **Implemented** — usable functionality exists in CodeAgent.
 - **Partial** — a narrower/basic implementation exists, but important OpenCode
   behaviour is missing or not yet verified.
 - **Missing** — no corresponding implementation was found in the current tree.
@@ -23,19 +23,19 @@ test coverage and production readiness are recorded separately.
 
 ## Feature comparison
 
-| Area | OpenCode capability / requirement | Ferro today | Status | Gap / acceptance work |
+| Area | OpenCode capability / requirement | CodeAgent today | Status | Gap / acceptance work |
 | --- | --- | --- | --- | --- |
-| CLI | Interactive TUI entry point | `ferro`, `ferro tui` | Implemented | Test first-run and non-TTY error behaviour on Linux/macOS. |
+| CLI | Interactive TUI entry point | `ca`, `ca tui` | Implemented | Test first-run and non-TTY error behaviour on Linux/macOS. |
 | CLI | Select a project directory | Positional directory and `--directory` | Implemented | Add path edge-case tests. |
-| CLI | Non-interactive task execution | `ferro run`, text and JSONL events | Implemented | Test stdin, exit codes, scripts and cancellation. |
+| CLI | Non-interactive task execution | `ca run`, text and JSONL events | Implemented | Test stdin, exit codes, scripts and cancellation. |
 | CLI | Command help, config, auth, models, agents, sessions, MCP, worktrees, stats, doctor | Dedicated commands | Implemented | Audit command flags and exit-code contract. |
-| CLI | Global installation, upgrade, uninstall | Public curl installer builds from source into a user-local prefix; source upgrade/uninstall supported | Implemented | End-to-end CI verifies archive download, build, install, CLI start, upgrade dry-run and uninstall on Node 22/24. npm release is not yet published. |
+| CLI | Global installation, upgrade, uninstall | Public curl installer builds from source into a user-local prefix; source upgrade/uninstall supported | Implemented | End-to-end CI verifies archive download, build, install, CLI start, upgrade dry-run and uninstall on Node 26.4.0. npm release is not yet published. |
 | TUI | Full-screen responsive terminal UI | Ink/React layout with terminal-size calculations | Implemented | Add resize and narrow-terminal integration tests. |
 | TUI | Streaming assistant output and tool events | Runtime events rendered in transcript | Implemented | Test long-running stream, errors and redraw on resize. |
 | TUI | Permission approval prompt and queue | Inline approval UI and permission queue | Implemented | Test multiple pending requests and cancellation. |
 | TUI | Command palette, slash commands, themes | Searchable palette includes session/tab navigation, model/agent/theme/settings, runtime tools, agent cycling and conditional stop-run; theme picker previews the highlighted theme and restores the original on Escape | Partial | Add custom theme discovery/import, theme metadata, command argument prompts and full keybind parity. |
 | TUI | Model and agent picker | Searchable model/agent pickers, live model discovery, current selection markers and direct switching | Partial | Add favorites and recent-model sections, provider grouping, model variants and integration/provider connection flow parity. |
-| TUI | Configurable keybindings | Central action IDs, built-in defaults, comma-separated alternatives, false/none disabling, configurable leader key and two-stroke `<leader>` sequences; searchable keybinding entries in Settings support editing and reset | Partial | Config parsing and matching now accept OpenCode-style string, array, key-stroke object and descriptor forms; release descriptors are ignored by the current press-only TUI event loop. `preventDefault` and `fallthrough` are preserved by config validation but are not yet enforced by event dispatch. The searchable Settings list now exposes the leader sequence timeout. Full upstream action coverage and event-dispatch enforcement of descriptor metadata remain incomplete. Keybind editor currently persists to global Ferro config. |
+| TUI | Configurable keybindings | Central action IDs, built-in defaults, comma-separated alternatives, false/none disabling, configurable leader key and two-stroke `<leader>` sequences; searchable keybinding entries in Settings support editing and reset | Partial | Config parsing and matching now accept OpenCode-style string, array, key-stroke object and descriptor forms; release descriptors are ignored by the current press-only TUI event loop. `preventDefault` and `fallthrough` are preserved by config validation but are not yet enforced by event dispatch. The searchable Settings list now exposes the leader sequence timeout. Full upstream action coverage and event-dispatch enforcement of descriptor metadata remain incomplete. Keybind editor currently persists to global CodeAgent config. |
 | TUI | Settings navigation and editor | Flat searchable settings list with category/value labels, selected-setting description, immediate persistence, arrow/Enter value cycling and Ctrl+R reset | Partial | Settings now follow OpenCode CLI's single-list interaction instead of a custom category drill-down. Still add keybind editor, open/edit config file, config live reload and parity for every upstream setting; test narrow terminal sizes and persistence. |
 | TUI | Multiple open session tabs | Up to nine tabs in current TUI | Implemented | Add deterministic tests for switching, closing, reopening and simultaneous runs. |
 | TUI | Prompt history and file completion | Prompt history, `@` and slash completion | Partial | Add cursor-aware completion and file range completion. |
@@ -79,11 +79,12 @@ test coverage and production readiness are recorded separately.
 | API | Local HTTP API with JSON/SSE run endpoints | Present, bearer token required off loopback | Implemented | Add API contract tests, concurrency limits and request cancellation tests. |
 | API | SDK/client library and Agent Client Protocol (ACP) | Not found | Missing | Add a versioned SDK or ACP adapter after the server contract stabilises. |
 | Sharing | Shareable hosted sessions, cloud sync | Not found | Missing | Decide hosting/privacy model; not required for offline CLI MVP but part of wider parity. |
-| Distribution | Public curl installer | `install.sh` downloads public source and installs into a user-owned prefix; local upgrade/uninstall supported | Implemented | End-to-end CI passes on Node 22/24 including install, CLI smoke test, upgrade dry-run and uninstall. Add checksum/signature verification and a tagged release channel next. |
-| Distribution | npm package release | Package metadata and build-before-pack exist | Partial | Publish `ferro-code`, configure provenance, release tags and upgrade channel. |
+| Distribution | Public curl installer | `install.sh` downloads public source and installs into a user-owned prefix; local upgrade/uninstall supported | Implemented | End-to-end CI passes on Node 26.4.0 including install, CLI smoke test, upgrade dry-run and uninstall. Add checksum/signature verification and a tagged release channel next. |
+| Distribution | npm package release | Package metadata and build-before-pack exist | Partial | Publish `codeagent`, configure provenance, release tags and upgrade channel. |
 | Distribution | Homebrew and standalone binaries | Not found | Missing | Add macOS/Linux install channels after installer and release automation are stable. |
-| Quality | CI on Node 22 and 24 | Workflow exists | Implemented | Re-run after installer/sandbox commits; add macOS CI and shell integration tests. |
-| Quality | Crash recovery across interrupted run/checkpoint | `ferro sessions recover` lists incomplete assistant turns with active snapshots and performs explicit, symlink-safe rollback; SQLite close/reopen tests cover detection and restoration | Partial | Add process-level SIGKILL tests, recover incomplete turns created before snapshot registration, and test stale sessions across concurrent Ferro processes. |
+| Quality | CI on Node 26.4.0 | Workflow runs typecheck, tests, build, installer shell validation and install/uninstall smoke checks | Implemented | Add macOS CI and real-terminal shell integration tests. |
+| Quality | TUI theme contrast | Regression test covers all 95 themes: `dim` text is at least 4.5:1 and borders at least 3:1 after palette normalization. Native `dim` values already met the text threshold (minimum 5.3:1 in the audit). | Implemented | Validate colors in multiple terminal emulators and inspect non-color cues at narrow terminal sizes. |
+| Quality | Crash recovery across interrupted run/checkpoint | `ca sessions recover` lists incomplete assistant turns with active snapshots and performs explicit, symlink-safe rollback; SQLite close/reopen tests cover detection and restoration | Partial | Add process-level SIGKILL tests, recover incomplete turns created before snapshot registration, and test stale sessions across concurrent CodeAgent processes. |
 | Quality | License and dependency attribution | MIT LICENSE and NOTICE exist; dependency license report not found | Partial | Generate SPDX/license inventory, audit transitive licenses and retain notices. |
 | Telemetry | Explicit opt-in telemetry | No telemetry implementation found | Missing | No telemetry is sent today. If added, require explicit opt-in, documented fields, disable switch and tests. |
 
@@ -127,7 +128,7 @@ test coverage and production readiness are recorded separately.
 ## Verification rules
 
 - A source-code implementation is not automatically "tested".
-- Recovery is currently explicit and manual: users must stop the original Ferro
+- Recovery is currently explicit and manual: users must stop the original CodeAgent
   process, inspect the candidate checkpoint and confirm the rollback. No automatic
   recovery or concurrent-process lease is claimed.
 - Each new tool/API/UI capability must have a focused regression test.
@@ -165,4 +166,4 @@ test coverage and production readiness are recorded separately.
   placeholder and contains no concrete requirements. Preserve extension points
   without inventing product requirements.
 - The supplied technical brief was repeated verbatim; it is represented once here.
-- Product identity remains **Ferro**, executable **ferro**, npm package **ferro-code**.
+- Product identity is **CodeAgent**, executable **ca**, npm package **codeagent**.
