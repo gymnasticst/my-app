@@ -1078,8 +1078,8 @@ export function App(props: AppProps): React.ReactNode {
   };
 
   const paletteItems = (): DialogItem[] => [
-    { value: "new", label: "New session", hint: "ctrl+n" },
-    { value: "sessions", label: "Switch session", hint: "ctrl+o" },
+    { value: "new", label: "New session", hint: "ctrl+x n" },
+    { value: "sessions", label: "Switch session", hint: "ctrl+x l" },
     ...(tabs.length > 1 ? [
       { value: "previous-tab", label: "Previous tab", hint: "ctrl+shift+tab" },
       { value: "next-tab", label: "Next tab", hint: "ctrl+tab" },
@@ -1087,22 +1087,22 @@ export function App(props: AppProps): React.ReactNode {
     { value: "agent-previous", label: "Previous agent", hint: "shift+tab" },
     { value: "agent-next", label: "Next agent", hint: "tab" },
     ...(busyRef.current ? [{ value: "stop-run", label: "Stop active run", hint: "esc" }] : []),
-    { value: "models", label: "Change model", hint: "ctrl+k" },
-    { value: "agents", label: "Change agent", hint: "ctrl+a" },
-    { value: "theme", label: "Change theme", hint: "ctrl+t" },
+    { value: "models", label: "Change model", hint: "ctrl+x m" },
+    { value: "agents", label: "Change agent", hint: "ctrl+x a" },
+    { value: "theme", label: "Change theme", hint: "ctrl+x t" },
     { value: "settings", label: "Settings", hint: "ctrl+," },
     { value: "editor", label: "Open prompt in external editor", hint: "ctrl+x e" },
     { value: "mcp", label: "MCP servers", hint: "/mcp" },
     { value: "providers", label: "Providers and API keys", hint: "/providers" },
     { value: "status", label: "View runtime status", hint: "/status" },
     { value: "usage", label: "Usage and estimated cost", hint: "/usage" },
-    { value: "timeline", label: "Session timeline", hint: "/timeline" },
+    { value: "timeline", label: "Session timeline", hint: "ctrl+x g" },
     { value: "worktrees", label: "Git worktrees", hint: "/worktrees" },
     { value: "diffs", label: "Review file changes", hint: "/diffs" },
     { value: "init", label: "Generate AGENTS.md", hint: "/init" },
-    { value: "undo", label: "Undo last file changes", hint: "/undo" },
-    { value: "redo", label: "Redo file changes", hint: "/redo" },
-    { value: "export", label: "Export conversation", hint: "/export" },
+    { value: "undo", label: "Undo last file changes", hint: "ctrl+x u" },
+    { value: "redo", label: "Redo file changes", hint: "ctrl+x r" },
+    { value: "export", label: "Export conversation", hint: "ctrl+x x" },
     { value: "expand", label: "Toggle full tool output", hint: "ctrl+e" },
     { value: "reasoning", label: "Toggle reasoning display", hint: "ctrl+r" },
     { value: "help", label: "Keyboard shortcuts", hint: "/help" },
@@ -2031,6 +2031,10 @@ export function App(props: AppProps): React.ReactNode {
       openDialog("sessions");
       return;
     }
+    if (keybindMatches(appConfig.keybinds, "open.menu", typed, key, leaderPending)) {
+      openDialog("sessions");
+      return;
+    }
     if (keybindMatches(appConfig.keybinds, "model.list", typed, key, leaderPending)) {
       openDialog("models");
       return;
@@ -2045,6 +2049,22 @@ export function App(props: AppProps): React.ReactNode {
     }
     if (keybindMatches(appConfig.keybinds, "opencode.settings", typed, key, leaderPending)) {
       openDialog("settings");
+      return;
+    }
+    if (keybindMatches(appConfig.keybinds, "session.timeline", typed, key, leaderPending)) {
+      openDialog("timeline");
+      return;
+    }
+    if (keybindMatches(appConfig.keybinds, "session.export", typed, key, leaderPending)) {
+      exportConversation("md");
+      return;
+    }
+    if (keybindMatches(appConfig.keybinds, "session.undo", typed, key, leaderPending)) {
+      doUndo();
+      return;
+    }
+    if (keybindMatches(appConfig.keybinds, "session.redo", typed, key, leaderPending)) {
+      doRedo();
       return;
     }
     if (keybindMatches(appConfig.keybinds, "session.toggle.tool_output", typed, key, leaderPending)) {
