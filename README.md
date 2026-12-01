@@ -197,7 +197,7 @@ is manual; Ferro does not silently roll back files on startup.
 | ctrl+o | Session picker |
 | esc | Cancel the current run or close a dialog |
 
-TUI shortcuts can be overridden in the project or global `ferro.json`:
+TUI shortcuts can be overridden in the global `ferro.json`:
 
 ~~~jsonc
 {
@@ -205,13 +205,16 @@ TUI shortcuts can be overridden in the project or global `ferro.json`:
     "command.palette.show": "ctrl+shift+p",
     "session.new": "alt+n",
     "session.list": false,
-    "app.exit": "ctrl+q"
+    "app.exit": "<leader>q",
+    "leader": "ctrl+space"
   }
 }
 ~~~
 
 A binding accepts one shortcut, comma-separated alternatives, or `false`/`"none"`
-to disable that action. Supported initial action IDs include
+to disable that action. Prefix a shortcut with `<leader>` to create a two-key
+sequence; the default leader key is `ctrl+x` and its timeout is configurable
+with `leader.timeout`. Supported initial action IDs include
 `command.palette.show`, `session.new`, `session.list`, `model.list`,
 `agent.list`, `theme.switch`, `opencode.settings`, `session.tab.close`,
 `session.interrupt`, `session.page.up`, `session.page.down`,
