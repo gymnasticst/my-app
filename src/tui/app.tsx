@@ -2210,14 +2210,21 @@ export function App(props: AppProps): React.ReactNode {
 
   // ---- render --------------------------------------------------------------
 
-  const colors = theme.colors;
+  const noColor = process.env.NO_COLOR !== undefined && process.env.NO_COLOR !== "";
+  const renderTheme: Theme = noColor
+    ? {
+        ...theme,
+        colors: Object.fromEntries(Object.keys(theme.colors).map((key) => [key, undefined])) as unknown as Theme["colors"],
+      }
+    : theme;
+  const colors = renderTheme.colors;
   const showSidebar = appConfig.session?.sidebar !== "hide" && columns >= 120;
   const sidebarWidth = showSidebar ? 27 : 0;
   const showScrollbar = appConfig.session?.scrollbar === true;
   const transcriptWidth = Math.max(1, columns - sidebarWidth - (showSidebar ? 3 : 0) - (showScrollbar ? 3 : 0) - 2);
   const transcriptOptions = {
     width: transcriptWidth,
-    theme,
+    theme: renderTheme,
     expanded,
     showReasoning,
     streaming: busy,
@@ -2233,7 +2240,7 @@ export function App(props: AppProps): React.ReactNode {
     messages.length > 0
       ? buildTranscript(messages, transcriptOptions)
       : welcomeLines(transcriptWidth, {
-          theme,
+          theme: renderTheme,
           directory,
           git,
           model,
