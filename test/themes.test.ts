@@ -41,3 +41,17 @@ test("all native themes keep dim text readable", () => {
     assert.ok(contrast >= 4.5, `${name}.dim contrast is ${contrast.toFixed(2)}:1`);
   }
 });
+
+
+test("OpenCode-derived themes meet text and component-boundary contrast", () => {
+  const native = new Set(["codeagent", "ocean", "amber", "paper", "mono"]);
+  for (const theme of THEMES.filter((entry) => !native.has(entry.name))) {
+    const background = luminance(theme.colors.bg);
+    const dim = luminance(theme.colors.dim);
+    const border = luminance(theme.colors.border);
+    const textContrast = (Math.max(background, dim) + 0.05) / (Math.min(background, dim) + 0.05);
+    const borderContrast = (Math.max(background, border) + 0.05) / (Math.min(background, border) + 0.05);
+    assert.ok(textContrast >= 4.5, `${theme.name}.dim contrast is ${textContrast.toFixed(2)}:1`);
+    assert.ok(borderContrast >= 3, `${theme.name}.border contrast is ${borderContrast.toFixed(2)}:1`);
+  }
+});
