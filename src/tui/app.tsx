@@ -1212,6 +1212,11 @@ export function App(props: AppProps): React.ReactElement {
       setDialog({ ...state, index: Math.min(Math.max(0, count - 1), state.index + 1) });
       return;
     }
+    if (state.kind === "settings" && (key.leftArrow || key.rightArrow)) {
+      const selected = filterItems(dialogItems, state.query)[state.index];
+      if (selected) changeSetting(selected.value, key.leftArrow ? -1 : 1);
+      return;
+    }
     if (key.backspace || key.delete) {
       setDialog({ ...state, query: state.query.slice(0, -1), index: 0 });
       return;
