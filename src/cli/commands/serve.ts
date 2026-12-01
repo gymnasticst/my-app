@@ -2,7 +2,7 @@ import { bool, flag, rejectUnknown, type Args } from "../args.js";
 import { printError, ui } from "../format.js";
 import { resolveDirectory } from "../util.js";
 import { startServer } from "../../server/api.js";
-import { FerroError } from "../../util/errors.js";
+import { CodeAgentError } from "../../util/errors.js";
 
 export async function serveCommand(args: Args): Promise<number> {
   rejectUnknown(args);
@@ -10,7 +10,7 @@ export async function serveCommand(args: Args): Promise<number> {
   const portFlag = flag(args, "port");
   const port = portFlag !== undefined ? Number(portFlag) : 4096;
   if (!Number.isInteger(port) || port < 0 || port > 65535) {
-    throw new FerroError("USAGE", `Invalid port: ${portFlag}`);
+    throw new CodeAgentError("USAGE", `Invalid port: ${portFlag}`);
   }
   const host = flag(args, "host") ?? "127.0.0.1";
   const token = flag(args, "token") ?? process.env.FERRO_SERVER_TOKEN;
