@@ -1284,7 +1284,8 @@ export function App(props: AppProps): React.ReactElement {
     if (key.ctrl && typed === "t") {
       openDialog("theme");
       return;
-    }\n    if (key.ctrl && typed === ",") {
+    }
+    if (key.ctrl && typed === ",") {
       openDialog("settings");
       return;
     }
