@@ -338,14 +338,14 @@ export class SnapshotStore {
 
   private lastAnyActive(): Snapshot | undefined {
     const row = this.store.db
-      .prepare("SELECT * FROM snapshots WHERE state = 'active' ORDER BY created_at ASC, rowid ASC LIMIT 1")
+      .prepare("SELECT * FROM snapshots WHERE state = 'active' ORDER BY created_at DESC, rowid DESC LIMIT 1")
       .get() as SnapshotRow | undefined;
     return row ? rowToSnapshot(row) : undefined;
   }
 
   private lastAnyUndone(): Snapshot | undefined {
     const row = this.store.db
-      .prepare("SELECT * FROM snapshots WHERE state = 'undone' ORDER BY created_at DESC, rowid DESC LIMIT 1")
+      .prepare("SELECT * FROM snapshots WHERE state = 'undone' ORDER BY created_at ASC, rowid ASC LIMIT 1")
       .get() as SnapshotRow | undefined;
     return row ? rowToSnapshot(row) : undefined;
   }
