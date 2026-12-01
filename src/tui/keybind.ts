@@ -27,7 +27,7 @@ export type KeybindDescriptor = {
   fallthrough?: boolean;
 };
 
-export type KeybindValue = string | boolean | KeyStrokeConfig | KeybindDescriptor | Array<string | KeyStrokeConfig | KeybindDescriptor>;
+export type KeybindValue = string | false | KeyStrokeConfig | KeybindDescriptor | Array<string | KeyStrokeConfig | KeybindDescriptor>;
 export type KeybindConfig = Record<string, KeybindValue | undefined>;
 
 export const DEFAULT_LEADER = "ctrl+x";
