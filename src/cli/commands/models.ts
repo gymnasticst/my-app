@@ -2,7 +2,7 @@ import { bool, flag, type Args } from "../args.js";
 import { table, ui } from "../format.js";
 import { loadConfig } from "../../core/config/loader.js";
 import { ProviderRegistry, DEFAULT_CONTEXT, DEFAULT_OUTPUT } from "../../core/providers/registry.js";
-import { FerroError } from "../../util/errors.js";
+import { CodeAgentError } from "../../util/errors.js";
 
 export async function modelsCommand(args: Args): Promise<number> {
   const loaded = loadConfig({ directory: flag(args, "directory") });
@@ -12,7 +12,7 @@ export async function modelsCommand(args: Args): Promise<number> {
 
   if (providerId) {
     const info = registry.info().find((item) => item.id === providerId);
-    if (!info) throw new FerroError("USAGE", `Unknown provider: ${providerId}`, { hint: `Known: ${registry.providerIds().join(", ")}` });
+    if (!info) throw new CodeAgentError("USAGE", `Unknown provider: ${providerId}`, { hint: `Known: ${registry.providerIds().join(", ")}` });
     const configured = registry.configuredModels().filter((model) => model.provider === providerId);
     let live: string[] = [];
     try {
