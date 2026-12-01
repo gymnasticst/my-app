@@ -7,7 +7,7 @@ import { appPaths } from "../../util/paths.js";
 import { BRAND, VERSION } from "../../brand.js";
 import { runCommand } from "../../util/process.js";
 import { confirm } from "../prompt.js";
-import { FerroError } from "../../util/errors.js";
+import { CodeAgentError } from "../../util/errors.js";
 
 export async function pathsCommand(args: Args): Promise<number> {
   const paths = appPaths();
@@ -32,7 +32,7 @@ export async function pathsCommand(args: Args): Promise<number> {
 }
 
 function localInstallRoot(): string | undefined {
-  const value = process.env.FERRO_INSTALL_ROOT?.trim();
+  const value = process.env.CODEAGENT_INSTALL_ROOT?.trim();
   return value || undefined;
 }
 
@@ -94,43 +94,43 @@ export async function upgradeCommand(args: Args): Promise<number> {
   if (installRoot) {
     const command = "curl -fsSL https://raw.githubusercontent.com/gymnasticst/my-app/main/install.sh | bash";
     if (dryRun) {
-      process.stdout.write(`${ui.muted("Would update Ferro from the public main branch into:")} ${installRoot}\n`);
-      process.stdout.write(`FERRO_INSTALL_ROOT=${shellQuote(installRoot)} ${command}\n`);
+      process.stdout.write(`${ui.muted("Would update CodeAgent from the public main branch into:")} ${installRoot}\n`);
+      process.stdout.write(`CODEAGENT_INSTALL_ROOT=${shellQuote(installRoot)} ${command}\n`);
       return 0;
     }
-    process.stderr.write(`${ui.muted("Downloading and building the latest Ferro source…")}\n`);
+    process.stderr.write(`${ui.muted("Downloading and building the latest CodeAgent source…")}\n`);
     const install = await runCommand({
       command,
       env: {
-        FERRO_INSTALL_ROOT: installRoot,
-        FERRO_BIN_DIR: process.env.FERRO_BIN_DIR ?? join(homedir(), ".local", "bin"),
+        CODEAGENT_INSTALL_ROOT: installRoot,
+        CODEAGENT_BIN_DIR: process.env.CODEAGENT_BIN_DIR ?? join(homedir(), ".local", "bin"),
       },
       timeoutMs: 900_000,
       maxBytes: 16 * 1024 * 1024,
     });
     const output = `${install.stdout}\n${install.stderr}`.trim();
     if (install.exitCode !== 0) {
-      throw new FerroError("IO", `Source upgrade failed (exit ${install.exitCode}):\n${output.slice(-3000)}`);
+      throw new CodeAgentError("IO", `Source upgrade failed (exit ${install.exitCode}):\n${output.slice(-3000)}`);
     }
-    process.stdout.write(`${ui.success("✓")} ${BRAND.name} updated from main. Restart Ferro to use the new version.\n`);
+    process.stdout.write(`${ui.success("✓")} ${BRAND.name} updated from main. Restart CodeAgent to use the new version.\n`);
     return 0;
   }
   process.stderr.write(`${ui.muted(`${BRAND.name} ${VERSION} · checking npm registry…`)}\n`);
-  const view = await runCommand({ command: "npm view ferro-code version", timeoutMs: 120_000 });
+  const view = await runCommand({ command: "npm view ca-code version", timeoutMs: 120_000 });
   if (view.exitCode !== 0) {
-    throw new FerroError("IO", `Cannot read the published version: ${(view.stderr || view.stdout).trim()}`, {
+    throw new CodeAgentError("IO", `Cannot read the published version: ${(view.stderr || view.stdout).trim()}`, {
       hint: "Check network access, or install from source: npm install -g .",
     });
   }
   const latest = view.stdout.trim();
   if (!isValidVersion(latest)) {
-    throw new FerroError("IO", `npm returned an invalid version for ferro-code: ${JSON.stringify(latest)}`);
+    throw new CodeAgentError("IO", `npm returned an invalid version for ca-code: ${JSON.stringify(latest)}`);
   }
   if (compareVersions(latest, VERSION) <= 0 && !bool(args, "force")) {
     process.stdout.write(`${ui.success("✓")} ${BRAND.name} ${VERSION} is up to date (latest ${latest}).\n`);
     return 0;
   }
-  const command = `npm install -g ferro-code@${latest}`;
+  const command = `npm install -g ca-code@${latest}`;
   if (dryRun) {
     process.stdout.write(`${ui.muted("Would run:")} ${command}\n`);
     return 0;
@@ -139,7 +139,7 @@ export async function upgradeCommand(args: Args): Promise<number> {
   const install = await runCommand({ command, timeoutMs: 600_000, maxBytes: 8 * 1024 * 1024 });
   const output = `${install.stdout}\n${install.stderr}`.trim();
   if (install.exitCode !== 0) {
-    throw new FerroError("IO", `Upgrade failed (exit ${install.exitCode}):\n${output.slice(-2000)}`, {
+    throw new CodeAgentError("IO", `Upgrade failed (exit ${install.exitCode}):\n${output.slice(-2000)}`, {
       hint: command,
     });
   }
@@ -150,25 +150,25 @@ export async function upgradeCommand(args: Args): Promise<number> {
 export async function uninstallCommand(args: Args): Promise<number> {
   const purge = bool(args, "purge");
   if (!bool(args, "yes")) {
-    const confirmed = await confirm(`Uninstall ${BRAND.name} (ferro) from this machine?`);
+    const confirmed = await confirm(`Uninstall ${BRAND.name} (ca) from this machine?`);
     if (!confirmed) return 1;
   }
   const installRoot = localInstallRoot();
   const uninstallCommand = installRoot
-    ? `npm uninstall --prefix ${shellQuote(installRoot)} ferro-code`
-    : "npm uninstall -g ferro-code";
+    ? `npm uninstall --prefix ${shellQuote(installRoot)} ca-code`
+    : "npm uninstall -g ca-code";
   const result = await runCommand({ command: uninstallCommand, timeoutMs: 300_000 });
   if (installRoot && result.exitCode === 0) {
-    const binDir = process.env.FERRO_BIN_DIR ?? join(homedir(), ".local", "bin");
-    const launcher = join(binDir, "ferro");
+    const binDir = process.env.CODEAGENT_BIN_DIR ?? join(homedir(), ".local", "bin");
+    const launcher = join(binDir, "ca");
     if (existsSync(launcher)) {
       try {
         const contents = readFileSync(launcher, "utf8");
-        if (contents.includes("FERRO_INSTALL_ROOT=") && contents.includes("node_modules/ferro-code/bin/ferro.js")) {
+        if (contents.includes("CODEAGENT_INSTALL_ROOT=") && contents.includes("node_modules/ca-code/bin/ca.js")) {
           unlinkSync(launcher);
           process.stderr.write(`${ui.dim(`removed ${launcher}`)}\n`);
         } else {
-          process.stderr.write(`${ui.warning("kept")} ${launcher}: it does not look like the Ferro installer launcher.\n`);
+          process.stderr.write(`${ui.warning("kept")} ${launcher}: it does not look like the CodeAgent installer launcher.\n`);
         }
       } catch (error) {
         process.stderr.write(`${ui.warning("could not remove launcher")} ${launcher}: ${String(error)}\n`);
@@ -182,7 +182,7 @@ export async function uninstallCommand(args: Args): Promise<number> {
   }
   if (purge) {
     if (!bool(args, "yes")) {
-      const confirmed = await confirm("Also delete Ferro config, sessions and API keys? This cannot be undone.");
+      const confirmed = await confirm("Also delete CodeAgent config, sessions and API keys? This cannot be undone.");
       if (!confirmed) {
         process.stderr.write(`${ui.muted("Kept user data.")}\n`);
         return 0;
@@ -202,12 +202,12 @@ export async function uninstallCommand(args: Args): Promise<number> {
 }
 
 export function maintenanceHelp(): string {
-  return `Usage: ferro upgrade [--dry-run] [--force]
-       ferro uninstall [--yes] [--purge]
-       ferro paths [--json]
+  return `Usage: ca upgrade [--dry-run] [--force]
+       ca uninstall [--yes] [--purge]
+       ca paths [--json]
 
   upgrade     Update from GitHub for source installs, or npm for global npm installs
-  uninstall   Remove Ferro; --purge also deletes config, sessions and keys
+  uninstall   Remove CodeAgent; --purge also deletes config, sessions and keys
   paths       Print config, data, database, auth and snapshot locations`;
 }
 
