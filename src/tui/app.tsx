@@ -65,7 +65,7 @@ const SLASH_COMMANDS: Array<{ name: string; hint: string }> = [
   { name: "/sessions", hint: "switch session" },
   { name: "/model", hint: "change model (or /model provider/model)" },
   { name: "/agent", hint: "change agent" },
-  { name: "/theme", hint: "change theme" },
+  { name: "/theme", hint: "change theme" },\n  { name: "/settings", hint: "open application settings" },
   { name: "/settings", hint: "open application settings" },
   { name: "/undo", hint: "restore files changed by the last step" },
   { name: "/redo", hint: "re-apply the undone step" },
@@ -532,7 +532,7 @@ export function App(props: AppProps): React.ReactElement {
     setCursor(0);
     setCompletion(undefined);
     setErrorText(undefined);
-    setScrollOffset(0);
+    if (appConfig.session?.submit_scroll !== "keep") setScrollOffset(0);
     setStartedAt(Date.now());
     setBusy(true);
     busyRef.current = true;
@@ -787,6 +787,42 @@ export function App(props: AppProps): React.ReactElement {
         return paletteItems();
       default:
         return [];
+    }
+  };
+
+  const changeSetting = (id: string, direction = 1) => {
+    const setting = uiSettings().find((entry) => entry.id === id);
+    if (!setting) {
+      notify(`Unknown setting: ${id}`);
+      return;
+    }
+    if (busyRef.current) {
+      notify("Stop the active run before changing runtime settings.");
+      return;
+    }
+
+    const current = settingValue(appConfig as unknown as Record<string, unknown>, setting);
+    const next = cycleSetting(setting, current, direction);
+    try {
+      const nextRuntime = updateSetting(appConfig as unknown as Record<string, unknown>, setting, next) as Config;
+      if (setting.id === "theme") {
+        applyTheme(next);
+      } else if (setting.id === "animations") {
+        writeSettings(updateSetting(readSettings(), setting, next));
+      } else {
+        writeGlobalConfig(updateSetting(readGlobalConfigFile(), setting, next));
+      }
+
+      setAppConfig(nextRuntime);
+      if (setting.id === "session.thinking") setShowReasoning(next === "show");
+      if (setting.id === "session.tool_output") setExpanded(next === "full");
+      if (setting.id === "tabs.mode" || setting.id === "tabs.layout" || setting.id === "tabs.indicators") {
+        setReloadTick((tick) => tick + 1);
+      }
+      setDialogItems(itemsFor("settings"));
+      notify(`${setting.title}: ${settingLabel(setting, next)}`);
+    } catch (error) {
+      notify(`Could not save ${setting.title}: ${errorMessage(error)}`);
     }
   };
 
@@ -1241,6 +1277,9 @@ export function App(props: AppProps): React.ReactElement {
     if (key.ctrl && typed === "t") {
       openDialog("theme");
       return;
+    }\n    if (key.ctrl && typed === ",") {
+      openDialog("settings");
+      return;
     }
     if (key.ctrl && typed === "e") {
       setExpanded((value) => !value);
@@ -1370,7 +1409,7 @@ export function App(props: AppProps): React.ReactElement {
             : dialog?.kind === "help"
               ? "Keyboard shortcuts"
               : "Commands";
-  const dialogRows = Math.max(1, layout.dialogH - (dialog?.kind === "help" ? 3 : 4));
+  const dialogRows = Math.max(1, layout.dialogH - (dialog?.kind === "help" ? 3 : dialog?.kind === "settings" ? 5 : 4));
 
   const promptWindowStart = Math.max(
     0,
@@ -1509,7 +1548,11 @@ export function App(props: AppProps): React.ReactElement {
             {dialogTitle}
             <Text color={colors.dim}>
               {"  "}
-              {dialog.kind === "help" ? "esc closes" : "type to filter · enter selects · esc closes"}
+              {dialog.kind === "help"
+                ? "esc closes"
+                : dialog.kind === "settings"
+                  ? "↑↓ move · ←→ change · enter change · type to filter · esc close"
+                  : "type to filter · enter selects · esc closes"}
             </Text>
           </Text>
           {dialog.kind === "help" ? (
@@ -1523,7 +1566,7 @@ export function App(props: AppProps): React.ReactElement {
               <Text color={colors.dim} wrap="truncate-end">
                 {dialog.query ? `filter: ${dialog.query}` : "filter: …"}
               </Text>
-              {filtered.slice(0, Math.max(1, dialogRows - 1)).map((item, index) => (
+              {filtered.slice(0, Math.max(1, dialogRows - (dialog.kind === "settings" ? 4 : 1))).map((item, index) => (
                 <Text
                   key={`${item.value}-${index}`}
                   color={index === dialog.index ? colors.accent : colors.muted}
@@ -1537,6 +1580,16 @@ export function App(props: AppProps): React.ReactElement {
               ))}
               {filtered.length === 0 ? (
                 <Text color={colors.dim}>  no matches</Text>
+              ) : null}
+              {dialog.kind === "settings" && filtered[stateIndex(dialog)] ? (
+                <Box flexDirection="column" borderStyle="single" borderColor={colors.border} paddingX={1}>
+                  <Text color={colors.text}>
+                    {uiSettings().find((entry) => entry.id === filtered[dialog.index]?.value)?.description ?? ""}
+                  </Text>
+                  <Text color={colors.dim}>
+                    {filtered[dialog.index]?.hint ?? ""} · left/right or enter changes value
+                  </Text>
+                </Box>
               ) : null}
               {dialog.kind === "models" && !providers.configuredModels().length ? (
                 <Text color={colors.warning} wrap="truncate-end">
