@@ -19,6 +19,7 @@ import type { Part, Session, SessionMessage, TodoItem } from "../core/session/mo
 import { sessionToJson, sessionToMarkdown } from "../core/session/export.js";
 import { buildTranscript, sliceTranscript, wrappedInputLines, type ViewLine } from "./viewport.js";
 import { getTheme, THEMES, type Theme } from "./themes.js";
+import { settingCategory } from "./settings.js";
 import { BRAND, VERSION } from "../brand.js";
 import { walkFiles } from "../core/tools/path-utils.js";
 import { truncate } from "../util/text.js";
@@ -2547,18 +2548,26 @@ export function App(props: AppProps): React.ReactNode {
               ).map((item, visibleIndex) => {
                 const start = Math.max(0, Math.min(dialog.index - Math.max(1, dialogRows - 4) + 1, filtered.length - Math.max(1, dialogRows - 4)));
                 const index = start + visibleIndex;
+                const category = settingCategory(item.value);
+                const previousCategory = index > 0 ? settingCategory(filtered[index - 1]!.value) : undefined;
                 return (
-                  <Text
-                    key={item.value}
-                    color={index === dialog.index ? colors.accent : colors.muted}
-                    bold={index === dialog.index}
-                    wrap="truncate-end"
-                    onMouseMove={() => setDialogIndex(index)}
-                    onMouseUp={() => selectDialogItemAt(index)}
-                  >
-                    {index === dialog.index ? "› " : "  "}{item.label}
-                    <Text color={index === dialog.index ? colors.secondary : colors.dim}>  {item.hint ?? ""}</Text>
-                  </Text>
+                  <React.Fragment key={item.value}>
+                    {category !== previousCategory ? (
+                      <Text color={colors.accent} bold wrap="truncate-end">
+                        {category.toUpperCase()}
+                      </Text>
+                    ) : null}
+                    <Text
+                      color={index === dialog.index ? colors.accent : colors.muted}
+                      bold={index === dialog.index}
+                      wrap="truncate-end"
+                      onMouseMove={() => setDialogIndex(index)}
+                      onMouseUp={() => selectDialogItemAt(index)}
+                    >
+                      {index === dialog.index ? "› " : "  "}{item.label}
+                      <Text color={index === dialog.index ? colors.secondary : colors.dim}>  {item.hint ?? ""}</Text>
+                    </Text>
+                  </React.Fragment>
                 );
               })}
               {filtered.length === 0 ? <Text color={colors.dim}>No matching settings.</Text> : null}
