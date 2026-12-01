@@ -932,6 +932,7 @@ export function App(props: AppProps): React.ReactElement {
     }
     try {
       saveCredential(provider, key);
+      providers.refresh(provider);
       setAppConfig({ ...appConfig });
       setDialog(undefined);
       setDialogItems([]);
@@ -1033,6 +1034,31 @@ export function App(props: AppProps): React.ReactElement {
     setDialog({ kind, query: "", index: 0 });
     setDialogItems(itemsFor(kind));
     setCompletion(undefined);
+
+    if (kind === "models") {
+      const staticModels = providers.configuredModels();
+      const known = new Set(staticModels.map((entry) => entry.ref));
+      const providerIds = providers.providerIds();
+      void Promise.all(
+        providerIds.map(async (providerId) => {
+          try {
+            const models = await providers.listModels(providerId);
+            return models.map((modelId) => ({
+              value: `${providerId}/${modelId}`,
+              label: `${providerId}/${modelId}`,
+              hint: `available from ${providers.info().find((info) => info.id === providerId)?.name ?? providerId}`,
+            }));
+          } catch {
+            return [];
+          }
+        }),
+      ).then((groups) => {
+        if (dialogRef.current?.kind !== "models") return;
+        const dynamic = groups.flat().filter((entry) => !known.has(entry.value));
+        const currentItems = itemsFor("models").filter((entry) => !entry.value.endsWith("/"));
+        setDialogItems([...currentItems, ...dynamic].sort((a, b) => a.value.localeCompare(b.value)));
+      });
+    }
   };
 
   const switchSession = (id: string) => {
