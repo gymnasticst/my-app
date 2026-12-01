@@ -24,8 +24,7 @@ export function sessionTabsWindow(length: number, activeIndex: number, capacity:
     return { start: active, end: active + 1, before: 0, after: 0 };
   }
   if (slots === 2) {
-    const start = active === count - 1 ? active - 1 : active;
-    return { start, end: start + 1, before: start, after: count - start - 1 };
+    return { start: active, end: active + 1, before: active, after: count - active - 1 };
   }
 
   const visible = slots - (active < slots - 1 || active >= count - (slots - 1) ? 1 : 2);
