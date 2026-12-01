@@ -2507,14 +2507,14 @@ function welcomeLines(
   const colors = theme.colors;
   const lines: ViewLine[] = [];
   const showLogo = width >= 64;
+  // Put the accessible text brand first so it remains visible even when a
+  // short terminal viewport clips the decorative multi-line block logo.
+  lines.push({ text: `  ${BRAND.upper}`, color: colors.accent, bold: true });
   if (showLogo) {
     for (const row of BRAND.wordmark) {
       lines.push({ text: `  ${row}`, color: colors.accent, bold: true });
     }
   }
-  // Keep a readable text wordmark below the block logo for accessibility and
-  // narrow terminal/test renderers that cannot expose the logo glyphs as text.
-  lines.push({ text: `  ${BRAND.upper}`, color: colors.accent, bold: true });
   lines.push({ text: "" });
   lines.push({ text: `  ${BRAND.tagline}`, color: colors.muted });
   lines.push({
