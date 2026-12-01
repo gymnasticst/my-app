@@ -437,6 +437,11 @@ export function settingLabel(setting: UiSetting, value: string): string {
   return setting.labels?.[index] ?? value;
 }
 
+export function settingCategory(id: string): string {
+  if (id.startsWith("keybind:")) return "Keybinds";
+  return uiSettings().find((setting) => setting.id === id)?.category ?? "Other";
+}
+
 export function cycleSetting(setting: UiSetting, current: string, direction: number): string {
   const index = Math.max(0, setting.values.indexOf(current));
   return setting.values[(index + direction + setting.values.length) % setting.values.length] ?? setting.defaultValue;
