@@ -1041,6 +1041,13 @@ export function App(props: AppProps): React.ReactNode {
   const paletteItems = (): DialogItem[] => [
     { value: "new", label: "New session", hint: "ctrl+n" },
     { value: "sessions", label: "Switch session", hint: "ctrl+o" },
+    ...(tabs.length > 1 ? [
+      { value: "previous-tab", label: "Previous tab", hint: "ctrl+shift+tab" },
+      { value: "next-tab", label: "Next tab", hint: "ctrl+tab" },
+    ] : []),
+    { value: "agent-previous", label: "Previous agent", hint: "shift+tab" },
+    { value: "agent-next", label: "Next agent", hint: "tab" },
+    ...(busyRef.current ? [{ value: "stop-run", label: "Stop active run", hint: "esc" }] : []),
     { value: "models", label: "Change model", hint: "ctrl+k" },
     { value: "agents", label: "Change agent", hint: "ctrl+a" },
     { value: "theme", label: "Change theme", hint: "ctrl+t" },
@@ -1069,6 +1076,26 @@ export function App(props: AppProps): React.ReactNode {
         break;
       case "sessions":
         openDialog("sessions");
+        break;
+      case "previous-tab":
+        switchTo((activeRef.current - 1 + tabsRef.current.length) % tabsRef.current.length);
+        setDialog(undefined);
+        break;
+      case "next-tab":
+        switchTo((activeRef.current + 1) % tabsRef.current.length);
+        setDialog(undefined);
+        break;
+      case "agent-previous":
+        setDialog(undefined);
+        cycleAgent(-1);
+        break;
+      case "agent-next":
+        setDialog(undefined);
+        cycleAgent(1);
+        break;
+      case "stop-run":
+        setDialog(undefined);
+        cancelRun("Stopped.");
         break;
       case "models":
         openDialog("models");
