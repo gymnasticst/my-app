@@ -222,6 +222,9 @@ export function App(props: AppProps): React.ReactNode {
   const notifyTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const stopConfirmRef = useRef(false);
   const stopConfirmTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const ctrlCPressedRef = useRef(false);
+  const ctrlCTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const ctrlCHandlerRef = useRef<() => void>(() => undefined);
   const transcriptHeightRef = useRef(6);
   const readyRef = useRef(runtimeReady);
   const attachmentsRef = useRef(attachments);
@@ -738,6 +741,29 @@ export function App(props: AppProps): React.ReactNode {
     cancelRun();
     exit();
   };
+
+  // A first Ctrl+C cancels active work; a second one exits. Handle both raw
+  // OpenTUI key events and terminal-generated SIGINT signals.
+  const handleCtrlC = () => {
+    if (ctrlCPressedRef.current) {
+      ctrlCPressedRef.current = false;
+      if (ctrlCTimerRef.current) clearTimeout(ctrlCTimerRef.current);
+      ctrlCTimerRef.current = undefined;
+      quit();
+      return;
+    }
+
+    ctrlCPressedRef.current = true;
+    if (ctrlCTimerRef.current) clearTimeout(ctrlCTimerRef.current);
+    ctrlCTimerRef.current = setTimeout(() => {
+      ctrlCPressedRef.current = false;
+      ctrlCTimerRef.current = undefined;
+    }, 1500);
+
+    if (busyRef.current) cancelRun("Stopped. Press Ctrl+C again to quit.");
+    else quit();
+  };
+  ctrlCHandlerRef.current = handleCtrlC;
 
   const insertText = (text: string) => {
     const at = cursorRef.current;
@@ -1958,6 +1984,16 @@ export function App(props: AppProps): React.ReactNode {
     setPermission(next?.request);
   };
 
+  useEffect(() => {
+    const onSigint = () => ctrlCHandlerRef.current();
+    process.on("SIGINT", onSigint);
+    return () => {
+      process.off("SIGINT", onSigint);
+      if (ctrlCTimerRef.current) clearTimeout(ctrlCTimerRef.current);
+      ctrlCTimerRef.current = undefined;
+    };
+  }, []);
+
   // OpenTUI emits bracketed paste as a separate event, not as keypresses.
   // Route it through the same cursor-aware insertion path as typed text.
   usePaste((text) => {
@@ -1990,8 +2026,10 @@ export function App(props: AppProps): React.ReactNode {
           .then(() => notify("Copied selected text."))
           .catch((error) => notify(`Clipboard copy failed: ${errorMessage(error)}`));
         renderer.clearSelection();
-        return;
+      } else {
+        handleCtrlC();
       }
+      return;
     }
 
     if (permission) {
@@ -2004,10 +2042,6 @@ export function App(props: AppProps): React.ReactNode {
       } else if (typed === "y" || typed === "Y") answerPermission("allow");
       else if (typed === "a" || typed === "A") answerPermission("always");
       else if (typed === "n" || typed === "N" || key.escape) answerPermission("deny");
-      else if (key.ctrl && typed === "c") {
-        answerPermission("deny");
-        cancelRun("Stopped.");
-      }
       return;
     }
 
