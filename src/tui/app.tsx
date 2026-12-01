@@ -43,6 +43,8 @@ import {
   type TabState,
 } from "./tab-state.js";
 import { enqueuePrompt, dequeuePrompt, type QueuedPrompt } from "./prompt-queue.js";
+import { sessionFrameLayout, sessionSidebarFits, SESSION_SIDEBAR_WIDTH } from "./layout.js";
+import { SessionFrame, SessionHeader, SessionTabsBar } from "./components/session-chrome.js";
 
 type DialogKind = "palette" | "sessions" | "sessionActions" | "sessionRename" | "sessionDeleteConfirm" | "models" | "theme" | "agents" | "settings" | "keybindEdit" | "mcp" | "mcpAddName" | "mcpAddCommand" | "mcpAddRemoteName" | "mcpAddRemoteUrl" | "providers" | "providerAuth" | "status" | "usage" | "timeline" | "timelineActions" | "worktrees" | "diffs" | "diffView" | "help";
 
@@ -2473,10 +2475,10 @@ export function App(props: AppProps): React.ReactNode {
       }
     : theme;
   const colors = renderTheme.colors;
-  const showSidebar = appConfig.session?.sidebar !== "hide" && columns >= 120;
-  const sidebarWidth = showSidebar ? 27 : 0;
+  const showSidebar = appConfig.session?.sidebar !== "hide" && sessionSidebarFits(columns);
   const showScrollbar = appConfig.session?.scrollbar === true;
-  const transcriptWidth = Math.max(1, columns - sidebarWidth - (showSidebar ? 3 : 0) - (showScrollbar ? 3 : 0) - 2);
+  const frameLayout = sessionFrameLayout(columns, showSidebar, showScrollbar);
+  const sidebarWidth = frameLayout.sidebarWidth;
   const transcriptOptions = {
     width: transcriptWidth,
     theme: renderTheme,
@@ -2584,87 +2586,47 @@ export function App(props: AppProps): React.ReactNode {
 
   return (
     <Box flexDirection="column" width={columns} height={rows}>
-      <Box height={layout.headerH} paddingX={1}>
-        <Text wrap="truncate-end">
-          <Text color={colors.accent} bold>
-            {BRAND.upper}
-          </Text>
-          <Text color={colors.dim}> {VERSION} </Text>
-          <Text color={colors.muted}>{shortPath(directory)}</Text>
-          {git.isRepo ? <Text color={colors.dim}> · {git.branch ?? "git"}</Text> : null}
-          <Text color={colors.dim}> · </Text>
-          <Text color={model ? colors.secondary : colors.warning}>{model ?? "no model"}</Text>
-          <Text color={colors.dim}> · </Text>
-          <Text color={colors.accent}>{agentName}</Text>
-        </Text>
-      </Box>
+      <SessionHeader
+        height={layout.headerH}
+        brand={BRAND.upper}
+        version={VERSION}
+        directory={shortPath(directory)}
+        branch={git.isRepo ? git.branch ?? "git" : undefined}
+        model={model}
+        agentName={agentName}
+        colors={colors}
+      />
 
-      {tabsVisible ? (
-        <Box height={layout.tabsH} paddingX={1} gap={tabsVertical ? 0 : 2} flexDirection={tabsVertical ? "column" : "row"}>
-          {tabs.slice(0, tabsVertical ? 4 : 9).map((tab, index) => (
-            <Text key={index} color={index === activeIndex ? colors.accent : colors.dim} bold={index === activeIndex} wrap="truncate-end" onMouseUp={() => switchTo(index)}>
-              {appConfig.tabs?.indicators === "numbers" ? index + 1 : index === activeIndex ? "●" : "○"} {truncate(tab.title, tabsVertical ? Math.max(12, columns - 8) : 22)}
-            </Text>
-          ))}
-        </Box>
-      ) : null}
+      <SessionTabsBar
+        visible={tabsVisible}
+        height={layout.tabsH}
+        vertical={tabsVertical}
+        terminalWidth={columns}
+        tabs={tabs}
+        activeIndex={activeIndex}
+        indicators={appConfig.tabs?.indicators}
+        colors={colors}
+        onSelect={switchTo}
+      />
 
-      <Box flexDirection="row" height={layout.transcriptH} paddingX={1} overflow="hidden" gap={1}>
-        {showSidebar ? (
-          <Box
-            flexDirection="column"
-            width={sidebarWidth}
-            height={layout.transcriptH}
-            borderStyle="single"
-            borderColor={colors.border}
-            paddingX={1}
-            overflow="hidden"
-          >
-            <Text color={colors.accent} bold>Sessions</Text>
-            {store.listSessions({ directory, allDirectories: appConfig.tabs?.scope === "global", limit: 12 }).map((session) => (
-              <Text
-                key={session.id}
-                color={session.id === sessionId ? colors.accent : colors.muted}
-                bold={session.id === sessionId}
-                wrap="truncate-end"
-                onMouseUp={() => switchSession(session.id)}
-              >
-                {session.id === sessionId ? "› " : "  "}{truncate(session.title, sidebarWidth - 7)}
-              </Text>
-            ))}
-            {store.listSessions({ directory, allDirectories: appConfig.tabs?.scope === "global", limit: 1 }).length === 0 ? (
-              <Text color={colors.dim}>No saved sessions</Text>
-            ) : null}
-            <Text color={colors.dim}>ctrl+o · browse</Text>
-          </Box>
-        ) : null}
-        <Box flexDirection="column" flexGrow={1} height={layout.transcriptH} overflow="hidden">
-          {aboveLine ? <Text color={colors.dim}>{aboveLine}</Text> : null}
-          {visibleTranscript.slice(0, aboveLine ? layout.transcriptH - 1 : layout.transcriptH).map((line, index) => (
-            <Text
-              key={index}
-              color={line.color}
-              dimColor={line.dim}
-              bold={line.bold}
-              italic={line.italic}
-              wrap="truncate-end"
-            >
-              {line.text || " "}
-            </Text>
-          ))}
-        </Box>
-        {showScrollbar ? (
-          <Box flexDirection="column" width={1} height={layout.transcriptH}>
-            {Array.from({ length: layout.transcriptH }, (_, index) => {
-              const maxOffset = Math.max(0, transcriptLines.length - layout.transcriptH);
-              const marker = maxOffset === 0
-                ? layout.transcriptH - 1
-                : Math.round((1 - Math.min(1, scrollOffset / maxOffset)) * (layout.transcriptH - 1));
-              return <Text key={index} color={index === marker ? colors.accent : colors.dim}>{index === marker ? "█" : "│"}</Text>;
-            })}
-          </Box>
-        ) : null}
-      </Box>
+      <SessionFrame
+        height={layout.transcriptH}
+        sidebarWidth={sidebarWidth}
+        showSidebar={showSidebar}
+        showScrollbar={showScrollbar}
+        sessions={showSidebar ? store.listSessions({
+          directory,
+          allDirectories: appConfig.tabs?.scope === "global",
+          limit: 12,
+        }) : []}
+        currentSessionId={sessionId}
+        onSelectSession={switchSession}
+        lines={visibleTranscript}
+        totalLines={transcriptLines.length}
+        scrollOffset={scrollOffset}
+        aboveLine={aboveLine}
+        colors={colors}
+      />
 
       {todos.length ? (
         <Box flexDirection="column" height={layout.todoH} paddingX={1}>
