@@ -2313,10 +2313,6 @@ export function App(props: AppProps): React.ReactNode {
                   <Text color={colors.dim}>←/→ or Enter changes the value · Ctrl+R restores the default · changes save immediately.</Text>
                 </Box>
               ) : null}
-            </Box>          ) : (
-                  <Text color={colors.dim}>Choose a category to inspect and configure its preferences.</Text>
-                )}
-              </Box>
             </Box>
           ) : (
             <>
