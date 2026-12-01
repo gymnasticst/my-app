@@ -134,7 +134,7 @@ export const THEMES: Theme[] = [
 
 const openCodeThemes: Theme[] = OPENCODE_THEME_PALETTES.map(({ id, name, palette, syntax }) => ({
   name: id,
-  label: `${name} (OpenCode)`,
+  label: name,
   colors: {
     bg: palette.neutral,
     surface: palette.neutral,
