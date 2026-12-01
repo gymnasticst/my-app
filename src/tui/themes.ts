@@ -152,7 +152,7 @@ export const THEMES: Theme[] = [
 ];
 
 const openCodeThemes: Theme[] = OPENCODE_THEME_PALETTES.flatMap(
-  ({ id, name, palette, syntax, lightPalette, lightSyntax }) => {
+  ({ id, name, palette, lightPalette }) => {
     const makeTheme = (
       themeName: string,
       label: string,
