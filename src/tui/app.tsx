@@ -590,6 +590,10 @@ export function App(props: AppProps): React.ReactElement {
         setBusy(false);
         busyRef.current = false;
         controllerRef.current = undefined;
+        if (appConfig.attention?.sound) process.stdout.write("\\x07");
+        if (appConfig.attention?.notifications) {
+          process.stdout.write(`\\x1b]9;Ferro: ${errorText ? "Run needs attention" : "Task completed"}\\x07`);
+        }
       }
     }
   };
@@ -1158,13 +1162,23 @@ export function App(props: AppProps): React.ReactElement {
   }, [reloadTick]);
 
   useEffect(() => {
-    if (!busy) return;
+    if (!busy || appConfig.animations === false) return;
     const timer = setInterval(() => {
       setSpinnerFrame((frame) => (frame + 1) % SPINNER.length);
       setClock((tick) => tick + 1);
     }, 120);
     return () => clearInterval(timer);
-  }, [busy]);
+  }, [busy, appConfig.animations]);
+
+  useEffect(() => {
+    if (appConfig.terminal?.title === false) return;
+    const sessionTitle = tabs[activeIndex]?.title ?? "New session";
+    const project = shortPath(directory);
+    process.stdout.write(`\\x1b]0;Ferro · ${project} · ${sessionTitle}\\x07`);
+    return () => {
+      process.stdout.write(`\\x1b]0;Ferro\\x07`);
+    };
+  }, [appConfig.terminal?.title, directory, tabs, activeIndex]);
 
   // ---- input ---------------------------------------------------------------
 
@@ -1387,7 +1401,16 @@ export function App(props: AppProps): React.ReactElement {
   // ---- render --------------------------------------------------------------
 
   const colors = theme.colors;
-  const transcriptOptions = { width: columns - 2, theme, expanded, showReasoning, streaming: busy };
+  const transcriptOptions = {
+    width: columns - 2,
+    theme,
+    expanded,
+    showReasoning,
+    streaming: busy,
+    markdown: appConfig.session?.markdown ?? "rendered",
+    verbosity: appConfig.session?.verbosity ?? "medium",
+    grouping: appConfig.session?.grouping ?? "auto",
+  };
   const transcriptLines: ViewLine[] =
     messages.length > 0
       ? buildTranscript(messages, transcriptOptions)
