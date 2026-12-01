@@ -90,7 +90,7 @@ const SLASH_COMMANDS: Array<{ name: string; hint: string }> = [
   { name: "/stats", hint: "session tokens and estimated cost" },
   { name: "/commands", hint: "list file-based commands" },
   { name: "/help", hint: "keyboard shortcuts" },
-  { name: "/quit", hint: "leave Ferro" },
+  { name: "/quit", hint: "leave CodeAgent" },
 ];
 
 const SPINNER = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
@@ -439,7 +439,7 @@ export function App(props: AppProps): React.ReactNode {
     const stored = store.listMessages(id);
     const content = format === "json" ? sessionToJson(session, stored) : sessionToMarkdown(session, stored);
     const stamp = new Date().toISOString().replace(/[:.]/g, "-");
-    const name = `ferro-${session.id.slice(-6)}-${stamp}.${format}`;
+    const name = `ca-${session.id.slice(-6)}-${stamp}.${format}`;
     try {
       const path = join(directory, name);
       writeFileSync(path, content, { mode: 0o600 });
@@ -457,11 +457,11 @@ export function App(props: AppProps): React.ReactNode {
       return;
     }
     if (!readyRef.current || !runtimeRef.current) {
-      notify("Ferro is still starting MCP servers…");
+      notify("CodeAgent is still starting MCP servers…");
       return;
     }
     if (!modelRef.current) {
-      notify("No model configured. Press ctrl+k or run `ferro auth login <provider>`.");
+      notify("No model configured. Press ctrl+k or run `ca auth login <provider>`.");
       openDialog("models");
       return;
     }
@@ -530,7 +530,7 @@ export function App(props: AppProps): React.ReactNode {
         controllerRef.current = undefined;
         if (appConfig.attention?.sound) process.stdout.write("\\x07");
         if (appConfig.attention?.notifications) {
-          process.stdout.write(`\\x1b]9;Ferro: ${errorText ? "Run needs attention" : "Task completed"}\\x07`);
+          process.stdout.write(`\\x1b]9;CodeAgent: ${errorText ? "Run needs attention" : "Task completed"}\\x07`);
         }
       }
     }
@@ -629,7 +629,7 @@ export function App(props: AppProps): React.ReactNode {
       }
       case "commands": {
         const names = fileCommands.map((command) => `/${command.name}`);
-        notify(names.length ? `Commands: ${names.join(", ")}` : "No file commands. Add .ferro/commands/<name>.md.");
+        notify(names.length ? `Commands: ${names.join(", ")}` : "No file commands. Add .ca/commands/<name>.md.");
         break;
       }
       case "help":
@@ -968,7 +968,7 @@ export function App(props: AppProps): React.ReactNode {
       setAppConfig(nextRuntime);
       setDialog({ kind: "mcp", query: "", index: 0 });
       setDialogItems(itemsFor("mcp", nextRuntime));
-      notify(`Added MCP server ${name}. Ferro will reconnect the agent runtime.`);
+      notify(`Added MCP server ${name}. CodeAgent will reconnect the agent runtime.`);
     } catch (error) {
       notify("Could not save MCP server: " + errorMessage(error));
     }
@@ -1043,7 +1043,7 @@ export function App(props: AppProps): React.ReactNode {
     { value: "expand", label: "Toggle full tool output", hint: "ctrl+e" },
     { value: "reasoning", label: "Toggle reasoning display", hint: "ctrl+r" },
     { value: "help", label: "Keyboard shortcuts", hint: "/help" },
-    { value: "quit", label: "Quit Ferro", hint: "ctrl+c" },
+    { value: "quit", label: "Quit CodeAgent", hint: "ctrl+c" },
   ];
 
   const runPaletteAction = (value: string) => {
@@ -1588,9 +1588,9 @@ export function App(props: AppProps): React.ReactNode {
     if (appConfig.terminal?.title === false) return;
     const sessionTitle = tabs[activeIndex]?.title ?? "New session";
     const project = shortPath(directory);
-    process.stdout.write(`\\x1b]0;Ferro · ${project} · ${sessionTitle}\\x07`);
+    process.stdout.write(`\\x1b]0;CodeAgent · ${project} · ${sessionTitle}\\x07`);
     return () => {
-      process.stdout.write(`\\x1b]0;Ferro\\x07`);
+      process.stdout.write(`\\x1b]0;CodeAgent\\x07`);
     };
   }, [appConfig.terminal?.title, directory, tabs, activeIndex]);
 
@@ -2385,19 +2385,19 @@ export function App(props: AppProps): React.ReactNode {
                     : "Enter an HTTP(S) MCP endpoint URL."}
               </Text>
               <Text color={colors.accent} bold>{dialog.query || "Type here…"}</Text>
-              <Text color={colors.dim}>Configuration is written to Ferro's global config file.</Text>
+              <Text color={colors.dim}>Configuration is written to CodeAgent's global config file.</Text>
             </Box>
           ) : dialog.kind === "providerAuth" ? (
             <Box flexDirection="column" paddingX={1}>
               <Text color={colors.muted}>API key for {dialog.category}. Input is hidden in this window.</Text>
               <Text color={colors.accent} bold>{dialog.query ? "•".repeat(Math.min(dialog.query.length, 72)) : "Paste or type API key…"}</Text>
-              <Text color={colors.dim}>Saved in Ferro's protected local auth store. Enter saves the key; Esc cancels.</Text>
+              <Text color={colors.dim}>Saved in CodeAgent's protected local auth store. Enter saves the key; Esc cancels.</Text>
             </Box>
           ) : dialog.kind === "keybindEdit" ? (
             <Box flexDirection="column" paddingX={1}>
               <Text color={colors.muted}>Enter a shortcut such as ctrl+shift+p, alt+n, or a leader sequence such as {"<leader>"}q.</Text>
               <Text color={colors.accent} bold>{dialog.query || "Type shortcut… (empty resets to default)"}</Text>
-              <Text color={colors.dim}>Use comma-separated alternatives. Type none to disable this action. Changes are saved to the global Ferro config.</Text>
+              <Text color={colors.dim}>Use comma-separated alternatives. Type none to disable this action. Changes are saved to the global CodeAgent config.</Text>
             </Box>
           ) : dialog.kind === "help" ? (
             helpLines(columns - 6).slice(0, dialogRows).map((line, index) => (
@@ -2483,11 +2483,11 @@ export function App(props: AppProps): React.ReactNode {
                 <Text color={colors.dim}>No additional worktrees found, or this repository has no Git worktrees.</Text>
               ) : null}
               {dialog.kind === "worktrees" && filtered.length > 0 ? (
-                <Text color={colors.dim}>Worktree paths are read-only here. Create or remove worktrees with ferro worktree add/remove.</Text>
+                <Text color={colors.dim}>Worktree paths are read-only here. Create or remove worktrees with ca worktree add/remove.</Text>
               ) : null}
               {dialog.kind === "models" && !providers.configuredModels().length ? (
                 <Text color={colors.warning} wrap="truncate-end">
-                  {"  "}No models configured. Run `ferro auth login &lt;provider&gt;` or add provider.models in config.
+                  {"  "}No models configured. Run `ca auth login &lt;provider&gt;` or add provider.models in config.
                 </Text>
               ) : null}
             </>
@@ -2507,7 +2507,7 @@ export function App(props: AppProps): React.ReactNode {
             {input.length === 0 && index === 0 ? (
               <>
                 <Text inverse> </Text>
-                <Text color={colors.dim}>Ask Ferro to build, fix or explain… (@ files, / commands, /image)</Text>
+                <Text color={colors.dim}>Ask CodeAgent to build, fix or explain… (@ files, / commands, /image)</Text>
               </>
             ) : index === cursorInWindow ? (
               renderCursorLine(line, wrapped.cursorColumn)
@@ -2605,7 +2605,7 @@ function welcomeLines(
     lines.push({ text: `model · ${model ?? "not configured"}`, color: model ? colors.secondary : colors.warning });
     lines.push({ text: `agent · ${agentName}`, color: colors.muted });
     if (!model) lines.push({ text: "No model configured yet.", color: colors.warning, bold: true });
-    lines.push({ text: "Ask Ferro to build, fix or explain something.", color: colors.text });
+    lines.push({ text: "Ask CodeAgent to build, fix or explain something.", color: colors.text });
     return lines;
   }
 
@@ -2627,7 +2627,7 @@ function welcomeLines(
   if (!model) {
     lines.push({ text: centered("No model configured yet · press ctrl+k to choose one"), color: colors.warning, bold: true });
     if (!providersConfigured) {
-      lines.push({ text: centered("Connect a provider with ferro auth login"), color: colors.dim });
+      lines.push({ text: centered("Connect a provider with ca auth login"), color: colors.dim });
     }
   } else {
     lines.push({ text: centered(`project  ·  ${shortPath(directory)}`), color: colors.muted });
@@ -2640,8 +2640,8 @@ function welcomeLines(
     });
   }
   lines.push({ text: "" });
-  lines.push({ text: centered("Ask Ferro to build, fix or explain something."), color: colors.text });
+  lines.push({ text: centered("Ask CodeAgent to build, fix or explain something."), color: colors.text });
   lines.push({ text: centered("Type @ for files · / for commands · ctrl+p for the palette"), color: colors.dim });
-  lines.push({ text: centered("Ferro edits files, runs commands and verifies its work."), color: colors.dim });
+  lines.push({ text: centered("CodeAgent edits files, runs commands and verifies its work."), color: colors.dim });
   return lines;
 }
