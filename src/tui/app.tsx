@@ -1641,6 +1641,15 @@ export function App(props: AppProps): React.ReactElement {
       if (state.kind === "settings" && state.category) {
         setDialog({ kind: "settings", query: "", index: 0 });
         setDialogItems(itemsFor("settings", appConfig));
+      } else if (state.kind === "sessionActions" && state.category) {
+        setDialog({ kind: "sessions", query: "", index: 0 });
+        setDialogItems(itemsFor("sessions"));
+      } else if (state.kind === "timelineActions") {
+        setDialog({ kind: "timeline", query: "", index: 0 });
+        setDialogItems(itemsFor("timeline"));
+      } else if (state.kind === "diffView") {
+        setDialog({ kind: "diffs", query: "", index: 0 });
+        setDialogItems(itemsFor("diffs"));
       } else {
         setDialog(undefined);
       }
@@ -1874,7 +1883,7 @@ export function App(props: AppProps): React.ReactElement {
   const activeDiffText = activeDiff?.type === "tool" && typeof activeDiff.metadata?.diff === "string"
     ? activeDiff.metadata.diff
     : "";
-  const activeDiffLines = activeDiffText.split("\\n");
+  const activeDiffLines = activeDiffText.split("\n");
   const filtered = dialog ? filterItems(dialogItems, dialog.query) : [];
   const dialogTitle =
     dialog?.kind === "sessions"
