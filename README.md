@@ -195,7 +195,7 @@ is manual; CodeAgent does not silently roll back files on startup.
 | ctrl+p | Command palette |
 | ctrl+k | Model picker |
 | ctrl+o | Session picker |
-| esc | Cancel the current run or close a dialog |
+| esc | Close a dialog; press twice within 3 seconds to stop a running task |
 
 TUI shortcuts can be overridden in the global `ca.json`:
 
@@ -216,11 +216,11 @@ to disable that action. Prefix a shortcut with `<leader>` to create a two-key
 sequence; the default leader key is `ctrl+x` and its timeout is configurable
 with `leader.timeout`. Supported initial action IDs include
 `command.palette.show`, `session.new`, `session.list`, `model.list`,
-`agent.list`, `theme.switch`, `opencode.settings`, `session.tab.close`,
+`agent.list`, `theme.switch`, `settings.open` (legacy alias: `opencode.settings`), `session.tab.close`,
 `session.interrupt`, `session.page.up`, `session.page.down`,
 `agent.cycle`, `agent.cycle.reverse` and `app.exit`. Leader sequences are supported. The full OpenCode binding descriptor format is not yet implemented.
 
-## Security and permissions
+`/status` also shows the eight most recent status notifications, so short-lived results can be reviewed later.\n\n## Security and permissions
 
 CodeAgent asks before shell commands, web requests and MCP tool calls by
 default. The TUI presents approval prompts inline. External filesystem
