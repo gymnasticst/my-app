@@ -1172,7 +1172,9 @@ export function App(props: AppProps): React.ReactElement {
   const promptLines = Math.max(1, Math.min(4, wrapped.lines.length));
   const layout = (() => {
     const headerH = 1;
-    const tabsH = tabs.length > 1 ? 1 : 0;
+    const tabsVisible = appConfig.tabs?.mode === "on" || (appConfig.tabs?.mode !== "off" && tabs.length > 1);
+    const tabsVertical = appConfig.tabs?.layout === "vertical";
+    const tabsH = !tabsVisible ? 0 : tabsVertical ? Math.min(tabs.length, 4) : 1;
     const promptH = promptLines + 2;
     const todoH = todos.length ? Math.min(todos.length, 4) + 1 : 0;
     const completionH = completion ? Math.min(completion.items.length, 5) + 1 : 0;
@@ -1303,7 +1305,7 @@ export function App(props: AppProps): React.ReactElement {
       return;
     }
     if (key.ctrl && typed === "u") {
-      scrollBy(Math.max(1, Math.floor(layout.transcriptH / 2)));
+      scrollBy(appConfig.tui?.scrollStep ?? Math.max(1, Math.floor(layout.transcriptH / 2)));
       return;
     }
     if (key.ctrl && typed === "j") {
@@ -1311,11 +1313,11 @@ export function App(props: AppProps): React.ReactElement {
       return;
     }
     if (key.pageUp) {
-      scrollBy(Math.max(1, Math.floor(layout.transcriptH / 2)));
+      scrollBy(appConfig.tui?.scrollStep ?? Math.max(1, Math.floor(layout.transcriptH / 2)));
       return;
     }
     if (key.pageDown) {
-      scrollBy(-Math.max(1, Math.floor(layout.transcriptH / 2)));
+      scrollBy(-(appConfig.tui?.scrollStep ?? Math.max(1, Math.floor(layout.transcriptH / 2))));
       return;
     }
     if (key.escape) {
@@ -1446,12 +1448,11 @@ export function App(props: AppProps): React.ReactElement {
         </Text>
       </Box>
 
-      {tabs.length > 1 ? (
-        <Box height={layout.tabsH} paddingX={1} gap={2}>
-          {tabs.slice(0, 9).map((tab, index) => (
-            <Text key={index} color={index === activeIndex ? colors.accent : colors.dim} bold={index === activeIndex}>
-              {index + 1} {truncate(tab.title, 22)}
-              {index === activeIndex && busy ? " ●" : ""}
+      {tabsVisible ? (
+        <Box height={layout.tabsH} paddingX={1} gap={tabsVertical ? 0 : 2} flexDirection={tabsVertical ? "column" : "row"}>
+          {tabs.slice(0, tabsVertical ? 4 : 9).map((tab, index) => (
+            <Text key={index} color={index === activeIndex ? colors.accent : colors.dim} bold={index === activeIndex} wrap="truncate-end">
+              {appConfig.tabs?.indicators === "numbers" ? index + 1 : index === activeIndex ? "●" : "○"} {truncate(tab.title, tabsVertical ? Math.max(12, columns - 8) : 22)}
             </Text>
           ))}
         </Box>
@@ -1632,7 +1633,7 @@ export function App(props: AppProps): React.ReactElement {
       <Box height={layout.statusH} paddingX={1}>
         <Text color={statusColor} wrap="truncate-end">
           {errorText ? `! ${errorText}` : statusLine}
-          {attachments.length ? (
+          {attachments.length && appConfig.prompt?.image_preview !== false ? (
             <Text color={colors.accent}>
               {" "}
               · attached: {attachments.map((path) => path.split("/").pop()).join(", ")}
