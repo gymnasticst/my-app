@@ -89,3 +89,35 @@ test("transcript tool grouping combines consecutive read and search operations",
   assert.match(grouped, /grep TODO/);
   assert.doesNotMatch(separate, /2 file and search operations/);
 });
+
+
+test("transcript image previews respect the session preference", () => {
+  const message: SessionMessage = {
+    id: "message-image",
+    sessionId: "session-test",
+    role: "user",
+    parts: [{ type: "image", mediaType: "image/png", data: "", path: "assets/mock.png" }],
+    createdAt: 1,
+  };
+  const hidden = render(message, { imagePreview: false });
+  const shown = render(message, { imagePreview: true });
+  assert.doesNotMatch(hidden, /assets\/mock\.png/);
+  assert.match(shown, /assets\/mock\.png/);
+});
+
+test("transcript throughput footer uses persisted token usage and message duration", () => {
+  const message: SessionMessage = {
+    id: "message-usage",
+    sessionId: "session-test",
+    role: "assistant",
+    parts: [{ type: "text", text: "done" }],
+    usage: { input: 40, output: 100 },
+    createdAt: 1_000,
+    completedAt: 3_000,
+  };
+  const hidden = render(message, { tps: false });
+  const shown = render(message, { tps: true });
+  assert.doesNotMatch(hidden, /tokens\/s/);
+  assert.match(shown, /50 tokens\/s/);
+  assert.match(shown, /100 output tokens/);
+});
