@@ -14,7 +14,7 @@ import {
   writeSettings,
 } from "../../core/config/loader.js";
 import { ConfigSchema, formatConfigIssues } from "../../core/config/schema.js";
-import { FerroError } from "../../util/errors.js";
+import { CodeAgentError } from "../../util/errors.js";
 import { writeFileAtomic } from "../../util/atomic.js";
 
 export async function configCommand(args: Args): Promise<number> {
@@ -42,7 +42,7 @@ export async function configCommand(args: Args): Promise<number> {
     const loaded = loadConfig({ directory: flag(args, "directory") });
     const value = key ? getByPath(loaded.config, key) : loaded.config;
     if (value === undefined) {
-      throw new FerroError("USAGE", `Config key not found: ${key}`);
+      throw new CodeAgentError("USAGE", `Config key not found: ${key}`);
     }
     process.stdout.write(`${typeof value === "string" ? value : JSON.stringify(value, null, 2)}\n`);
     return 0;
@@ -50,7 +50,7 @@ export async function configCommand(args: Args): Promise<number> {
 
   if (sub === "set") {
     if (!key || rawValue === undefined) {
-      throw new FerroError("USAGE", "Usage: ferro config set <key> <value>", {
+      throw new CodeAgentError("USAGE", "Usage: ferro config set <key> <value>", {
         hint: "Example: ferro config set model openai/gpt-4o",
       });
     }
@@ -70,9 +70,9 @@ export async function configCommand(args: Args): Promise<number> {
   }
 
   if (sub === "unset" || sub === "delete") {
-    if (!key) throw new FerroError("USAGE", "Usage: ferro config unset <key>");
+    if (!key) throw new CodeAgentError("USAGE", "Usage: ferro config unset <key>");
     const current = readGlobalConfigFile();
-    if (!deleteByPath(current, key)) throw new FerroError("USAGE", `Key not set in global config: ${key}`);
+    if (!deleteByPath(current, key)) throw new CodeAgentError("USAGE", `Key not set in global config: ${key}`);
     validate(current);
     const path = writeGlobalConfig(current);
     process.stderr.write(`${ui.success("✓")} removed ${key} (${path})\n`);
@@ -80,7 +80,7 @@ export async function configCommand(args: Args): Promise<number> {
   }
 
   if (sub === "edit") {
-    if (!process.stdin.isTTY) throw new FerroError("USAGE", "Interactive editor requires a terminal.");
+    if (!process.stdin.isTTY) throw new CodeAgentError("USAGE", "Interactive editor requires a terminal.");
     const path = configPathForWrite();
     if (!existsSync(path)) writeFileAtomic(path, `${JSON.stringify({}, null, 2)}\n`, 0o600);
     const editor = process.env.VISUAL || process.env.EDITOR || "vi";
@@ -89,12 +89,12 @@ export async function configCommand(args: Args): Promise<number> {
       child.on("close", (exit) => resolve(exit ?? 1));
       child.on("error", () => resolve(1));
     });
-    if (code !== 0) throw new FerroError("USAGE", `Editor exited with code ${code}`);
+    if (code !== 0) throw new CodeAgentError("USAGE", `Editor exited with code ${code}`);
     try {
       loadConfig({ directory: flag(args, "directory") });
       process.stderr.write(`${ui.success("✓")} config is valid\n`);
     } catch (error) {
-      throw new FerroError("CONFIG", `Saved config is invalid: ${error instanceof Error ? error.message : String(error)}`);
+      throw new CodeAgentError("CONFIG", `Saved config is invalid: ${error instanceof Error ? error.message : String(error)}`);
     }
     return 0;
   }
@@ -117,7 +117,7 @@ export async function configCommand(args: Args): Promise<number> {
     return 0;
   }
 
-  throw new FerroError("USAGE", `Unknown config subcommand: ${sub}`, {
+  throw new CodeAgentError("USAGE", `Unknown config subcommand: ${sub}`, {
     hint: "Use: ferro config path | list | get <key> | set <key> <value> | unset <key> | edit",
   });
 }
@@ -138,7 +138,7 @@ function readSettingsSafe(): Record<string, unknown> {
 function validate(config: Record<string, unknown>): void {
   const parsed = ConfigSchema.safeParse(config);
   if (!parsed.success) {
-    throw new FerroError("CONFIG", `Invalid configuration:\n${formatConfigIssues(parsed.error)}`);
+    throw new CodeAgentError("CONFIG", `Invalid configuration:\n${formatConfigIssues(parsed.error)}`);
   }
 }
 
