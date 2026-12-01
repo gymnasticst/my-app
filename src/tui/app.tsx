@@ -1170,10 +1170,10 @@ export function App(props: AppProps): React.ReactElement {
 
   const wrapped = wrappedInputLines(input, cursor, Math.max(20, columns - 6));
   const promptLines = Math.max(1, Math.min(4, wrapped.lines.length));
+  const tabsVisible = appConfig.tabs?.mode === "on" || (appConfig.tabs?.mode !== "off" && tabs.length > 1);
+  const tabsVertical = appConfig.tabs?.layout === "vertical";
   const layout = (() => {
     const headerH = 1;
-    const tabsVisible = appConfig.tabs?.mode === "on" || (appConfig.tabs?.mode !== "off" && tabs.length > 1);
-    const tabsVertical = appConfig.tabs?.layout === "vertical";
     const tabsH = !tabsVisible ? 0 : tabsVertical ? Math.min(tabs.length, 4) : 1;
     const promptH = promptLines + 2;
     const todoH = todos.length ? Math.min(todos.length, 4) + 1 : 0;
@@ -1413,9 +1413,11 @@ export function App(props: AppProps): React.ReactElement {
           ? "Themes"
           : dialog?.kind === "agents"
             ? "Agents"
-            : dialog?.kind === "help"
-              ? "Keyboard shortcuts"
-              : "Commands";
+            : dialog?.kind === "settings"
+              ? "Settings"
+              : dialog?.kind === "help"
+                ? "Keyboard shortcuts"
+                : "Commands";
   const dialogRows = Math.max(1, layout.dialogH - (dialog?.kind === "help" ? 3 : dialog?.kind === "settings" ? 5 : 4));
 
   const promptWindowStart = Math.max(
