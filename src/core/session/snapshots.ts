@@ -2,7 +2,7 @@ import { copyFileSync, existsSync, lstatSync, mkdirSync, readFileSync, rmSync, w
 import { dirname, join, relative, resolve, isAbsolute } from "node:path";
 import { appPaths, ensureDir } from "../../util/paths.js";
 import { newId } from "../../util/ids.js";
-import { FerroError } from "../../util/errors.js";
+import { CodeAgentError } from "../../util/errors.js";
 import type { SessionMessage } from "./model.js";
 import type { SessionStore } from "./db.js";
 import { isWithinDirectory, resolveInDirectory } from "../tools/path-utils.js";
@@ -200,11 +200,11 @@ export class SnapshotStore {
   recoverInterrupted(snapshotId: string): { snapshot: Snapshot; message: SessionMessage; restored: string[]; removed: string[] } {
     const snapshot = this.get(snapshotId);
     if (!snapshot || snapshot.state !== "active" || !snapshot.messageId) {
-      throw new FerroError("SESSION", "Interrupted checkpoint not found or no longer active.");
+      throw new CodeAgentError("SESSION", "Interrupted checkpoint not found or no longer active.");
     }
     const message = this.store.getMessage(snapshot.messageId);
     if (!message || message.role !== "assistant" || message.completedAt) {
-      throw new FerroError("SESSION", "This checkpoint is not associated with an unfinished assistant turn.");
+      throw new CodeAgentError("SESSION", "This checkpoint is not associated with an unfinished assistant turn.");
     }
 
     const targets = new Map<string, string>();
@@ -214,27 +214,27 @@ export class SnapshotStore {
       try {
         actual = resolveInDirectory(snapshot.directory, requested);
       } catch (error) {
-        throw new FerroError("SESSION", `Cannot safely recover ${entry.path}: ${error instanceof Error ? error.message : String(error)}`);
+        throw new CodeAgentError("SESSION", `Cannot safely recover ${entry.path}: ${error instanceof Error ? error.message : String(error)}`);
       }
       if (!isWithinDirectory(snapshot.directory, actual)) {
-        throw new FerroError("PERMISSION", `Recovery refused for ${entry.path}: the path now resolves outside the original project.`);
+        throw new CodeAgentError("PERMISSION", `Recovery refused for ${entry.path}: the path now resolves outside the original project.`);
       }
       try {
         if (lstatSync(requested).isSymbolicLink()) {
-          throw new FerroError("PERMISSION", `Recovery refused for ${entry.path}: the path is now a symbolic link.`);
+          throw new CodeAgentError("PERMISSION", `Recovery refused for ${entry.path}: the path is now a symbolic link.`);
         }
       } catch (error) {
         if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
       }
       if (entry.existed && (!entry.before || !existsSync(join(this.snapshotDir(snapshot.id), entry.before)))) {
-        throw new FerroError("SESSION", `Recovery refused for ${entry.path}: its original backup is missing.`);
+        throw new CodeAgentError("SESSION", `Recovery refused for ${entry.path}: its original backup is missing.`);
       }
       targets.set(entry.path, actual);
     }
 
     const result = this.restoreFrom(snapshot, "before", (entry) => {
       const target = targets.get(entry.path);
-      if (!target) throw new FerroError("SESSION", `Recovery path was not validated: ${entry.path}`);
+      if (!target) throw new CodeAgentError("SESSION", `Recovery path was not validated: ${entry.path}`);
       return target;
     });
     snapshot.state = "undone";
@@ -284,11 +284,11 @@ export class SnapshotStore {
   undoSnapshot(id: string): { snapshot: Snapshot; restored: string[]; removed: string[] } {
     const snapshot = this.get(id);
     if (!snapshot || snapshot.state !== "active") {
-      throw new FerroError("SESSION", "Checkpoint is not active and cannot be undone.");
+      throw new CodeAgentError("SESSION", "Checkpoint is not active and cannot be undone.");
     }
     const latest = this.lastActive(snapshot.sessionId);
     if (latest?.id !== snapshot.id) {
-      throw new FerroError("SESSION", "Only the newest active checkpoint can be undone. Undo newer changes first.");
+      throw new CodeAgentError("SESSION", "Only the newest active checkpoint can be undone. Undo newer changes first.");
     }
     const result = this.restoreFrom(snapshot, "before");
     snapshot.state = "undone";
@@ -300,11 +300,11 @@ export class SnapshotStore {
   redoSnapshot(id: string): { snapshot: Snapshot; restored: string[]; removed: string[] } {
     const snapshot = this.get(id);
     if (!snapshot || snapshot.state !== "undone" || !snapshot.finalizedAt) {
-      throw new FerroError("SESSION", "Checkpoint is not ready to be redone.");
+      throw new CodeAgentError("SESSION", "Checkpoint is not ready to be redone.");
     }
     const latest = this.lastUndone(snapshot.sessionId);
     if (latest?.id !== snapshot.id) {
-      throw new FerroError("SESSION", "Only the oldest undone checkpoint can be redone. Redo older changes first.");
+      throw new CodeAgentError("SESSION", "Only the oldest undone checkpoint can be redone. Redo older changes first.");
     }
     const result = this.restoreFrom(snapshot, "after");
     snapshot.state = "active";
@@ -315,7 +315,7 @@ export class SnapshotStore {
 
   undo(sessionId?: string): { snapshot: Snapshot; restored: string[]; removed: string[] } {
     const snapshot = sessionId ? this.lastActive(sessionId) : this.lastAnyActive();
-    if (!snapshot) throw new FerroError("SESSION", "Nothing to undo: no active checkpoint.", { exitCode: 1 });
+    if (!snapshot) throw new CodeAgentError("SESSION", "Nothing to undo: no active checkpoint.", { exitCode: 1 });
     const result = this.restoreFrom(snapshot, "before");
     snapshot.state = "undone";
     this.save(snapshot);
@@ -325,9 +325,9 @@ export class SnapshotStore {
 
   redo(sessionId?: string): { snapshot: Snapshot; restored: string[]; removed: string[] } {
     const snapshot = sessionId ? this.lastUndone(sessionId) : this.lastAnyUndone();
-    if (!snapshot) throw new FerroError("SESSION", "Nothing to redo.", { exitCode: 1 });
+    if (!snapshot) throw new CodeAgentError("SESSION", "Nothing to redo.", { exitCode: 1 });
     if (!snapshot.finalizedAt) {
-      throw new FerroError("SESSION", "This checkpoint was not finalized, so it cannot be redone.");
+      throw new CodeAgentError("SESSION", "This checkpoint was not finalized, so it cannot be redone.");
     }
     const result = this.restoreFrom(snapshot, "after");
     snapshot.state = "active";
