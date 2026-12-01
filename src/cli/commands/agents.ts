@@ -6,7 +6,7 @@ import { loadConfig } from "../../core/config/loader.js";
 import { loadAgents, primaryAgents, subagents, agentsDir } from "../../core/agent/agents.js";
 import { resolveDirectory } from "../util.js";
 import { confirm } from "../prompt.js";
-import { FerroError } from "../../util/errors.js";
+import { CodeAgentError } from "../../util/errors.js";
 
 export async function agentsCommand(args: Args): Promise<number> {
   const sub = args.positionals[0] ?? "list";
@@ -48,9 +48,9 @@ export async function agentsCommand(args: Args): Promise<number> {
   }
 
   if (sub === "show") {
-    if (!name) throw new FerroError("USAGE", "Usage: ferro agents show <name>");
+    if (!name) throw new CodeAgentError("USAGE", "Usage: ferro agents show <name>");
     const agent = agents.get(name);
-    if (!agent) throw new FerroError("USAGE", `Unknown agent: ${name}`);
+    if (!agent) throw new CodeAgentError("USAGE", `Unknown agent: ${name}`);
     process.stdout.write(
       `${ui.bold(agent.name)} · ${agent.mode} · ${agent.model ?? "default model"}\n${agent.description}\n\n${agent.prompt}\n`,
     );
@@ -64,18 +64,18 @@ export async function agentsCommand(args: Args): Promise<number> {
   }
 
   if (sub === "create") {
-    if (!name) throw new FerroError("USAGE", "Usage: ferro agents create <name> [--description TEXT] [--model provider/model] [--mode primary|subagent] [--prompt TEXT]");
+    if (!name) throw new CodeAgentError("USAGE", "Usage: ferro agents create <name> [--description TEXT] [--model provider/model] [--mode primary|subagent] [--prompt TEXT]");
     if (!/^[a-zA-Z0-9][a-zA-Z0-9_-]*$/.test(name)) {
-      throw new FerroError("USAGE", "Agent name may only contain letters, digits, dashes and underscores.");
+      throw new CodeAgentError("USAGE", "Agent name may only contain letters, digits, dashes and underscores.");
     }
     const target = join(agentsDir(), `${name}.md`);
     if (existsSync(target) && !bool(args, "force")) {
-      throw new FerroError("USAGE", `Agent file already exists: ${target}`, { hint: "Pass --force to overwrite." });
+      throw new CodeAgentError("USAGE", `Agent file already exists: ${target}`, { hint: "Pass --force to overwrite." });
     }
     const description = flag(args, "description") ?? `Custom agent ${name}`;
     const mode = flag(args, "mode") ?? "primary";
     if (mode !== "primary" && mode !== "subagent" && mode !== "all") {
-      throw new FerroError("USAGE", "--mode must be primary, subagent or all");
+      throw new CodeAgentError("USAGE", "--mode must be primary, subagent or all");
     }
     const model = flag(args, "model");
     const prompt = flag(args, "prompt") ?? `You are the ${name} agent. ${description}`;
@@ -89,10 +89,10 @@ export async function agentsCommand(args: Args): Promise<number> {
   }
 
   if (sub === "remove" || sub === "rm") {
-    if (!name) throw new FerroError("USAGE", "Usage: ferro agents remove <name>");
+    if (!name) throw new CodeAgentError("USAGE", "Usage: ferro agents remove <name>");
     const target = join(agentsDir(), `${name}.md`);
     if (!existsSync(target)) {
-      throw new FerroError("USAGE", `No custom agent file for ${name}. Built-in agents cannot be removed; disable them in ferro.json.`);
+      throw new CodeAgentError("USAGE", `No custom agent file for ${name}. Built-in agents cannot be removed; disable them in ferro.json.`);
     }
     if (!bool(args, "yes")) {
       const confirmed = await confirm(`Delete agent file ${target}?`);
@@ -103,7 +103,7 @@ export async function agentsCommand(args: Args): Promise<number> {
     return 0;
   }
 
-  throw new FerroError("USAGE", `Unknown agents subcommand: ${sub}`, {
+  throw new CodeAgentError("USAGE", `Unknown agents subcommand: ${sub}`, {
     hint: "Use: ferro agents list | show <name> | create <name> | remove <name>",
   });
 }
