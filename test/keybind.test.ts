@@ -8,6 +8,18 @@ test("uses built-in defaults when no override is present", () => {
   assert.equal(keybindMatches(undefined, "command.palette.show", "p", {}), false);
 });
 
+test("matches OpenCode leader defaults for core TUI navigation", () => {
+  assert.equal(keybindMatches(undefined, "session.new", "n", {}, true), true);
+  assert.equal(keybindMatches(undefined, "session.list", "l", {}, true), true);
+  assert.equal(keybindMatches(undefined, "model.list", "m", {}, true), true);
+  assert.equal(keybindMatches(undefined, "agent.list", "a", {}, true), true);
+  assert.equal(keybindMatches(undefined, "theme.switch", "t", {}, true), true);
+  assert.equal(keybindMatches(undefined, "editor.open", "e", {}, true), true);
+  assert.equal(keybindMatches(undefined, "session.timeline", "g", {}, true), true);
+  assert.equal(keybindMatches(undefined, "session.tab.close", "w", {}, true), true);
+  assert.equal(keybindMatches(undefined, "app.exit", "q", {}, true), true);
+});
+
 test("supports comma-separated alternatives", () => {
   assert.equal(keybindMatches({ "command.palette.show": "ctrl+p,alt+k" }, "command.palette.show", "k", { alt: true }), true);
 });
