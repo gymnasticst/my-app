@@ -1283,7 +1283,7 @@ export function App(props: AppProps): React.ReactElement {
     const todoH = todos.length ? Math.min(todos.length, 4) + 1 : 0;
     const completionH = completion ? Math.min(completion.items.length, 5) + 1 : 0;
     const permissionH = permission ? 4 : 0;
-    const dialogH = dialog ? Math.min(dialog.kind === "settings" ? 18 : 14, Math.max(6, rows - 10)) : 0;
+    const dialogH = dialog ? Math.min(dialog.kind === "settings" ? 18 : dialog.kind === "providerAuth" ? 9 : 14, Math.max(6, rows - 10)) : 0;
     const statusH = 1;
     const footerH = 1;
     const transcriptH = Math.max(
@@ -1568,7 +1568,7 @@ export function App(props: AppProps): React.ReactElement {
                     : dialog?.kind === "help"
                 ? "Keyboard shortcuts"
                 : "Commands";
-  const dialogRows = Math.max(1, layout.dialogH - (dialog?.kind === "help" ? 3 : dialog?.kind === "settings" ? 5 : 4));
+  const dialogRows = Math.max(1, layout.dialogH - (dialog?.kind === "help" ? 3 : dialog?.kind === "settings" ? 5 : dialog?.kind === "providerAuth" ? 5 : 4));
 
   const promptWindowStart = Math.max(
     0,
@@ -1752,10 +1752,18 @@ export function App(props: AppProps): React.ReactElement {
                   ? dialog.category
                     ? "↑↓ move · ←→ change · enter change · esc back · type to filter"
                     : "↑↓ category · enter open · type to filter · esc close"
-                  : "type to filter · enter selects · esc closes"}
+                  : dialog.kind === "providerAuth"
+                    ? "type API key · enter save · esc cancel"
+                    : "type to filter · enter selects · esc closes"}
             </Text>
           </Text>
-          {dialog.kind === "help" ? (
+          {dialog.kind === "providerAuth" ? (
+            <Box flexDirection="column" paddingX={1}>
+              <Text color={colors.muted}>API key for {dialog.category}. Input is hidden in this window.</Text>
+              <Text color={colors.accent} bold>{dialog.query ? "•".repeat(Math.min(dialog.query.length, 72)) : "Paste or type API key…"}</Text>
+              <Text color={colors.dim}>Saved in Ferro's protected local auth store. Enter saves the key; Esc cancels.</Text>
+            </Box>
+          ) : dialog.kind === "help" ? (
             helpLines(columns - 6).slice(0, dialogRows).map((line, index) => (
               <Text key={index} color={colors.muted} wrap="truncate-end">
                 {line}
@@ -1797,6 +1805,21 @@ export function App(props: AppProps): React.ReactElement {
                     {filtered[dialog.index]?.hint ?? ""} · left/right or enter changes value
                   </Text>
                 </Box>
+              ) : null}
+              {dialog.kind === "mcp" && filtered.length === 0 ? (
+                <Box flexDirection="column" paddingX={1}>
+                  <Text color={colors.warning}>No MCP servers configured.</Text>
+                  <Text color={colors.dim}>Add a server with ferro mcp add name -- command... or ferro mcp add name --url https://example.com.</Text>
+                </Box>
+              ) : null}
+              {dialog.kind === "mcp" && filtered.length > 0 ? (
+                <Text color={colors.dim}>Enter toggles the selected server. Changes restart the agent runtime.</Text>
+              ) : null}
+              {dialog.kind === "providers" ? (
+                <Text color={colors.dim}>Enter opens the API-key dialog. Keys are stored locally with restricted file permissions.</Text>
+              ) : null}
+              {dialog.kind === "settings" && !dialog.category ? (
+                <Text color={colors.dim}>Choose a category to view and change its preferences.</Text>
               ) : null}
               {dialog.kind === "models" && !providers.configuredModels().length ? (
                 <Text color={colors.warning} wrap="truncate-end">
