@@ -14,6 +14,15 @@ export interface UiSetting {
 export function uiSettings(): UiSetting[] {
   return [
     {
+      id: "updates.check",
+      category: "Updates",
+      title: "Check for updates",
+      description: "Check GitHub for new CodeAgent versions at startup (cached for 24 hours).",
+      values: ["on", "off"],
+      defaultValue: "on",
+      keywords: ["update", "version", "release", "github"],
+    },
+    {
       id: "theme",
       category: "Appearance",
       title: "Theme",

@@ -11,6 +11,8 @@ import { getGitInfo } from "../util/git.js";
 import { errorMessage } from "../util/errors.js";
 import { App } from "./app.js";
 import { getTheme } from "./themes.js";
+import { VERSION } from "../brand.js";
+import { checkForUpdates } from "../util/update-check.js";
 
 export interface TuiOptions {
   directory: string;
@@ -49,6 +51,13 @@ export async function runTui(options: TuiOptions): Promise<number> {
   const session = sessionId ? store.getSession(sessionId) : undefined;
 
   const settings = readSettings();
+  const updateSettings = settings.updates;
+  const updateCheckEnabled =
+    !updateSettings ||
+    typeof updateSettings !== "object" ||
+    Array.isArray(updateSettings) ||
+    (updateSettings as Record<string, unknown>).check !== false;
+  const updateCheck = updateCheckEnabled ? checkForUpdates(VERSION) : undefined;
   const settingsTheme = typeof settings.theme === "string" ? settings.theme : undefined;
   const themeName = options.theme ?? settingsTheme ?? config.theme ?? "codeagent";
   const initialModel = options.model ?? session?.model ?? config.model;
@@ -76,6 +85,7 @@ export async function runTui(options: TuiOptions): Promise<number> {
         initialAgent,
         initialTheme: getTheme(themeName).name,
         git,
+        updateCheck,
       }),
     );
 

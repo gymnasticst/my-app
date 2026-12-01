@@ -12,7 +12,7 @@ export const BRAND = {
   configEnv: "CODEAGENT_CONFIG_DIR",
   dataEnv: "CODEAGENT_DATA_DIR",
   homeEnv: "CODEAGENT_HOME",
-  version: "0.1.0",
+  version: "0.2.0",
   palette: {
     bg: "#0f1115",
     surface: "#161a21",

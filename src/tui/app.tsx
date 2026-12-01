@@ -21,6 +21,7 @@ import { buildTranscript, sliceTranscript, wrappedInputLines, type ViewLine } fr
 import { getTheme, THEMES, type Theme } from "./themes.js";
 import { settingCategory } from "./settings.js";
 import { BRAND, VERSION } from "../brand.js";
+import type { UpdateCheckResult } from "../util/update-check.js";
 import { walkFiles } from "../core/tools/path-utils.js";
 import { truncate } from "../util/text.js";
 import { errorMessage } from "../util/errors.js";
@@ -148,6 +149,7 @@ export interface AppProps {
   initialAgent: string;
   initialTheme: string;
   git: GitInfo;
+  updateCheck?: Promise<UpdateCheckResult | undefined>;
 }
 
 export function App(props: AppProps): React.ReactNode {
@@ -250,8 +252,23 @@ export function App(props: AppProps): React.ReactNode {
     setStatus(text);
     setNotificationHistory((items) => [{ text, at: Date.now() }, ...items].slice(0, 8));
     if (notifyTimerRef.current) clearTimeout(notifyTimerRef.current);
-    notifyTimerRef.current = setTimeout(() => setStatus(undefined), 4000);
+    notifyTimerRef.current = setTimeout(() => setStatus(undefined), 7000);
   };
+
+  useEffect(() => {
+    if (!props.updateCheck) return;
+    let active = true;
+    void props.updateCheck
+      .then((update) => {
+        if (active && update?.updateAvailable) {
+          notify(`CodeAgent ${update.latestVersion} is available (installed ${update.currentVersion}). Run ca upgrade to update.`);
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [props.updateCheck]);
 
   useEffect(() => {
     renderer.console.onCopySelection = async (text: string) => {

@@ -25,8 +25,9 @@ curl -fsSL https://raw.githubusercontent.com/gymnasticst/my-app/main/install.sh 
 The installer downloads the source archive over HTTPS, builds it in a
 temporary directory and installs it into `~/.local/opt/ca`. The
 launcher is placed in `~/.local/bin/ca`; no sudo or Git is required.
-When the installer reports that `~/.local/bin` is not in PATH, add the
-printed export line to your shell profile. After installation:
+The installer adds `~/.local/bin` to your shell profile automatically.
+Run the printed `source` command once (or open a new terminal) to activate it.
+After installation:
 
 ~~~bash
 ca --help
@@ -38,7 +39,7 @@ ca
 To install a particular branch, tag or commit:
 
 ~~~bash
-curl -fsSL https://raw.githubusercontent.com/gymnasticst/my-app/main/install.sh | CODEAGENT_REF=v0.1.0 bash
+curl -fsSL https://raw.githubusercontent.com/gymnasticst/my-app/main/install.sh | CODEAGENT_REF=v0.2.0 bash
 ~~~
 
 You can also install from npm once a published release is available:
@@ -52,6 +53,12 @@ For a one-shot task:
 ~~~bash
 ca run --yes "fix the failing tests and explain the changes"
 ~~~
+
+When you enter the TUI, CodeAgent checks GitHub for a newer version in the
+background. The result is cached for 24 hours. An update notice includes the
+`ca upgrade` command; updates are never installed without confirmation.
+Disable the check in Settings → Updates → Check for updates, or set
+`CODEAGENT_DISABLE_UPDATE_CHECK=1`.
 
 The npm package builds its TypeScript output before packing. To build
 from a checkout:
@@ -160,7 +167,7 @@ current project, with project configuration taking precedence.
 | ca worktree | Manage Git worktrees |
 | ca doctor | Diagnose Node, config, storage and connectivity |
 | ca paths | Print configuration and data locations |
-| ca upgrade | Check npm and install a newer release |
+| ca upgrade | Update CodeAgent from GitHub source or npm |
 | ca uninstall | Remove the CLI; --purge also deletes local data |
 
 Every command supports --help; ca --help lists the command surface.
@@ -294,7 +301,7 @@ cancels the associated run.
 ## Development and verification
 
 ~~~bash
-npm ci
+npm install
 npm run typecheck
 npm test
 npm run build
