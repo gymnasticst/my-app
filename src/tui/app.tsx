@@ -1440,7 +1440,7 @@ export function App(props: AppProps): React.ReactElement {
     const todoH = todos.length ? Math.min(todos.length, 4) + 1 : 0;
     const completionH = completion ? Math.min(completion.items.length, 5) + 1 : 0;
     const permissionH = permission ? 4 : 0;
-    const dialogH = dialog ? Math.min(dialog.kind === "settings" ? 18 : dialog.kind === "providerAuth" ? 9 : 14, Math.max(6, rows - 10)) : 0;
+    const dialogH = dialog ? Math.min(dialog.kind === "settings" ? 18 : ["providerAuth", "sessionRename", "sessionDeleteConfirm"].includes(dialog.kind) ? 9 : 14, Math.max(6, rows - 10)) : 0;
     const statusH = 1;
     const footerH = 1;
     const transcriptH = Math.max(
@@ -1475,6 +1475,59 @@ export function App(props: AppProps): React.ReactElement {
       if (!key.ctrl && !key.meta && typed) {
         setDialog({ ...state, query: state.query + typed });
       }
+      return;
+    }
+    if (state.kind === "sessionRename") {
+      if (key.escape) {
+        setDialog({ kind: "sessionActions", category: state.category, query: "", index: 0 });
+        setDialogItems(itemsFor("sessionActions"));
+        return;
+      }
+      if (key.return) {
+        const title = state.query.trim();
+        if (!state.category || !title) {
+          notify("Session title cannot be empty.");
+          return;
+        }
+        try {
+          store.updateSession(state.category, { title });
+          const next = tabsRef.current.map((tab) => tab.sessionId === state.category ? { ...tab, title } : tab);
+          tabsRef.current = next;
+          setTabs(next);
+          setDialog({ kind: "sessionActions", category: state.category, query: "", index: 0 });
+          setDialogItems(itemsFor("sessionActions"));
+          notify("Session renamed.");
+        } catch (error) {
+          notify("Could not rename session: " + errorMessage(error));
+        }
+        return;
+      }
+      if (key.backspace || key.delete) {
+        setDialog({ ...state, query: state.query.slice(0, -1) });
+        return;
+      }
+      if (!key.ctrl && !key.meta && typed) setDialog({ ...state, query: state.query + typed });
+      return;
+    }
+    if (state.kind === "sessionDeleteConfirm") {
+      if (key.escape) {
+        setDialog({ kind: "sessionActions", category: state.category, query: "", index: 0 });
+        setDialogItems(itemsFor("sessionActions"));
+        return;
+      }
+      if (key.return) {
+        if (state.query.trim().toLowerCase() === "delete" && state.category) {
+          deleteSession(state.category);
+        } else {
+          notify("Type DELETE exactly, then press Enter to confirm.");
+        }
+        return;
+      }
+      if (key.backspace || key.delete) {
+        setDialog({ ...state, query: state.query.slice(0, -1) });
+        return;
+      }
+      if (!key.ctrl && !key.meta && typed) setDialog({ ...state, query: state.query + typed });
       return;
     }
     if (key.escape) {
@@ -1726,7 +1779,13 @@ export function App(props: AppProps): React.ReactElement {
                       ? "Status"
                       : dialog?.kind === "usage"
                         ? "Usage"
-                        : dialog?.kind === "help"
+                        : dialog?.kind === "sessionActions"
+                          ? "Session actions"
+                          : dialog?.kind === "sessionRename"
+                            ? "Rename session"
+                            : dialog?.kind === "sessionDeleteConfirm"
+                              ? "Confirm session deletion"
+                              : dialog?.kind === "help"
                 ? "Keyboard shortcuts"
                 : "Commands";
   const dialogRows = Math.max(1, layout.dialogH - (dialog?.kind === "help" ? 3 : dialog?.kind === "settings" ? 5 : dialog?.kind === "providerAuth" ? 5 : 4));
@@ -1915,10 +1974,26 @@ export function App(props: AppProps): React.ReactElement {
                     : "↑↓ category · enter open · type to filter · esc close"
                   : dialog.kind === "providerAuth"
                     ? "type API key · enter save · esc cancel"
-                    : "type to filter · enter selects · esc closes"}
+                    : dialog.kind === "sessionRename"
+                      ? "edit title · enter save · esc cancel"
+                      : dialog.kind === "sessionDeleteConfirm"
+                        ? "type DELETE · enter confirm · esc cancel"
+                        : "type to filter · enter selects · esc closes"}
             </Text>
           </Text>
-          {dialog.kind === "providerAuth" ? (
+          {dialog.kind === "sessionRename" ? (
+            <Box flexDirection="column" paddingX={1}>
+              <Text color={colors.muted}>New session title</Text>
+              <Text color={colors.accent} bold>{dialog.query || "Type a session title…"}</Text>
+              <Text color={colors.dim}>The title is saved locally and updated in open tabs.</Text>
+            </Box>
+          ) : dialog.kind === "sessionDeleteConfirm" ? (
+            <Box flexDirection="column" paddingX={1}>
+              <Text color={colors.error} bold>Deleting a session removes its conversation and file checkpoints.</Text>
+              <Text color={colors.muted}>Type DELETE to confirm: {dialog.query}</Text>
+              <Text color={colors.dim}>This cannot be undone. Project files are not deleted.</Text>
+            </Box>
+          ) : dialog.kind === "providerAuth" ? (
             <Box flexDirection="column" paddingX={1}>
               <Text color={colors.muted}>API key for {dialog.category}. Input is hidden in this window.</Text>
               <Text color={colors.accent} bold>{dialog.query ? "•".repeat(Math.min(dialog.query.length, 72)) : "Paste or type API key…"}</Text>
