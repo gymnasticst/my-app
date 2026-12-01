@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { keybindLabel, keybindLeaderMatches, keybindMatches } from "../src/tui/keybind.js";
+import { KEYBIND_DEFAULTS, keybindLabel, keybindLeaderMatches, keybindMatches } from "../src/tui/keybind.js";
 import { mapInputKey } from "../src/tui/input.js";
 
 test("uses built-in defaults when no override is present", () => {
@@ -83,4 +83,19 @@ test("uses neutral settings action while preserving the legacy config alias", ()
   assert.equal(keybindMatches(undefined, "settings.open", ",", { ctrl: true }), true);
   assert.equal(keybindMatches({ "opencode.settings": "alt+comma" }, "settings.open", ",", { alt: true }), true);
   assert.equal(keybindLabel({ "opencode.settings": "alt+comma" }, "settings.open"), "alt+comma");
+});
+
+
+test("TUI help shortcuts match the default keybindings", () => {
+  assert.equal(KEYBIND_DEFAULTS["session.new"], "ctrl+n,<leader>n");
+  assert.equal(KEYBIND_DEFAULTS["session.tab.close"], "ctrl+w,<leader>w");
+  assert.equal(KEYBIND_DEFAULTS["session.toggle.tool_output"], "ctrl+e");
+  assert.equal(KEYBIND_DEFAULTS["session.toggle.reasoning"], "ctrl+r");
+  assert.equal(KEYBIND_DEFAULTS["theme.switch"], "ctrl+t,<leader>t");
+
+  assert.equal(keybindMatches(undefined, "session.new", "n", { ctrl: true }), true);
+  assert.equal(keybindMatches(undefined, "session.tab.close", "w", { ctrl: true }), true);
+  assert.equal(keybindMatches(undefined, "session.toggle.tool_output", "e", { ctrl: true }), true);
+  assert.equal(keybindMatches(undefined, "session.toggle.reasoning", "r", { ctrl: true }), true);
+  assert.equal(keybindMatches(undefined, "theme.switch", "t", { ctrl: true }), true);
 });
