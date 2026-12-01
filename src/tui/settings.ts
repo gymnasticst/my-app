@@ -397,7 +397,7 @@ export function updateSetting(
     target = target[key] as Record<string, unknown>;
   }
   const last = keys[keys.length - 1]!;
-  target[last] = setting.values.includes("on") && setting.values.includes("off")
+  target[last] = setting.values.length === 2 && setting.values.includes("on") && setting.values.includes("off")
     ? value === "on"
     : ["tui.scrollStep", "attention.volume"].includes(setting.id)
       ? Number(value)
