@@ -1846,7 +1846,11 @@ export function App(props: AppProps): React.ReactNode {
     }
     if (state.kind === "settings" && key.ctrl && typed.toLowerCase() === "r") {
       const selected = filterItems(dialogItems, state.query)[state.index];
-      if (selected) resetSetting(selected.value);
+      if (selected?.value.startsWith("keybind:")) {
+        saveKeybind(selected.value.slice("keybind:".length), "");
+      } else if (selected) {
+        resetSetting(selected.value);
+      }
       return;
     }
     if (key.return) {
