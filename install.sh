@@ -11,14 +11,13 @@ STEP=0
 if [[ -t 1 && -z "${NO_COLOR:-}" ]]; then
   C_RESET=$'\033[0m'
   C_BOLD=$'\033[1m'
-  C_ACCENT=$'\033[38;5;214m'
   C_CYAN=$'\033[38;5;81m'
   C_GREEN=$'\033[38;5;114m'
   C_YELLOW=$'\033[38;5;221m'
   C_RED=$'\033[38;5;203m'
   C_MUTED=$'\033[38;5;244m'
 else
-  C_RESET="" C_BOLD="" C_ACCENT="" C_CYAN="" C_GREEN="" C_YELLOW="" C_RED="" C_MUTED=""
+  C_RESET="" C_BOLD="" C_CYAN="" C_GREEN="" C_YELLOW="" C_RED="" C_MUTED=""
 fi
 
 cleanup() {
@@ -38,17 +37,9 @@ fail() {
   exit 1
 }
 
-printf '%b' "$C_ACCENT"
-cat <<'BANNER'
-   ____          _      _                    _
-  / ___|___   __| | ___| |    ___  __ _  __ _| |_
- | |   / _ \ / _| |/ _ \ |   / _ \/ _| |/ _| | __|
- | |__| (_) | (_| |  __/ |__|  __/ (_| | (_| | |_
-  \____\___/ \__,_|\___|_____\___|\__,_|\__,_|\__|
-BANNER
-printf '%b\n' "$C_RESET"
-printf '  %bAI coding agent for your terminal%b\n' "$C_BOLD" "$C_RESET"
-printf '  %bInstaller · GitHub / %s%b\n\n' "$C_MUTED" "$REF" "$C_RESET"
+printf '  %bCodeAgent installer%b\n' "$C_BOLD" "$C_RESET"
+printf '  %bAI coding agent for your terminal%b\n' "$C_MUTED" "$C_RESET"
+printf '  %bSource: GitHub / %s%b\n\n' "$C_MUTED" "$REF" "$C_RESET"
 
 case "$(uname -s)" in
   Linux|Darwin) ;;
