@@ -1581,7 +1581,7 @@ export function App(props: AppProps): React.ReactElement {
               {filtered.length === 0 ? (
                 <Text color={colors.dim}>  no matches</Text>
               ) : null}
-              {dialog.kind === "settings" && filtered[stateIndex(dialog)] ? (
+              {dialog.kind === "settings" && filtered[dialog.index] ? (
                 <Box flexDirection="column" borderStyle="single" borderColor={colors.border} paddingX={1}>
                   <Text color={colors.text}>
                     {uiSettings().find((entry) => entry.id === filtered[dialog.index]?.value)?.description ?? ""}
