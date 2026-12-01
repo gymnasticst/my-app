@@ -111,7 +111,7 @@ test("tui: first Tab completes slash commands and @files", async (t) => {
   await setup.flush();
 
   await act(async () => {
-    await setup.mockInput.typeText("/th");
+    await setup.mockInput.pasteBracketedText("/th");
     setup.mockInput.pressTab();
   });
   await setup.flush();
@@ -120,7 +120,7 @@ test("tui: first Tab completes slash commands and @files", async (t) => {
   act(() => setup.mockInput.pressEscape());
   await setup.flush();
   await act(async () => {
-    await setup.mockInput.typeText("@hel");
+    await setup.mockInput.pasteBracketedText("@hel");
     setup.mockInput.pressTab();
   });
   await setup.flush();
@@ -161,7 +161,7 @@ test("tui: completed reply replaces the welcome transcript", async (t) => {
   await setup.flush();
 
   await act(async () => {
-    await setup.mockInput.typeText("hello from manual");
+    await setup.mockInput.pasteBracketedText("hello from manual");
     setup.mockInput.pressEnter();
   });
   const frame = stripAnsi(await setup.waitForFrame((value) => value.includes("Response from mock provider.")));
@@ -222,7 +222,7 @@ test("tui: bash approvals deny, allow and persist always for the active session"
 
   const submit = async (prompt: string) => {
     await act(async () => {
-      await setup.mockInput.typeText(prompt);
+      await setup.mockInput.pasteBracketedText(prompt);
       setup.mockInput.pressEnter();
     });
   };
