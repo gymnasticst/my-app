@@ -1,11 +1,9 @@
 /** @jsxImportSource @opentui/react */
 import React from "react";
 import { Box, Text } from "../opentui-compat.js";
-import { truncate } from "../../util/text.js";
 import type { ThemeColors } from "../themes.js";
 import type { ViewLine } from "../viewport.js";
 
-export type SessionTabLabel = { title: string };
 export type SessionListItem = { id: string; title: string };
 
 export function SessionHeader(props: {
@@ -31,41 +29,6 @@ export function SessionHeader(props: {
         <Text color={colors.dim}> · </Text>
         <Text color={colors.accent}>{props.agentName}</Text>
       </Text>
-    </Box>
-  );
-}
-
-export function SessionTabsBar(props: {
-  visible: boolean;
-  height: number;
-  vertical: boolean;
-  terminalWidth: number;
-  tabs: readonly SessionTabLabel[];
-  activeIndex: number;
-  indicators?: string;
-  colors: ThemeColors;
-  onSelect: (index: number) => void;
-}) {
-  if (!props.visible) return null;
-  return (
-    <Box
-      height={props.height}
-      paddingX={1}
-      gap={props.vertical ? 0 : 2}
-      flexDirection={props.vertical ? "column" : "row"}
-    >
-      {props.tabs.slice(0, props.vertical ? 4 : 9).map((tab, index) => (
-        <Text
-          key={index}
-          color={index === props.activeIndex ? props.colors.accent : props.colors.dim}
-          bold={index === props.activeIndex}
-          wrap="truncate-end"
-          onMouseUp={() => props.onSelect(index)}
-        >
-          {props.indicators === "numbers" ? index + 1 : index === props.activeIndex ? "●" : "○"}{" "}
-          {truncate(tab.title, props.vertical ? Math.max(12, props.terminalWidth - 8) : 22)}
-        </Text>
-      ))}
     </Box>
   );
 }
