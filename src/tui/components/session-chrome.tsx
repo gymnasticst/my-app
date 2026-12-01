@@ -2,9 +2,6 @@
 import React from "react";
 import { Box, Text } from "../opentui-compat.js";
 import type { ThemeColors } from "../themes.js";
-import type { ViewLine } from "../viewport.js";
-
-export type SessionListItem = { id: string; title: string };
 
 export function SessionHeader(props: {
   height: number;
@@ -29,84 +26,6 @@ export function SessionHeader(props: {
         <Text color={colors.dim}> · </Text>
         <Text color={colors.accent}>{props.agentName}</Text>
       </Text>
-    </Box>
-  );
-}
-
-export function SessionFrame(props: {
-  height: number;
-  sidebarWidth: number;
-  showSidebar: boolean;
-  showScrollbar: boolean;
-  sessions: readonly SessionListItem[];
-  currentSessionId?: string;
-  onSelectSession: (id: string) => void;
-  lines: readonly ViewLine[];
-  totalLines: number;
-  scrollOffset: number;
-  aboveLine?: string;
-  colors: ThemeColors;
-}) {
-  const { colors } = props;
-  const transcriptRows = Math.max(1, props.height - (props.aboveLine ? 1 : 0));
-  const maxOffset = Math.max(0, props.totalLines - props.height);
-  const marker = maxOffset === 0
-    ? props.height - 1
-    : Math.round((1 - Math.min(1, props.scrollOffset / maxOffset)) * (props.height - 1));
-
-  return (
-    <Box flexDirection="row" height={props.height} paddingX={1} overflow="hidden" gap={1}>
-      {props.showSidebar ? (
-        <Box
-          flexDirection="column"
-          width={props.sidebarWidth}
-          height={props.height}
-          borderStyle="single"
-          borderColor={colors.border}
-          paddingX={1}
-          overflow="hidden"
-        >
-          <Text color={colors.accent} bold>Sessions</Text>
-          {props.sessions.map((session) => (
-            <Text
-              key={session.id}
-              color={session.id === props.currentSessionId ? colors.accent : colors.muted}
-              bold={session.id === props.currentSessionId}
-              wrap="truncate-end"
-              onMouseUp={() => props.onSelectSession(session.id)}
-            >
-              {session.id === props.currentSessionId ? "› " : "  "}
-              {truncate(session.title, props.sidebarWidth - 7)}
-            </Text>
-          ))}
-          {props.sessions.length === 0 ? <Text color={colors.dim}>No saved sessions</Text> : null}
-          <Text color={colors.dim}>ctrl+o · browse</Text>
-        </Box>
-      ) : null}
-      <Box flexDirection="column" flexGrow={1} height={props.height} overflow="hidden">
-        {props.aboveLine ? <Text color={colors.dim}>{props.aboveLine}</Text> : null}
-        {props.lines.slice(0, transcriptRows).map((line, index) => (
-          <Text
-            key={index}
-            color={line.color}
-            dimColor={line.dim}
-            bold={line.bold}
-            italic={line.italic}
-            wrap="truncate-end"
-          >
-            {line.text || " "}
-          </Text>
-        ))}
-      </Box>
-      {props.showScrollbar ? (
-        <Box flexDirection="column" width={1} height={props.height}>
-          {Array.from({ length: props.height }, (_, index) => (
-            <Text key={index} color={index === marker ? colors.accent : colors.dim}>
-              {index === marker ? "█" : "│"}
-            </Text>
-          ))}
-        </Box>
-      ) : null}
     </Box>
   );
 }
