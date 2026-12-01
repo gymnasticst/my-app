@@ -402,10 +402,11 @@ export function App(props: AppProps): React.ReactNode {
     loadTab(next[newIndex]!);
   };
 
-  const applyTheme = (name: string) => {
+  const applyTheme = (name: string, persist = true) => {
     const nextTheme = getTheme(name);
     setTheme(nextTheme);
     themeRef.current = nextTheme;
+    if (!persist) return;
     try {
       writeSettings({ ...readSettings(), theme: nextTheme.name });
     } catch (error) {
@@ -1131,7 +1132,7 @@ export function App(props: AppProps): React.ReactNode {
   };
 
   const openDialog = (kind: DialogKind) => {
-    setDialog({ kind, query: "", index: 0 });
+    setDialog({ kind, query: "", index: 0, ...(kind === "theme" ? { category: themeRef.current.name } : {}) });
     setDialogItems(itemsFor(kind));
     setCompletion(undefined);
 
@@ -1726,6 +1727,7 @@ export function App(props: AppProps): React.ReactNode {
       return;
     }
     if (key.escape) {
+      if (state.kind === "theme" && state.category) applyTheme(state.category, false);
       if (state.kind === "sessionActions" && state.category) {
         setDialog({ kind: "sessions", query: "", index: 0 });
         setDialogItems(itemsFor("sessions"));
@@ -1750,12 +1752,22 @@ export function App(props: AppProps): React.ReactNode {
       return;
     }
     if (key.upArrow) {
-      setDialog({ ...state, index: Math.max(0, state.index - 1) });
+      const nextIndex = Math.max(0, state.index - 1);
+      setDialog({ ...state, index: nextIndex });
+      if (state.kind === "theme") {
+        const selected = filterItems(dialogItems, state.query)[nextIndex];
+        if (selected) applyTheme(selected.value, false);
+      }
       return;
     }
     if (key.downArrow) {
       const count = filterItems(dialogItems, state.query).length;
-      setDialog({ ...state, index: Math.min(Math.max(0, count - 1), state.index + 1) });
+      const nextIndex = Math.min(Math.max(0, count - 1), state.index + 1);
+      setDialog({ ...state, index: nextIndex });
+      if (state.kind === "theme") {
+        const selected = filterItems(dialogItems, state.query)[nextIndex];
+        if (selected) applyTheme(selected.value, false);
+      }
       return;
     }
     if (state.kind === "settings" && (key.leftArrow || key.rightArrow)) {
@@ -1764,11 +1776,21 @@ export function App(props: AppProps): React.ReactNode {
       return;
     }
     if (key.backspace || key.delete) {
-      setDialog({ ...state, query: state.query.slice(0, -1), index: 0 });
+      const query = state.query.slice(0, -1);
+      setDialog({ ...state, query, index: 0 });
+      if (state.kind === "theme") {
+        const selected = filterItems(dialogItems, query)[0];
+        applyTheme(selected?.value ?? state.category ?? themeRef.current.name, false);
+      }
       return;
     }
     if (!key.ctrl && !key.meta && typed) {
-      setDialog({ ...state, query: `${state.query}${typed}`, index: 0 });
+      const query = `${state.query}${typed}`;
+      setDialog({ ...state, query, index: 0 });
+      if (state.kind === "theme") {
+        const selected = filterItems(dialogItems, query)[0];
+        if (selected) applyTheme(selected.value, false);
+      }
     }
   };
 
