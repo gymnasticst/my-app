@@ -3,6 +3,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { Box, Text, useApp, useInput, usePaste, useTerminalSize } from "./opentui-compat.js";
 import { applyAgentEvent } from "./events.js";
 import { openExternalEditor } from "./editor.js";
+import { createTuiClipboard } from "./clipboard.js";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { homedir } from "node:os";
@@ -151,7 +152,8 @@ export interface AppProps {
 export function App(props: AppProps): React.ReactNode {
   const { directory, store, snapshots, providers, agents, git, config } = props;
   const [appConfig, setAppConfig] = useState<Config>(config);
-  const { exit, suspend, resume } = useApp();
+  const { renderer, exit, suspend, resume } = useApp();
+  const [clipboard] = useState(() => createTuiClipboard(renderer));
   const { columns, rows } = useTerminalSize();
 
   const initialSession = props.initialSessionId ? store.getSession(props.initialSessionId) : undefined;
@@ -242,6 +244,22 @@ export function App(props: AppProps): React.ReactNode {
     if (notifyTimerRef.current) clearTimeout(notifyTimerRef.current);
     notifyTimerRef.current = setTimeout(() => setStatus(undefined), 4000);
   };
+
+  useEffect(() => {
+    renderer.console.onCopySelection = async (text: string) => {
+      if (!text) return;
+      try {
+        await clipboard.write(text);
+        notify("Copied selected text.");
+      } catch (error) {
+        notify(`Clipboard copy failed: ${errorMessage(error)}`);
+      }
+      renderer.clearSelection();
+    };
+    return () => {
+      void clipboard.dispose();
+    };
+  }, [clipboard, renderer]);
 
   const denyAllPermissions = () => {
     const pending = permissionQueueRef.current.splice(0);
