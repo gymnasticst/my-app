@@ -59,3 +59,61 @@ test("auto-approve is an explicit opt-in for ask rules", async () => {
   assert.deepEqual(result, { allowed: true, effect: "ask" });
   assert.equal(asked, false);
 });
+
+
+test("always approval is reused by later turns in the same session", async () => {
+  const config = ConfigSchema.parse({});
+  const approvals = new Set<string>();
+  let askCount = 0;
+  const request = {
+    action: "bash" as const,
+    resource: "touch allowed.txt",
+    title: "Create allowed.txt",
+  };
+  const firstTurn = PermissionEngine.forSession(config, undefined, approvals, {
+    sessionId: "ses_test",
+    ask: async () => {
+      askCount += 1;
+      return "always";
+    },
+  });
+
+  const first = await firstTurn.ensure(request);
+  assert.deepEqual(first, { allowed: true, effect: "ask" });
+  assert.equal(askCount, 1);
+  assert.ok(approvals.has("bash:touch allowed.txt"));
+
+  const secondTurn = PermissionEngine.forSession(config, undefined, approvals, {
+    sessionId: "ses_test",
+    ask: async () => {
+      askCount += 1;
+      return "deny";
+    },
+  });
+  const second = await secondTurn.ensure(request);
+  assert.deepEqual(second, { allowed: true, effect: "allow" });
+  assert.equal(askCount, 1, "the persisted session approval bypasses the next prompt");
+});
+
+test("deny and allow answers do not create persistent approvals", async () => {
+  const config = ConfigSchema.parse({});
+  const deniedApprovals = new Set<string>();
+  const denied = PermissionEngine.forSession(config, undefined, deniedApprovals, {
+    ask: async () => "deny",
+  });
+  assert.deepEqual(
+    await denied.ensure({ action: "bash", resource: "id", title: "Show identity" }),
+    { allowed: false, effect: "ask" },
+  );
+  assert.equal(deniedApprovals.size, 0);
+
+  const allowedApprovals = new Set<string>();
+  const allowed = PermissionEngine.forSession(config, undefined, allowedApprovals, {
+    ask: async () => "allow",
+  });
+  assert.deepEqual(
+    await allowed.ensure({ action: "bash", resource: "pwd", title: "Print directory" }),
+    { allowed: true, effect: "ask" },
+  );
+  assert.equal(allowedApprovals.size, 0);
+});
