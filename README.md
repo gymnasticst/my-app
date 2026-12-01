@@ -205,6 +205,7 @@ is manual; CodeAgent does not silently roll back files on startup.
 | ctrl+tab / ctrl+shift+tab | Switch to next / previous tab |
 | ctrl+shift+t | Reopen the most recently closed tab |
 | ctrl+1..9 | Switch to tab by number |
+| ctrl+x, then enter | Queue a prompt while CodeAgent is working |
 | esc | Close a dialog; press twice within 3 seconds to stop a running task |
 
 TUI shortcuts can be overridden in the global `ca.json`:

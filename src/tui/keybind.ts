@@ -59,6 +59,7 @@ export const KEYBIND_DEFAULTS: Record<string, string> = {
   "session.tab.next": "ctrl+tab,alt+down",
   "session.tab.previous": "ctrl+shift+tab,alt+up",
   "session.tab.reopen": "ctrl+shift+t",
+  "prompt.queue": "<leader>enter",
   "session.page.up": "pageup",
   "session.page.down": "pagedown",
   "session.interrupt": "escape",

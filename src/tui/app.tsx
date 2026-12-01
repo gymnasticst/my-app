@@ -42,6 +42,7 @@ import {
   reopenLastClosedTab,
   type TabState,
 } from "./tab-state.js";
+import { enqueuePrompt, dequeuePrompt, type QueuedPrompt } from "./prompt-queue.js";
 
 type DialogKind = "palette" | "sessions" | "sessionActions" | "sessionRename" | "sessionDeleteConfirm" | "models" | "theme" | "agents" | "settings" | "keybindEdit" | "mcp" | "mcpAddName" | "mcpAddCommand" | "mcpAddRemoteName" | "mcpAddRemoteUrl" | "providers" | "providerAuth" | "status" | "usage" | "timeline" | "timelineActions" | "worktrees" | "diffs" | "diffView" | "help";
 
@@ -199,6 +200,7 @@ export function App(props: AppProps): React.ReactNode {
   const [reloadTick, setReloadTick] = useState(0);
   const [fileCommands] = useState(() => loadCommands(directory));
   const [attachments, setAttachments] = useState<string[]>([]);
+  const [queuedCount, setQueuedCount] = useState(0);
 
   const sessionId = tabs[activeIndex]?.sessionId;
   const sessionIdRef = useRef<string | undefined>(sessionId);
@@ -223,6 +225,8 @@ export function App(props: AppProps): React.ReactNode {
   const pendingRef = useRef<AgentEvent[]>([]);
   const permissionQueueRef = useRef<PermissionQueueEntry[]>([]);
   const closedTabsRef = useRef<Array<{ tab: TabState; index: number }>>([]);
+  const queuedPromptsRef = useRef<QueuedPrompt[]>([]);
+  const submitPromptRef = useRef<(text: string, images?: string[]) => Promise<void>>(async () => undefined);
   const notifyTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const stopConfirmRef = useRef(false);
   const stopConfirmTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -295,6 +299,8 @@ export function App(props: AppProps): React.ReactNode {
   };
 
   const cancelRun = (text?: string) => {
+    queuedPromptsRef.current = [];
+    setQueuedCount(0);
     runSeqRef.current += 1;
     controllerRef.current?.abort();
     controllerRef.current = undefined;
@@ -541,7 +547,7 @@ export function App(props: AppProps): React.ReactNode {
     }
   };
 
-  const submitPrompt = async (text: string) => {
+  const submitPrompt = async (text: string, queuedImages?: string[]) => {
     const prompt = text.trim();
     if (!prompt) return;
     if (busyRef.current) {
@@ -569,7 +575,7 @@ export function App(props: AppProps): React.ReactNode {
     setBusy(true);
     busyRef.current = true;
 
-    const pendingImages = attachmentsRef.current;
+    const pendingImages = queuedImages ?? attachmentsRef.current;
     attachmentsRef.current = [];
     setAttachments([]);
 
@@ -626,9 +632,20 @@ export function App(props: AppProps): React.ReactNode {
         if (appConfig.attention?.notifications) {
           process.stdout.write(`\x1b]9;CodeAgent: ${errorText ? "Run needs attention" : "Task completed"}\x07`);
         }
+
+        const queued = dequeuePrompt(queuedPromptsRef.current);
+        if (queued) {
+          queuedPromptsRef.current = queued.rest;
+          setQueuedCount(queued.rest.length);
+          notify(queued.rest.length
+            ? `Starting queued prompt · ${queued.rest.length} remaining.`
+            : "Starting queued prompt.");
+          void submitPromptRef.current(queued.next.text, queued.next.images);
+        }
       }
     }
   };
+  submitPromptRef.current = submitPrompt;
 
   const openPromptEditor = async () => {
     if (appConfig.prompt?.editor === false) {
@@ -796,6 +813,40 @@ export function App(props: AppProps): React.ReactNode {
       return;
     }
     void submitPrompt(value);
+  };
+
+  const queuePrompt = () => {
+    const value = inputRef.current.trim();
+    if (!value) {
+      notify("Type a prompt before adding it to the queue.");
+      return;
+    }
+    if (!busyRef.current) {
+      submitInput();
+      return;
+    }
+    if (value.startsWith("/")) {
+      notify("Slash commands cannot be queued. Use them after the current task finishes.");
+      return;
+    }
+    const next = enqueuePrompt(queuedPromptsRef.current, {
+      text: value,
+      images: [...attachmentsRef.current],
+    });
+    if (!next) {
+      notify("Prompt queue is full (20 items).");
+      return;
+    }
+    queuedPromptsRef.current = next;
+    setQueuedCount(next.length);
+    setInput("");
+    inputRef.current = "";
+    setCursor(0);
+    cursorRef.current = 0;
+    setCompletion(undefined);
+    attachmentsRef.current = [];
+    setAttachments([]);
+    notify(`Prompt added to queue · ${next.length} waiting.`);
   };
 
   const quit = () => {
@@ -2232,6 +2283,10 @@ export function App(props: AppProps): React.ReactNode {
       reopenTab();
       return;
     }
+    if (keybindMatches(appConfig.keybinds, "prompt.queue", typed, key, leaderPending)) {
+      queuePrompt();
+      return;
+    }
     if (key.ctrl && /^[1-9]$/.test(typed)) {
       switchTo(Number(typed) - 1);
       return;
@@ -2853,13 +2908,14 @@ export function App(props: AppProps): React.ReactNode {
             </Text>
           ) : null}
           {belowHint ? <Text color={colors.dim}> · {belowHint}</Text> : null}
+          {queuedCount > 0 ? <Text color={colors.accent}> · {queuedCount} queued</Text> : null}
           {!runtimeReady ? <Text color={colors.warning}> · starting…</Text> : null}
         </Text>
       </Box>
 
       <Box height={layout.footerH} paddingX={1}>
         <Text color={colors.dim} wrap="truncate-end">
-          enter send · ctrl+j newline · tab complete · ctrl+p palette · ctrl+o sessions · ctrl+k model · esc stop
+          enter send · ctrl+j newline · tab complete · ctrl+x enter queue · ctrl+p palette · ctrl+o sessions · ctrl+k model · esc stop
         </Text>
       </Box>
     </Box>
@@ -2896,6 +2952,7 @@ function helpLines(width: number): string[] {
     "ctrl+tab       next tab  ·  ctrl+shift+tab previous  ·  ctrl+shift+t reopen",
     "ctrl+k         models    ·  ctrl+a agents    ·  ctrl+t theme",
     "ctrl+1..9      switch to tab by number",
+    "ctrl+x enter   queue prompt while a task is running",
     "ctrl+e         expand or collapse tool output",
     "ctrl+r         show or hide reasoning",
     "pageup/down    scroll the transcript  ·  ctrl+u / ctrl+d half page",

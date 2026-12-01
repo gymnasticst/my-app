@@ -111,3 +111,9 @@ test("matches OpenCode session tab cycling and reopen shortcuts", () => {
   assert.equal(keybindMatches(undefined, "session.tab.previous", "", { alt: true, upArrow: true }), true);
   assert.equal(keybindMatches(undefined, "session.tab.reopen", "t", { ctrl: true, shift: true }), true);
 });
+
+test("matches OpenCode queued-prompt shortcut", () => {
+  assert.equal(KEYBIND_DEFAULTS["prompt.queue"], "<leader>enter");
+  assert.equal(keybindMatches(undefined, "prompt.queue", "", { return: true }, true), true);
+  assert.equal(keybindMatches(undefined, "prompt.queue", "", { ctrl: true, return: true }), false);
+});
