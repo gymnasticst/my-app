@@ -1,7 +1,7 @@
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { createInterface } from "node:readline";
 import { readSSE } from "../../util/stream.js";
-import { FerroError } from "../../util/errors.js";
+import { CodeAgentError } from "../../util/errors.js";
 import { createLogger } from "../../util/log.js";
 import { newId } from "../../util/ids.js";
 
@@ -48,7 +48,7 @@ function createRequester(name: string, timeoutMs: number) {
       return new Promise((resolve, reject) => {
         const timer = setTimeout(() => {
           pending.delete(id);
-          reject(new FerroError("MCP", `${name}: MCP request ${id} timed out after ${timeoutMs}ms`));
+          reject(new CodeAgentError("MCP", `${name}: MCP request ${id} timed out after ${timeoutMs}ms`));
         }, timeoutMs);
         timer.unref?.();
         pending.set(id, { resolve, reject, timer });
@@ -59,7 +59,7 @@ function createRequester(name: string, timeoutMs: number) {
             if (!entry) return;
             clearTimeout(entry.timer);
             pending.delete(id);
-            reject(new FerroError("ABORTED", "MCP request aborted"));
+            reject(new CodeAgentError("ABORTED", "MCP request aborted"));
           },
           { once: true },
         );
@@ -72,7 +72,7 @@ function createRequester(name: string, timeoutMs: number) {
       if (!entry) return;
       clearTimeout(entry.timer);
       pending.delete(id);
-      if (response.error) entry.reject(new FerroError("MCP", `${name}: ${response.error.message}`, { details: response.error }));
+      if (response.error) entry.reject(new CodeAgentError("MCP", `${name}: ${response.error.message}`, { details: response.error }));
       else entry.resolve(response.result);
     },
     rejectAll(error: Error): void {
@@ -135,7 +135,7 @@ export class LocalMcpClient implements McpClient {
   }
 
   private send(message: Record<string, unknown>): void {
-    if (!this.child?.stdin.writable) throw new FerroError("MCP", `${this.name}: MCP server is not running`);
+    if (!this.child?.stdin.writable) throw new CodeAgentError("MCP", `${this.name}: MCP server is not running`);
     this.child.stdin.write(`${JSON.stringify(message)}\n`);
   }
 
@@ -147,7 +147,7 @@ export class LocalMcpClient implements McpClient {
 
   async start(): Promise<void> {
     const [command, ...args] = this.command;
-    if (!command) throw new FerroError("MCP", `${this.name}: empty command`);
+    if (!command) throw new CodeAgentError("MCP", `${this.name}: empty command`);
     const child = spawn(command, args, {
       cwd: this.cwd,
       env: { ...process.env, ...this.environment },
@@ -176,11 +176,11 @@ export class LocalMcpClient implements McpClient {
     child.on("exit", (code, signal) => {
       const tail = this.stderrTail.join("").trim().slice(-1000);
       this.requester.rejectAll(
-        new FerroError("MCP", `${this.name}: MCP server exited (${code ?? signal ?? "unknown"})${tail ? `: ${tail}` : ""}`),
+        new CodeAgentError("MCP", `${this.name}: MCP server exited (${code ?? signal ?? "unknown"})${tail ? `: ${tail}` : ""}`),
       );
     });
     child.on("error", (error) => {
-      this.requester.rejectAll(new FerroError("MCP", `${this.name}: ${error.message}`, { cause: error }));
+      this.requester.rejectAll(new CodeAgentError("MCP", `${this.name}: ${error.message}`, { cause: error }));
     });
 
     const init = (await this.request("initialize", {
@@ -221,7 +221,7 @@ export class LocalMcpClient implements McpClient {
   }
 
   async close(): Promise<void> {
-    this.requester.rejectAll(new FerroError("MCP", "MCP client closed"));
+    this.requester.rejectAll(new CodeAgentError("MCP", "MCP client closed"));
     if (!this.child) return;
     try {
       this.child.stdin.end();
@@ -285,9 +285,9 @@ export class HttpMcpClient implements McpClient {
         clientInfo: { name: "ferro", version: "0.1.0" },
       },
     });
-    if (!response.ok) throw new FerroError("MCP", `${this.name}: HTTP ${response.status} during initialize`);
+    if (!response.ok) throw new CodeAgentError("MCP", `${this.name}: HTTP ${response.status} during initialize`);
     const message = await this.readMessage(response);
-    if (message?.error) throw new FerroError("MCP", `${this.name}: ${message.error.message}`);
+    if (message?.error) throw new CodeAgentError("MCP", `${this.name}: ${message.error.message}`);
     this.info = ((message?.result as Record<string, unknown>)?.serverInfo as Record<string, unknown>) ?? {};
     await this.post({ jsonrpc: "2.0", method: "notifications/initialized", params: {} }).catch(() => undefined);
     log.info("remote mcp connected", { server: this.name, url: this.url });
@@ -318,10 +318,10 @@ export class HttpMcpClient implements McpClient {
   private async request(method: string, params: Record<string, unknown>, signal?: AbortSignal): Promise<unknown> {
     const id = this.requester.id();
     const response = await this.post({ jsonrpc: "2.0", id, method, params }, signal);
-    if (!response.ok) throw new FerroError("MCP", `${this.name}: HTTP ${response.status} for ${method}`);
+    if (!response.ok) throw new CodeAgentError("MCP", `${this.name}: HTTP ${response.status} for ${method}`);
     const message = await this.readMessage(response);
-    if (!message) throw new FerroError("MCP", `${this.name}: empty response for ${method}`);
-    if (message.error) throw new FerroError("MCP", `${this.name}: ${message.error.message}`);
+    if (!message) throw new CodeAgentError("MCP", `${this.name}: empty response for ${method}`);
+    if (message.error) throw new CodeAgentError("MCP", `${this.name}: ${message.error.message}`);
     return message.result;
   }
 
@@ -343,7 +343,7 @@ export class HttpMcpClient implements McpClient {
   }
 
   async close(): Promise<void> {
-    this.requester.rejectAll(new FerroError("MCP", "MCP client closed"));
+    this.requester.rejectAll(new CodeAgentError("MCP", "MCP client closed"));
   }
 
   serverInfo(): Record<string, unknown> | undefined {
