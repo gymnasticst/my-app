@@ -128,6 +128,7 @@ export function Text({
 export function useApp() {
   const renderer = useRenderer();
   return {
+    renderer,
     exit: () => renderer.destroy(),
     suspend: () => renderer.suspend(),
     resume: () => renderer.resume(),
