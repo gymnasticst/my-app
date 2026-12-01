@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import React from "react";
-import { renderToString } from "ink";
+import { testRender } from "@opentui/react/test-utils";
 import { App } from "../src/tui/app.js";
 import { ConfigSchema } from "../src/core/config/schema.js";
 import { loadAgents } from "../src/core/agent/agents.js";
@@ -27,7 +27,7 @@ test("tui: App renders a full frame with brand, composer, agents and status bar"
   t.after(() => store.close());
 
   const config = ConfigSchema.parse({ default_agent: "build" });
-  const output = renderToString(
+  const setup = await testRender(
     React.createElement(App, {
       directory: root,
       config,
@@ -39,10 +39,12 @@ test("tui: App renders a full frame with brand, composer, agents and status bar"
       initialTheme: getTheme("ferro").name,
       git: { isRepo: false, branch: undefined, root: undefined, status: undefined, recentCommits: [] },
     }),
-    { columns: 110 },
+    { width: 110, height: 30 },
   );
+  t.after(async () => setup.dispose());
+  await setup.flush();
 
-  const text = stripAnsi(output);
+  const text = stripAnsi(setup.captureCharFrame());
   assert.ok(text.length > 200, `frame has ${text.length} visible characters`);
   for (const needle of ["FERRO", "Ask Ferro", "build", "ctrl+p", "No model configured"]) {
     assert.ok(text.includes(needle), `frame contains ${JSON.stringify(needle)}:\n${text.slice(0, 1200)}`);

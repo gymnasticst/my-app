@@ -1,7 +1,7 @@
 import { resolve } from "node:path";
 import React from "react";
-import { restoreCiEnv } from "./ink-env.js";
-import { render } from "ink";
+import { CliRenderEvents, createCliRenderer } from "@opentui/core";
+import { createRoot } from "@opentui/react";
 import { loadConfig, readSettings } from "../core/config/loader.js";
 import { SessionStore } from "../core/session/db.js";
 import { SnapshotStore } from "../core/session/snapshots.js";
@@ -56,24 +56,43 @@ export async function runTui(options: TuiOptions): Promise<number> {
 
   let exitCode = 0;
   try {
-    const instance = render(
-      <App
-        directory={directory}
-        config={config}
-        store={store}
-        snapshots={snapshots}
-        providers={providers}
-        agents={agents}
-        initialSessionId={session?.id}
-        initialModel={initialModel}
-        initialAgent={initialAgent}
-        initialTheme={getTheme(themeName).name}
-        git={git}
-      />,
-      { exitOnCtrlC: false },
+    const renderer = await createCliRenderer({
+      exitOnCtrlC: false,
+      useMouse: true,
+      targetFps: 30,
+      maxFps: 60,
+    });
+    const root = createRoot(renderer);
+    root.render(
+      React.createElement(App, {
+        directory,
+        config,
+        store,
+        snapshots,
+        providers,
+        agents,
+        initialSessionId: session?.id,
+        initialModel,
+        initialAgent,
+        initialTheme: getTheme(themeName).name,
+        git,
+      }),
     );
-    restoreCiEnv();
-    await instance.waitUntilExit();
+
+    try {
+      await new Promise<void>((resolveExit) => {
+        if (renderer.isDestroyed) {
+          resolveExit();
+          return;
+        }
+        renderer.once(CliRenderEvents.DESTROY, resolveExit);
+      });
+      await renderer.closed;
+    } finally {
+      root.unmount();
+      if (!renderer.isDestroyed) renderer.destroy();
+      await renderer.closed;
+    }
   } catch (error) {
     process.stderr.write(`TUI failed: ${errorMessage(error)}\n`);
     exitCode = 1;

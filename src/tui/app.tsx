@@ -1,5 +1,6 @@
+/** @jsxImportSource @opentui/react */
 import React, { useEffect, useRef, useState } from "react";
-import { Box, Text, useApp, useInput, useStdout } from "ink";
+import { Box, Text, useApp, useInput, useTerminalSize } from "./opentui-compat.js";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { homedir } from "node:os";
@@ -91,23 +92,6 @@ const SLASH_COMMANDS: Array<{ name: string; hint: string }> = [
 ];
 
 const SPINNER = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
-
-function useTerminalSize(): { columns: number; rows: number } {
-  const { stdout } = useStdout();
-  const read = () => ({
-    columns: Math.max(40, stdout.columns ?? 80),
-    rows: Math.max(16, stdout.rows ?? 24),
-  });
-  const [size, setSize] = useState(read);
-  useEffect(() => {
-    const onResize = () => setSize(read());
-    stdout.on("resize", onResize);
-    return () => {
-      stdout.off("resize", onResize);
-    };
-  }, [stdout]);
-  return size;
-}
 
 function shortPath(path: string): string {
   const home = homedir();
@@ -214,7 +198,7 @@ export interface AppProps {
   git: GitInfo;
 }
 
-export function App(props: AppProps): React.ReactElement {
+export function App(props: AppProps): React.ReactNode {
   const { directory, store, snapshots, providers, agents, git, config } = props;
   const [appConfig, setAppConfig] = useState<Config>(config);
   const { exit } = useApp();
@@ -2381,10 +2365,10 @@ export function App(props: AppProps): React.ReactElement {
                 {dialog.query ? `filter: ${dialog.query}` : "filter: …"}
               </Text>
               {filtered.slice(
-                Math.max(0, Math.min(dialog.index - Math.max(1, dialogRows - (dialog.kind === "settings" ? 4 : 1)) + 1, filtered.length - Math.max(1, dialogRows - (dialog.kind === "settings" ? 4 : 1)))),
-                Math.max(0, Math.min(dialog.index - Math.max(1, dialogRows - (dialog.kind === "settings" ? 4 : 1)) + 1, filtered.length - Math.max(1, dialogRows - (dialog.kind === "settings" ? 4 : 1)))) + Math.max(1, dialogRows - (dialog.kind === "settings" ? 4 : 1)),
+                Math.max(0, Math.min(dialog.index - Math.max(1, dialogRows - 1) + 1, filtered.length - Math.max(1, dialogRows - 1))),
+                Math.max(0, Math.min(dialog.index - Math.max(1, dialogRows - 1) + 1, filtered.length - Math.max(1, dialogRows - 1))) + Math.max(1, dialogRows - 1),
               ).map((item, visibleIndex) => {
-                const start = Math.max(0, Math.min(dialog.index - Math.max(1, dialogRows - (dialog.kind === "settings" ? 4 : 1)) + 1, filtered.length - Math.max(1, dialogRows - (dialog.kind === "settings" ? 4 : 1))));
+                const start = Math.max(0, Math.min(dialog.index - Math.max(1, dialogRows - 1) + 1, filtered.length - Math.max(1, dialogRows - 1)));
                 const index = start + visibleIndex;
                 return (
                   <Text
@@ -2402,16 +2386,6 @@ export function App(props: AppProps): React.ReactElement {
               {filtered.length === 0 ? (
                 <Text color={colors.dim}>  no matches</Text>
               ) : null}
-              {dialog.kind === "settings" && filtered[dialog.index] ? (
-                <Box flexDirection="column" borderStyle="single" borderColor={colors.border} paddingX={1}>
-                  <Text color={colors.text}>
-                    {uiSettings().find((entry) => entry.id === filtered[dialog.index]?.value)?.description ?? ""}
-                  </Text>
-                  <Text color={colors.dim}>
-                    {filtered[dialog.index]?.hint ?? ""} · left/right or enter changes value
-                  </Text>
-                </Box>
-              ) : null}
               {dialog.kind === "mcp" && filtered.length === 0 ? (
                 <Box flexDirection="column" paddingX={1}>
                   <Text color={colors.warning}>No MCP servers configured.</Text>
@@ -2423,9 +2397,6 @@ export function App(props: AppProps): React.ReactElement {
               ) : null}
               {dialog.kind === "providers" ? (
                 <Text color={colors.dim}>Enter opens the API-key dialog. Keys are stored locally with restricted file permissions.</Text>
-              ) : null}
-              {dialog.kind === "settings" && !dialog.category ? (
-                <Text color={colors.dim}>Choose a category to view and change its preferences.</Text>
               ) : null}
               {dialog.kind === "timeline" && filtered.length === 0 ? (
                 <Text color={colors.dim}>No file checkpoints in this session yet. File changes are recorded after an agent run.</Text>

@@ -1,0 +1,187 @@
+/** @jsxImportSource @opentui/react */
+import React, { createContext, useContext } from "react";
+import {
+  TextAttributes,
+  type BorderStyle,
+} from "@opentui/core";
+import {
+  useKeyboard,
+  useRenderer,
+  useTerminalDimensions,
+} from "@opentui/react";
+
+const TextDepth = createContext(0);
+
+type BoxProps = {
+  children?: React.ReactNode;
+  flexDirection?: "row" | "column";
+  width?: number | "auto" | `${number}%`;
+  height?: number | "auto" | `${number}%`;
+  paddingX?: number;
+  paddingY?: number;
+  gap?: number;
+  flexGrow?: number;
+  flexShrink?: number;
+  overflow?: "visible" | "hidden" | "scroll";
+  borderStyle?: "single" | "double" | "round" | "rounded" | "heavy";
+  borderColor?: string;
+};
+
+export function Box({
+  children,
+  flexDirection,
+  width,
+  height,
+  paddingX,
+  paddingY,
+  gap,
+  flexGrow,
+  flexShrink,
+  overflow,
+  borderStyle,
+  borderColor,
+}: BoxProps) {
+  const style = {
+    flexDirection,
+    width,
+    height,
+    paddingLeft: paddingX,
+    paddingRight: paddingX,
+    paddingTop: paddingY,
+    paddingBottom: paddingY,
+    gap,
+    flexGrow,
+    flexShrink,
+    overflow,
+  };
+
+  const normalizedBorder: BorderStyle = borderStyle === "round" || borderStyle === "rounded"
+    ? "rounded"
+    : borderStyle === "double" || borderStyle === "heavy"
+      ? borderStyle
+      : "single";
+
+  return (
+    <box
+      style={style}
+      border={Boolean(borderStyle)}
+      borderStyle={normalizedBorder}
+      borderColor={borderColor}
+    >
+      {children}
+    </box>
+  );
+}
+
+type TextProps = {
+  children?: React.ReactNode;
+  color?: string;
+  dimColor?: boolean;
+  bold?: boolean;
+  italic?: boolean;
+  inverse?: boolean;
+  underline?: boolean;
+  wrap?: "truncate-end" | "wrap";
+};
+
+export function Text({
+  children,
+  color,
+  dimColor,
+  bold,
+  italic,
+  inverse,
+  underline,
+  wrap,
+}: TextProps) {
+  const depth = useContext(TextDepth);
+  let attributes = TextAttributes.NONE;
+  if (bold) attributes |= TextAttributes.BOLD;
+  if (italic) attributes |= TextAttributes.ITALIC;
+  if (dimColor) attributes |= TextAttributes.DIM;
+  if (inverse) attributes |= TextAttributes.INVERSE;
+  if (underline) attributes |= TextAttributes.UNDERLINE;
+
+  const content = <TextDepth.Provider value={depth + 1}>{children}</TextDepth.Provider>;
+  if (depth > 0) {
+    return (
+      <span fg={color} attributes={attributes}>
+        {content}
+      </span>
+    );
+  }
+
+  return (
+    <text
+      fg={color}
+      attributes={attributes}
+      wrapMode={wrap === "truncate-end" ? "none" : "word"}
+      truncate={wrap === "truncate-end"}
+    >
+      {content}
+    </text>
+  );
+}
+
+export function useApp() {
+  const renderer = useRenderer();
+  return { exit: () => renderer.destroy() };
+}
+
+export interface InputKey {
+  ctrl: boolean;
+  meta: boolean;
+  shift: boolean;
+  escape: boolean;
+  return: boolean;
+  tab: boolean;
+  backspace: boolean;
+  delete: boolean;
+  upArrow: boolean;
+  downArrow: boolean;
+  leftArrow: boolean;
+  rightArrow: boolean;
+  pageUp: boolean;
+  pageDown: boolean;
+}
+
+export function useInput(
+  handler: (input: string, key: InputKey) => void,
+): void {
+  useKeyboard((event) => {
+    if (event.eventType === "release") return;
+    const name = event.name.toLowerCase();
+    const input = name === "space"
+      ? " "
+      : name === "linefeed"
+        ? "\n"
+        : name.length === 1
+          ? name
+          : "";
+
+    handler(input, {
+      ctrl: event.ctrl,
+      meta: event.meta || event.option,
+      shift: event.shift,
+      escape: name === "escape",
+      return: name === "return" || name === "enter",
+      tab: name === "tab",
+      backspace: name === "backspace",
+      delete: name === "delete",
+      upArrow: name === "up",
+      downArrow: name === "down",
+      leftArrow: name === "left",
+      rightArrow: name === "right",
+      pageUp: name === "pageup",
+      pageDown: name === "pagedown",
+    });
+  });
+}
+
+export function useTerminalSize(): { columns: number; rows: number } {
+  const { width, height } = useTerminalDimensions();
+  return {
+    columns: Math.max(40, width),
+    rows: Math.max(16, height),
+  };
+}
