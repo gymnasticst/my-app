@@ -51,10 +51,10 @@ function runCli(args: string[], options: { cwd: string; env: NodeJS.ProcessEnv; 
 test("jsonc: strips comments and trailing commas, rejects garbage", () => {
   const source = `{
     // a line comment
-    "name": "ferro", /* block */
+    "name": "ca", /* block */
     "list": [1, 2, 3,],
   }`;
-  assert.deepEqual(parseJsonc(source), { name: "ferro", list: [1, 2, 3] });
+  assert.deepEqual(parseJsonc(source), { name: "ca", list: [1, 2, 3] });
   assert.throws(() => parseJsonc("{ nope: 1 }", "bad.json"), /Invalid JSON in bad\.json/);
   assert.match(stripJsonc('{"a": 1}'), /"a": 1/);
   assert.equal(parseJsonc('"https://example.com//x"'), "https://example.com//x");
@@ -68,12 +68,12 @@ test("args: parses positionals, value flags and booleans", () => {
   assert.equal(bool(args, "json"), true);
   assert.deepEqual(args.positionals, ["fix", "the", "tests"]);
 
-  const inline = parseArgs(["config", "--theme=ferro"]);
-  assert.equal(flag(inline, "theme"), "ferro");
+  const inline = parseArgs(["config", "--theme=ca"]);
+  assert.equal(flag(inline, "theme"), "ca");
   assert.throws(() => parseArgs(["run", "--model"]), /Missing value/);
 });
 
-test("cli: ferro run executes a tool and prints a JSON result", async (t) => {
+test("cli: ca run executes a tool and prints a JSON result", async (t) => {
   const project = tempProject({ "package.json": '{"name":"fixture"}\n' });
   t.after(() => project.cleanup());
 
@@ -81,7 +81,7 @@ test("cli: ferro run executes a tool and prints a JSON result", async (t) => {
     openSse(res);
     const messages = Array.isArray(request.body?.messages) ? request.body.messages : [];
     if (!messages.some((message: any) => message.role === "tool")) {
-      const args = JSON.stringify({ filePath: "notes.txt", content: "written by ferro run\n" });
+      const args = JSON.stringify({ filePath: "notes.txt", content: "written by ca run\n" });
       for (const frame of toolCallChunks("call_cli_1", "write", args, 2)) res.write(frame);
       res.write(finishChunk("tool_calls"));
       res.write(sseDone());
@@ -95,11 +95,11 @@ test("cli: ferro run executes a tool and prints a JSON result", async (t) => {
   });
   t.after(() => provider.close());
 
-  writeFileSync(join(project.directory, "ferro.json"), JSON.stringify(mockConfig(provider.baseURL), null, 2));
+  writeFileSync(join(project.directory, "ca.json"), JSON.stringify(mockConfig(provider.baseURL), null, 2));
 
   const result = await runCli(["run", "--yes", "--json", "write notes.txt"], {
     cwd: project.directory,
-    env: { FERRO_HOME: project.home, NO_COLOR: "1" },
+    env: { CODEAGENT_HOME: project.home, NO_COLOR: "1" },
   });
 
   assert.equal(result.code, 0, `stderr: ${result.stderr}`);
@@ -114,17 +114,17 @@ test("cli: ferro run executes a tool and prints a JSON result", async (t) => {
   );
 
   assert.ok(existsSync(join(project.directory, "notes.txt")));
-  assert.equal(readFileSync(join(project.directory, "notes.txt"), "utf8"), "written by ferro run\n");
+  assert.equal(readFileSync(join(project.directory, "notes.txt"), "utf8"), "written by ca run\n");
 
-  const store = new SessionStore(join(project.home, "data", "ferro.db"));
+  const store = new SessionStore(join(project.home, "data", "ca.db"));
   t.after(() => store.close());
   const session = store.getSession(final.sessionId);
-  assert.ok(session, "session persisted under FERRO_HOME");
+  assert.ok(session, "session persisted under CODEAGENT_HOME");
   assert.equal(session?.directory, project.directory);
 });
 
 test("cli: --help lists the command surface", async () => {
-  const result = await runCli(["--help"], { cwd: repoRoot, env: { FERRO_HOME: "/tmp/ferro-help-test" } });
+  const result = await runCli(["--help"], { cwd: repoRoot, env: { CODEAGENT_HOME: "/tmp/ca-help-test" } });
   assert.equal(result.code, 0);
   const output = result.stdout + result.stderr;
   for (const command of ["run", "tui", "auth", "models", "sessions", "mcp", "agents", "config", "doctor"]) {
