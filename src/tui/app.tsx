@@ -1,5 +1,6 @@
+/** @jsxImportSource @opentui/react */
 import React, { useEffect, useRef, useState } from "react";
-import { Box, Text, useApp, useInput, useStdout } from "ink";
+import { Box, Text, useApp, useInput, useTerminalSize } from "./opentui-compat.js";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { homedir } from "node:os";
@@ -91,23 +92,6 @@ const SLASH_COMMANDS: Array<{ name: string; hint: string }> = [
 ];
 
 const SPINNER = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
-
-function useTerminalSize(): { columns: number; rows: number } {
-  const { stdout } = useStdout();
-  const read = () => ({
-    columns: Math.max(40, stdout.columns ?? 80),
-    rows: Math.max(16, stdout.rows ?? 24),
-  });
-  const [size, setSize] = useState(read);
-  useEffect(() => {
-    const onResize = () => setSize(read());
-    stdout.on("resize", onResize);
-    return () => {
-      stdout.off("resize", onResize);
-    };
-  }, [stdout]);
-  return size;
-}
 
 function shortPath(path: string): string {
   const home = homedir();
