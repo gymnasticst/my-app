@@ -1946,17 +1946,6 @@ export function App(props: AppProps): React.ReactNode {
     }
 
     if (dialogRef.current) {
-      if (typed === "y" || typed === "Y") answerPermission("allow");
-      else if (typed === "a" || typed === "A") answerPermission("always");
-      else if (typed === "n" || typed === "N" || key.escape) answerPermission("deny");
-      else if (key.ctrl && typed === "c") {
-        answerPermission("deny");
-        cancelRun("Stopped.");
-      }
-      return;
-    }
-
-    if (dialogRef.current) {
       handleDialogKey(typed, key);
       return;
     }
