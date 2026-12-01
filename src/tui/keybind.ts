@@ -11,6 +11,14 @@ export type KeyModifiers = {
 
 export type KeybindConfig = Record<string, string | boolean | undefined>;
 
+export const DEFAULT_LEADER = "ctrl+x";
+
+export function keybindLeaderMatches(config: KeybindConfig | undefined, typed: string, key: KeyModifiers): boolean {
+  const leader = config?.leader;
+  const value = typeof leader === "string" ? leader : DEFAULT_LEADER;
+  return value.split(",").some((stroke) => matchesStroke(stroke, typed, key));
+}
+
 export const KEYBIND_DEFAULTS: Record<string, string> = {
   "command.palette.show": "ctrl+p",
   "session.new": "ctrl+n",
@@ -84,11 +92,18 @@ export function keybindMatches(
   id: string,
   typed: string,
   key: KeyModifiers,
+  leaderPending = false,
 ): boolean {
   const configured = config?.[id];
   const value = configured === undefined ? KEYBIND_DEFAULTS[id] : configured;
   if (value === false || value === "none" || typeof value !== "string") return false;
-  return value.split(",").some((stroke) => matchesStroke(stroke, typed, key));
+  return value.split(",").some((stroke) => {
+    const leaderSequence = stroke.trim().toLowerCase().startsWith("<leader>");
+    if (leaderSequence && !leaderPending) return false;
+    if (!leaderSequence && leaderPending) return false;
+    const resolved = leaderSequence ? stroke.trim().slice("<leader>".length) : stroke;
+    return matchesStroke(resolved, typed, key);
+  });
 }
 
 export function keybindLabel(config: KeybindConfig | undefined, id: string): string {
