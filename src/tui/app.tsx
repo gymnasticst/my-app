@@ -1951,6 +1951,17 @@ export function App(props: AppProps): React.ReactNode {
   });
 
   useInput((typed, key) => {
+    if (key.ctrl && typed.toLowerCase() === "c") {
+      const selectedText = renderer.getSelection()?.getSelectedText() ?? "";
+      if (selectedText) {
+        void clipboard.write(selectedText)
+          .then(() => notify("Copied selected text."))
+          .catch((error) => notify(`Clipboard copy failed: ${errorMessage(error)}`));
+        renderer.clearSelection();
+        return;
+      }
+    }
+
     if (permission) {
       if (key.upArrow || key.leftArrow) {
         setPermissionChoice((value) => (value + 2) % 3);
