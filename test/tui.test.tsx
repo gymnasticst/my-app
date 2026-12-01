@@ -12,7 +12,7 @@ import { ProviderRegistry } from "../src/core/providers/registry.js";
 import { SessionStore } from "../src/core/session/db.js";
 import { SnapshotStore } from "../src/core/session/snapshots.js";
 import { getTheme } from "../src/tui/themes.js";
-import { finishChunk, mockConfig, openSse, sseDone, startMockProvider, textChunk } from "./helpers.js";
+import { finishChunk, mockConfig, openSse, sseDone, startMockProvider, textChunk, toolCallChunks } from "./helpers.js";
 
 function stripAnsi(input: string): string {
   return input
