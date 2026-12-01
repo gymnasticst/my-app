@@ -130,6 +130,12 @@ export const TabsConfigSchema = z.looseObject({
 });
 export type TabsUiConfig = z.infer<typeof TabsConfigSchema>;
 
+export const DiffsConfigSchema = z.looseObject({
+  style: z.enum(["unified", "compact"]).optional(),
+  wrap: z.boolean().optional(),
+});
+export type DiffsUiConfig = z.infer<typeof DiffsConfigSchema>;
+
 export const PromptConfigSchema = z.looseObject({
   editor: z.boolean().optional(),
   paste: z.enum(["compact", "full"]).optional(),
@@ -200,6 +206,7 @@ export const ConfigSchema = z.looseObject({
   tui: TuiConfigSchema.optional(),
   session: SessionConfigSchema.optional(),
   tabs: TabsConfigSchema.optional(),
+  diffs: DiffsConfigSchema.optional(),
   prompt: PromptConfigSchema.optional(),
   attention: AttentionConfigSchema.optional(),
   terminal: TerminalConfigSchema.optional(),
