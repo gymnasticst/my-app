@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { keybindLabel, keybindLeaderMatches, keybindMatches } from "../src/tui/keybind.js";
+import { mapInputKey } from "../src/tui/opentui-compat.js";
 
 test("uses built-in defaults when no override is present", () => {
   assert.equal(keybindMatches(undefined, "command.palette.show", "p", { ctrl: true }), true);
@@ -46,4 +47,21 @@ test("supports OpenCode binding descriptors and release filtering", () => {
 
 test("formats structured bindings for the settings label", () => {
   assert.equal(keybindLabel({ paste: ["ctrl+v", { key: "shift+insert" }] }, "paste"), "ctrl+v, {\"key\":\"shift+insert\"}");
+});
+
+test("maps OpenTUI Alt, Meta, Super and navigation keys without conflating modifiers", () => {
+  const alt = mapInputKey({ name: "k", ctrl: false, shift: false, meta: true, option: false });
+  assert.equal(alt.alt, true);
+  assert.equal(alt.meta, false);
+
+  const option = mapInputKey({ name: "k", ctrl: false, shift: false, meta: false, option: true });
+  assert.equal(option.alt, true);
+
+  const superKey = mapInputKey({ name: "k", ctrl: false, shift: false, meta: false, option: false, super: true, hyper: true });
+  assert.equal(superKey.super, true);
+  assert.equal(superKey.hyper, true);
+  assert.equal(superKey.meta, false);
+
+  assert.equal(mapInputKey({ name: "home", ctrl: false, shift: false, meta: false, option: false }).home, true);
+  assert.equal(mapInputKey({ name: "end", ctrl: false, shift: false, meta: false, option: false }).end, true);
 });
