@@ -143,6 +143,12 @@ export class ProviderRegistry {
     });
   }
 
+  /** Drop cached adapter instances after credentials or provider configuration change. */
+  refresh(providerId?: string): void {
+    if (providerId) this.cache.delete(providerId);
+    else this.cache.clear();
+  }
+
   hasAnyCredential(): boolean {
     return this.providerIds().some((id) => {
       const custom = this.config.provider?.[id];
