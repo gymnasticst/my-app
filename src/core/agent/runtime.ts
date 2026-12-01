@@ -15,6 +15,7 @@ import { PluginHost } from "../plugin/host.js";
 import { loadAgents, resolveAgent, type AgentDefinition } from "./agents.js";
 import { buildSystemPrompt, contextBudget, estimateMessagesTokens, toProviderMessages, toolDefinitions, trimToBudget } from "./prompt.js";
 import { projectContext } from "../context/instructions.js";
+import { selectFileLines, type FileLineRange } from "../context/instructions.js";
 import { extractFileMentions } from "../context/instructions.js";
 import { newId } from "../../util/ids.js";
 import { AbortedError, CodeAgentError, errorMessage, isCodeAgentError } from "../../util/errors.js";
@@ -263,7 +264,7 @@ export class AgentRuntime {
         addImage(mention.path);
         continue;
       }
-      const filePart = readMention(mention.path, mention.token, this.directory);
+      const filePart = readMention(mention.path, mention.token, this.directory, mention.lineRange);
       if (filePart) parts.push(filePart);
     }
     if (images.length && !model.attachment) {
@@ -657,7 +658,12 @@ function throwIfAborted(signal?: AbortSignal): void {
   if (signal?.aborted) throw new AbortedError();
 }
 
-function readMention(path: string, token: string, directory: string): FilePart | undefined {
+function readMention(
+  path: string,
+  token: string,
+  directory: string,
+  lineRange?: FileLineRange,
+): FilePart | undefined {
   try {
     const absolute = resolveInDirectory(directory, path);
     if (!isWithinDirectory(directory, absolute)) {
@@ -673,12 +679,17 @@ function readMention(path: string, token: string, directory: string): FilePart |
     if (buffer.includes(0)) {
       return { type: "file", path: token, error: "Binary file was not attached." };
     }
-    const content = buffer.toString("utf8");
+    const fullContent = buffer.toString("utf8");
+    const selected = selectFileLines(fullContent, lineRange);
+    if (selected.error) {
+      return { type: "file", path: token, error: selected.error, lineRange };
+    }
     return {
       type: "file",
       path: token,
-      content: truncateMiddle(content, 60_000),
-      truncated: content.length > 60_000,
+      content: truncateMiddle(selected.content, 60_000),
+      truncated: selected.content.length > 60_000,
+      ...(selected.lineRange ? { lineRange: selected.lineRange } : {}),
     };
   } catch (error) {
     return { type: "file", path: token, error: errorMessage(error) };

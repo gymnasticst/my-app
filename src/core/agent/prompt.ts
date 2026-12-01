@@ -61,8 +61,17 @@ You have tools for reading and searching files, writing and editing them, runnin
 
 const FILE_CONTENT_LIMIT = 60_000;
 
-function fileContext(path: string, content: string, truncated?: boolean): string {
-  return `\n\n<file path="${path}">\n${truncateMiddle(content, FILE_CONTENT_LIMIT)}${truncated ? "\n… (truncated)" : ""}\n</file>`;
+function fileContext(
+  path: string,
+  content: string,
+  truncated?: boolean,
+  lineRange?: { startLine: number; endLine?: number; totalLines?: number },
+): string {
+  const lines = lineRange
+    ? ' lines="' + lineRange.startLine + "-" + (lineRange.endLine ?? lineRange.startLine) + " of " + (lineRange.totalLines ?? "unknown") + '"'
+    : "";
+  return "\\n\\n<file path=\"" + path + "\"" + lines + ">\\n" +
+    truncateMiddle(content, FILE_CONTENT_LIMIT) + (truncated ? "\\n… (truncated)" : "") + "\\n</file>";
 }
 
 export function messageToProviderMessages(message: SessionMessage): ProviderMessage[] {
@@ -75,7 +84,7 @@ export function messageToProviderMessages(message: SessionMessage): ProviderMess
       .join("\n");
     for (const part of message.parts) {
       if (part.type === "file" && typeof part.content === "string") {
-        text += fileContext(part.path, part.content, part.truncated);
+        text += fileContext(part.path, part.content, part.truncated, part.lineRange);
       }
     }
     for (const part of message.parts) {

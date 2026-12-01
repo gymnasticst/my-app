@@ -32,6 +32,7 @@ export interface FilePart {
   path: string;
   content?: string;
   truncated?: boolean;
+  lineRange?: { startLine: number; endLine?: number; totalLines?: number };
   error?: string;
 }
 

@@ -125,24 +125,85 @@ export async function projectContext(config: Config, directory: string): Promise
   return { git: gitText, instructions };
 }
 
-/** Extract @path mentions that exist on disk. */
-export function extractFileMentions(text: string, directory: string): { token: string; path: string }[] {
-  const results: { token: string; path: string }[] = [];
+export interface FileLineRange {
+  startLine: number;
+  endLine?: number;
+}
+
+export interface FileMention {
+  token: string;
+  path: string;
+  lineRange?: FileLineRange;
+}
+
+/** Parse OpenCode-compatible selectors such as src/app.ts#20 or src/app.ts#20-45. */
+export function parseFileLineRange(input: string): { base: string; lineRange?: FileLineRange } {
+  const hash = input.lastIndexOf("#");
+  if (hash <= 0) return { base: input };
+  const match = input.slice(hash + 1).match(/^(\\d+)(?:-(\\d*))?$/);
+  if (!match) return { base: input };
+
+  const startLine = Number(match[1]);
+  if (!Number.isSafeInteger(startLine) || startLine < 1) return { base: input };
+  const requestedEnd = match[2] ? Number(match[2]) : undefined;
+  const endLine = requestedEnd && Number.isSafeInteger(requestedEnd) && startLine < requestedEnd
+    ? requestedEnd
+    : undefined;
+  return { base: input.slice(0, hash), lineRange: { startLine, endLine } };
+}
+
+/** Select source lines and number them so the model can cite their original positions. */
+export function selectFileLines(
+  content: string,
+  lineRange?: FileLineRange,
+): { content: string; lineRange?: FileLineRange & { totalLines: number }; error?: string } {
+  if (!lineRange) return { content };
+
+  const lines = content.split(/\\r\\n|\\n|\\r/);
+  const totalLines = lines.length;
+  if (lineRange.startLine > totalLines) {
+    return { content: "", error: "Requested line " + lineRange.startLine + " is beyond end of file (" + totalLines + " lines)." };
+  }
+
+  const startLine = lineRange.startLine;
+  const endLine = Math.min(lineRange.endLine ?? startLine, totalLines);
+  const selected = lines
+    .slice(startLine - 1, endLine)
+    .map((line, index) => String(startLine + index) + ": " + line)
+    .join("\\n");
+  const heading = lineRange.endLine === undefined
+    ? "Lines " + startLine + "-" + endLine + " of " + totalLines
+    : "Lines " + startLine + "-" + endLine + " of " + totalLines + " (requested)";
+  return {
+    content: "// " + heading + "\\n" + selected,
+    lineRange: { startLine, endLine, totalLines },
+  };
+}
+
+/** Extract @path mentions that exist on disk, including optional #line or #start-end suffixes. */
+export function extractFileMentions(text: string, directory: string): FileMention[] {
+  const results: FileMention[] = [];
   const seen = new Set<string>();
-  const regex = /(^|[\s(])@([^\s()"'`,;]+)/g;
+  const regex = /(^|[\\s(])@([^\\s()"'\\x60,;]+)/g;
   let match: RegExpExecArray | null;
   while ((match = regex.exec(text))) {
-    let token = match[2]!;
-    token = token.replace(/[.,:;!?]+$/, "");
+    const token = match[2]!.replace(/[.,:;!?]+$/, "");
     if (!token || token.includes("://")) continue;
-    const absolute = token.startsWith("/") ? token : join(directory, token);
-    if (!existsSync(absolute) || seen.has(absolute)) continue;
-    seen.add(absolute);
-    results.push({ token, path: absolute });
+    const parsed = parseFileLineRange(token);
+    if (!parsed.base) continue;
+    const absolute = parsed.base.startsWith("/") ? parsed.base : join(directory, parsed.base);
+    if (!existsSync(absolute)) continue;
+    const key = absolute + "#" + (parsed.lineRange?.startLine ?? "") + "-" + (parsed.lineRange?.endLine ?? "");
+    if (seen.has(key)) continue;
+    seen.add(key);
+    results.push({
+      token,
+      path: absolute,
+      ...(parsed.lineRange ? { lineRange: parsed.lineRange } : {}),
+    });
   }
   return results;
 }
-
 export function agentFilesFor(directory: string): string[] {
   const dirs = [appPaths().agentsDir, join(directory, ".ferro", "agents"), join(directory, ".ca", "agents")];
   const files: string[] = [];
