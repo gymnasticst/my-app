@@ -1584,7 +1584,7 @@ export function App(props: AppProps): React.ReactElement {
     const todoH = todos.length ? Math.min(todos.length, 4) + 1 : 0;
     const completionH = completion ? Math.min(completion.items.length, 5) + 1 : 0;
     const permissionH = permission ? 4 : 0;
-    const dialogH = dialog ? Math.min(dialog.kind === "settings" ? 18 : ["providerAuth", "sessionRename", "sessionDeleteConfirm", "mcpAddName", "mcpAddCommand", "mcpAddRemoteName", "mcpAddRemoteUrl"].includes(dialog.kind) ? 9 : 14, Math.max(6, rows - 10)) : 0;
+    const dialogH = dialog ? Math.min(dialog.kind === "settings" ? Math.max(18, Math.floor(rows * 0.72)) : ["providerAuth", "sessionRename", "sessionDeleteConfirm", "mcpAddName", "mcpAddCommand", "mcpAddRemoteName", "mcpAddRemoteUrl"].includes(dialog.kind) ? 9 : 14, Math.max(6, rows - 7)) : 0;
     const statusH = 1;
     const footerH = 1;
     const transcriptH = Math.max(
@@ -2196,6 +2196,7 @@ export function App(props: AppProps): React.ReactElement {
         <Box
           flexDirection="column"
           height={layout.dialogH}
+          width={dialog.kind === "settings" ? Math.max(48, Math.min(columns - 4, 112)) : undefined}
           borderStyle="round"
           borderColor={colors.border}
           paddingX={1}
