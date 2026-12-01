@@ -82,5 +82,5 @@ test("maps OpenTUI Alt, Meta, Super and navigation keys without conflating modif
 test("uses neutral settings action while preserving the legacy config alias", () => {
   assert.equal(keybindMatches(undefined, "settings.open", ",", { ctrl: true }), true);
   assert.equal(keybindMatches({ "opencode.settings": "alt+comma" }, "settings.open", ",", { alt: true }), true);
-  assert.equal(keybindLabel({ "opencode.settings": "alt+comma" }, "settings.open"), "alt+,");
+  assert.equal(keybindLabel({ "opencode.settings": "alt+comma" }, "settings.open"), "alt+comma");
 });
