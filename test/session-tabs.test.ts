@@ -25,3 +25,7 @@ test("session tab rail keeps the final selected tab visible", () => {
 test("session tab rail handles a one-slot terminal", () => {
   assert.deepEqual(sessionTabsWindow(12, 9, 1), { start: 9, end: 10, before: 0, after: 0 });
 });
+
+test("session tab rail keeps the selected tab visible with two slots", () => {
+  assert.deepEqual(sessionTabsWindow(12, 11, 2), { start: 11, end: 12, before: 11, after: 0 });
+});
