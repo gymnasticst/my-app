@@ -21,7 +21,7 @@ function stripAnsi(input: string): string {
 }
 
 test("tui: App renders a full frame with brand, composer, agents and status bar", async (t) => {
-  const root = mkdtempSync(join(tmpdir(), "ferro-tui-"));
+  const root = mkdtempSync(join(tmpdir(), "codeagent-tui-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const store = new SessionStore(":memory:");
   t.after(() => store.close());
@@ -36,7 +36,7 @@ test("tui: App renders a full frame with brand, composer, agents and status bar"
       providers: new ProviderRegistry(config, {}),
       agents: loadAgents(config, root),
       initialAgent: "build",
-      initialTheme: getTheme("ferro").name,
+      initialTheme: getTheme("codeagent").name,
       git: { isRepo: false, branch: undefined, root: undefined, status: undefined, recentCommits: [] },
     }),
     { width: 110, height: 30 },
@@ -54,7 +54,7 @@ test("tui: App renders a full frame with brand, composer, agents and status bar"
 
 
 test("tui: App remains renderable in a narrow, short terminal", async (t) => {
-  const root = mkdtempSync(join(tmpdir(), "ferro-tui-small-"));
+  const root = mkdtempSync(join(tmpdir(), "codeagent-tui-small-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const store = new SessionStore(":memory:");
   t.after(() => store.close());
@@ -69,7 +69,7 @@ test("tui: App remains renderable in a narrow, short terminal", async (t) => {
       providers: new ProviderRegistry(config, {}),
       agents: loadAgents(config, root),
       initialAgent: "build",
-      initialTheme: getTheme("ferro").name,
+      initialTheme: getTheme("codeagent").name,
       git: { isRepo: false, branch: undefined, root: undefined, status: undefined, recentCommits: [] },
     }),
     { width: 40, height: 12 },
