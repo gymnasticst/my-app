@@ -4,12 +4,31 @@ export type KeyModifiers = {
   alt?: boolean;
   meta?: boolean;
   super?: boolean;
+  hyper?: boolean;
   return?: boolean; escape?: boolean; tab?: boolean; backspace?: boolean; delete?: boolean;
   upArrow?: boolean; downArrow?: boolean; leftArrow?: boolean; rightArrow?: boolean;
   pageUp?: boolean; pageDown?: boolean; home?: boolean; end?: boolean;
 };
 
-export type KeybindConfig = Record<string, string | boolean | undefined>;
+export type KeyStrokeConfig = {
+  name: string;
+  ctrl?: boolean;
+  shift?: boolean;
+  alt?: boolean;
+  meta?: boolean;
+  super?: boolean;
+  hyper?: boolean;
+};
+
+export type KeybindDescriptor = {
+  key: string | KeyStrokeConfig;
+  event?: "press" | "release";
+  preventDefault?: boolean;
+  fallthrough?: boolean;
+};
+
+export type KeybindValue = string | boolean | KeyStrokeConfig | KeybindDescriptor | Array<string | KeyStrokeConfig | KeybindDescriptor>;
+export type KeybindConfig = Record<string, KeybindValue | undefined>;
 
 export const DEFAULT_LEADER = "ctrl+x";
 
@@ -54,6 +73,18 @@ function normalizeKey(value: string): string {
   return KEY_ALIASES[key] ?? key;
 }
 
+function strokeFromObject(value: KeyStrokeConfig): string {
+  return [
+    value.ctrl ? "ctrl" : "",
+    value.shift ? "shift" : "",
+    value.alt ? "alt" : "",
+    value.meta ? "meta" : "",
+    value.super ? "super" : "",
+    value.hyper ? "hyper" : "",
+    value.name,
+  ].filter(Boolean).join("+");
+}
+
 function matchesStroke(stroke: string, typed: string, key: KeyModifiers): boolean {
   const parts = stroke.split("+").map(normalizeKey).filter(Boolean);
   const name = parts.pop() ?? "";
@@ -61,9 +92,12 @@ function matchesStroke(stroke: string, typed: string, key: KeyModifiers): boolea
   const ctrl = modifiers.has("ctrl") || modifiers.has("control");
   const shift = modifiers.has("shift");
   const alt = modifiers.has("alt") || modifiers.has("option");
-  const meta = modifiers.has("meta") || modifiers.has("cmd") || modifiers.has("super");
+  const meta = modifiers.has("meta") || modifiers.has("cmd");
+  const superKey = modifiers.has("super");
+  const hyper = modifiers.has("hyper");
   if (Boolean(key.ctrl) !== ctrl || Boolean(key.shift) !== shift ||
-      Boolean(key.alt) !== alt || Boolean(key.meta || key.super) !== meta) return false;
+      Boolean(key.alt) !== alt || Boolean(key.meta) !== meta ||
+      Boolean(key.super) !== superKey || Boolean(key.hyper) !== hyper) return false;
 
   const typedKey = normalizeKey(typed);
   const namedKey = name === "enter" ? Boolean(key.return) :
@@ -87,7 +121,43 @@ function matchesStroke(stroke: string, typed: string, key: KeyModifiers): boolea
   return typedKey === name;
 }
 
-/** Resolve a user override, including comma-separated alternatives and explicit disabling. */
+type BindingItem = string | KeyStrokeConfig | KeybindDescriptor;
+
+function isKeyStroke(value: unknown): value is KeyStrokeConfig {
+  return Boolean(value) && typeof value === "object" && !Array.isArray(value) &&
+    typeof (value as KeyStrokeConfig).name === "string";
+}
+
+function isDescriptor(value: unknown): value is KeybindDescriptor {
+  return Boolean(value) && typeof value === "object" && !Array.isArray(value) &&
+    "key" in value;
+}
+
+function bindingItems(value: KeybindValue | undefined): BindingItem[] {
+  if (value === undefined) return [];
+  if (Array.isArray(value)) return value as BindingItem[];
+  return [value as BindingItem];
+}
+
+function itemMatches(item: BindingItem, typed: string, key: KeyModifiers, leaderPending: boolean): boolean {
+  let stroke: string;
+  if (typeof item === "string") {
+    stroke = item;
+  } else if (isKeyStroke(item)) {
+    stroke = strokeFromObject(item);
+  } else {
+    if (item.event === "release") return false;
+    stroke = typeof item.key === "string" ? item.key : strokeFromObject(item.key);
+  }
+
+  const leaderSequence = stroke.trim().toLowerCase().startsWith("<leader>");
+  if (leaderSequence && !leaderPending) return false;
+  if (!leaderSequence && leaderPending) return false;
+  const resolved = leaderSequence ? stroke.trim().slice("<leader>".length) : stroke;
+  return matchesStroke(resolved, typed, key);
+}
+
+/** Match OpenCode-compatible strings, arrays, key strokes and binding descriptors. */
 export function keybindMatches(
   config: KeybindConfig | undefined,
   id: string,
@@ -97,18 +167,16 @@ export function keybindMatches(
 ): boolean {
   const configured = config?.[id];
   const value = configured === undefined ? KEYBIND_DEFAULTS[id] : configured;
-  if (value === false || value === "none" || typeof value !== "string") return false;
-  return value.split(",").some((stroke) => {
-    const leaderSequence = stroke.trim().toLowerCase().startsWith("<leader>");
-    if (leaderSequence && !leaderPending) return false;
-    if (!leaderSequence && leaderPending) return false;
-    const resolved = leaderSequence ? stroke.trim().slice("<leader>".length) : stroke;
-    return matchesStroke(resolved, typed, key);
-  });
+  if (value === false || value === "none" || value === undefined) return false;
+  return bindingItems(value).some((item) => itemMatches(item, typed, key, leaderPending));
 }
 
 export function keybindLabel(config: KeybindConfig | undefined, id: string): string {
   const value = config?.[id] === undefined ? KEYBIND_DEFAULTS[id] : config[id];
   if (value === false || value === "none") return "disabled";
-  return typeof value === "string" ? value : "unassigned";
+  if (typeof value === "string") return value;
+  if (Array.isArray(value)) return value.map((item) => typeof item === "string" ? item : JSON.stringify(item)).join(", ");
+  if (isKeyStroke(value)) return strokeFromObject(value);
+  if (isDescriptor(value)) return typeof value.key === "string" ? value.key : strokeFromObject(value.key);
+  return "unassigned";
 }
