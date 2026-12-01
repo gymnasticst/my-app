@@ -11,7 +11,7 @@ export const PermissionSchema = z.looseObject({
   write: PermissionValue.optional(),
   bash: PermissionValue.optional(),
   read: PermissionValue.optional(),
-  webfetch: PermissionValue.optional(),
+  webfetch: PermissionValue.optional(),\n  websearch: PermissionValue.optional(),
   external_directory: PermissionValue.optional(),
   mcp: PermissionValue.optional(),
   task: PermissionValue.optional(),
