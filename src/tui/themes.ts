@@ -1,3 +1,5 @@
+import { OPENCODE_THEME_PALETTES } from "./opencode-themes.js";
+
 export interface ThemeColors {
   bg: string;
   surface: string;
@@ -129,6 +131,30 @@ export const THEMES: Theme[] = [
     },
   },
 ];
+
+const openCodeThemes: Theme[] = OPENCODE_THEME_PALETTES.map(({ id, name, palette, syntax }) => ({
+  name: id,
+  label: `${name} (OpenCode)`,
+  colors: {
+    bg: palette.neutral,
+    surface: palette.neutral,
+    border: syntax ?? palette.neutral,
+    text: palette.ink,
+    muted: syntax ?? palette.ink,
+    dim: syntax ?? palette.neutral,
+    accent: palette.primary,
+    secondary: palette.info ?? palette.accent,
+    success: palette.success,
+    warning: palette.warning,
+    error: palette.error,
+    selectionText: palette.neutral,
+    user: palette.primary,
+    assistant: palette.info ?? palette.primary,
+    code: palette.info ?? palette.primary,
+  },
+}));
+
+THEMES.push(...openCodeThemes);
 
 export function getTheme(name: string | undefined): Theme {
   return THEMES.find((theme) => theme.name === name) ?? THEMES[0]!;
