@@ -8,6 +8,7 @@ test("permission defaults require approval for shell, network and MCP actions", 
 
   assert.equal(engine.resolve("bash", "npm test"), "ask");
   assert.equal(engine.resolve("webfetch", "https://example.com"), "ask");
+  assert.equal(engine.resolve("websearch", "Ferro coding agent"), "ask");
   assert.equal(engine.resolve("mcp", "filesystem.write_file"), "ask");
 });
 
@@ -26,6 +27,7 @@ test("explicit permission rules override defaults", () => {
       permission: {
         bash: "deny",
         webfetch: "allow",
+        websearch: "deny",
         mcp: { "filesystem.read_*": "allow" },
       },
     }),
@@ -33,6 +35,7 @@ test("explicit permission rules override defaults", () => {
 
   assert.equal(engine.resolve("bash", "npm test"), "deny");
   assert.equal(engine.resolve("webfetch", "https://example.com"), "allow");
+  assert.equal(engine.resolve("websearch", "Ferro"), "deny");
   assert.equal(engine.resolve("mcp", "filesystem.read_file"), "allow");
   assert.equal(engine.resolve("mcp", "filesystem.write_file"), "ask");
 });
