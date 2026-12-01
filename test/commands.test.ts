@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { join } from "node:path";
 import test from "node:test";
-import { findCommand, loadCommands, loadSkills, renderCommand, skillsPrompt } from "../src/core/commands/loader.js";
+import { findCommand, loadCommands, loadSkills, projectCommandsDir, projectSkillsDir, renderCommand, skillsPrompt } from "../src/core/commands/loader.js";
 import { tempProject } from "./helpers.js";
 
 test("commands: loads project and global markdown, frontmatter and argument substitution", (t) => {
@@ -54,4 +54,29 @@ test("skills: loads SKILL.md directories and builds a system-prompt catalogue", 
   assert.match(prompt, /## Skills/);
   assert.match(prompt, /- deploy: How to deploy Ferro/);
   assert.match(prompt, /`skill` tool/);
+});
+
+
+test("commands and skills: CodeAgent .ca paths are canonical and override legacy .ferro files", (t) => {
+  const project = tempProject({
+    ".ferro/commands/review.md": "Legacy review command.",
+    ".ca/commands/review.md": "Canonical review command.",
+    ".ferro/commands/legacy-only.md": "Legacy command remains available.",
+    ".ferro/skills/release/SKILL.md": "---\\nname: release\\ndescription: Legacy release skill\\n---\\nLegacy body.",
+    ".ca/skills/release/SKILL.md": "---\\nname: release\\ndescription: Canonical release skill\\n---\\nCanonical body.",
+  });
+  t.after(() => project.cleanup());
+
+  assert.equal(projectCommandsDir(project.directory), join(project.directory, ".ca", "commands"));
+  assert.equal(projectSkillsDir(project.directory), join(project.directory, ".ca", "skills"));
+
+  const commands = loadCommands(project.directory, { globalDir: join(project.home, "missing") });
+  assert.deepEqual(commands.map((command) => command.name), ["legacy-only", "review"]);
+  assert.equal(findCommand(commands, "review")?.template, "Canonical review command.");
+  assert.equal(findCommand(commands, "legacy-only")?.template, "Legacy command remains available.");
+
+  const skills = loadSkills(project.directory, { globalDir: join(project.home, "missing") });
+  assert.deepEqual(skills.map((skill) => skill.name), ["release"]);
+  assert.equal(skills[0]?.description, "Canonical release skill");
+  assert.equal(skills[0]?.body, "Canonical body.");
 });

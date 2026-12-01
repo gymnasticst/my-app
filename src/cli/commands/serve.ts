@@ -13,7 +13,7 @@ export async function serveCommand(args: Args): Promise<number> {
     throw new CodeAgentError("USAGE", `Invalid port: ${portFlag}`);
   }
   const host = flag(args, "host") ?? "127.0.0.1";
-  const token = flag(args, "token") ?? process.env.CODEAGENT_SERVER_TOKEN ?? process.env.CODEAGENT_SERVER_TOKEN or FERRO_SERVER_TOKEN;
+  const token = flag(args, "token") ?? process.env.CODEAGENT_SERVER_TOKEN ?? process.env.FERRO_SERVER_TOKEN;
   try {
     const server = await startServer({ directory, host, port, token, autoApprove: bool(args, "yes") });
     process.stdout.write(`${ui.bold("CodeAgent API")} listening on ${ui.accent(server.url)}\n`);
@@ -22,7 +22,7 @@ export async function serveCommand(args: Args): Promise<number> {
       `${ui.muted("POST /run {\"prompt\":\"...\"} · GET /sessions · GET /sessions/:id · GET /models · GET /health")}\n`,
     );
     if (host === "0.0.0.0" && !token) {
-      process.stdout.write(`${ui.muted("warning: listening on all interfaces without a token; set --token or CODEAGENT_SERVER_TOKEN or FERRO_SERVER_TOKEN.")}\n`);
+      process.stdout.write(`${ui.muted("warning: listening on all interfaces without a token; set --token or CODEAGENT_SERVER_TOKEN (legacy FERRO_SERVER_TOKEN is also accepted).")}\n`);
     }
     const shutdown = async () => {
       await server.close().catch(() => undefined);

@@ -32,10 +32,18 @@ export interface LoadOptions {
 }
 
 export function projectCommandsDir(directory: string): string {
-  return join(directory, ".ferro", "commands");
+  return join(directory, ".ca", "commands");
 }
 
 export function projectSkillsDir(directory: string): string {
+  return join(directory, ".ca", "skills");
+}
+
+function legacyProjectCommandsDir(directory: string): string {
+  return join(directory, ".ferro", "commands");
+}
+
+function legacyProjectSkillsDir(directory: string): string {
   return join(directory, ".ferro", "skills");
 }
 
@@ -76,6 +84,7 @@ function splitValue(value: string | undefined): string | undefined {
 export function loadCommands(directory: string, options: LoadOptions = {}): CommandDefinition[] {
   const roots: Array<{ root: string; scope: CommandScope }> = [
     { root: options.globalDir ?? appPaths().commandsDir, scope: "global" },
+    { root: legacyProjectCommandsDir(directory), scope: "project" },
     { root: options.projectDir ?? projectCommandsDir(directory), scope: "project" },
   ];
   const commands = new Map<string, CommandDefinition>();
@@ -107,6 +116,7 @@ export function loadCommands(directory: string, options: LoadOptions = {}): Comm
 export function loadSkills(directory: string, options: LoadOptions = {}): SkillDefinition[] {
   const roots: Array<{ root: string; scope: CommandScope }> = [
     { root: options.globalDir ?? appPaths().skillsDir, scope: "global" },
+    { root: legacyProjectSkillsDir(directory), scope: "project" },
     { root: options.projectDir ?? projectSkillsDir(directory), scope: "project" },
   ];
   const skills = new Map<string, SkillDefinition>();

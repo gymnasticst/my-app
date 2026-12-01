@@ -48,7 +48,7 @@ export async function agentsCommand(args: Args): Promise<number> {
   }
 
   if (sub === "show") {
-    if (!name) throw new CodeAgentError("USAGE", "Usage: ferro agents show <name>");
+    if (!name) throw new CodeAgentError("USAGE", "Usage: ca agents show <name>");
     const agent = agents.get(name);
     if (!agent) throw new CodeAgentError("USAGE", `Unknown agent: ${name}`);
     process.stdout.write(
@@ -64,7 +64,7 @@ export async function agentsCommand(args: Args): Promise<number> {
   }
 
   if (sub === "create") {
-    if (!name) throw new CodeAgentError("USAGE", "Usage: ferro agents create <name> [--description TEXT] [--model provider/model] [--mode primary|subagent] [--prompt TEXT]");
+    if (!name) throw new CodeAgentError("USAGE", "Usage: ca agents create <name> [--description TEXT] [--model provider/model] [--mode primary|subagent] [--prompt TEXT]");
     if (!/^[a-zA-Z0-9][a-zA-Z0-9_-]*$/.test(name)) {
       throw new CodeAgentError("USAGE", "Agent name may only contain letters, digits, dashes and underscores.");
     }
@@ -89,10 +89,10 @@ export async function agentsCommand(args: Args): Promise<number> {
   }
 
   if (sub === "remove" || sub === "rm") {
-    if (!name) throw new CodeAgentError("USAGE", "Usage: ferro agents remove <name>");
+    if (!name) throw new CodeAgentError("USAGE", "Usage: ca agents remove <name>");
     const target = join(agentsDir(), `${name}.md`);
     if (!existsSync(target)) {
-      throw new CodeAgentError("USAGE", `No custom agent file for ${name}. Built-in agents cannot be removed; disable them in ferro.json.`);
+      throw new CodeAgentError("USAGE", `No custom agent file for ${name}. Built-in agents cannot be removed; disable them in ca.json.`);
     }
     if (!bool(args, "yes")) {
       const confirmed = await confirm(`Delete agent file ${target}?`);
@@ -104,20 +104,20 @@ export async function agentsCommand(args: Args): Promise<number> {
   }
 
   throw new CodeAgentError("USAGE", `Unknown agents subcommand: ${sub}`, {
-    hint: "Use: ferro agents list | show <name> | create <name> | remove <name>",
+    hint: "Use: ca agents list | show <name> | create <name> | remove <name>",
   });
 }
 
 export function agentsHelp(): string {
-  return `Usage: ferro agents <list|show|create|remove> [name] [options]
+  return `Usage: ca agents <list|show|create|remove> [name] [options]
 
   list                 List built-in, config and file agents (--json)
   show <name>          Print the agent prompt, tools and permissions
-  create <name>        Create ~/.config/ferro/agents/<name>.md
+  create <name>        Create ~/.config/ca/agents/<name>.md
                        (--description, --model, --mode primary|subagent|all, --prompt)
   remove <name>        Delete a custom agent file
 
-Project agents live in .ferro/agents/*.md. Built-in agents: build, plan, general.`;
+Project agents live in .ca/agents/*.md. Built-in agents: build, plan, general.`;
 }
 
 export { readFileSync };

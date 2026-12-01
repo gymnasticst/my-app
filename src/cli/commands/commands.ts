@@ -12,7 +12,7 @@ export async function commandsCommand(args: Args): Promise<number> {
   const skills = loadSkills(directory);
 
   if (sub === "show") {
-    if (!name) throw new CodeAgentError("USAGE", "Usage: ferro commands show <name>");
+    if (!name) throw new CodeAgentError("USAGE", "Usage: ca commands show <name>");
     const command = commands.find((entry) => entry.name === name);
     if (!command) {
       const available = commands.map((entry) => entry.name).join(", ") || "none";
@@ -24,7 +24,7 @@ export async function commandsCommand(args: Args): Promise<number> {
   }
 
   if (sub !== "list") {
-    throw new CodeAgentError("USAGE", `Unknown commands subcommand: ${sub}`, { hint: "ferro commands [list|show <name>]" });
+    throw new CodeAgentError("USAGE", `Unknown commands subcommand: ${sub}`, { hint: "ca commands [list|show <name>]" });
   }
 
   if (bool(args, "json")) {
@@ -35,7 +35,7 @@ export async function commandsCommand(args: Args): Promise<number> {
   }
 
   if (!commands.length) {
-    process.stdout.write(`${ui.muted("No commands. Add .ferro/commands/<name>.md with optional frontmatter.")}\n`);
+    process.stdout.write(`${ui.muted("No commands. Add .ca/commands/<name>.md with optional frontmatter.")}\n`);
   } else {
     process.stdout.write(
       `${table(

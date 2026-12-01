@@ -35,7 +35,7 @@ export async function runCommand(args: Args): Promise<number> {
       store.close();
       const available = commands.map((entry) => entry.name).join(", ") || "none";
       throw new CodeAgentError("USAGE", `Unknown command "${commandName}". Available commands: ${available}.`, {
-        hint: "Add .md files under .ferro/commands/ or run `ferro commands`.",
+        hint: "Add .md files under .ca/commands/ or run `ca commands`.",
       });
     }
     prompt = renderCommand(command, argumentText);
@@ -44,8 +44,8 @@ export async function runCommand(args: Args): Promise<number> {
   }
   if (!prompt && !images.length) {
     store.close();
-    throw new CodeAgentError("USAGE", "Nothing to do: pass a prompt, e.g. `ferro run \"fix the failing tests\"`.", {
-      hint: "Use `ferro` for the interactive TUI.",
+    throw new CodeAgentError("USAGE", "Nothing to do: pass a prompt, e.g. `ca run \"fix the failing tests\"`.", {
+      hint: "Use `ca` for the interactive TUI.",
     });
   }
 
@@ -117,7 +117,7 @@ export async function runCommand(args: Args): Promise<number> {
     }
     if (!json) {
       process.stderr.write(
-        `${ui.muted(`session ${result.sessionId} · ${result.session ? "resume with: ferro run -s " + result.sessionId : ""}`)}\n`,
+        `${ui.muted(`session ${result.sessionId} · ${result.session ? "resume with: ca run -s " + result.sessionId : ""}`)}\n`,
       );
     }
     return 0;

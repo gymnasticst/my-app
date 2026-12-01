@@ -31,7 +31,7 @@ export async function worktreeCommand(args: Args): Promise<number> {
 
   if (sub === "add" || sub === "new") {
     const branch = args.positionals[1];
-    if (!branch) throw new CodeAgentError("USAGE", "Usage: ferro worktree add <branch> [path]");
+    if (!branch) throw new CodeAgentError("USAGE", "Usage: ca worktree add <branch> [path]");
     const target = resolve(
       directory,
       args.positionals[2] ?? join(appPaths().worktreeDir, projectName(info.root), branch.replace(/[^a-zA-Z0-9._-]/g, "-")),
@@ -53,7 +53,7 @@ export async function worktreeCommand(args: Args): Promise<number> {
 
   if (sub === "remove" || sub === "rm") {
     const target = args.positionals[1];
-    if (!target) throw new CodeAgentError("USAGE", "Usage: ferro worktree remove <path> [--force]");
+    if (!target) throw new CodeAgentError("USAGE", "Usage: ca worktree remove <path> [--force]");
     const absolute = resolve(directory, target);
     if (!bool(args, "yes")) {
       const confirmed = await confirm(`Remove worktree ${absolute}?`);
@@ -66,17 +66,17 @@ export async function worktreeCommand(args: Args): Promise<number> {
   }
 
   throw new CodeAgentError("USAGE", `Unknown worktree subcommand: ${sub}`, {
-    hint: "Use: ferro worktree list | add <branch> [path] | remove <path>",
+    hint: "Use: ca worktree list | add <branch> [path] | remove <path>",
   });
 }
 
 export function worktreeHelp(): string {
-  return `Usage: ferro worktree <list|add|remove>
+  return `Usage: ca worktree <list|add|remove>
 
   list                     List git worktrees
-  add <branch> [path]      Create a worktree (default under the Ferro data dir)
+  add <branch> [path]      Create a worktree (default under the CodeAgent data dir)
   remove <path> [--force]  Remove a worktree
 
-Worktrees let you run a second Ferro session on the same repository without
+Worktrees let you run a second CodeAgent session on the same repository without
 touching your current checkout.`;
 }

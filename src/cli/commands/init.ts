@@ -66,7 +66,7 @@ export async function initCommand(args: Args): Promise<number> {
 }
 
 export function initHelp(): string {
-  return `Usage: ferro init [--yes] [--model provider/model]
+  return `Usage: ca init [--yes] [--model provider/model]
 
 Asks the agent to inspect the repository and write a factual AGENTS.md with
 build/test commands, architecture and conventions. Requires a configured model.`;
