@@ -12,7 +12,7 @@ export type ErrorCode =
   | "ABORTED"
   | "INTERNAL";
 
-export class FerroError extends Error {
+export class CodeAgentError extends Error {
   readonly code: ErrorCode;
   readonly exitCode: number;
   readonly details?: unknown;
@@ -24,7 +24,7 @@ export class FerroError extends Error {
     options: { exitCode?: number; details?: unknown; hint?: string; cause?: unknown } = {},
   ) {
     super(message, { cause: options.cause });
-    this.name = "FerroError";
+    this.name = "CodeAgentError";
     this.code = code;
     this.exitCode = options.exitCode ?? (code === "USAGE" ? 2 : code === "ABORTED" ? 130 : 1);
     this.details = options.details;
@@ -32,17 +32,17 @@ export class FerroError extends Error {
   }
 }
 
-export function isFerroError(error: unknown): error is FerroError {
-  return error instanceof FerroError;
+export function isCodeAgentError(error: unknown): error is CodeAgentError {
+  return error instanceof CodeAgentError;
 }
 
 export function errorMessage(error: unknown): string {
-  if (isFerroError(error)) return error.message;
+  if (isCodeAgentError(error)) return error.message;
   if (error instanceof Error) return error.message;
   return String(error);
 }
 
-export class AbortedError extends FerroError {
+export class AbortedError extends CodeAgentError {
   constructor(message = "Operation aborted") {
     super("ABORTED", message);
     this.name = "AbortedError";
@@ -52,3 +52,7 @@ export class AbortedError extends FerroError {
 export function throwIfAborted(signal?: AbortSignal): void {
   if (signal?.aborted) throw new AbortedError();
 }
+
+// Backwards-compatible aliases for internal modules being migrated.
+export { CodeAgentError as FerroError };
+export const isFerroError = isCodeAgentError;
