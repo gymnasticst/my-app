@@ -1256,6 +1256,32 @@ export function App(props: AppProps): React.ReactElement {
       case "usage":
         setDialog(undefined);
         break;
+      case "timeline":
+        setDialog({ kind: "timelineActions", category: item.value, query: "", index: 0 });
+        setDialogItems(itemsFor("timelineActions", appConfig, item.value));
+        break;
+      case "timelineActions": {
+        const snapshotId = state.category;
+        if (!snapshotId) break;
+        try {
+          const result = item.value === "undo"
+            ? snapshots.undoSnapshot(snapshotId)
+            : snapshots.redoSnapshot(snapshotId);
+          if (sessionIdRef.current === result.snapshot.sessionId) {
+            setMessages(store.listMessages(result.snapshot.sessionId));
+            setScrollOffset(0);
+          }
+          notify(`${item.value === "undo" ? "Undone" : "Redone"} ${result.snapshot.files.length} file(s) from timeline.`);
+        } catch (error) {
+          notify(errorMessage(error));
+        }
+        setDialog(undefined);
+        break;
+      }
+      case "worktrees":
+        notify("Worktree: " + item.value);
+        setDialog(undefined);
+        break;
       case "providerAuth":
         if (state.category) connectProvider(state.category, state.query);
         break;
@@ -1831,7 +1857,13 @@ export function App(props: AppProps): React.ReactElement {
                       ? "Status"
                       : dialog?.kind === "usage"
                         ? "Usage"
-                        : dialog?.kind === "sessionActions"
+                        : dialog?.kind === "timeline"
+                          ? "Timeline"
+                          : dialog?.kind === "timelineActions"
+                            ? "Checkpoint actions"
+                            : dialog?.kind === "worktrees"
+                              ? "Git worktrees"
+                              : dialog?.kind === "sessionActions"
                           ? "Session actions"
                           : dialog?.kind === "sessionRename"
                             ? "Rename session"
@@ -2026,8 +2058,12 @@ export function App(props: AppProps): React.ReactElement {
                     : "↑↓ category · enter open · type to filter · esc close"
                   : dialog.kind === "providerAuth"
                     ? "type API key · enter save · esc cancel"
-                    : dialog.kind === "sessionRename"
-                      ? "edit title · enter save · esc cancel"
+                    : dialog.kind === "timelineActions"
+                      ? "enter apply · esc back"
+                      : dialog.kind === "worktrees"
+                        ? "enter inspect path · esc close"
+                        : dialog.kind === "sessionRename"
+                          ? "edit title · enter save · esc cancel"
                       : dialog.kind === "sessionDeleteConfirm"
                         ? "type DELETE · enter confirm · esc cancel"
                         : "type to filter · enter selects · esc closes"}
@@ -2108,6 +2144,18 @@ export function App(props: AppProps): React.ReactElement {
               ) : null}
               {dialog.kind === "settings" && !dialog.category ? (
                 <Text color={colors.dim}>Choose a category to view and change its preferences.</Text>
+              ) : null}
+              {dialog.kind === "timeline" && filtered.length === 0 ? (
+                <Text color={colors.dim}>No file checkpoints in this session yet. File changes are recorded after an agent run.</Text>
+              ) : null}
+              {dialog.kind === "timelineActions" && filtered.length > 0 ? (
+                <Text color={colors.dim}>Only the newest applicable checkpoint can be restored, preventing older changes from overwriting newer edits.</Text>
+              ) : null}
+              {dialog.kind === "worktrees" && filtered.length === 0 ? (
+                <Text color={colors.dim}>No additional worktrees found, or this repository has no Git worktrees.</Text>
+              ) : null}
+              {dialog.kind === "worktrees" && filtered.length > 0 ? (
+                <Text color={colors.dim}>Worktree paths are read-only here. Create or remove worktrees with ferro worktree add/remove.</Text>
               ) : null}
               {dialog.kind === "models" && !providers.configuredModels().length ? (
                 <Text color={colors.warning} wrap="truncate-end">
