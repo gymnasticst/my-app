@@ -24,7 +24,7 @@ export interface TuiOptions {
 export async function runTui(options: TuiOptions): Promise<number> {
   if (!process.stdin.isTTY || !process.stdout.isTTY) {
     process.stderr.write(
-      "Ferro TUI needs an interactive terminal.\nRun `ferro run \"<prompt>\"` for non-interactive use.\n",
+      "CodeAgent TUI needs an interactive terminal.\nRun `ca run \"<prompt>\"` for non-interactive use.\n",
     );
     return 2;
   }
@@ -50,7 +50,7 @@ export async function runTui(options: TuiOptions): Promise<number> {
 
   const settings = readSettings();
   const settingsTheme = typeof settings.theme === "string" ? settings.theme : undefined;
-  const themeName = options.theme ?? settingsTheme ?? config.theme ?? "ferro";
+  const themeName = options.theme ?? settingsTheme ?? config.theme ?? "codeagent";
   const initialModel = options.model ?? session?.model ?? config.model;
   const initialAgent = options.agent ?? session?.agent ?? config.default_agent ?? "build";
 
