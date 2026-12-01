@@ -47,19 +47,19 @@ jobs:
         run: npm run build
       - name: Check installer shell syntax
         run: bash -n install.sh
-      - name: Install Ferro from the public source archive
+      - name: Install CodeAgent from the public source archive
         env:
-          FERRO_REF: ${{ github.sha }}
-          FERRO_INSTALL_ROOT: ${{ runner.temp }}/ferro-install
-          FERRO_BIN_DIR: ${{ runner.temp }}/ferro-bin
+          CODEAGENT_REF: ${{ github.sha }}
+          CODEAGENT_INSTALL_ROOT: ${{ runner.temp }}/ca-install
+          CODEAGENT_BIN_DIR: ${{ runner.temp }}/ca-bin
         run: |
           bash install.sh
-          "$FERRO_BIN_DIR/ferro" --help
-          "$FERRO_BIN_DIR/ferro" upgrade --dry-run
+          "$CODEAGENT_BIN_DIR/ca" --help
+          "$CODEAGENT_BIN_DIR/ca" upgrade --dry-run
       - name: Verify user-local uninstall
         env:
-          FERRO_INSTALL_ROOT: ${{ runner.temp }}/ferro-install
-          FERRO_BIN_DIR: ${{ runner.temp }}/ferro-bin
+          CODEAGENT_INSTALL_ROOT: ${{ runner.temp }}/ca-install
+          CODEAGENT_BIN_DIR: ${{ runner.temp }}/ca-bin
         run: |
-          "$FERRO_BIN_DIR/ferro" uninstall --yes
-          test ! -e "$FERRO_BIN_DIR/ferro"
+          "$CODEAGENT_BIN_DIR/ca" uninstall --yes
+          test ! -e "$CODEAGENT_BIN_DIR/ca"
