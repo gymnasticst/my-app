@@ -106,6 +106,64 @@ export const TuiConfigSchema = z.looseObject({
   scrollStep: z.number().int().positive().max(200).optional(),
 });
 
+export const SessionConfigSchema = z.looseObject({
+  sidebar: z.enum(["auto", "hide"]).optional(),
+  scrollbar: z.boolean().optional(),
+  submit_scroll: z.enum(["bottom", "keep"]).optional(),
+  thinking: z.enum(["show", "hide"]).optional(),
+  grouping: z.enum(["auto", "none"]).optional(),
+  verbosity: z.enum(["low", "medium", "high"]).optional(),
+  tool_output: z.enum(["compact", "full"]).optional(),
+  image_preview: z.boolean().optional(),
+  tps: z.boolean().optional(),
+  markdown: z.enum(["source", "rendered"]).optional(),
+  new_location: z.enum(["launch", "inherit"]).optional(),
+  permissions: z.enum(["prompt", "autoaccept"]).optional(),
+});
+export type SessionUiConfig = z.infer<typeof SessionConfigSchema>;
+
+export const TabsConfigSchema = z.looseObject({
+  mode: z.enum(["auto", "on", "off"]).optional(),
+  scope: z.enum(["cwd", "global"]).optional(),
+  layout: z.enum(["horizontal", "vertical"]).optional(),
+  indicators: z.enum(["status", "numbers"]).optional(),
+});
+export type TabsUiConfig = z.infer<typeof TabsConfigSchema>;
+
+export const PromptConfigSchema = z.looseObject({
+  editor: z.boolean().optional(),
+  paste: z.enum(["compact", "full"]).optional(),
+  image_preview: z.boolean().optional(),
+});
+export type PromptUiConfig = z.infer<typeof PromptConfigSchema>;
+
+export const AttentionConfigSchema = z.looseObject({
+  notifications: z.boolean().optional(),
+  sound: z.boolean().optional(),
+  volume: z.number().min(0).max(1).optional(),
+});
+export type AttentionUiConfig = z.infer<typeof AttentionConfigSchema>;
+
+export const TerminalConfigSchema = z.looseObject({
+  title: z.boolean().optional(),
+  copy: z.enum(["manual", "select"]).optional(),
+});
+export type TerminalUiConfig = z.infer<typeof TerminalConfigSchema>;
+
+export const ScrollConfigSchema = z.looseObject({
+  speed: z.number().min(0.25).max(10).optional(),
+  acceleration: z.boolean().optional(),
+});
+export type ScrollUiConfig = z.infer<typeof ScrollConfigSchema>;
+
+export const LeaderConfigSchema = z.looseObject({
+  timeout: z.number().int().min(250).max(10000).optional(),
+});
+
+export const DebugConfigSchema = z.looseObject({
+  devtools: z.boolean().optional(),
+});
+
 export const WebSearchConfigSchema = z.looseObject({
   provider: z.literal("brave").optional(),
   apiKey: z.string().optional(),
@@ -140,6 +198,16 @@ export const ConfigSchema = z.looseObject({
   theme: z.string().optional(),
   keybinds: z.record(z.string(), z.string()).optional(),
   tui: TuiConfigSchema.optional(),
+  session: SessionConfigSchema.optional(),
+  tabs: TabsConfigSchema.optional(),
+  prompt: PromptConfigSchema.optional(),
+  attention: AttentionConfigSchema.optional(),
+  terminal: TerminalConfigSchema.optional(),
+  scroll: ScrollConfigSchema.optional(),
+  leader: LeaderConfigSchema.optional(),
+  debug: DebugConfigSchema.optional(),
+  animations: z.boolean().optional(),
+  highlights: z.boolean().optional(),
   autoupdate: z.enum(["notify", "auto", "disable"]).optional(),
   username: z.string().optional(),
   shell: z.string().optional(),
