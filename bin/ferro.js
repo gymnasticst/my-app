@@ -11,7 +11,7 @@ const entry = join(here, "..", "dist", "index.js");
 if (!process.versions.bun && !process.execArgv.includes("--experimental-ffi")) {
   const [major, minor] = process.versions.node.split(".").map(Number);
   if (major < 26 || (major === 26 && minor < 4)) {
-    console.error("Ferro TUI requires Node.js 26.4 or newer.");
+    console.error("CodeAgent TUI requires Node.js 26.4 or newer.");
     process.exit(1);
   }
   const { spawnSync } = await import("node:child_process");
@@ -29,9 +29,9 @@ try {
   await mod.main(process.argv.slice(2));
 } catch (error) {
   if (error && error.code === "ERR_MODULE_NOT_FOUND") {
-    console.error("ferro: dist/ is missing. Run `npm run build` (or reinstall the package).");
+    console.error("ca: dist/ is missing. Run `npm run build` (or reinstall the package).");
     process.exit(1);
   }
-  console.error(`ferro: fatal: ${error && error.stack ? error.stack : error}`);
+  console.error(`ca: fatal: ${error && error.stack ? error.stack : error}`);
   process.exit(1);
 }
