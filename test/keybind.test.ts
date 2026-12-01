@@ -50,12 +50,13 @@ test("formats structured bindings for the settings label", () => {
 });
 
 test("maps OpenTUI Alt, Meta, Super and navigation keys without conflating modifiers", () => {
-  const alt = mapInputKey({ name: "k", ctrl: false, shift: false, meta: true, option: false });
+  const meta = mapInputKey({ name: "k", ctrl: false, shift: false, meta: true, option: false });
+  assert.equal(meta.alt, false);
+  assert.equal(meta.meta, true);
+
+  const alt = mapInputKey({ name: "k", ctrl: false, shift: false, meta: false, option: true });
   assert.equal(alt.alt, true);
   assert.equal(alt.meta, false);
-
-  const option = mapInputKey({ name: "k", ctrl: false, shift: false, meta: false, option: true });
-  assert.equal(option.alt, true);
 
   const superKey = mapInputKey({ name: "k", ctrl: false, shift: false, meta: false, option: false, super: true, hyper: true });
   assert.equal(superKey.super, true);
