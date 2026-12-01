@@ -11,6 +11,7 @@ export function TranscriptViewport(props: {
   scrollOffset: number;
   aboveLine?: string;
   showScrollbar?: boolean;
+  colors: ThemeColors;
 }) {
   const transcriptRows = Math.max(1, props.height - (props.aboveLine ? 1 : 0));
   const maxOffset = Math.max(0, props.totalLines - props.height);
@@ -21,7 +22,7 @@ export function TranscriptViewport(props: {
   return (
     <Box flexDirection="row" flexGrow={1} height={props.height} overflow="hidden" gap={1}>
       <Box flexDirection="column" flexGrow={1} height={props.height} overflow="hidden">
-        {props.aboveLine ? <Text color="gray">{props.aboveLine}</Text> : null}
+        {props.aboveLine ? <Text color={props.colors.dim}>{props.aboveLine}</Text> : null}
         {props.lines.slice(0, transcriptRows).map((line, index) => (
           <Text
             key={index}
@@ -38,7 +39,7 @@ export function TranscriptViewport(props: {
       {props.showScrollbar ? (
         <Box flexDirection="column" width={1} height={props.height}>
           {Array.from({ length: props.height }, (_, index) => (
-            <Text key={index} color={index === marker ? "white" : "gray"}>
+            <Text key={index} color={index === marker ? props.colors.accent : props.colors.dim}>
               {index === marker ? "█" : "│"}
             </Text>
           ))}
