@@ -2343,7 +2343,7 @@ export function App(props: AppProps): React.ReactNode {
         <Box
           flexDirection="column"
           height={layout.dialogH}
-          width={dialog.kind === "settings" ? Math.max(32, Math.min(columns - 4, 112)) : undefined}
+          width={dialog.kind === "settings" ? Math.max(1, Math.min(Math.max(1, columns - 2), 112)) : undefined}
           borderStyle="round"
           borderColor={colors.border}
           paddingX={1}
