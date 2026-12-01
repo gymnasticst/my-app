@@ -3,7 +3,7 @@ import { dirname, resolve } from "node:path";
 import { existsSync, mkdirSync } from "node:fs";
 import { appPaths } from "../../util/paths.js";
 import { newId } from "../../util/ids.js";
-import { FerroError } from "../../util/errors.js";
+import { CodeAgentError } from "../../util/errors.js";
 import type {
   Session,
   SessionListOptions,
@@ -91,7 +91,7 @@ export class SessionStore {
     try {
       this.db = new DatabaseSync(this.path);
     } catch (error) {
-      throw new FerroError("SESSION", `Cannot open session database ${this.path}: ${error instanceof Error ? error.message : String(error)}`, {
+      throw new CodeAgentError("SESSION", `Cannot open session database ${this.path}: ${error instanceof Error ? error.message : String(error)}`, {
         hint: "Check that FERRO_HOME/FERRO_DATA_DIR is writable.",
       });
     }
@@ -169,7 +169,7 @@ export class SessionStore {
 
   requireSession(id: string): Session {
     const session = this.getSession(id);
-    if (!session) throw new FerroError("SESSION", `Session ${id} not found.`, { hint: "Run `ferro sessions list`." });
+    if (!session) throw new CodeAgentError("SESSION", `Session ${id} not found.`, { hint: "Run `ferro sessions list`." });
     return session;
   }
 
@@ -327,7 +327,7 @@ function rowToMessage(row: MessageRow): SessionMessage {
   try {
     return JSON.parse(row.data) as SessionMessage;
   } catch (error) {
-    throw new FerroError("SESSION", `Corrupted message ${row.id} in session ${row.session_id}`, { cause: error });
+    throw new CodeAgentError("SESSION", `Corrupted message ${row.id} in session ${row.session_id}`, { cause: error });
   }
 }
 
