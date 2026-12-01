@@ -187,7 +187,7 @@ function AppContent(props: AppProps): React.ReactNode {
   const [status, setStatus] = useState<string | undefined>();
   const [notificationHistory, setNotificationHistory] = useState<Array<{ text: string; at: number }>>([]);
   const [errorText, setErrorText] = useState<string | undefined>();
-  const { dialog, setDialog, dialogItems, setDialogItems } = useDialog();
+  const { dialog, setDialog, dialogItems, setDialogItems, stack: dialogStack, open: openDialogState, push: pushDialogState, pop: popDialogState } = useDialog();
   const [completion, setCompletion] = useState<CompletionState | undefined>();
   const [scrollOffset, setScrollOffset] = useState(0);
   const [expanded, setExpanded] = useState(config.session?.tool_output === "full");
@@ -1474,8 +1474,7 @@ function AppContent(props: AppProps): React.ReactNode {
     modelFetchRef.current++;
     const next = { kind, query: "", index: 0, ...(kind === "theme" ? { category: themeRef.current.name } : {}) };
     dialogRef.current = next;
-    setDialog(next);
-    setDialogItems(itemsFor(kind));
+    openDialogState(next, itemsFor(kind));
     setCompletion(undefined);
 
     if (kind === "worktrees") {
@@ -1495,6 +1494,12 @@ function AppContent(props: AppProps): React.ReactNode {
 
 
   };
+  const openNestedDialog = (next: DialogState, items: DialogItem[] = []) => {
+    dialogRef.current = next;
+    pushDialogState(next, items);
+    setCompletion(undefined);
+  };
+
 
   const switchSession = (id: string) => {
     const existing = tabsRef.current.findIndex((tab) => tab.sessionId === id);
