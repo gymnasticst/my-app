@@ -81,7 +81,7 @@ test coverage and production readiness are recorded separately.
 | Distribution | npm package release | Package metadata and build-before-pack exist | Partial | Publish `ferro-code`, configure provenance, release tags and upgrade channel. |
 | Distribution | Homebrew and standalone binaries | Not found | Missing | Add macOS/Linux install channels after installer and release automation are stable. |
 | Quality | CI on Node 22 and 24 | Workflow exists | Implemented | Re-run after installer/sandbox commits; add macOS CI and shell integration tests. |
-| Quality | Crash recovery across interrupted run/checkpoint | SQLite WAL and snapshots exist; no crash-recovery suite | Partial | Test SIGKILL/power-loss simulations, incomplete assistant messages and partial snapshots. |
+| Quality | Crash recovery across interrupted run/checkpoint | `ferro sessions recover` lists incomplete assistant turns with active snapshots and performs explicit, symlink-safe rollback; SQLite close/reopen tests cover detection and restoration | Partial | Add process-level SIGKILL tests, recover incomplete turns created before snapshot registration, and test stale sessions across concurrent Ferro processes. |
 | Quality | License and dependency attribution | MIT LICENSE and NOTICE exist; dependency license report not found | Partial | Generate SPDX/license inventory, audit transitive licenses and retain notices. |
 | Telemetry | Explicit opt-in telemetry | No telemetry implementation found | Missing | No telemetry is sent today. If added, require explicit opt-in, documented fields, disable switch and tests. |
 
@@ -94,8 +94,9 @@ test coverage and production readiness are recorded separately.
 2. Keep the sandbox integration opt-in; network must remain disabled by default.
    Linux bubblewrap is being exercised as an actual process in CI; macOS Seatbelt
    runtime tests remain required before claiming support on both platforms.
-3. Add crash recovery for active snapshots and unfinished assistant messages.
-   Recovery must never silently overwrite user edits made after a crash.
+3. Extend crash recovery beyond the current explicit rollback command with
+   process-level SIGKILL tests and incomplete messages created before snapshot
+   registration. Recovery must never silently overwrite user edits made after a crash.
 4. Add context compaction and recovery when the provider rejects an oversized
    context window.
 5. Extend permissions to ordered action/resource rules with deterministic
@@ -124,6 +125,9 @@ test coverage and production readiness are recorded separately.
 ## Verification rules
 
 - A source-code implementation is not automatically "tested".
+- Recovery is currently explicit and manual: users must stop the original Ferro
+  process, inspect the candidate checkpoint and confirm the rollback. No automatic
+  recovery or concurrent-process lease is claimed.
 - Each new tool/API/UI capability must have a focused regression test.
 - Platform claims require CI or documented manual verification on that platform.
 - "Sandboxed" is reserved for verified OS-level isolation. The current CLI path
