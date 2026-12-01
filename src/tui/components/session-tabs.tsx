@@ -16,23 +16,25 @@ export interface SessionTabsWindow {
 /** Keep the selected tab visible even when the tab rail is narrower than the tab list. */
 export function sessionTabsWindow(length: number, activeIndex: number, capacity: number): SessionTabsWindow {
   const count = Math.max(0, Math.floor(length));
-  const visible = Math.max(1, Math.floor(capacity));
-  if (count <= visible) return { start: 0, end: count, before: 0, after: 0 };
+  const slots = Math.max(1, Math.floor(capacity));
+  if (count <= slots) return { start: 0, end: count, before: 0, after: 0 };
 
   const active = Math.max(0, Math.min(activeIndex, count - 1));
-  let start = Math.max(0, Math.min(active - Math.floor(visible / 2), count - visible));
-  let end = start + visible;
-
-  // Reserve one visible slot for the leading/trailing overflow marker.
-  if (start > 0) {
-    start += 1;
-    end = start + visible - 1;
+  if (slots === 1) {
+    return { start: active, end: active + 1, before: 0, after: 0 };
   }
-  if (end < count) end -= 1;
-  if (active < start) start = active;
-  if (active >= end) start = active - (visible - 1);
+  if (slots === 2) {
+    const start = active === count - 1 ? active - 1 : active;
+    return { start, end: start + 1, before: start, after: count - start - 1 };
+  }
+
+  const visible = slots - (active < slots - 1 || active >= count - (slots - 1) ? 1 : 2);
+  let start: number;
+  if (active < slots - 1) start = 0;
+  else if (active >= count - (slots - 1)) start = count - visible;
+  else start = active - Math.floor((visible - 1) / 2);
   start = Math.max(0, Math.min(start, count - visible));
-  end = Math.min(count, start + visible);
+  const end = start + visible;
   return { start, end, before: start, after: count - end };
 }
 
