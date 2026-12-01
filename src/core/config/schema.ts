@@ -105,6 +105,17 @@ export const TuiConfigSchema = z.looseObject({
   scrollStep: z.number().int().positive().max(200).optional(),
 });
 
+export const WebSearchConfigSchema = z.looseObject({
+  provider: z.literal("brave").optional(),
+  apiKey: z.string().optional(),
+  baseURL: z.string().url().optional(),
+  country: z.string().regex(/^(?:[A-Za-z]{2}|ALL)$/).optional(),
+  searchLang: z.string().min(2).max(8).optional(),
+  uiLang: z.string().min(2).max(12).optional(),
+  safeSearch: z.enum(["off", "moderate", "strict"]).optional(),
+});
+export type WebSearchConfig = z.infer<typeof WebSearchConfigSchema>;
+
 export const SandboxConfigSchema = z.looseObject({
   enabled: z.boolean().optional(),
   network: z.boolean().optional(),
@@ -122,7 +133,7 @@ export const ConfigSchema = z.looseObject({
   mcp: z.record(z.string(), McpServerSchema).optional(),
   lsp: z.record(z.string(), LspServerSchema).optional(),
   pricing: z.record(z.string(), PricingSchema).optional(),
-  sandbox: SandboxConfigSchema.optional(),
+  sandbox: SandboxConfigSchema.optional(),\n  websearch: WebSearchConfigSchema.optional(),
   instructions: z.array(z.string()).optional(),
   theme: z.string().optional(),
   keybinds: z.record(z.string(), z.string()).optional(),
