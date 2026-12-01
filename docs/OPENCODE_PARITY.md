@@ -138,7 +138,7 @@ test coverage and production readiness are recorded separately.
   must pass before broad sandbox-readiness claims.
 - A feature moves to **Implemented** only after implementation, tests and
   documentation are present.
-- CI must pass on Node 22 and Node 24 after the latest commit. Linux and macOS
+- CI currently runs on Node 26.4.0. Linux and macOS
   must be tested before both are advertised as supported installation targets.
 
 ## Research references
