@@ -1,6 +1,6 @@
 /** @jsxImportSource @opentui/react */
 import React, { useEffect, useRef, useState } from "react";
-import { Box, Text, useApp, useInput, useTerminalSize } from "./opentui-compat.js";
+import { Box, Text, useApp, useInput, usePaste, useTerminalSize } from "./opentui-compat.js";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { homedir } from "node:os";
@@ -234,6 +234,7 @@ export function App(props: AppProps): React.ReactNode {
   const [expanded, setExpanded] = useState(config.session?.tool_output === "full");
   const [showReasoning, setShowReasoning] = useState(config.session?.thinking ? config.session.thinking === "show" : true);
   const [permission, setPermission] = useState<PermissionRequest | undefined>();
+  const [permissionChoice, setPermissionChoice] = useState(0);
   const [spinnerFrame, setSpinnerFrame] = useState(0);
   const [startedAt, setStartedAt] = useState<number>(Date.now());
   const [clock, setClock] = useState(0);
@@ -1516,7 +1517,10 @@ export function App(props: AppProps): React.ReactNode {
       new Promise<PermissionAnswer>((resolve) => {
         permissionQueueRef.current.push({ request, resolve });
         const first = permissionQueueRef.current[0];
-        if (first) setPermission(first.request);
+        if (first) {
+          setPermissionChoice(0);
+          setPermission(first.request);
+        }
       });
 
     setRuntimeReady(false);
@@ -1912,11 +1916,36 @@ export function App(props: AppProps): React.ReactNode {
     const entry = permissionQueueRef.current.shift();
     entry?.resolve(answer);
     const next = permissionQueueRef.current[0];
+    setPermissionChoice(0);
     setPermission(next?.request);
   };
 
+  // OpenTUI emits bracketed paste as a separate event, not as keypresses.
+  // Route it through the same cursor-aware insertion path as typed text.
+  usePaste((text) => {
+    if (permission || dialogRef.current || !text) return;
+    insertText(text);
+  });
+
   useInput((typed, key) => {
     if (permission) {
+      if (key.upArrow || key.leftArrow) {
+        setPermissionChoice((value) => (value + 2) % 3);
+      } else if (key.downArrow || key.rightArrow) {
+        setPermissionChoice((value) => (value + 1) % 3);
+      } else if (key.return) {
+        answerPermission(permissionChoice === 0 ? "allow" : permissionChoice === 1 ? "always" : "deny");
+      } else if (typed === "y" || typed === "Y") answerPermission("allow");
+      else if (typed === "a" || typed === "A") answerPermission("always");
+      else if (typed === "n" || typed === "N" || key.escape) answerPermission("deny");
+      else if (key.ctrl && typed === "c") {
+        answerPermission("deny");
+        cancelRun("Stopped.");
+      }
+      return;
+    }
+
+    if (dialogRef.current) {
       if (typed === "y" || typed === "Y") answerPermission("allow");
       else if (typed === "a" || typed === "A") answerPermission("always");
       else if (typed === "n" || typed === "N" || key.escape) answerPermission("deny");
@@ -2330,12 +2359,13 @@ export function App(props: AppProps): React.ReactNode {
             {truncate(permission.details ?? permission.resource, columns - 6)}
           </Text>
           <Text>
-            <Text color={colors.success}>[y] allow</Text>
+            <Text color={colors.success} inverse={permissionChoice === 0}>[y] allow</Text>
             <Text color={colors.dim}> · </Text>
-            <Text color={colors.accent}>[a] always this session</Text>
+            <Text color={colors.accent} inverse={permissionChoice === 1}>[a] always this session</Text>
             <Text color={colors.dim}> · </Text>
-            <Text color={colors.error}>[n] deny</Text>
+            <Text color={colors.error} inverse={permissionChoice === 2}>[n] deny</Text>
           </Text>
+          <Text color={colors.dim}>Use ←/→ or ↑/↓, then Enter · y/a/n shortcuts</Text>
         </Box>
       ) : null}
 
