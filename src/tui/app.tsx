@@ -26,10 +26,11 @@ import { summarizeMessages } from "../core/usage/stats.js";
 import { formatUsd } from "../core/usage/pricing.js";
 import { listWorktrees, type GitInfo } from "../util/git.js";
 import { saveCredential } from "../core/auth/store.js";
+import { parseCommandLine, validateMcpServerName } from "./mcp-input.js";
 import { readGlobalConfigFile, writeGlobalConfig } from "../core/config/loader.js";
 import { uiSettings, settingValue, updateSetting, cycleSetting, settingLabel } from "./settings.js";
 
-type DialogKind = "palette" | "sessions" | "sessionActions" | "sessionRename" | "sessionDeleteConfirm" | "models" | "theme" | "agents" | "settings" | "mcp" | "providers" | "providerAuth" | "status" | "usage" | "timeline" | "timelineActions" | "worktrees" | "diffs" | "diffView" | "help";
+type DialogKind = "palette" | "sessions" | "sessionActions" | "sessionRename" | "sessionDeleteConfirm" | "models" | "theme" | "agents" | "settings" | "mcp" | "mcpAddName" | "mcpAddCommand" | "mcpAddRemoteName" | "mcpAddRemoteUrl" | "providers" | "providerAuth" | "status" | "usage" | "timeline" | "timelineActions" | "worktrees" | "diffs" | "diffView" | "help";
 
 interface DialogState {
   kind: DialogKind;
@@ -837,11 +838,15 @@ export function App(props: AppProps): React.ReactElement {
           }));
       }
       case "mcp":
-        return Object.entries(source.mcp ?? {}).map(([name, server]) => ({
-          value: name,
-          label: name,
-          hint: `${server.type} · ${server.enabled === false ? "disabled" : "enabled"} · ${server.type === "remote" ? server.url ?? "" : (server.command ?? []).join(" ")}`,
-        }));
+        return [
+          { value: "__add_local__", label: "+ Add local server", hint: "stdio · command and arguments" },
+          { value: "__add_remote__", label: "+ Add remote server", hint: "HTTP · server URL" },
+          ...Object.entries(source.mcp ?? {}).map(([name, server]) => ({
+            value: name,
+            label: name,
+            hint: `${server.type} · ${server.enabled === false ? "disabled" : "enabled"} · ${server.type === "remote" ? server.url ?? "" : (server.command ?? []).join(" ")}`,
+          })),
+        ];
       case "providers":
         return providers.info().map((provider) => ({
           value: provider.id,
@@ -952,6 +957,36 @@ export function App(props: AppProps): React.ReactElement {
       notify(`${setting.title}: ${settingLabel(setting, next)}`);
     } catch (error) {
       notify(`Could not save ${setting.title}: ${errorMessage(error)}`);
+    }
+  };
+
+  const saveMcpServer = (nameInput: string, server: NonNullable<Config["mcp"]>[string]) => {
+    let name: string;
+    try {
+      name = validateMcpServerName(nameInput);
+    } catch (error) {
+      notify(errorMessage(error));
+      return;
+    }
+    if (appConfig.mcp?.[name]) {
+      notify("An MCP server with this name already exists.");
+      return;
+    }
+    if (busyRef.current) {
+      notify("Stop the active run before adding MCP servers.");
+      return;
+    }
+    try {
+      const nextRuntime = { ...appConfig, mcp: { ...(appConfig.mcp ?? {}), [name]: server } };
+      const global = readGlobalConfigFile();
+      const savedMcp = (global.mcp && typeof global.mcp === "object" ? global.mcp : {}) as Record<string, unknown>;
+      writeGlobalConfig({ ...global, mcp: { ...savedMcp, [name]: server } });
+      setAppConfig(nextRuntime);
+      setDialog({ kind: "mcp", query: "", index: 0 });
+      setDialogItems(itemsFor("mcp", nextRuntime));
+      notify(`Added MCP server ${name}. Ferro will reconnect the agent runtime.`);
+    } catch (error) {
+      notify("Could not save MCP server: " + errorMessage(error));
     }
   };
 
@@ -1268,7 +1303,9 @@ export function App(props: AppProps): React.ReactElement {
         }
         break;
       case "mcp":
-        toggleMcpServer(item.value);
+        if (item.value === "__add_local__") setDialog({ kind: "mcpAddName", query: "", index: 0 });
+        else if (item.value === "__add_remote__") setDialog({ kind: "mcpAddRemoteName", query: "", index: 0 });
+        else toggleMcpServer(item.value);
         break;
       case "providers":
         setDialog({ kind: "providerAuth", category: item.value, query: "", index: 0 });
@@ -1547,7 +1584,7 @@ export function App(props: AppProps): React.ReactElement {
     const todoH = todos.length ? Math.min(todos.length, 4) + 1 : 0;
     const completionH = completion ? Math.min(completion.items.length, 5) + 1 : 0;
     const permissionH = permission ? 4 : 0;
-    const dialogH = dialog ? Math.min(dialog.kind === "settings" ? 18 : ["providerAuth", "sessionRename", "sessionDeleteConfirm"].includes(dialog.kind) ? 9 : 14, Math.max(6, rows - 10)) : 0;
+    const dialogH = dialog ? Math.min(dialog.kind === "settings" ? 18 : ["providerAuth", "sessionRename", "sessionDeleteConfirm", "mcpAddName", "mcpAddCommand", "mcpAddRemoteName", "mcpAddRemoteUrl"].includes(dialog.kind) ? 9 : 14, Math.max(6, rows - 10)) : 0;
     const statusH = 1;
     const footerH = 1;
     const transcriptH = Math.max(
@@ -1565,6 +1602,63 @@ export function App(props: AppProps): React.ReactElement {
   const handleDialogKey = (typed: string, key: Parameters<Parameters<typeof useInput>[0]>[1]) => {
     const state = dialogRef.current;
     if (!state) return;
+    if (
+      state.kind === "mcpAddName" ||
+      state.kind === "mcpAddCommand" ||
+      state.kind === "mcpAddRemoteName" ||
+      state.kind === "mcpAddRemoteUrl"
+    ) {
+      if (key.escape) {
+        setDialog({ kind: "mcp", query: "", index: 0 });
+        setDialogItems(itemsFor("mcp"));
+        return;
+      }
+      if (key.return) {
+        if (state.kind === "mcpAddName" || state.kind === "mcpAddRemoteName") {
+          try {
+            const name = validateMcpServerName(state.query);
+            if (appConfig.mcp?.[name]) {
+              notify("An MCP server with this name already exists.");
+              return;
+            }
+            setDialog({
+              kind: state.kind === "mcpAddName" ? "mcpAddCommand" : "mcpAddRemoteUrl",
+              category: name,
+              query: "",
+              index: 0,
+            });
+          } catch (error) {
+            notify(errorMessage(error));
+          }
+          return;
+        }
+        if (state.kind === "mcpAddCommand") {
+          try {
+            const command = parseCommandLine(state.query);
+            if (state.category) saveMcpServer(state.category, { type: "local", command, enabled: true });
+          } catch (error) {
+            notify(errorMessage(error));
+          }
+          return;
+        }
+        if (state.kind === "mcpAddRemoteUrl") {
+          try {
+            const url = new URL(state.query.trim());
+            if (url.protocol !== "https:" && url.protocol !== "http:") throw new Error("MCP URL must use HTTP or HTTPS.");
+            if (state.category) saveMcpServer(state.category, { type: "remote", url: url.toString(), enabled: true });
+          } catch (error) {
+            notify(errorMessage(error));
+          }
+          return;
+        }
+      }
+      if (key.backspace || key.delete) {
+        setDialog({ ...state, query: state.query.slice(0, -1) });
+        return;
+      }
+      if (!key.ctrl && !key.meta && typed) setDialog({ ...state, query: state.query + typed });
+      return;
+    }
     if (state.kind === "providerAuth") {
       if (key.escape) {
         setDialog({ kind: "providers", query: "", index: 0 });
@@ -1900,8 +1994,16 @@ export function App(props: AppProps): React.ReactElement {
                 ? "MCP servers"
                 : dialog?.kind === "providers"
                   ? "Providers"
-                  : dialog?.kind === "providerAuth"
-                    ? `Connect ${dialog.category ?? "provider"}`
+                  : dialog?.kind === "mcpAddName"
+                    ? "Add local MCP server · Name"
+                    : dialog?.kind === "mcpAddCommand"
+                      ? `Add local MCP server · ${dialog.category ?? "Command"}`
+                      : dialog?.kind === "mcpAddRemoteName"
+                        ? "Add remote MCP server · Name"
+                        : dialog?.kind === "mcpAddRemoteUrl"
+                          ? `Add remote MCP server · ${dialog.category ?? "URL"}`
+                          : dialog?.kind === "providerAuth"
+                            ? `Connect ${dialog.category ?? "provider"}`
                     : dialog?.kind === "status"
                       ? "Status"
                       : dialog?.kind === "usage"
@@ -1925,7 +2027,7 @@ export function App(props: AppProps): React.ReactElement {
                               : dialog?.kind === "help"
                 ? "Keyboard shortcuts"
                 : "Commands";
-  const dialogRows = Math.max(1, layout.dialogH - (dialog?.kind === "help" ? 3 : dialog?.kind === "settings" ? 5 : dialog?.kind === "providerAuth" ? 5 : 4));
+  const dialogRows = Math.max(1, layout.dialogH - (dialog?.kind === "help" ? 3 : dialog?.kind === "settings" ? 5 : ["providerAuth", "mcpAddName", "mcpAddCommand", "mcpAddRemoteName", "mcpAddRemoteUrl"].includes(dialog?.kind ?? "") ? 5 : 4));
 
   const promptWindowStart = Math.max(
     0,
@@ -2109,8 +2211,14 @@ export function App(props: AppProps): React.ReactElement {
                   ? dialog.category
                     ? "↑↓ move · ←→ change · enter change · esc back · type to filter"
                     : "↑↓ category · enter open · type to filter · esc close"
-                  : dialog.kind === "providerAuth"
-                    ? "type API key · enter save · esc cancel"
+                  : ["mcpAddName", "mcpAddRemoteName"].includes(dialog.kind)
+                    ? "type server name · enter continue · esc cancel"
+                    : dialog.kind === "mcpAddCommand"
+                      ? "type executable and args · enter save · esc cancel"
+                      : dialog.kind === "mcpAddRemoteUrl"
+                        ? "type HTTP(S) URL · enter save · esc cancel"
+                        : dialog.kind === "providerAuth"
+                          ? "type API key · enter save · esc cancel"
                     : dialog.kind === "timelineActions"
                       ? "enter apply · esc back"
                       : dialog.kind === "worktrees"
@@ -2160,6 +2268,18 @@ export function App(props: AppProps): React.ReactElement {
               <Text color={colors.error} bold>Deleting a session removes its conversation and file checkpoints.</Text>
               <Text color={colors.muted}>Type DELETE to confirm: {dialog.query}</Text>
               <Text color={colors.dim}>This cannot be undone. Project files are not deleted.</Text>
+            </Box>
+          ) : ["mcpAddName", "mcpAddCommand", "mcpAddRemoteName", "mcpAddRemoteUrl"].includes(dialog.kind) ? (
+            <Box flexDirection="column" paddingX={1}>
+              <Text color={colors.muted}>
+                {dialog.kind === "mcpAddName" || dialog.kind === "mcpAddRemoteName"
+                  ? "Choose a unique server name."
+                  : dialog.kind === "mcpAddCommand"
+                    ? "Enter executable and arguments, e.g. npx -y @example/server. Each argument is stored separately; no shell is executed."
+                    : "Enter an HTTP(S) MCP endpoint URL."}
+              </Text>
+              <Text color={colors.accent} bold>{dialog.query || "Type here…"}</Text>
+              <Text color={colors.dim}>Configuration is written to Ferro's global config file.</Text>
             </Box>
           ) : dialog.kind === "providerAuth" ? (
             <Box flexDirection="column" paddingX={1}>
@@ -2213,7 +2333,7 @@ export function App(props: AppProps): React.ReactElement {
               {dialog.kind === "mcp" && filtered.length === 0 ? (
                 <Box flexDirection="column" paddingX={1}>
                   <Text color={colors.warning}>No MCP servers configured.</Text>
-                  <Text color={colors.dim}>Add a server with ferro mcp add name -- command... or ferro mcp add name --url https://example.com.</Text>
+                  <Text color={colors.dim}>Select “+ Add local server” or “+ Add remote server” above.</Text>
                 </Box>
               ) : null}
               {dialog.kind === "mcp" && filtered.length > 0 ? (
