@@ -3,7 +3,7 @@ import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import React from "react";
+import React, { act } from "react";
 import { testRender } from "@opentui/react/test-utils";
 import { App } from "../src/tui/app.js";
 import { ConfigSchema } from "../src/core/config/schema.js";
@@ -110,15 +110,19 @@ test("tui: first Tab completes slash commands and @files", async (t) => {
   t.after(async () => setup.dispose());
   await setup.flush();
 
-  await setup.mockInput.typeText("/th");
-  setup.mockInput.pressTab();
+  await act(async () => {
+    await setup.mockInput.typeText("/th");
+    setup.mockInput.pressTab();
+  });
   await setup.flush();
   assert.ok(stripAnsi(setup.captureCharFrame()).includes("/theme"), "first Tab completes a slash command");
 
-  setup.mockInput.pressEscape();
+  act(() => setup.mockInput.pressEscape());
   await setup.flush();
-  await setup.mockInput.typeText("@hel");
-  setup.mockInput.pressTab();
+  await act(async () => {
+    await setup.mockInput.typeText("@hel");
+    setup.mockInput.pressTab();
+  });
   await setup.flush();
   assert.ok(stripAnsi(setup.captureCharFrame()).includes("@hello.ts"), "first Tab completes a project file mention");
 });
@@ -156,8 +160,10 @@ test("tui: completed reply replaces the welcome transcript", async (t) => {
   t.after(async () => setup.dispose());
   await setup.flush();
 
-  await setup.mockInput.typeText("hello from manual");
-  setup.mockInput.pressEnter();
+  await act(async () => {
+    await setup.mockInput.typeText("hello from manual");
+    setup.mockInput.pressEnter();
+  });
   const frame = stripAnsi(await setup.waitForFrame((value) => value.includes("Response from mock provider.")));
   assert.ok(frame.includes("hello from manual"), "the submitted prompt remains in the transcript");
   assert.ok(!frame.includes("Ask CodeAgent to build, fix or explain something."), "welcome copy is removed after the first reply");
@@ -215,8 +221,10 @@ test("tui: bash approvals deny, allow and persist always for the active session"
   await setup.flush();
 
   const submit = async (prompt: string) => {
-    await setup.mockInput.typeText(prompt);
-    setup.mockInput.pressEnter();
+    await act(async () => {
+      await setup.mockInput.typeText(prompt);
+      setup.mockInput.pressEnter();
+    });
   };
   const waitForPermission = async () => {
     await setup.waitForFrame((frame) => frame.includes("Permission · bash"));
@@ -227,19 +235,19 @@ test("tui: bash approvals deny, allow and persist always for the active session"
 
   await submit("deny the shell command");
   await waitForPermission();
-  await setup.mockInput.typeText("n");
+  await act(async () => setup.mockInput.typeText("n"));
   await waitForIdle();
   assert.equal(existsSync(join(root, "denied.txt")), false, "denied shell command is not executed");
 
   await submit("allow the shell command");
   await waitForPermission();
-  await setup.mockInput.typeText("y");
+  await act(async () => setup.mockInput.typeText("y"));
   await waitForIdle();
   assert.equal(existsSync(join(root, "allowed.txt")), true, "allowed shell command is executed");
 
   await submit("always allow this shell command");
   await waitForPermission();
-  await setup.mockInput.typeText("a");
+  await act(async () => setup.mockInput.typeText("a"));
   await waitForIdle();
   assert.equal(existsSync(join(root, "always.txt")), true, "always-approved shell command is executed");
 
