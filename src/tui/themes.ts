@@ -132,27 +132,40 @@ export const THEMES: Theme[] = [
   },
 ];
 
-const openCodeThemes: Theme[] = OPENCODE_THEME_PALETTES.map(({ id, name, palette, syntax }) => ({
-  name: id,
-  label: name,
-  colors: {
-    bg: palette.neutral,
-    surface: palette.neutral,
-    border: syntax ?? palette.neutral,
-    text: palette.ink,
-    muted: syntax ?? palette.ink,
-    dim: syntax ?? palette.neutral,
-    accent: palette.primary,
-    secondary: palette.info ?? palette.accent,
-    success: palette.success,
-    warning: palette.warning,
-    error: palette.error,
-    selectionText: palette.neutral,
-    user: palette.primary,
-    assistant: palette.info ?? palette.primary,
-    code: palette.info ?? palette.primary,
+const openCodeThemes: Theme[] = OPENCODE_THEME_PALETTES.flatMap(
+  ({ id, name, palette, syntax, lightPalette, lightSyntax }) => {
+    const makeTheme = (
+      themeName: string,
+      label: string,
+      colors: typeof palette,
+      syntaxComment: string,
+    ): Theme => ({
+      name: themeName,
+      label,
+      colors: {
+        bg: colors.neutral,
+        surface: colors.neutral,
+        border: syntaxComment,
+        text: colors.ink,
+        muted: syntaxComment,
+        dim: syntaxComment,
+        accent: colors.primary,
+        secondary: colors.info,
+        success: colors.success,
+        warning: colors.warning,
+        error: colors.error,
+        selectionText: colors.neutral,
+        user: colors.primary,
+        assistant: colors.info,
+        code: colors.info,
+      },
+    });
+    return [
+      makeTheme(id, name, palette, syntax),
+      makeTheme(`${id}-light`, `${name} Light`, lightPalette, lightSyntax),
+    ];
   },
-}));
+);
 
 THEMES.push(...openCodeThemes);
 
