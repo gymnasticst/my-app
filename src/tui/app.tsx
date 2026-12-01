@@ -178,6 +178,7 @@ export function App(props: AppProps): React.ReactNode {
   const [busy, setBusy] = useState(false);
   const [runtimeReady, setRuntimeReady] = useState(false);
   const [status, setStatus] = useState<string | undefined>();
+  const [notificationHistory, setNotificationHistory] = useState<Array<{ text: string; at: number }>>([]);
   const [errorText, setErrorText] = useState<string | undefined>();
   const [dialog, setDialog] = useState<DialogState | undefined>();
   const [dialogItems, setDialogItems] = useState<DialogItem[]>([]);
@@ -219,6 +220,8 @@ export function App(props: AppProps): React.ReactNode {
   const pendingRef = useRef<AgentEvent[]>([]);
   const permissionQueueRef = useRef<PermissionQueueEntry[]>([]);
   const notifyTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const stopConfirmRef = useRef(false);
+  const stopConfirmTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const transcriptHeightRef = useRef(6);
   const readyRef = useRef(runtimeReady);
   const attachmentsRef = useRef(attachments);
@@ -242,6 +245,7 @@ export function App(props: AppProps): React.ReactNode {
 
   const notify = (text: string) => {
     setStatus(text);
+    setNotificationHistory((items) => [{ text, at: Date.now() }, ...items].slice(0, 8));
     if (notifyTimerRef.current) clearTimeout(notifyTimerRef.current);
     notifyTimerRef.current = setTimeout(() => setStatus(undefined), 4000);
   };
@@ -861,6 +865,11 @@ export function App(props: AppProps): React.ReactNode {
         const currentSession = active?.sessionId ? store.getSession(active.sessionId) : undefined;
         const selectedProvider = model?.split("/")[0] ?? "not selected";
         return [
+          ...notificationHistory.map((entry, index) => ({
+            value: "notification-" + index,
+            label: "Recent · " + entry.text,
+            hint: new Date(entry.at).toLocaleTimeString(),
+          })),
           { value: "model", label: "Model", hint: model ?? "not configured" },
           { value: "provider", label: "Provider", hint: selectedProvider },
           { value: "agent", label: "Agent", hint: agentName },
@@ -2005,6 +2014,29 @@ export function App(props: AppProps): React.ReactNode {
     if (dialogRef.current) {
       handleDialogKey(typed, key);
       return;
+    }
+
+    if (key.escape && busyRef.current) {
+      if (stopConfirmRef.current) {
+        stopConfirmRef.current = false;
+        if (stopConfirmTimerRef.current) clearTimeout(stopConfirmTimerRef.current);
+        stopConfirmTimerRef.current = undefined;
+        cancelRun("Stopped.");
+      } else {
+        stopConfirmRef.current = true;
+        notify("Press Esc again within 3 seconds to stop the active run. Any other key cancels.");
+        if (stopConfirmTimerRef.current) clearTimeout(stopConfirmTimerRef.current);
+        stopConfirmTimerRef.current = setTimeout(() => {
+          stopConfirmRef.current = false;
+          stopConfirmTimerRef.current = undefined;
+        }, 3000);
+      }
+      return;
+    }
+    if (stopConfirmRef.current) {
+      stopConfirmRef.current = false;
+      if (stopConfirmTimerRef.current) clearTimeout(stopConfirmTimerRef.current);
+      stopConfirmTimerRef.current = undefined;
     }
 
     if (keybindLeaderMatches(appConfig.keybinds, typed, key)) {
