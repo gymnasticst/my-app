@@ -1591,8 +1591,10 @@ function AppContent(props: AppProps): React.ReactNode {
     }
     switch (state.kind) {
       case "sessions":
-        setDialog({ kind: "sessionActions", category: item.value, query: "", index: 0 });
-        setDialogItems(itemsFor("sessionActions"));
+        openNestedDialog(
+          { kind: "sessionActions", category: item.value, query: "", index: 0 },
+          itemsFor("sessionActions"),
+        );
         break;
       case "sessionActions":
         if (!state.category) break;
@@ -1653,8 +1655,10 @@ function AppContent(props: AppProps): React.ReactNode {
         setDialog(undefined);
         break;
       case "timeline":
-        setDialog({ kind: "timelineActions", category: item.value, query: "", index: 0 });
-        setDialogItems(itemsFor("timelineActions", appConfig, item.value));
+        openNestedDialog(
+          { kind: "timelineActions", category: item.value, query: "", index: 0 },
+          itemsFor("timelineActions", appConfig, item.value),
+        );
         break;
       case "timelineActions": {
         const snapshotId = state.category;
@@ -1679,8 +1683,7 @@ function AppContent(props: AppProps): React.ReactNode {
         setDialog(undefined);
         break;
       case "diffs":
-        setDialog({ kind: "diffView", category: item.value, query: "", index: 0 });
-        setDialogItems([]);
+        openNestedDialog({ kind: "diffView", category: item.value, query: "", index: 0 });
         break;
       case "diffView":
         setDialog(undefined);
@@ -2110,6 +2113,12 @@ function AppContent(props: AppProps): React.ReactNode {
       return;
     }
     if (key.escape) {
+      if (dialogStack.length > 1) {
+        const previous = dialogStack[dialogStack.length - 2];
+        popDialogState();
+        dialogRef.current = previous;
+        return;
+      }
       if (state.kind === "models") modelFetchRef.current++;
       if (state.kind === "theme" && state.category) applyTheme(state.category, false);
       if (state.kind === "sessionActions" && state.category) {
