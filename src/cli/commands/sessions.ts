@@ -7,13 +7,13 @@ import { confirm } from "../prompt.js";
 import { SessionStore } from "../../core/session/db.js";
 import { SnapshotStore } from "../../core/session/snapshots.js";
 import { sessionToJson, sessionToMarkdown } from "../../core/session/export.js";
-import { FerroError } from "../../util/errors.js";
+import { CodeAgentError } from "../../util/errors.js";
 import { formatRelativeTime } from "../../util/text.js";
 
 function resolveSession(store: SessionStore, directory: string, id?: string) {
   if (id && id !== "last") return store.requireSession(id);
   const latest = store.latestSession(directory);
-  if (!latest) throw new FerroError("SESSION", "No sessions in this directory yet.", { hint: "Run `ferro run \"...\"` or `ferro`." });
+  if (!latest) throw new CodeAgentError("SESSION", "No sessions in this directory yet.", { hint: "Run `ferro run \"...\"` or `ferro`." });
   return latest;
 }
 
@@ -100,7 +100,7 @@ export async function sessionsCommand(args: Args): Promise<number> {
 
       const candidate = candidates.find((item) => item.snapshot.id === snapshotId);
       if (!candidate) {
-        throw new FerroError("SESSION", "Interrupted checkpoint " + snapshotId + " was not found in " + directory + ".", {
+        throw new CodeAgentError("SESSION", "Interrupted checkpoint " + snapshotId + " was not found in " + directory + ".", {
           hint: "Run ferro sessions recover to list recoverable checkpoints in the current project.",
         });
       }
@@ -136,7 +136,7 @@ export async function sessionsCommand(args: Args): Promise<number> {
       return 0;
     }
 
-    throw new FerroError("USAGE", `Unknown sessions subcommand: ${sub}`, {
+    throw new CodeAgentError("USAGE", `Unknown sessions subcommand: ${sub}`, {
       hint: "Use: ferro sessions list | show <id> | delete <id> | export <id> | recover [checkpoint-id]",
     });
   } finally {
@@ -151,14 +151,14 @@ export async function exportCommand(args: Args): Promise<number> {
     const session = resolveSession(store, directory, args.positionals[0]);
     const format = (flag(args, "format") ?? "md").toLowerCase();
     if (format !== "md" && format !== "json") {
-      throw new FerroError("USAGE", `Unknown export format: ${format}`, { hint: "Use md or json." });
+      throw new CodeAgentError("USAGE", `Unknown export format: ${format}`, { hint: "Use md or json." });
     }
     const content = format === "json" ? sessionToJson(session, store.listMessages(session.id)) : sessionToMarkdown(session, store.listMessages(session.id));
     const output = flag(args, "output");
     if (output) {
       const target = resolve(directory, output);
       if (existsSync(target) && !bool(args, "force")) {
-        throw new FerroError("USAGE", `Refusing to overwrite ${output} without --force.`);
+        throw new CodeAgentError("USAGE", `Refusing to overwrite ${output} without --force.`);
       }
       writeFileSync(target, content, "utf8");
       process.stderr.write(`${ui.success("✓")} wrote ${output} (${content.length} bytes)\n`);
