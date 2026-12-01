@@ -30,9 +30,9 @@ import { saveCredential } from "../core/auth/store.js";
 import { parseCommandLine, validateMcpServerName } from "./mcp-input.js";
 import { readGlobalConfigFile, writeGlobalConfig } from "../core/config/loader.js";
 import { uiSettings, settingValue, updateSetting, cycleSetting, settingLabel } from "./settings.js";
-import { keybindMatches } from "./keybind.js";
+import { KEYBIND_DEFAULTS, keybindLabel, keybindLeaderMatches, keybindMatches } from "./keybind.js";
 
-type DialogKind = "palette" | "sessions" | "sessionActions" | "sessionRename" | "sessionDeleteConfirm" | "models" | "theme" | "agents" | "settings" | "mcp" | "mcpAddName" | "mcpAddCommand" | "mcpAddRemoteName" | "mcpAddRemoteUrl" | "providers" | "providerAuth" | "status" | "usage" | "timeline" | "timelineActions" | "worktrees" | "diffs" | "diffView" | "help";
+type DialogKind = "palette" | "sessions" | "sessionActions" | "sessionRename" | "sessionDeleteConfirm" | "models" | "theme" | "agents" | "settings" | "keybindEdit" | "mcp" | "mcpAddName" | "mcpAddCommand" | "mcpAddRemoteName" | "mcpAddRemoteUrl" | "providers" | "providerAuth" | "status" | "usage" | "timeline" | "timelineActions" | "worktrees" | "diffs" | "diffView" | "help";
 
 interface DialogState {
   kind: DialogKind;
@@ -269,6 +269,8 @@ export function App(props: AppProps): React.ReactNode {
   const transcriptHeightRef = useRef(6);
   const readyRef = useRef(runtimeReady);
   const attachmentsRef = useRef(attachments);
+  const leaderPendingRef = useRef(false);
+  const leaderTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   sessionIdRef.current = sessionId;
   tabsRef.current = tabs;
@@ -814,11 +816,23 @@ export function App(props: AppProps): React.ReactNode {
             ].filter(Boolean).join(" · "),
           }));
       case "settings":
-        return uiSettings().map((setting) => ({
-          value: setting.id,
-          label: setting.title,
-          hint: `${setting.category} · ${settingLabel(setting, settingValue(source as unknown as Record<string, unknown>, setting))}`,
-        }));
+        return [
+          ...uiSettings().map((setting) => ({
+            value: setting.id,
+            label: setting.title,
+            hint: `${setting.category} · ${settingLabel(setting, settingValue(source as unknown as Record<string, unknown>, setting))}`,
+          })),
+          ...Object.entries(KEYBIND_DEFAULTS).map(([id]) => ({
+            value: `keybind:${id}`,
+            label: id,
+            hint: `Keybinds · ${keybindLabel(source.keybinds, id)}`,
+          })),
+          {
+            value: "keybind:leader",
+            label: "Leader key",
+            hint: `Keybinds · ${typeof source.keybinds?.leader === "string" ? source.keybinds.leader : "ctrl+x"}`,
+          },
+        ];
       case "mcp":
         return [
           { value: "__add_local__", label: "+ Add local server", hint: "stdio · command and arguments" },
@@ -903,6 +917,28 @@ export function App(props: AppProps): React.ReactNode {
         return paletteItems();
       default:
         return [];
+    }
+  };
+
+  const saveKeybind = (action: string, value: string) => {
+    if (busyRef.current) {
+      notify("Stop the active run before changing keybindings.");
+      return;
+    }
+    try {
+      const global = readGlobalConfigFile();
+      const keybinds = { ...(global.keybinds ?? {}) } as Record<string, string | boolean>;
+      const normalized = value.trim();
+      if (!normalized) delete keybinds[action];
+      else keybinds[action] = normalized.toLowerCase() === "none" ? false : normalized;
+      writeGlobalConfig({ ...global, keybinds });
+      const nextRuntime = { ...appConfig, keybinds } as Config;
+      setAppConfig(nextRuntime);
+      setDialog({ kind: "settings", query: "", index: 0 });
+      setDialogItems(itemsFor("settings", nextRuntime));
+      notify(`Keybinding updated: ${action} → ${normalized || "default"}`);
+    } catch (error) {
+      notify(`Could not save keybinding: ${errorMessage(error)}`);
     }
   };
 
@@ -1334,7 +1370,17 @@ export function App(props: AppProps): React.ReactNode {
         applyAgent(item.value);
         break;
       case "settings":
-        changeSetting(item.value, 1);
+        if (item.value.startsWith("keybind:")) {
+          const action = item.value.slice("keybind:".length);
+          const configured = appConfig.keybinds?.[action];
+          const current = action === "leader"
+            ? (typeof configured === "string" ? configured : "ctrl+x")
+            : configured === false ? "none" : typeof configured === "string" ? configured : KEYBIND_DEFAULTS[action] ?? "";
+          setDialog({ kind: "keybindEdit", category: action, query: current, index: 0 });
+          setDialogItems([]);
+        } else {
+          changeSetting(item.value, 1);
+        }
         break;
       case "mcp":
         if (item.value === "__add_local__") setDialog({ kind: "mcpAddName", query: "", index: 0 });
@@ -1693,6 +1739,23 @@ export function App(props: AppProps): React.ReactNode {
       if (!key.ctrl && !key.meta && typed) setDialog({ ...state, query: state.query + typed });
       return;
     }
+    if (state.kind === "keybindEdit") {
+      if (key.escape) {
+        setDialog({ kind: "settings", query: "", index: 0 });
+        setDialogItems(itemsFor("settings"));
+        return;
+      }
+      if (key.return) {
+        if (state.category) saveKeybind(state.category, state.query);
+        return;
+      }
+      if (key.backspace || key.delete) {
+        setDialog({ ...state, query: state.query.slice(0, -1) });
+        return;
+      }
+      if (!key.ctrl && !key.meta && typed) setDialog({ ...state, query: state.query + typed });
+      return;
+    }
     if (state.kind === "providerAuth") {
       if (key.escape) {
         setDialog({ kind: "providers", query: "", index: 0 });
@@ -1857,48 +1920,61 @@ export function App(props: AppProps): React.ReactNode {
       return;
     }
 
-    if (keybindMatches(appConfig.keybinds, "app.exit", typed, key)) {
+    if (keybindLeaderMatches(appConfig.keybinds, typed, key)) {
+      leaderPendingRef.current = true;
+      if (leaderTimerRef.current) clearTimeout(leaderTimerRef.current);
+      leaderTimerRef.current = setTimeout(() => { leaderPendingRef.current = false; }, appConfig.leader?.timeout ?? 1000);
+      return;
+    }
+    const leaderPending = leaderPendingRef.current;
+    if (leaderPending) {
+      leaderPendingRef.current = false;
+      if (leaderTimerRef.current) clearTimeout(leaderTimerRef.current);
+      leaderTimerRef.current = undefined;
+    }
+
+    if (keybindMatches(appConfig.keybinds, "app.exit", typed, key, leaderPending)) {
       if (busyRef.current) cancelRun("Stopped.");
       else if (typed !== "d" || !inputRef.current) quit();
       return;
     }
-    if (keybindMatches(appConfig.keybinds, "command.palette.show", typed, key)) {
+    if (keybindMatches(appConfig.keybinds, "command.palette.show", typed, key, leaderPending)) {
       openDialog("palette");
       return;
     }
-    if (keybindMatches(appConfig.keybinds, "session.new", typed, key)) {
+    if (keybindMatches(appConfig.keybinds, "session.new", typed, key, leaderPending)) {
       newTab();
       return;
     }
-    if (keybindMatches(appConfig.keybinds, "session.list", typed, key)) {
+    if (keybindMatches(appConfig.keybinds, "session.list", typed, key, leaderPending)) {
       openDialog("sessions");
       return;
     }
-    if (keybindMatches(appConfig.keybinds, "model.list", typed, key)) {
+    if (keybindMatches(appConfig.keybinds, "model.list", typed, key, leaderPending)) {
       openDialog("models");
       return;
     }
-    if (keybindMatches(appConfig.keybinds, "agent.list", typed, key)) {
+    if (keybindMatches(appConfig.keybinds, "agent.list", typed, key, leaderPending)) {
       openDialog("agents");
       return;
     }
-    if (keybindMatches(appConfig.keybinds, "theme.switch", typed, key)) {
+    if (keybindMatches(appConfig.keybinds, "theme.switch", typed, key, leaderPending)) {
       openDialog("theme");
       return;
     }
-    if (keybindMatches(appConfig.keybinds, "opencode.settings", typed, key)) {
+    if (keybindMatches(appConfig.keybinds, "opencode.settings", typed, key, leaderPending)) {
       openDialog("settings");
       return;
     }
-    if (keybindMatches(appConfig.keybinds, "session.toggle.tool_output", typed, key)) {
+    if (keybindMatches(appConfig.keybinds, "session.toggle.tool_output", typed, key, leaderPending)) {
       setExpanded((value) => !value);
       return;
     }
-    if (keybindMatches(appConfig.keybinds, "session.toggle.reasoning", typed, key)) {
+    if (keybindMatches(appConfig.keybinds, "session.toggle.reasoning", typed, key, leaderPending)) {
       setShowReasoning((value) => !value);
       return;
     }
-    if (keybindMatches(appConfig.keybinds, "session.tab.close", typed, key)) {
+    if (keybindMatches(appConfig.keybinds, "session.tab.close", typed, key, leaderPending)) {
       closeTab();
       return;
     }
@@ -1914,15 +1990,15 @@ export function App(props: AppProps): React.ReactNode {
       insertText("\n");
       return;
     }
-    if (keybindMatches(appConfig.keybinds, "session.page.up", typed, key)) {
+    if (keybindMatches(appConfig.keybinds, "session.page.up", typed, key, leaderPending)) {
       scrollBy(appConfig.tui?.scrollStep ?? Math.max(1, Math.floor(layout.transcriptH / 2)));
       return;
     }
-    if (keybindMatches(appConfig.keybinds, "session.page.down", typed, key)) {
+    if (keybindMatches(appConfig.keybinds, "session.page.down", typed, key, leaderPending)) {
       scrollBy(-(appConfig.tui?.scrollStep ?? Math.max(1, Math.floor(layout.transcriptH / 2))));
       return;
     }
-    if (keybindMatches(appConfig.keybinds, "session.interrupt", typed, key)) {
+    if (keybindMatches(appConfig.keybinds, "session.interrupt", typed, key, leaderPending)) {
       if (busyRef.current) cancelRun("Stopped.");
       else {
         setInput("");
@@ -1939,11 +2015,11 @@ export function App(props: AppProps): React.ReactNode {
       insertText("\n");
       return;
     }
-    if (keybindMatches(appConfig.keybinds, "agent.cycle.reverse", typed, key)) {
+    if (keybindMatches(appConfig.keybinds, "agent.cycle.reverse", typed, key, leaderPending)) {
       cycleAgent(-1);
       return;
     }
-    if (keybindMatches(appConfig.keybinds, "agent.cycle", typed, key)) {
+    if (keybindMatches(appConfig.keybinds, "agent.cycle", typed, key, leaderPending)) {
       if (completion) acceptCompletion();
       else cycleAgent(1);
       return;
@@ -2047,6 +2123,8 @@ export function App(props: AppProps): React.ReactNode {
             ? "Agents"
             : dialog?.kind === "settings"
               ? "Settings"
+              : dialog?.kind === "keybindEdit"
+                ? `Keybinding · ${dialog.category ?? ""}`
               : dialog?.kind === "mcp"
                 ? "MCP servers"
                 : dialog?.kind === "providers"
@@ -2343,6 +2421,12 @@ export function App(props: AppProps): React.ReactNode {
               <Text color={colors.accent} bold>{dialog.query ? "•".repeat(Math.min(dialog.query.length, 72)) : "Paste or type API key…"}</Text>
               <Text color={colors.dim}>Saved in Ferro's protected local auth store. Enter saves the key; Esc cancels.</Text>
             </Box>
+          ) : dialog.kind === "keybindEdit" ? (
+            <Box flexDirection="column" paddingX={1}>
+              <Text color={colors.muted}>Enter a shortcut such as ctrl+shift+p, alt+n, or a leader sequence such as {"<leader>"}q.</Text>
+              <Text color={colors.accent} bold>{dialog.query || "Type shortcut… (empty resets to default)"}</Text>
+              <Text color={colors.dim}>Use comma-separated alternatives. Type none to disable this action. Changes are saved to the global Ferro config.</Text>
+            </Box>
           ) : dialog.kind === "help" ? (
             helpLines(columns - 6).slice(0, dialogRows).map((line, index) => (
               <Text key={index} color={colors.muted} wrap="truncate-end">
@@ -2369,9 +2453,12 @@ export function App(props: AppProps): React.ReactNode {
               {filtered[dialog.index] ? (
                 <Box flexDirection="column" borderStyle="single" borderColor={colors.border} paddingX={1}>
                   <Text color={colors.text}>
-                    {uiSettings().find((entry) => entry.id === filtered[dialog.index]?.value)?.description ?? ""}
+                    {uiSettings().find((entry) => entry.id === filtered[dialog.index]?.value)?.description
+                      ?? (filtered[dialog.index]?.value.startsWith("keybind:")
+                        ? `Shortcut for ${filtered[dialog.index]?.value.slice("keybind:".length)}. Select to edit; use <leader> as a prefix for a two-key sequence.`
+                        : "")}
                   </Text>
-                  <Text color={colors.dim}>←/→ or Enter changes the value · Ctrl+R restores the default · changes save immediately.</Text>
+                  <Text color={colors.dim}>←/→ or Enter changes values; select a keybinding to edit it. Ctrl+R restores setting defaults.</Text>
                 </Box>
               ) : null}
             </Box>
