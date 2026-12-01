@@ -54,14 +54,54 @@ function contrastRatio(first: string, second: string): number {
   return (values[0]! + 0.05) / (values[1]! + 0.05);
 }
 
-function ensureContrast(foreground: string, background: string, minimum: number): string {
-  if (contrastRatio(foreground, background) >= minimum) return foreground;
-  const target = contrastRatio("#000000", background) >= contrastRatio("#ffffff", background) ? "#000000" : "#ffffff";
-  for (let step = 1; step <= 100; step++) {
-    const candidate = mixHex(foreground, target, step / 100);
-    if (contrastRatio(candidate, background) >= minimum) return candidate;
+function fitContrast(
+  foreground: string,
+  background: string,
+  minimum: number,
+  maximum: number,
+): string {
+  const current = contrastRatio(foreground, background);
+  if (current >= minimum && current <= maximum) return foreground;
+
+  // Tone down overly stark colors by blending toward the background. When a
+  // color is too faint, move it toward whichever neutral gives better contrast.
+  const target = current > maximum
+    ? background
+    : contrastRatio("#000000", background) >= contrastRatio("#ffffff", background)
+      ? "#000000"
+      : "#ffffff";
+
+  for (let step = 1; step <= 1000; step++) {
+    const candidate = mixHex(foreground, target, step / 1000);
+    const ratio = contrastRatio(candidate, background);
+    if (ratio >= minimum && ratio <= maximum) return candidate;
   }
   return target;
+}
+
+function normalizeTheme(theme: Theme): void {
+  const background = theme.colors.bg;
+  const colors = theme.colors;
+
+  // Keep body text readable without harsh white-on-black or black-on-white extremes.
+  colors.text = fitContrast(colors.text, background, 7, 8.5);
+  colors.muted = fitContrast(colors.muted, background, 5, 6);
+  colors.dim = fitContrast(colors.dim, background, 4.5, 5);
+  colors.border = fitContrast(colors.border, background, 1.8, 2.5);
+
+  // Accent colors are also used for labels and status text in the TUI.
+  for (const key of [
+    "accent",
+    "secondary",
+    "success",
+    "warning",
+    "error",
+    "user",
+    "assistant",
+    "code",
+  ] as const) {
+    colors[key] = fitContrast(colors[key], background, 4.5, 6);
+  }
 }
 
 export const THEMES: Theme[] = [
@@ -208,12 +248,9 @@ const openCodeThemes: Theme[] = OPENCODE_THEME_PALETTES.flatMap(
 
 THEMES.push(...openCodeThemes);
 
-// Preserve each palette hue while ensuring essential terminal boundaries and dim text
-// remain legible against the theme background.
-for (const theme of THEMES) {
-  theme.colors.dim = ensureContrast(theme.colors.dim, theme.colors.bg, 4.5);
-  theme.colors.border = ensureContrast(theme.colors.border, theme.colors.bg, 3);
-}
+// Normalize every palette, including imported light themes, so foregrounds
+// stay readable without looking aggressively bright.
+for (const theme of THEMES) normalizeTheme(theme);
 
 export function getTheme(name: string | undefined): Theme {
   return THEMES.find((theme) => theme.name === name) ?? THEMES[0]!;
