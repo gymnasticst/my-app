@@ -23,7 +23,7 @@ feature-by-feature register and must be updated whenever parity work changes.
 ## Product architecture
 
 - **Runtime:** TypeScript, ESM, Node.js >=26.4.0 (required by the OpenTUI renderer).
-- **TUI:** OpenTUI + React 19 (with Ink retained only where compatibility code requires it).
+- **TUI:** OpenTUI + React 19.
 - **Agent runtime:** streamed model responses, tool loop, permissions, sessions,
   event model, checkpoints and child agents.
 - **Providers:** OpenAI-compatible and Anthropic-compatible adapters; custom
@@ -46,7 +46,7 @@ These are present in the source tree; individual test status is tracked in the
 parity ledger and CI:
 
 - [x] CLI and non-interactive runner.
-- [x] Ink TUI with transcript, composer, permission prompts, command palette,
+- [x] OpenTUI with transcript, composer, permission prompts, command palette,
   model/agent/session pickers, themes and up to nine session tabs.
 - [x] OpenAI-compatible and Anthropic streaming adapters.
 - [x] Custom provider endpoints, credential storage, retry and timeout handling.
@@ -82,7 +82,7 @@ status, a gap description and a test/verification requirement.
 - [x] Provider registry, model listing and credential store.
 - [x] Streamed tool loop, permissions and approval prompts.
 - [x] SQLite sessions, resume, export, undo and redo.
-- [x] Ink TUI, transcript, composer, pickers, palette and session tabs.
+- [x] OpenTUI, transcript, composer, pickers, palette and session tabs.
 - [x] CLI commands, JSONL mode and diagnostics.
 - [x] MCP client/manager, local plugin host and AGENTS.md instructions.
 - [x] Unit, agent-loop, CLI, API and TUI test suites exist.
