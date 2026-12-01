@@ -2,6 +2,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Box, Text, useApp, useInput, usePaste, useTerminalSize } from "./opentui-compat.js";
 import { applyAgentEvent } from "./events.js";
+import { openExternalEditor } from "./editor.js";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { homedir } from "node:os";
@@ -77,6 +78,7 @@ const SLASH_COMMANDS: Array<{ name: string; hint: string }> = [
   { name: "/theme", hint: "change theme (alias: /themes)" },
   { name: "/themes", hint: "list and select themes" },
   { name: "/settings", hint: "open application settings" },
+  { name: "/editor", hint: "edit the current prompt in VISUAL or EDITOR" },
   { name: "/mcp", hint: "manage MCP servers" },
   { name: "/providers", hint: "connect AI providers and manage API keys (alias: /connect)" },
   { name: "/connect", hint: "connect an AI provider" },
@@ -149,7 +151,7 @@ export interface AppProps {
 export function App(props: AppProps): React.ReactNode {
   const { directory, store, snapshots, providers, agents, git, config } = props;
   const [appConfig, setAppConfig] = useState<Config>(config);
-  const { exit } = useApp();
+  const { exit, suspend, resume } = useApp();
   const { columns, rows } = useTerminalSize();
 
   const initialSession = props.initialSessionId ? store.getSession(props.initialSessionId) : undefined;
@@ -544,6 +546,28 @@ export function App(props: AppProps): React.ReactNode {
     }
   };
 
+  const openPromptEditor = async () => {
+    if (appConfig.prompt?.editor === false) {
+      notify("External editor is disabled in settings.");
+      return;
+    }
+    try {
+      const edited = await openExternalEditor({
+        value: inputRef.current,
+        cwd: directory,
+        suspend,
+        resume,
+      });
+      setInput(edited);
+      inputRef.current = edited;
+      setCursor(edited.length);
+      cursorRef.current = edited.length;
+      setCompletion(undefined);
+    } catch (error) {
+      notify(`Could not open external editor: ${errorMessage(error)}`);
+    }
+  };
+
   const runSlash = (command: string) => {
     const [name, ...rest] = command.slice(1).trim().split(/\s+/);
     const arg = rest.join(" ").trim();
@@ -573,6 +597,9 @@ export function App(props: AppProps): React.ReactNode {
         break;
       case "settings":
         openDialog("settings");
+        break;
+      case "editor":
+        void openPromptEditor();
         break;
       case "mcp":
         openDialog("mcp");
@@ -1046,6 +1073,7 @@ export function App(props: AppProps): React.ReactNode {
     { value: "agents", label: "Change agent", hint: "ctrl+a" },
     { value: "theme", label: "Change theme", hint: "ctrl+t" },
     { value: "settings", label: "Settings", hint: "ctrl+," },
+    { value: "editor", label: "Open prompt in external editor", hint: "ctrl+x e" },
     { value: "mcp", label: "MCP servers", hint: "/mcp" },
     { value: "providers", label: "Providers and API keys", hint: "/providers" },
     { value: "status", label: "View runtime status", hint: "/status" },
@@ -1102,6 +1130,10 @@ export function App(props: AppProps): React.ReactNode {
         break;
       case "settings":
         openDialog("settings");
+        break;
+      case "editor":
+        setDialog(undefined);
+        void openPromptEditor();
         break;
       case "mcp":
         openDialog("mcp");
@@ -1939,6 +1971,10 @@ export function App(props: AppProps): React.ReactNode {
     if (keybindMatches(appConfig.keybinds, "app.exit", typed, key, leaderPending)) {
       if (busyRef.current) cancelRun("Stopped.");
       else if (typed !== "d" || !inputRef.current) quit();
+      return;
+    }
+    if (keybindMatches(appConfig.keybinds, "editor.open", typed, key, leaderPending)) {
+      void openPromptEditor();
       return;
     }
     if (keybindMatches(appConfig.keybinds, "command.palette.show", typed, key, leaderPending)) {
