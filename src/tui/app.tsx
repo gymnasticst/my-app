@@ -1866,6 +1866,15 @@ export function App(props: AppProps): React.ReactElement {
   const aboveLine = slice.above > 0 ? `↑ ${slice.above} more line${slice.above === 1 ? "" : "s"}` : undefined;
   const belowHint = slice.below > 0 ? `↓ ${slice.below} newer` : undefined;
 
+  const activeDiff = dialog?.kind === "diffView" && dialog.category
+    ? messages
+        .flatMap((message) => message.parts)
+        .find((part) => part.type === "tool" && `${(messages.find((message) => message.parts.includes(part))?.id ?? "")}:${part.callId}` === dialog.category && typeof part.metadata?.diff === "string")
+    : undefined;
+  const activeDiffText = activeDiff?.type === "tool" && typeof activeDiff.metadata?.diff === "string"
+    ? activeDiff.metadata.diff
+    : "";
+  const activeDiffLines = activeDiffText.split("\\n");
   const filtered = dialog ? filterItems(dialogItems, dialog.query) : [];
   const dialogTitle =
     dialog?.kind === "sessions"
@@ -2104,7 +2113,34 @@ export function App(props: AppProps): React.ReactElement {
                         : "type to filter · enter selects · esc closes"}
             </Text>
           </Text>
-          {dialog.kind === "sessionRename" ? (
+          {dialog.kind === "diffView" ? (
+            <Box flexDirection="column" paddingX={1} overflow="hidden">
+              {activeDiff?.type === "tool" ? (
+                <Text color={colors.muted}> {activeDiff.title ?? activeDiff.name} · unified diff</Text>
+              ) : (
+                <Text color={colors.warning}>Diff is no longer available in this session.</Text>
+              )}
+              {activeDiffLines.slice(0, Math.max(1, layout.dialogH - 3)).map((line, index) => {
+                const color = line.startsWith("+++") || line.startsWith("---")
+                  ? colors.dim
+                  : line.startsWith("+")
+                    ? colors.success
+                    : line.startsWith("-")
+                      ? colors.error
+                      : line.startsWith("@@")
+                        ? colors.accent
+                        : colors.muted;
+                return (
+                  <Text key={index} color={color} wrap={appConfig.diffs?.wrap === false ? "truncate-end" : "wrap"}>
+                    {line || " "}
+                  </Text>
+                );
+              })}
+              {activeDiffLines.length > layout.dialogH - 3 ? (
+                <Text color={colors.dim}>Showing first {layout.dialogH - 3} lines · use expanded tool output in the transcript for the full diff.</Text>
+              ) : null}
+            </Box>
+          ) : dialog.kind === "sessionRename" ? (
             <Box flexDirection="column" paddingX={1}>
               <Text color={colors.muted}>New session title</Text>
               <Text color={colors.accent} bold>{dialog.query || "Type a session title…"}</Text>
