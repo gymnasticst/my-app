@@ -43,7 +43,7 @@ import {
   type TabState,
 } from "./tab-state.js";
 import { enqueuePrompt, dequeuePrompt, type QueuedPrompt } from "./prompt-queue.js";
-import { sessionFrameLayout, sessionSidebarFits, SESSION_SIDEBAR_WIDTH } from "./layout.js";
+import { sessionFrameLayout, sessionSidebarFits } from "./layout.js";
 import { SessionFrame, SessionHeader, SessionTabsBar } from "./components/session-chrome.js";
 
 type DialogKind = "palette" | "sessions" | "sessionActions" | "sessionRename" | "sessionDeleteConfirm" | "models" | "theme" | "agents" | "settings" | "keybindEdit" | "mcp" | "mcpAddName" | "mcpAddCommand" | "mcpAddRemoteName" | "mcpAddRemoteUrl" | "providers" | "providerAuth" | "status" | "usage" | "timeline" | "timelineActions" | "worktrees" | "diffs" | "diffView" | "help";
@@ -2479,6 +2479,7 @@ export function App(props: AppProps): React.ReactNode {
   const showScrollbar = appConfig.session?.scrollbar === true;
   const frameLayout = sessionFrameLayout(columns, showSidebar, showScrollbar);
   const sidebarWidth = frameLayout.sidebarWidth;
+  const transcriptWidth = frameLayout.contentWidth;
   const transcriptOptions = {
     width: transcriptWidth,
     theme: renderTheme,
