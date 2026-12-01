@@ -777,7 +777,7 @@ export function App(props: AppProps): React.ReactElement {
   const itemsFor = (kind: DialogKind, source: Config = appConfig, settingsCategory?: string): DialogItem[] => {
     switch (kind) {
       case "sessions":
-        return store.listSessions({ directory, limit: 60 }).map((session) => ({
+        return store.listSessions({ directory, allDirectories: source.tabs?.scope === "global", limit: 60 }).map((session) => ({
           value: session.id,
           label: session.title,
           hint: `${session.model ?? "no model"} · ${relativeTime(session.updatedAt)}`,
@@ -1979,7 +1979,7 @@ export function App(props: AppProps): React.ReactElement {
             overflow="hidden"
           >
             <Text color={colors.accent} bold>Sessions</Text>
-            {store.listSessions({ directory, limit: 12 }).map((session) => (
+            {store.listSessions({ directory, allDirectories: appConfig.tabs?.scope === "global", limit: 12 }).map((session) => (
               <Text
                 key={session.id}
                 color={session.id === sessionId ? colors.accent : colors.muted}
@@ -1989,7 +1989,7 @@ export function App(props: AppProps): React.ReactElement {
                 {session.id === sessionId ? "› " : "  "}{truncate(session.title, sidebarWidth - 7)}
               </Text>
             ))}
-            {store.listSessions({ directory, limit: 1 }).length === 0 ? (
+            {store.listSessions({ directory, allDirectories: appConfig.tabs?.scope === "global", limit: 1 }).length === 0 ? (
               <Text color={colors.dim}>No saved sessions</Text>
             ) : null}
             <Text color={colors.dim}>ctrl+o · browse</Text>
