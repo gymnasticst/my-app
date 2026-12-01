@@ -564,9 +564,9 @@ export function App(props: AppProps): React.ReactNode {
         setBusy(false);
         busyRef.current = false;
         controllerRef.current = undefined;
-        if (appConfig.attention?.sound) process.stdout.write("\\x07");
+        if (appConfig.attention?.sound) process.stdout.write("\x07");
         if (appConfig.attention?.notifications) {
-          process.stdout.write(`\\x1b]9;CodeAgent: ${errorText ? "Run needs attention" : "Task completed"}\\x07`);
+          process.stdout.write(`\x1b]9;CodeAgent: ${errorText ? "Run needs attention" : "Task completed"}\x07`);
         }
       }
     }
@@ -1713,9 +1713,9 @@ export function App(props: AppProps): React.ReactNode {
     if (appConfig.terminal?.title === false) return;
     const sessionTitle = tabs[activeIndex]?.title ?? "New session";
     const project = shortPath(directory);
-    process.stdout.write(`\\x1b]0;CodeAgent · ${project} · ${sessionTitle}\\x07`);
+    process.stdout.write(`\x1b]0;CodeAgent · ${project} · ${sessionTitle}\x07`);
     return () => {
-      process.stdout.write(`\\x1b]0;CodeAgent\\x07`);
+      process.stdout.write(`\x1b]0;CodeAgent\x07`);
     };
   }, [appConfig.terminal?.title, directory, tabs, activeIndex]);
 
