@@ -45,6 +45,7 @@ import {
 import { enqueuePrompt, dequeuePrompt, type QueuedPrompt } from "./prompt-queue.js";
 import { sessionFrameLayout, sessionSidebarFits } from "./layout.js";
 import { SessionFrame, SessionHeader, SessionTabsBar } from "./components/session-chrome.js";
+import { DialogFrame } from "./components/dialog-frame.js";
 
 type DialogKind = "palette" | "sessions" | "sessionActions" | "sessionRename" | "sessionDeleteConfirm" | "models" | "theme" | "agents" | "settings" | "keybindEdit" | "mcp" | "mcpAddName" | "mcpAddCommand" | "mcpAddRemoteName" | "mcpAddRemoteUrl" | "providers" | "providerAuth" | "status" | "usage" | "timeline" | "timelineActions" | "worktrees" | "diffs" | "diffView" | "help";
 
@@ -2706,14 +2707,10 @@ export function App(props: AppProps): React.ReactNode {
       ) : null}
 
       {dialog ? (
-        <Box
-          flexDirection="column"
+        <DialogFrame
           height={layout.dialogH}
           width={dialog.kind === "settings" ? Math.max(1, Math.min(Math.max(1, columns - 2), 112)) : undefined}
-          borderStyle="round"
-          borderColor={colors.border}
-          paddingX={1}
-          overflow="hidden"
+          colors={colors}
         >
           <Text color={colors.accent} bold>
             {dialogTitle}
@@ -2917,7 +2914,7 @@ export function App(props: AppProps): React.ReactNode {
               ) : null}
             </>
           )}
-        </Box>
+        </DialogFrame>
       ) : null}
 
       <Box
