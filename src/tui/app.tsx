@@ -47,23 +47,9 @@ import { sessionFrameLayout, sessionSidebarFits } from "./layout.js";
 import { SessionFrame, SessionHeader, SessionTabsBar } from "./components/session-chrome.js";
 import { DialogFrame } from "./components/dialog-frame.js";
 import { RouteProvider, useRoute } from "./context/route.js";
+import { DialogProvider, useDialog, type DialogKind, type DialogState, type DialogItem } from "./context/dialog.js";
 import { HomeScreen } from "./routes/home.js";
 import { SessionScreen } from "./routes/session.js";
-
-type DialogKind = "palette" | "sessions" | "sessionActions" | "sessionRename" | "sessionDeleteConfirm" | "models" | "theme" | "agents" | "settings" | "keybindEdit" | "mcp" | "mcpAddName" | "mcpAddCommand" | "mcpAddRemoteName" | "mcpAddRemoteUrl" | "providers" | "providerAuth" | "status" | "usage" | "timeline" | "timelineActions" | "worktrees" | "diffs" | "diffView" | "help";
-
-interface DialogState {
-  kind: DialogKind;
-  query: string;
-  index: number;
-  category?: string;
-}
-
-interface DialogItem {
-  value: string;
-  label: string;
-  hint?: string;
-}
 
 interface CompletionState {
   start: number;
@@ -164,7 +150,9 @@ export function App(props: AppProps): React.ReactNode {
   const initialRoute = props.initialSessionId
     ? { type: "session" as const, sessionId: props.initialSessionId }
     : { type: "home" as const };
-  return <RouteProvider initialRoute={initialRoute}><AppContent {...props} /></RouteProvider>;
+  return <RouteProvider initialRoute={initialRoute}>
+      <DialogProvider><AppContent {...props} /></DialogProvider>
+    </RouteProvider>;
 }
 
 function AppContent(props: AppProps): React.ReactNode {
@@ -198,8 +186,7 @@ function AppContent(props: AppProps): React.ReactNode {
   const [status, setStatus] = useState<string | undefined>();
   const [notificationHistory, setNotificationHistory] = useState<Array<{ text: string; at: number }>>([]);
   const [errorText, setErrorText] = useState<string | undefined>();
-  const [dialog, setDialog] = useState<DialogState | undefined>();
-  const [dialogItems, setDialogItems] = useState<DialogItem[]>([]);
+  const { dialog, setDialog, dialogItems, setDialogItems } = useDialog();
   const [completion, setCompletion] = useState<CompletionState | undefined>();
   const [scrollOffset, setScrollOffset] = useState(0);
   const [expanded, setExpanded] = useState(config.session?.tool_output === "full");
