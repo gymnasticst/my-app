@@ -1,6 +1,7 @@
 /** @jsxImportSource @opentui/react */
 import React, { useEffect, useRef, useState } from "react";
 import { Box, Text, useApp, useInput, usePaste, useTerminalSize } from "./opentui-compat.js";
+import { applyAgentEvent } from "./events.js";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { homedir } from "node:os";
@@ -113,68 +114,6 @@ function elapsedLabel(startedAt: number): string {
   const seconds = Math.max(0, Math.round((Date.now() - startedAt) / 1000));
   if (seconds < 60) return `${seconds}s`;
   return `${Math.floor(seconds / 60)}m ${seconds % 60}s`;
-}
-
-function patchPart(
-  messages: SessionMessage[],
-  messageId: string,
-  partIndex: number,
-  make: (part: Part | undefined) => Part,
-): SessionMessage[] {
-  const index = messages.findIndex((message) => message.id === messageId);
-  if (index === -1) return messages;
-  const message = messages[index];
-  if (!message) return messages;
-  const parts = message.parts.slice();
-  while (parts.length <= partIndex) parts.push({ type: "text", text: "" });
-  parts[partIndex] = make(parts[partIndex]);
-  const next = messages.slice();
-  next[index] = { ...message, parts };
-  return next;
-}
-
-function applyEvent(messages: SessionMessage[], event: AgentEvent): SessionMessage[] {
-  switch (event.type) {
-    case "message.started": {
-      if (messages.some((message) => message.id === event.message.id)) return messages;
-      return [...messages, event.message];
-    }
-    case "message.completed": {
-      const index = messages.findIndex((message) => message.id === event.message.id);
-      if (index === -1) return [...messages, event.message];
-      const next = messages.slice();
-      next[index] = event.message;
-      return next;
-    }
-    case "text.delta":
-      return patchPart(messages, event.messageId, event.partIndex, (part) => ({
-        type: "text",
-        text: `${part && part.type === "text" ? part.text : ""}${event.delta}`,
-      }));
-    case "reasoning.delta":
-      return patchPart(messages, event.messageId, event.partIndex, (part) => ({
-        type: "reasoning",
-        text: `${part && part.type === "reasoning" ? part.text : ""}${event.delta}`,
-      }));
-    case "tool.started":
-    case "tool.updated":
-      return patchPart(messages, event.messageId, event.partIndex, () => event.part);
-    case "tool.output":
-      return patchPart(messages, event.messageId, event.partIndex, (part) =>
-        part && part.type === "tool"
-          ? { ...part, output: `${part.output ?? ""}${event.delta}` }
-          : {
-              type: "tool",
-              callId: "",
-              name: "tool",
-              input: {},
-              status: "running",
-              output: event.delta,
-            },
-      );
-    default:
-      return messages;
-  }
 }
 
 function filterItems(items: DialogItem[], query: string): DialogItem[] {
@@ -1608,7 +1547,7 @@ export function App(props: AppProps): React.ReactNode {
     const events = pendingRef.current;
     if (!events.length) return;
     pendingRef.current = [];
-    setMessages((prev) => events.reduce((next, event) => applyEvent(next, event), prev));
+    setMessages((prev) => events.reduce((next, event) => applyAgentEvent(next, event), prev));
   };
   flushRef.current = flush;
 
