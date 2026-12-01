@@ -385,6 +385,7 @@ export function settingValue(source: Record<string, unknown>, setting: UiSetting
     if (typeof legacy === "string") return legacy;
   }
   if (typeof value === "boolean") return value ? "on" : "off";
+  if (typeof value === "number") return String(value);
   return typeof value === "string" && setting.values.includes(value) ? value : setting.defaultValue;
 }
 
@@ -407,7 +408,9 @@ export function updateSetting(
   const last = keys[keys.length - 1]!;
   target[last] = setting.values.includes("on") && setting.values.includes("off")
     ? value === "on"
-    : value;
+    : ["tui.scrollStep", "attention.volume"].includes(setting.id)
+      ? Number(value)
+      : value;
   return next;
 }
 
