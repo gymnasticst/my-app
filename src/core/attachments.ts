@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { relative, resolve } from "node:path";
 import type { ImagePart } from "./session/model.js";
-import { FerroError } from "../util/errors.js";
+import { CodeAgentError } from "../util/errors.js";
 
 export const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 
@@ -31,18 +31,18 @@ export function detectImageMediaType(buffer: Buffer): string | undefined {
 export function loadImage(filePath: string, directory: string): ImagePart {
   const absolute = resolve(directory, filePath);
   if (!existsSync(absolute) || !statSync(absolute).isFile()) {
-    throw new FerroError("USAGE", `Image not found: ${filePath}`);
+    throw new CodeAgentError("USAGE", `Image not found: ${filePath}`);
   }
   const bytes = statSync(absolute).size;
   if (bytes > MAX_IMAGE_BYTES) {
-    throw new FerroError("USAGE", `Image is too large (${Math.round(bytes / 1024 / 1024)} MB): ${filePath}`, {
+    throw new CodeAgentError("USAGE", `Image is too large (${Math.round(bytes / 1024 / 1024)} MB): ${filePath}`, {
       hint: "The limit is 10 MB per image.",
     });
   }
   const buffer = readFileSync(absolute);
   const mediaType = detectImageMediaType(buffer);
   if (!mediaType) {
-    throw new FerroError("USAGE", `Unsupported image format: ${filePath}`, {
+    throw new CodeAgentError("USAGE", `Unsupported image format: ${filePath}`, {
       hint: "Supported formats: PNG, JPEG, GIF, WebP.",
     });
   }
