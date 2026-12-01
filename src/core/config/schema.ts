@@ -11,7 +11,8 @@ export const PermissionSchema = z.looseObject({
   write: PermissionValue.optional(),
   bash: PermissionValue.optional(),
   read: PermissionValue.optional(),
-  webfetch: PermissionValue.optional(),\n  websearch: PermissionValue.optional(),
+  webfetch: PermissionValue.optional(),
+  websearch: PermissionValue.optional(),
   external_directory: PermissionValue.optional(),
   mcp: PermissionValue.optional(),
   task: PermissionValue.optional(),
@@ -153,7 +154,8 @@ export type Config = z.infer<typeof ConfigSchema>;
 export function formatConfigIssues(error: z.ZodError): string {
   return error.issues
     .map((issue) => `- ${issue.path.length ? issue.path.join(".") : "<root>"}: ${issue.message}`)
-    .join("\n");
+    .join("
+");
 }
 
 export const DEFAULT_AGENT = "build";
