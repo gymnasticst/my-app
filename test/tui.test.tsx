@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -12,6 +12,7 @@ import { ProviderRegistry } from "../src/core/providers/registry.js";
 import { SessionStore } from "../src/core/session/db.js";
 import { SnapshotStore } from "../src/core/session/snapshots.js";
 import { getTheme } from "../src/tui/themes.js";
+import { finishChunk, mockConfig, openSse, sseDone, startMockProvider, textChunk } from "./helpers.js";
 
 function stripAnsi(input: string): string {
   return input
@@ -81,4 +82,83 @@ test("tui: App remains renderable in a narrow, short terminal", async (t) => {
   assert.ok(frame.includes("CODEAGENT"), `brand remains visible in compact frame:\n${frame}`);
   assert.ok(frame.includes("Ask CodeAgent"), `composer remains visible in compact frame:\n${frame}`);
   assert.ok(frame.includes("No model configured"), `status remains visible in compact frame:\n${frame}`);
+});
+
+
+test("tui: first Tab completes slash commands and @files", async (t) => {
+  const root = mkdtempSync(join(tmpdir(), "codeagent-tui-complete-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  writeFileSync(join(root, "hello.ts"), "export const hello = true;\\n", "utf8");
+
+  const store = new SessionStore(":memory:");
+  t.after(() => store.close());
+  const config = ConfigSchema.parse({});
+  const setup = await testRender(
+    React.createElement(App, {
+      directory: root,
+      config,
+      store,
+      snapshots: new SnapshotStore(store, join(root, "snapshots")),
+      providers: new ProviderRegistry(config, {}),
+      agents: loadAgents(config, root),
+      initialAgent: "build",
+      initialTheme: getTheme("codeagent").name,
+      git: { isRepo: false, branch: undefined, root: undefined, status: undefined, recentCommits: [] },
+    }),
+    { width: 110, height: 30 },
+  );
+  t.after(async () => setup.dispose());
+  await setup.flush();
+
+  await setup.mockInput.typeText("/th");
+  setup.mockInput.pressTab();
+  await setup.flush();
+  assert.match(stripAnsi(setup.captureCharFrame()), /\\/theme/, "first Tab completes a slash command");
+
+  setup.mockInput.pressEscape();
+  await setup.flush();
+  await setup.mockInput.typeText("@hel");
+  setup.mockInput.pressTab();
+  await setup.flush();
+  assert.match(stripAnsi(setup.captureCharFrame()), /@hello\\.ts/, "first Tab completes a project file mention");
+});
+
+test("tui: completed reply replaces the welcome transcript", async (t) => {
+  const root = mkdtempSync(join(tmpdir(), "codeagent-tui-reply-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const provider = await startMockProvider((_request, res) => {
+    openSse(res);
+    res.write(textChunk("Response from mock provider."));
+    res.write(finishChunk());
+    res.write(sseDone());
+    res.end();
+  });
+  t.after(() => provider.close());
+
+  const store = new SessionStore(":memory:");
+  t.after(() => store.close());
+  const config = ConfigSchema.parse(mockConfig(provider.baseURL));
+  const setup = await testRender(
+    React.createElement(App, {
+      directory: root,
+      config,
+      store,
+      snapshots: new SnapshotStore(store, join(root, "snapshots")),
+      providers: new ProviderRegistry(config, {}),
+      agents: loadAgents(config, root),
+      initialModel: config.model,
+      initialAgent: "build",
+      initialTheme: getTheme("codeagent").name,
+      git: { isRepo: false, branch: undefined, root: undefined, status: undefined, recentCommits: [] },
+    }),
+    { width: 110, height: 30 },
+  );
+  t.after(async () => setup.dispose());
+  await setup.flush();
+
+  await setup.mockInput.typeText("hello from manual");
+  setup.mockInput.pressEnter();
+  const frame = stripAnsi(await setup.waitForFrame((value) => value.includes("Response from mock provider.")));
+  assert.ok(frame.includes("hello from manual"), "the submitted prompt remains in the transcript");
+  assert.ok(!frame.includes("Ask CodeAgent to build, fix or explain something."), "welcome copy is removed after the first reply");
 });
