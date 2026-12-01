@@ -1401,8 +1401,12 @@ export function App(props: AppProps): React.ReactElement {
   // ---- render --------------------------------------------------------------
 
   const colors = theme.colors;
+  const showSidebar = appConfig.session?.sidebar !== "hide" && columns >= 120;
+  const sidebarWidth = showSidebar ? 27 : 0;
+  const showScrollbar = appConfig.session?.scrollbar === true;
+  const transcriptWidth = Math.max(28, columns - sidebarWidth - (showSidebar ? 3 : 0) - (showScrollbar ? 3 : 0) - 2);
   const transcriptOptions = {
-    width: columns - 2,
+    width: transcriptWidth,
     theme,
     expanded,
     showReasoning,
@@ -1414,7 +1418,7 @@ export function App(props: AppProps): React.ReactElement {
   const transcriptLines: ViewLine[] =
     messages.length > 0
       ? buildTranscript(messages, transcriptOptions)
-      : welcomeLines(columns - 2, {
+      : welcomeLines(transcriptWidth, {
           theme,
           directory,
           git,
@@ -1484,20 +1488,60 @@ export function App(props: AppProps): React.ReactElement {
         </Box>
       ) : null}
 
-      <Box flexDirection="column" height={layout.transcriptH} paddingX={1} overflow="hidden">
-        {aboveLine ? <Text color={colors.dim}>{aboveLine}</Text> : null}
-        {visibleTranscript.slice(0, aboveLine ? layout.transcriptH - 1 : layout.transcriptH).map((line, index) => (
-          <Text
-            key={index}
-            color={line.color}
-            dimColor={line.dim}
-            bold={line.bold}
-            italic={line.italic}
-            wrap="truncate-end"
+      <Box flexDirection="row" height={layout.transcriptH} paddingX={1} overflow="hidden" gap={1}>
+        {showSidebar ? (
+          <Box
+            flexDirection="column"
+            width={sidebarWidth}
+            height={layout.transcriptH}
+            borderStyle="single"
+            borderColor={colors.border}
+            paddingX={1}
+            overflow="hidden"
           >
-            {line.text || " "}
-          </Text>
-        ))}
+            <Text color={colors.accent} bold>Sessions</Text>
+            {store.listSessions({ directory, limit: 12 }).map((session) => (
+              <Text
+                key={session.id}
+                color={session.id === sessionId ? colors.accent : colors.muted}
+                bold={session.id === sessionId}
+                wrap="truncate-end"
+              >
+                {session.id === sessionId ? "› " : "  "}{truncate(session.title, sidebarWidth - 7)}
+              </Text>
+            ))}
+            {store.listSessions({ directory, limit: 1 }).length === 0 ? (
+              <Text color={colors.dim}>No saved sessions</Text>
+            ) : null}
+            <Text color={colors.dim}>ctrl+o · browse</Text>
+          </Box>
+        ) : null}
+        <Box flexDirection="column" flexGrow={1} height={layout.transcriptH} overflow="hidden">
+          {aboveLine ? <Text color={colors.dim}>{aboveLine}</Text> : null}
+          {visibleTranscript.slice(0, aboveLine ? layout.transcriptH - 1 : layout.transcriptH).map((line, index) => (
+            <Text
+              key={index}
+              color={line.color}
+              dimColor={line.dim}
+              bold={line.bold}
+              italic={line.italic}
+              wrap="truncate-end"
+            >
+              {line.text || " "}
+            </Text>
+          ))}
+        </Box>
+        {showScrollbar ? (
+          <Box flexDirection="column" width={1} height={layout.transcriptH}>
+            {Array.from({ length: layout.transcriptH }, (_, index) => {
+              const maxOffset = Math.max(0, transcriptLines.length - layout.transcriptH);
+              const marker = maxOffset === 0
+                ? layout.transcriptH - 1
+                : Math.round((1 - Math.min(1, scrollOffset / maxOffset)) * (layout.transcriptH - 1));
+              return <Text key={index} color={index === marker ? colors.accent : colors.dim}>{index === marker ? "█" : "│"}</Text>;
+            })}
+          </Box>
+        ) : null}
       </Box>
 
       {todos.length ? (
