@@ -2,7 +2,7 @@ import type { AgentConfig, Config } from "../config/schema.js";
 import { appPaths } from "../../util/paths.js";
 import { agentConfigFromFile, agentFilesFor } from "../context/instructions.js";
 import { createLogger } from "../../util/log.js";
-import { FerroError } from "../../util/errors.js";
+import { CodeAgentError } from "../../util/errors.js";
 
 const log = createLogger("agents");
 
@@ -153,7 +153,7 @@ export function resolveAgent(agents: Map<string, AgentDefinition>, name?: string
   const target = name ?? config?.default_agent ?? "build";
   const agent = agents.get(target);
   if (!agent) {
-    throw new FerroError("CONFIG", `Unknown agent "${target}".`, {
+    throw new CodeAgentError("CONFIG", `Unknown agent "${target}".`, {
       hint: `Available agents: ${[...agents.keys()].sort().join(", ")}.`,
     });
   }
