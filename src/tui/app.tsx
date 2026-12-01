@@ -67,14 +67,19 @@ interface PermissionQueueEntry {
 }
 
 const SLASH_COMMANDS: Array<{ name: string; hint: string }> = [
-  { name: "/new", hint: "start a new session" },
-  { name: "/sessions", hint: "switch session" },
-  { name: "/model", hint: "change model (or /model provider/model)" },
+  { name: "/new", hint: "start a new session (alias: /clear)" },
+  { name: "/clear", hint: "start a new session" },
+  { name: "/sessions", hint: "switch session (aliases: /resume, /continue)" },
+  { name: "/resume", hint: "switch to a previous session" },
+  { name: "/model", hint: "change model (alias: /models; or /model provider/model)" },
+  { name: "/models", hint: "list and select models" },
   { name: "/agent", hint: "change agent" },
-  { name: "/theme", hint: "change theme" },
+  { name: "/theme", hint: "change theme (alias: /themes)" },
+  { name: "/themes", hint: "list and select themes" },
   { name: "/settings", hint: "open application settings" },
   { name: "/mcp", hint: "manage MCP servers" },
-  { name: "/providers", hint: "connect AI providers and manage API keys" },
+  { name: "/providers", hint: "connect AI providers and manage API keys (alias: /connect)" },
+  { name: "/connect", hint: "connect an AI provider" },
   { name: "/status", hint: "show model, agent, project and runtime status" },
   { name: "/usage", hint: "show token usage and estimated cost" },
   { name: "/timeline", hint: "view file checkpoints and undo or redo changes" },
@@ -84,13 +89,16 @@ const SLASH_COMMANDS: Array<{ name: string; hint: string }> = [
   { name: "/redo", hint: "re-apply the undone step" },
   { name: "/export", hint: "export conversation (md or json)" },
   { name: "/init", hint: "generate AGENTS.md for this project" },
-  { name: "/reasoning", hint: "toggle reasoning display" },
-  { name: "/expand", hint: "toggle full tool output" },
+  { name: "/reasoning", hint: "toggle reasoning display (alias: /thinking)" },
+  { name: "/thinking", hint: "toggle reasoning display" },
+  { name: "/expand", hint: "toggle full tool output (alias: /details)" },
+  { name: "/details", hint: "toggle tool execution details" },
   { name: "/image", hint: "attach an image to the next prompt" },
   { name: "/stats", hint: "session tokens and estimated cost" },
   { name: "/commands", hint: "list file-based commands" },
   { name: "/help", hint: "keyboard shortcuts" },
-  { name: "/quit", hint: "leave CodeAgent" },
+  { name: "/quit", hint: "leave CodeAgent (aliases: /exit, /q)" },
+  { name: "/exit", hint: "leave CodeAgent" },
 ];
 
 const SPINNER = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
@@ -541,12 +549,16 @@ export function App(props: AppProps): React.ReactNode {
     const arg = rest.join(" ").trim();
     switch (name) {
       case "new":
+      case "clear":
         newTab();
         break;
       case "sessions":
+      case "resume":
+      case "continue":
         openDialog("sessions");
         break;
       case "model":
+      case "models":
         if (arg) applyModel(arg);
         else openDialog("models");
         break;
@@ -555,6 +567,7 @@ export function App(props: AppProps): React.ReactNode {
         else openDialog("agents");
         break;
       case "theme":
+      case "themes":
         if (arg) applyTheme(arg);
         else openDialog("theme");
         break;
@@ -565,6 +578,7 @@ export function App(props: AppProps): React.ReactNode {
         openDialog("mcp");
         break;
       case "providers":
+      case "connect":
         openDialog("providers");
         break;
       case "status":
@@ -595,10 +609,12 @@ export function App(props: AppProps): React.ReactNode {
         void submitPrompt(INIT_PROMPT);
         break;
       case "reasoning":
+      case "thinking":
         setShowReasoning((value) => !value);
         notify(`Reasoning display ${showReasoning ? "off" : "on"}`);
         break;
       case "expand":
+      case "details":
         setExpanded((value) => !value);
         notify(`Tool output ${expanded ? "collapsed" : "expanded"}`);
         break;
@@ -637,6 +653,7 @@ export function App(props: AppProps): React.ReactNode {
         break;
       case "quit":
       case "exit":
+      case "q":
         quit();
         break;
       default: {
