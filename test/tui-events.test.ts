@@ -54,7 +54,8 @@ test("replaces a completed message and ignores events for unknown messages", () 
     type: "message.completed", sessionId: "s1", message: completed,
   });
   assert.deepEqual(updated[0], completed);
-  assert.equal(applyAgentEvent([original], {
+  const unchanged = [original];
+  assert.equal(applyAgentEvent(unchanged, {
     type: "text.delta", sessionId: "s1", messageId: "missing", partIndex: 0, delta: "x",
-  }), [original]);
+  }), unchanged);
 });
