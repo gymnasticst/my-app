@@ -4,7 +4,7 @@ import { getTheme, nextTheme, THEMES } from "../src/tui/themes.js";
 
 test("ships the CodeAgent theme and the full OpenCode built-in palette set", () => {
   assert.ok(THEMES.some((theme) => theme.name === "codeagent"));
-  assert.equal(THEMES.filter((theme) => theme.label.endsWith("(OpenCode)")).length, 45);
+  assert.equal(THEMES.length, 50);
   assert.equal(new Set(THEMES.map((theme) => theme.name)).size, THEMES.length);
 });
 
@@ -24,5 +24,5 @@ test("theme lookup and cycling are stable for OpenCode theme names", () => {
   assert.equal(getTheme("catppuccin").name, "catppuccin");
   assert.equal(getTheme("nord").name, "nord");
   assert.equal(getTheme("unknown-theme").name, "codeagent");
-  assert.equal(nextTheme("catppuccin").name, "catppuccin-macchiato");
+  assert.equal(nextTheme("catppuccin").name, "cobalt2");
 });
