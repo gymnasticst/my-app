@@ -8,7 +8,7 @@ import { findCommand, loadCommands, renderCommand } from "../../core/commands/lo
 import { AgentRuntime, type AgentEvent } from "../../core/agent/runtime.js";
 import { SessionStore } from "../../core/session/db.js";
 import type { AskHandler } from "../../core/permission/engine.js";
-import { errorMessage, FerroError } from "../../util/errors.js";
+import { errorMessage, CodeAgentError } from "../../util/errors.js";
 
 export async function runCommand(args: Args): Promise<number> {
   rejectUnknown(args);
@@ -34,7 +34,7 @@ export async function runCommand(args: Args): Promise<number> {
     if (!command) {
       store.close();
       const available = commands.map((entry) => entry.name).join(", ") || "none";
-      throw new FerroError("USAGE", `Unknown command "${commandName}". Available commands: ${available}.`, {
+      throw new CodeAgentError("USAGE", `Unknown command "${commandName}". Available commands: ${available}.`, {
         hint: "Add .md files under .ferro/commands/ or run `ferro commands`.",
       });
     }
@@ -44,7 +44,7 @@ export async function runCommand(args: Args): Promise<number> {
   }
   if (!prompt && !images.length) {
     store.close();
-    throw new FerroError("USAGE", "Nothing to do: pass a prompt, e.g. `ferro run \"fix the failing tests\"`.", {
+    throw new CodeAgentError("USAGE", "Nothing to do: pass a prompt, e.g. `ferro run \"fix the failing tests\"`.", {
       hint: "Use `ferro` for the interactive TUI.",
     });
   }
