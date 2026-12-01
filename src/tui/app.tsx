@@ -26,7 +26,7 @@ import { summarizeMessages } from "../core/usage/stats.js";
 import { formatUsd } from "../core/usage/pricing.js";
 import type { GitInfo } from "../util/git.js";
 import { readGlobalConfigFile, writeGlobalConfig } from "../core/config/loader.js";
-import { uiSettings, settingValue, updateSetting, cycleSetting, settingLabel, type UiSetting } from "./settings.js";
+import { uiSettings, settingValue, updateSetting, cycleSetting, settingLabel } from "./settings.js";
 
 type DialogKind = "palette" | "sessions" | "models" | "theme" | "agents" | "settings" | "help";
 
@@ -65,7 +65,7 @@ const SLASH_COMMANDS: Array<{ name: string; hint: string }> = [
   { name: "/sessions", hint: "switch session" },
   { name: "/model", hint: "change model (or /model provider/model)" },
   { name: "/agent", hint: "change agent" },
-  { name: "/theme", hint: "change theme" },\n  { name: "/settings", hint: "open application settings" },
+  { name: "/theme", hint: "change theme" },
   { name: "/settings", hint: "open application settings" },
   { name: "/undo", hint: "restore files changed by the last step" },
   { name: "/redo", hint: "re-apply the undone step" },
@@ -236,7 +236,7 @@ export function App(props: AppProps): React.ReactElement {
   const [dialogItems, setDialogItems] = useState<DialogItem[]>([]);
   const [completion, setCompletion] = useState<CompletionState | undefined>();
   const [scrollOffset, setScrollOffset] = useState(0);
-  const [expanded, setExpanded] = useState(false);
+  const [expanded, setExpanded] = useState(config.session?.tool_output === "full");
   const [showReasoning, setShowReasoning] = useState(config.session?.thinking ? config.session.thinking === "show" : true);
   const [permission, setPermission] = useState<PermissionRequest | undefined>();
   const [spinnerFrame, setSpinnerFrame] = useState(0);
@@ -740,10 +740,10 @@ export function App(props: AppProps): React.ReactElement {
     setCompletion(undefined);
   };
 
-  const itemsFor = (kind: DialogKind): DialogItem[] => {
+  const itemsFor = (kind: DialogKind, source: Config = appConfig): DialogItem[] => {
     switch (kind) {
       case "sessions":
-        return store.listSessions({ directory, limit: 60 }).map((session) => ({
+        return store.listSessions({ directory, allDirectories: source.tabs?.scope === "global", limit: 60 }).map((session) => ({
           value: session.id,
           label: session.title,
           hint: `${session.model ?? "no model"} · ${relativeTime(session.updatedAt)}`,
@@ -781,7 +781,7 @@ export function App(props: AppProps): React.ReactElement {
         return uiSettings().map((setting) => ({
           value: setting.id,
           label: setting.title,
-          hint: `${setting.category} · ${settingLabel(setting, settingValue(appConfig as unknown as Record<string, unknown>, setting))}`,
+          hint: `${setting.category} · ${settingLabel(setting, settingValue(source as unknown as Record<string, unknown>, setting))}`,
         }));
       case "palette":
         return paletteItems();
@@ -819,7 +819,7 @@ export function App(props: AppProps): React.ReactElement {
       if (setting.id === "tabs.mode" || setting.id === "tabs.layout" || setting.id === "tabs.indicators") {
         setReloadTick((tick) => tick + 1);
       }
-      setDialogItems(itemsFor("settings"));
+      setDialogItems(itemsFor("settings", nextRuntime));
       notify(`${setting.title}: ${settingLabel(setting, next)}`);
     } catch (error) {
       notify(`Could not save ${setting.title}: ${errorMessage(error)}`);
