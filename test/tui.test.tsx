@@ -46,7 +46,7 @@ test("tui: App renders a full frame with brand, composer, agents and status bar"
 
   const text = stripAnsi(setup.captureCharFrame());
   assert.ok(text.length > 200, `frame has ${text.length} visible characters`);
-  for (const needle of ["FERRO", "Ask Ferro", "build", "ctrl+p", "No model configured"]) {
+  for (const needle of ["CODEAGENT", "Ask CodeAgent", "build", "ctrl+p", "No model configured"]) {
     assert.ok(text.includes(needle), `frame contains ${JSON.stringify(needle)}:\n${text.slice(0, 1200)}`);
   }
   assert.ok(!/Failed to start agent runtime/.test(text), `runtime started:\n${text.slice(0, 1200)}`);
@@ -78,7 +78,7 @@ test("tui: App remains renderable in a narrow, short terminal", async (t) => {
   await setup.flush();
 
   const frame = stripAnsi(setup.captureCharFrame());
-  assert.ok(frame.includes("FERRO"), `brand remains visible in compact frame:\n${frame}`);
-  assert.ok(frame.includes("Ask Ferro"), `composer remains visible in compact frame:\n${frame}`);
+  assert.ok(frame.includes("CODEAGENT"), `brand remains visible in compact frame:\n${frame}`);
+  assert.ok(frame.includes("Ask CodeAgent"), `composer remains visible in compact frame:\n${frame}`);
   assert.ok(frame.includes("No model configured"), `status remains visible in compact frame:\n${frame}`);
 });
