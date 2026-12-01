@@ -157,7 +157,6 @@ const openCodeThemes: Theme[] = OPENCODE_THEME_PALETTES.flatMap(
       themeName: string,
       label: string,
       colors: OpenCodePalette,
-      syntaxComment: string,
     ): Theme => ({
       name: themeName,
       label,
@@ -180,8 +179,8 @@ const openCodeThemes: Theme[] = OPENCODE_THEME_PALETTES.flatMap(
       },
     });
     return [
-      makeTheme(id, name, palette, syntax),
-      makeTheme(`${id}-light`, `${name} Light`, lightPalette, lightSyntax),
+      makeTheme(id, name, palette),
+      makeTheme(`${id}-light`, `${name} Light`, lightPalette),
     ];
   },
 );
