@@ -127,7 +127,11 @@ export function Text({
 
 export function useApp() {
   const renderer = useRenderer();
-  return { exit: () => renderer.destroy() };
+  return {
+    exit: () => renderer.destroy(),
+    suspend: () => renderer.suspend(),
+    resume: () => renderer.resume(),
+  };
 }
 
 export function useInput(handler: (input: string, key: InputKey) => void): void {
