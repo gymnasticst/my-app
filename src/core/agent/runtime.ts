@@ -14,9 +14,12 @@ import { McpManager } from "../mcp/manager.js";
 import { PluginHost } from "../plugin/host.js";
 import { loadAgents, resolveAgent, type AgentDefinition } from "./agents.js";
 import { buildSystemPrompt, contextBudget, estimateMessagesTokens, toProviderMessages, toolDefinitions, trimToBudget } from "./prompt.js";
-import { projectContext } from "../context/instructions.js";
-import { selectFileLines, type FileLineRange } from "../context/instructions.js";
-import { extractFileMentions } from "../context/instructions.js";
+import {
+  projectContext,
+  extractFileMentions,
+  selectFileLines,
+  type FileLineRange,
+} from "../context/instructions.js";
 import { newId } from "../../util/ids.js";
 import { AbortedError, CodeAgentError, errorMessage, isCodeAgentError } from "../../util/errors.js";
 import { loadCommands, loadSkills, skillsPrompt, type CommandDefinition, type SkillDefinition } from "../commands/loader.js";

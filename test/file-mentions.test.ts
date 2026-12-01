@@ -22,7 +22,7 @@ test("parses OpenCode file line selectors", () => {
     base: "src/app.ts",
     lineRange: { startLine: 20, endLine: undefined },
   });
-  assert.deepEqual(parseFileLineRange("src/app.ts#0-5"), { base: "src/app.ts" });
+  assert.deepEqual(parseFileLineRange("src/app.ts#0-5"), { base: "src/app.ts#0-5" });
   assert.deepEqual(parseFileLineRange("src/app.ts#not-a-range"), { base: "src/app.ts#not-a-range" });
 });
 

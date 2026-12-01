@@ -199,6 +199,9 @@ is manual; CodeAgent does not silently roll back files on startup.
 | enter | Send the prompt |
 | ctrl+j | Insert a newline |
 | tab | Complete file mentions (@) and slash commands (/) |
+
+File mentions can include source line ranges, for example `@src/app.ts#20`
+or `@src/app.ts#20-45`. Only the selected lines are added to the model context.
 | ctrl+p | Command palette |
 | ctrl+k | Model picker |
 | ctrl+o | Session picker |
