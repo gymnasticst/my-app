@@ -34,6 +34,19 @@ type OpenCodePalette = {
   info: string;
 };
 
+
+function mixHex(foreground: string, background: string, amount: number): string {
+  const parse = (value: string) => Number.parseInt(value.slice(1), 16);
+  const a = parse(foreground);
+  const b = parse(background);
+  const channel = (shift: number) => Math.round(((a >> shift) & 255) * (1 - amount) + ((b >> shift) & 255) * amount);
+  return `#${[16, 8, 0].map((shift) => channel(shift).toString(16).padStart(2, "0")).join("")}`;
+}
+
+function validHex(value: string): boolean {
+  return /^#[0-9a-f]{6}$/i.test(value);
+}
+
 export const THEMES: Theme[] = [
   {
     name: "codeagent",
@@ -44,7 +57,7 @@ export const THEMES: Theme[] = [
       border: "#2f3540",
       text: "#e6e6e6",
       muted: "#8a8f98",
-      dim: "#5c626d",
+      dim: "#858b96",
       accent: "#f0a35e",
       secondary: "#5fd3c4",
       success: "#6fcf97",
@@ -128,7 +141,7 @@ export const THEMES: Theme[] = [
       border: "#c9c2b4",
       text: "#23211d",
       muted: "#6b655b",
-      dim: "#8f887c",
+      dim: "#6b655b",
       accent: "#a3560f",
       secondary: "#0e6f63",
       success: "#2f7d3a",
@@ -155,10 +168,10 @@ const openCodeThemes: Theme[] = OPENCODE_THEME_PALETTES.flatMap(
       colors: {
         bg: colors.neutral,
         surface: colors.neutral,
-        border: syntaxComment,
+        border: mixHex(colors.neutral, colors.ink, 0.2),
         text: colors.ink,
-        muted: syntaxComment,
-        dim: syntaxComment,
+        muted: validHex(syntaxComment) ? syntaxComment : mixHex(colors.neutral, colors.ink, 0.58),
+        dim: mixHex(colors.neutral, colors.ink, 0.68),
         accent: colors.primary,
         secondary: colors.info,
         success: colors.success,
