@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { keybindLabel, keybindLeaderMatches, keybindMatches } from "../src/tui/keybind.js";
-import { mapInputKey } from "../src/tui/opentui-compat.js";
+import { mapInputKey } from "../src/tui/input.js";
 
 test("uses built-in defaults when no override is present", () => {
   assert.equal(keybindMatches(undefined, "command.palette.show", "p", { ctrl: true }), true);
