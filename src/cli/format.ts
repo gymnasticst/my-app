@@ -1,6 +1,6 @@
 import { BRAND } from "../brand.js";
 import { displayWidth, plural } from "../util/text.js";
-import { isFerroError } from "../util/errors.js";
+import { isCodeAgentError } from "../util/errors.js";
 
 export function colorEnabled(): boolean {
   return Boolean(process.stdout.isTTY) && !process.env.NO_COLOR && process.env.TERM !== "dumb";
@@ -57,9 +57,9 @@ export function banner(): string {
 
 export function printError(error: unknown): void {
   const message = error instanceof Error ? error.message : String(error);
-  process.stderr.write(`${ui.error("ferro:")} ${message}\n`);
-  if (isFerroError(error) && error.hint) process.stderr.write(`${ui.muted("hint:")} ${error.hint}\n`);
-  if (process.env.FERRO_DEBUG && error instanceof Error && error.stack) {
+  process.stderr.write(`${ui.error("ca:")} ${message}\n`);
+  if (isCodeAgentError(error) && error.hint) process.stderr.write(`${ui.muted("hint:")} ${error.hint}\n`);
+  if (process.env.CODEAGENT_DEBUG && error instanceof Error && error.stack) {
     process.stderr.write(`${ui.dim(error.stack)}\n`);
   }
 }
