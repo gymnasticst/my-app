@@ -75,14 +75,13 @@ export function DialogHost(props: {
           </text>
           <For each={filtered().slice(0, Math.max(1, (props.height ?? 12) - 3))}>
             {(item, index) => (
-              <text
-                fg={index() === state().index ? props.colors.selectionText : props.colors.text}
-                bg={index() === state().index ? props.colors.accent : undefined}
-                wrapMode="none"
-                truncate
-                onMouseUp={() => props.onSelect(state(), item)}
-              >
-                {index() === state().index ? "› " : "  "}{item.label}{item.hint ? `  · ${item.hint}` : ""}
+              <text wrapMode="none" truncate onMouseUp={() => props.onSelect(state(), item)}>
+                <span style={{
+                  fg: index() === state().index ? props.colors.selectionText : props.colors.text,
+                  bg: index() === state().index ? props.colors.accent : undefined,
+                }}>
+                  {index() === state().index ? "› " : "  "}{item.label}{item.hint ? `  · ${item.hint}` : ""}
+                </span>
               </text>
             )}
           </For>
