@@ -2398,7 +2398,7 @@ function AppContent(props: AppProps): React.ReactNode {
       return;
     }
     if (key.downArrow) {
-      if (promptHistory.index !== -1) historyStep(1);
+      if (promptHistory.isNavigating()) historyStep(1);
       return;
     }
     if (key.backspace) {
