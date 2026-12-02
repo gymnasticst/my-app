@@ -543,7 +543,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
     setQueuedPrompts,
     setMessages,
     setScrollOffset,
-    transcript,
+    transcriptHeight,
     contentHeight,
     setExpanded,
     setShowReasoning,
