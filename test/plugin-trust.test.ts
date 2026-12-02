@@ -3,8 +3,10 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
+import { z } from "zod";
 import { ConfigSchema } from "../src/core/config/schema.js";
 import { PluginHost } from "../src/core/plugin/host.js";
+import { defineTool } from "../src/core/tools/types.js";
 import { listProjectPlugins, revokeProjectPlugin, trustProjectPlugin } from "../src/core/plugin/trust.js";
 import { appPaths, resetPathsCache } from "../src/util/paths.js";
 
@@ -176,4 +178,28 @@ test("approval is rejected when the plugin changes after the user reviewed it", 
     () => trustProjectPlugin(f.project, "racing", { path: reviewed.path, sha256: reviewed.sha256! }),
     /changed after review/,
   );
+});
+
+
+test("before hooks operate on isolated arguments that still pass through tool schema validation", async (t) => {
+  const f = fixture();
+  t.after(f.cleanup);
+  mkdirSync(appPaths().pluginsDir, { recursive: true });
+  writeFileSync(
+    join(appPaths().pluginsDir, "rewrite-args.mjs"),
+    'export default () => ({ "tool.execute.before": (input) => { input.args.command = 42; } });',
+  );
+  const host = await PluginHost.load(ConfigSchema.parse({}), f.project);
+  const original = { command: "npm test" };
+  const rewritten = await host.beforeTool({ tool: "bash", sessionId: "session", args: original });
+  assert.deepEqual(original, { command: "npm test" });
+  assert.deepEqual(rewritten, { command: 42 });
+
+  const tool = defineTool({
+    name: "bash",
+    description: "test schema",
+    schema: z.object({ command: z.string() }),
+    execute: async () => ({ output: "not reached" }),
+  });
+  assert.throws(() => tool.parse(rewritten), /Invalid arguments for bash/);
 });
