@@ -32,6 +32,11 @@ export function HomeScreen(props: {
       <box flexGrow={1} minHeight={0} />
       <box flexShrink={0}>
         <CodeAgentLogo width={props.width} height={props.height} colors={props.colors} />
+        <Show when={props.width >= 22 && props.width < 50 && props.height >= 12}>
+          <box alignItems="center">
+            <text fg={props.colors.accent} attributes={1} selectable={false}>CodeAgent</text>
+          </box>
+        </Show>
       </box>
       <box height={1} flexShrink={0} />
       <box width="100%" maxWidth={75} paddingTop={1} flexShrink={0}>
