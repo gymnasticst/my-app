@@ -8,7 +8,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { sessionToJson, sessionToMarkdown } from "../../core/session/export.js";
 import { openExternalEditor } from "../editor.js";
-import { createCompletionController, type CompletionState } from "./controllers/completion.js";
+import { createCompletionController } from "./controllers/completion.js";
 import type { PermissionQueue } from "../controllers/permission-queue.js";
 import { buildTranscript } from "../viewport.js";
 import { routeContentHeight } from "../layout.js";
