@@ -59,7 +59,7 @@ export function PromptComposer(props: {
     const viewport = renderable.editorView.getViewport();
     if (viewport.width !== width || viewport.height !== height) {
       renderable.editorView.setViewportSize(width, height);
-      renderer.requestRender();
+      renderer.intermediateRender();
     }
   };
 
@@ -151,7 +151,7 @@ export function PromptComposer(props: {
             setTimeout(() => recordTuiTestState("child-timer-fired"), 100);
           }
           syncEditorViewport(input);
-          renderer.requestRender();
+          renderer.intermediateRender();
           const scheduler = renderer.getSchedulerState();
           const rendererInternals = renderer as any;
           const clock = rendererInternals.clock;
