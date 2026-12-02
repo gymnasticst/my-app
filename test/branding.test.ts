@@ -15,7 +15,7 @@ function findLegacyBrand(directory: string): string[] {
       continue;
     }
     if (!entry.isFile()) continue;
-    if (readFileSync(join(directory, entry.name)).includes(legacyBrand)) {
+    if (readFileSync(join(directory, entry.name), "utf8").toLowerCase().includes(legacyBrand)) {
       matches.push(relative(root, join(directory, entry.name)));
     }
   }

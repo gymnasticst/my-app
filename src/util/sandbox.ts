@@ -172,7 +172,7 @@ export async function sandboxCommand(
   }
 
   throw new CodeAgentError("CONFIG", "The shell sandbox currently supports Linux (bubblewrap) and macOS (Seatbelt) only.", {
-    hint: "On Windows, use WSL and run Ferro inside Linux.",
+    hint: "On Windows, use WSL and run CodeAgent inside Linux.",
   });
 }
 
