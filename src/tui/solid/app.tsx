@@ -88,6 +88,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
   };
   const [input, setInput] = createSignal("");
   const [attachments, setAttachments] = createSignal<string[]>([]);
+  const [queuedPrompts, setQueuedPrompts] = createSignal<string[]>([]);
   const [openSessionIds, setOpenSessionIds] = createSignal<string[]>(props.initialSessionId ? [props.initialSessionId] : []);
   const [closedSessionIds, setClosedSessionIds] = createSignal<string[]>([]);
   const [appConfig, setAppConfig] = createSignal(props.config);
@@ -501,6 +502,31 @@ function SolidTuiContent(props: SolidTuiAppProps) {
       key.preventDefault();
       key.stopPropagation();
       openThemesDialog();
+      return;
+    }
+    if (composer()?.isFocused() && matches("prompt.queue")) {
+      key.preventDefault();
+      key.stopPropagation();
+      const queued = input().trim();
+      if (queued) {
+        setQueuedPrompts((items) => [...items, queued]);
+        promptHistory.add(queued);
+        setInput("");
+        setCompletion(undefined);
+        setNotice("Prompt queued (" + (queuedPrompts().length + 1) + ").");
+      }
+      return;
+    }
+    if (matches("session.toggle.tool_output")) {
+      key.preventDefault();
+      key.stopPropagation();
+      setExpanded((value) => !value);
+      return;
+    }
+    if (matches("session.toggle.reasoning")) {
+      key.preventDefault();
+      key.stopPropagation();
+      setShowReasoning((value) => !value);
       return;
     }
     if (matches("settings.open")) {
@@ -950,12 +976,20 @@ function SolidTuiContent(props: SolidTuiAppProps) {
 
   const submit = async (value: string) => {
     const prompt = value.trim();
-    if (!prompt || busy()) return;
+    if (!prompt) return;
     if (prompt.startsWith("/")) {
       setInput("");
       setCompletion(undefined);
       promptHistory.reset();
       runSlashCommand(prompt);
+      return;
+    }
+    if (busy()) {
+      setQueuedPrompts((items) => [...items, prompt]);
+      promptHistory.add(prompt);
+      setInput("");
+      setCompletion(undefined);
+      setNotice("Prompt queued (" + (queuedPrompts().length + 1) + ").");
       return;
     }
     const selectedModel = model();
@@ -1002,6 +1036,11 @@ function SolidTuiContent(props: SolidTuiAppProps) {
       onFinally: () => {
         setBusy(false);
         setActivity("");
+        const next = queuedPrompts()[0];
+        if (next) {
+          setQueuedPrompts((items) => items.slice(1));
+          void submit(next);
+        }
       },
     });
   };
@@ -1331,6 +1370,11 @@ function SolidTuiContent(props: SolidTuiAppProps) {
           <text fg={theme().colors.dim} wrapMode="none" truncate>Attachments: {attachments().join(", ")}</text>
         </box>
       </Show>
+      <Show when={queuedPrompts().length > 0}>
+        <box paddingLeft={1} paddingRight={1}>
+          <text fg={theme().colors.accent} wrapMode="none" truncate>Queued prompts: {queuedPrompts().length}</text>
+        </box>
+      </Show>
       <Show when={completion()}>
         <box
           borderStyle="rounded"
@@ -1363,7 +1407,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
         borderColor={busy() ? theme().colors.accent : theme().colors.border}
         colors={theme().colors}
         value={input()}
-        disabled={busy() || Boolean(dialogs.dialog)}
+        disabled={Boolean(dialogs.dialog)}
         onChange={(value, cursorOffset) => {
           setInput(value);
           if (expectedHistoryValue === value) expectedHistoryValue = undefined;
