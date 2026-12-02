@@ -45,6 +45,13 @@ export interface PromptSubmitDependencies {
 
 /** Owns prompt validation, session creation, queueing and the AgentRuntime round trip. */
 export function createPromptSubmitHandler(deps: PromptSubmitDependencies) {
+  const {
+    setInput, setCompletion, promptHistory, runSlashCommand, busy,
+    attachments, setAttachments, queuedPrompts, setQueuedPrompts, setNotice,
+    model, setError, session, route, openSessionIds, setOpenSessionIds,
+    agentName, setScrollOffset, completionController, setBusy, setActivity,
+    agent, setMessages,
+  } = deps;
   const submit = async (value: string, queuedImages?: string[]): Promise<void> => {
     const prompt = value.trim();
     if (!prompt) return;
