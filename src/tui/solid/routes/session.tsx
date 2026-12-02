@@ -1,5 +1,5 @@
 /** @jsxImportSource @opentui/solid */
-import { Show } from "solid-js";
+import { Show, type JSX } from "solid-js";
 import { SessionSidebar, type SessionListItem } from "../components/session-sidebar.js";
 import { TranscriptViewport } from "../components/transcript-viewport.js";
 import type { Session } from "../../../core/session/model.js";
@@ -9,6 +9,8 @@ import type { ViewLine } from "../../viewport.js";
 /** SolidJS port of the Session route composition. */
 export function SessionScreen(props: {
   height: number;
+  width: number;
+  composer: (props: { width: number }) => JSX.Element;
   sidebarWidth: number;
   showSidebar: boolean;
   showScrollbar: boolean;
@@ -22,7 +24,8 @@ export function SessionScreen(props: {
   onScrollOffsetChange?: (offset: number) => void;
   colors: ThemeColors;
 }) {
-  const contentHeight = () => Math.max(1, props.height - 2);
+  const contentHeight = () => Math.max(1, props.height - 8);
+  const Composer = props.composer;
   const updated = () => props.activeSession?.updatedAt
     ? new Date(props.activeSession.updatedAt).toLocaleString()
     : "New session";
@@ -64,6 +67,7 @@ export function SessionScreen(props: {
         colors={props.colors}
       />
       </box>
+      <Composer width={Math.max(1, props.width - 2)} />
     </box>
   );
 }

@@ -39,10 +39,10 @@ test("clamps side panes to available terminal width", () => {
 
 test("reserves the Home composer in the centered route and the Session composer in the footer", () => {
   assert.equal(routeContentHeight(40, "home"), 37);
-  assert.equal(routeContentHeight(40, "session"), 33);
+  assert.equal(routeContentHeight(40, "session"), 37);
 });
 
 test("route height reserves permission and todo panels while dialogs remain overlays", () => {
-  assert.equal(routeContentHeight(40, "session", true, 3), 26);
+  assert.equal(routeContentHeight(40, "session", true, 3), 30);
   assert.equal(routeContentHeight(12, "session", true, 20), 3);
 });

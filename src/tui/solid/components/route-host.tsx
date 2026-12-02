@@ -20,6 +20,7 @@ export function RouteHost(props: {
   activeSession?: Session;
   onSelectSession: (id: string) => void;
   homeComposer: (props: { width: number }) => JSX.Element;
+  sessionComposer: (props: { width: number }) => JSX.Element;
   modelConfigured: boolean;
   model?: string;
   agent: string;
@@ -60,6 +61,8 @@ export function RouteHost(props: {
       <Match when={route.data.type === "session"}>
         <SessionScreen
           height={props.height}
+          width={props.width}
+          composer={props.sessionComposer}
           sidebarWidth={frame().sidebarWidth}
           showSidebar={frame().sidebarWidth > 0}
           showScrollbar={props.showScrollbar}

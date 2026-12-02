@@ -22,7 +22,6 @@ export interface TuiAppShellProps {
   state: TuiState;
   width: number;
   height: number;
-  routeType: "home" | "session";
   directory: string;
   activeSession?: Session;
   activeSessionId?: string;
@@ -32,7 +31,7 @@ export interface TuiAppShellProps {
   visibleCompletions: Accessor<{ item: string; index: number }[]>;
   permissionRequest: Accessor<PermissionRequest | undefined>;
   homeComposer: (props: { width: number }) => JSX.Element;
-  composerWidth: number;
+  sessionComposer: (props: { width: number }) => JSX.Element;
   contentHeight: number;
   canReopen: boolean;
   providers: ProviderRegistry;
@@ -81,6 +80,7 @@ export function TuiAppShell(props: TuiAppShellProps) {
         activeSession={props.activeSession}
         onSelectSession={props.onSelectSession}
         homeComposer={props.homeComposer}
+        sessionComposer={props.sessionComposer}
         modelConfigured={Boolean(state.model())}
         model={state.model()}
         agent={state.agentName()}
@@ -129,9 +129,6 @@ export function TuiAppShell(props: TuiAppShellProps) {
         colors={colors()}
         onSelect={props.onCompletionSelect}
       />
-      <Show when={props.routeType === "session"}>
-        <props.homeComposer width={props.composerWidth} />
-      </Show>
       <box height={1} paddingLeft={1} paddingRight={1}>
         <StatusBar
           busy={state.busy()}

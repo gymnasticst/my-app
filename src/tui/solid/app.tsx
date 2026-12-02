@@ -521,7 +521,6 @@ function SolidTuiContent(props: SolidTuiAppProps) {
       state={state}
       width={dimensions().width}
       height={dimensions().height}
-      routeType={route.data.type}
       directory={props.directory}
       activeSession={session.activeSession}
       activeSessionId={session.activeSession?.id}
@@ -531,7 +530,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
       visibleCompletions={visibleCompletions}
       permissionRequest={() => permission.pending}
       homeComposer={PromptComposerSlot}
-      composerWidth={Math.max(1, dimensions().width - 2)}
+      sessionComposer={PromptComposerSlot}
       contentHeight={contentHeight()}
       canReopen={closedSessionIds().length > 0}
       onSelectSession={switchSession}

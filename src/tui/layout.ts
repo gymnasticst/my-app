@@ -51,11 +51,13 @@ export function sessionFrameLayout(
 
 export function routeContentHeight(
   totalHeight: number,
-  route: "home" | "session",
+  _route: "home" | "session",
   permissionPending = false,
   todoHeight = 0,
 ): number {
-  const fixedHeight = route === "home" ? 3 : 7;
+  // The shared shell owns only its header, tabs and status row. Route-specific
+  // composers are rendered by their route and therefore are not reserved here.
+  const fixedHeight = 3;
   return Math.max(
     3,
     Math.floor(totalHeight) - fixedHeight -
