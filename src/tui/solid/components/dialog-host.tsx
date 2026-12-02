@@ -5,6 +5,7 @@ import { decodePasteBytes, stripAnsiSequences } from "@opentui/core";
 import type { DialogItem, DialogKind, DialogState } from "../../controllers/dialog-store.js";
 import type { ThemeColors } from "../../themes.js";
 import { useDialog } from "../context/dialog.js";
+import { recordTuiTestState } from "../../test-state.js";
 
 const DIALOG_TITLES: Record<DialogKind, string> = {
   palette: "Command palette",
@@ -83,6 +84,7 @@ export function DialogHost(props: {
       key.preventDefault();
       key.stopPropagation();
       dialog.pop();
+      recordTuiTestState("dialog-pop", { kind: state.kind, stackLength: dialog.stack.length });
       return;
     }
     if (key.name === "up" || key.name === "down") {
