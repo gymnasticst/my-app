@@ -110,9 +110,11 @@ test("TUI receives typing, bracketed paste and shortcuts through a real PTY", { 
 
     child.stdin.write("typed input");
     await waitForTrace((value) => hasComposerContent(value, 11), "printable keyboard input", 5_000);
+    await waitForOutput(() => output.includes("typed input"), "visible composer text after typing", 5_000);
 
     child.stdin.write("\x1b[200~ pasted text\x1b[201~");
     await waitForTrace((value) => hasComposerContent(value, 23), "bracketed paste", 5_000);
+    await waitForOutput(() => output.includes("typed input pasted text"), "visible pasted composer text", 5_000);
 
     child.stdin.write("\x10");
     await waitForTrace((value) => hasEvent(value, "palette-open"), "Ctrl+P command palette", 5_000);
@@ -121,6 +123,7 @@ test("TUI receives typing, bracketed paste and shortcuts through a real PTY", { 
     await delay(500);
     child.stdin.write("!");
     await waitForTrace((value) => hasComposerContent(value, 24), "composer input after closing the palette", 5_000);
+    await waitForOutput(() => output.includes("typed input pasted text!"), "visible composer input after closing the palette", 5_000);
 
     child.stdin.write("\x03");
     await waitForOutput(() => child.exitCode !== null || child.signalCode !== null, "clean TUI exit", 5_000);
