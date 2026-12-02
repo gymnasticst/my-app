@@ -102,7 +102,7 @@ test("TUI receives typing, bracketed paste and shortcuts through a real PTY", { 
     previousFrame = frameId(trace);
 
     child.stdin.write("\x1b[200~ pasted text\x1b[201~");
-    trace = await waitForTrace((value) => value.includes("textarea-content " + JSON.stringify({ text: "typed input pasted text", cursor: 28 })), "bracketed paste", 5_000);
+    trace = await waitForTrace((value) => value.includes("textarea-content " + JSON.stringify({ text: "typed input pasted text", cursor: 23 })), "bracketed paste", 5_000);
     trace = await waitForTrace((value) => frameId(value) > previousFrame, "composer redraw after paste", 5_000);
     previousFrame = frameId(trace);
 
@@ -111,7 +111,7 @@ test("TUI receives typing, bracketed paste and shortcuts through a real PTY", { 
 
     child.stdin.write("\x1b");
     child.stdin.write("!");
-    await waitForTrace((value) => value.includes("textarea-content " + JSON.stringify({ text: "typed input pasted text!", cursor: 29 })), "composer input after closing the palette", 5_000);
+    await waitForTrace((value) => value.includes("textarea-content " + JSON.stringify({ text: "typed input pasted text!", cursor: 24 })), "composer input after closing the palette", 5_000);
 
     child.stdin.write("\x03");
     await waitForOutput(() => child.exitCode !== null || child.signalCode !== null, "clean TUI exit", 5_000);
