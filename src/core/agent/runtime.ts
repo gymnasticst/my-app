@@ -205,7 +205,7 @@ export class AgentRuntime {
     });
   }
 
-  availableTools() {
+  listToolDescriptions() {
     return [...this.tools.all(), ...this.mcpTools].map((tool) => ({ name: tool.name, description: tool.description }));
   }
 
