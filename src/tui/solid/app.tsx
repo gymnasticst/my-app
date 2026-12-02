@@ -3,11 +3,13 @@ import { createMemo, type JSX } from "solid-js";
 import { createComponent } from "@opentui/solid";
 import { useRenderer, useTerminalDimensions } from "@opentui/solid";
 import type { AgentRuntime } from "../../core/agent/runtime.js";
+import { messageText } from "../../core/session/model.js";
 import { loadCommands } from "../../core/commands/loader.js";
 import { readGlobalConfigFile, writeGlobalConfig } from "../../core/config/loader.js";
 import { createCompletionController } from "./controllers/completion.js";
 import type { PermissionQueue } from "../controllers/permission-queue.js";
 import { createSessionViewModel } from "./controllers/session-view.js";
+import { scrollOffsetForMessage } from "./controllers/session-find.js";
 import { getVisibleCompletions } from "./controllers/completion-view.js";
 import { createPromptHistoryController } from "../controllers/prompt-history.js";
 import type { TuiRuntime } from "../runtime.js";
@@ -281,6 +283,57 @@ function SolidTuiContent(props: SolidTuiAppProps) {
   });
   const { exportSession } = sessionActions;
 
+  const sessionView = createSessionViewModel({
+    dimensions,
+    routeType: () => route.data.type,
+    permissionPending: () => Boolean(permission.pending),
+    showSidebar,
+    sidebarWidth,
+    showScrollbar,
+    messages,
+    theme,
+    expanded,
+    showReasoning,
+    streaming: busy,
+    verbosity,
+    grouping,
+    markdown,
+    imagePreview,
+    tps,
+  });
+  const contentHeight = sessionView.contentHeight;
+  const transcript = sessionView.transcript;
+
+  const openFindDialog = () => {
+    if (route.data.type !== "session") {
+      setError("Message search is available inside a session.");
+      return;
+    }
+    const items = messages().flatMap((message) => {
+      const content = messageText(message) || message.parts.flatMap((part) => part.type === "tool" ? [part.name] : []).join(", ");
+      if (!content) return [];
+      return [{
+        value: message.id,
+        label: content.replace(/\s+/g, " ").slice(0, 100),
+        hint: message.role + " · " + new Date(message.createdAt).toLocaleTimeString(),
+      }];
+    });
+    dialogs.open({ kind: "sessionFind", query: "", index: 0 }, items);
+  };
+
+  const selectFindResult = (messageId: string) => {
+    const taskCount = todos().length;
+    const transcriptHeight = Math.max(1, contentHeight() - 6 - (taskCount ? 3 : 2) - (taskCount ? Math.min(taskCount, 4) + 1 : 0));
+    const offset = scrollOffsetForMessage(transcript(), messageId, transcriptHeight);
+    if (offset === undefined) {
+      setError("Message is no longer in the current transcript.");
+      return;
+    }
+    setScrollOffset(offset);
+    setError(undefined);
+    setNotice("Moved to matching message.");
+  };
+
   let runSlashCommand: (command: string) => void = () => undefined;
 
   const handleDialogSelection = createDialogSelectionHandler({
@@ -334,6 +387,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
     requestSnapshotAction,
     exportSession,
     switchSession,
+    selectFindResult,
   });
 
   const submit = createPromptSubmitHandler({
@@ -428,26 +482,6 @@ function SolidTuiContent(props: SolidTuiAppProps) {
     />
   );
 
-  const sessionView = createSessionViewModel({
-    dimensions,
-    routeType: () => route.data.type,
-    permissionPending: () => Boolean(permission.pending),
-    showSidebar,
-    sidebarWidth,
-    showScrollbar,
-    messages,
-    theme,
-    expanded,
-    showReasoning,
-    streaming: busy,
-    verbosity,
-    grouping,
-    markdown,
-    imagePreview,
-    tps,
-  });
-  const contentHeight = sessionView.contentHeight;
-  const transcript = sessionView.transcript;
   const visibleCompletions = createMemo(() => getVisibleCompletions(completion()));
   const openTabs = createMemo(() => sessionTabs.openTabs());
 
@@ -493,6 +527,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
     openThemesDialog,
     openSettingsDialog,
     openTimelineDialog,
+    openFindDialog,
     exportSession,
     requestSnapshotAction,
     createNewSession,

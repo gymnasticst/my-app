@@ -110,3 +110,21 @@ test("deleting the active session delegates cancellation and clears queued proje
   assert.equal(attachmentsCleared, true);
   assert.equal(deleted, true);
 });
+
+test("session find selection navigates to the selected transcript message", () => {
+  let closed = false;
+  let selected: string | undefined;
+  const handler = createDialogSelectionHandler({
+    services: {},
+    dialogs: { close: () => { closed = true; } },
+    selectFindResult: (messageId: string) => { selected = messageId; },
+  } as unknown as DialogSelectionDependencies);
+
+  handler(
+    { kind: "sessionFind", query: "database", index: 0 },
+    { value: "message-42", label: "Update database schema", hint: "assistant" },
+  );
+
+  assert.equal(selected, "message-42");
+  assert.equal(closed, true);
+});

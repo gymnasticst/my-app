@@ -64,6 +64,7 @@ export interface TuiKeyboardDependencies {
   openThemesDialog(): void;
   openSettingsDialog(): void;
   openTimelineDialog(): void;
+  openFindDialog(): void;
   exportSession(format: "markdown" | "json"): void;
   requestSnapshotAction(action: "undo" | "redo"): void;
   createNewSession(): void;
@@ -84,7 +85,7 @@ export function registerTuiKeyboard(deps: TuiKeyboardDependencies): void {
     setQueuedPrompts, setMessages, setScrollOffset, transcript, contentHeight, setExpanded,
     setShowReasoning, destroyRenderer, historyEcho, openPaletteDialog,
     openProvidersDialog, openPromptEditor, openSessionsDialog, openModelsDialog,
-    openAgentsDialog, openThemesDialog, openSettingsDialog, openTimelineDialog,
+    openAgentsDialog, openThemesDialog, openSettingsDialog, openTimelineDialog, openFindDialog,
     exportSession, requestSnapshotAction, createNewSession, reopenSessionTab,
     openTabs, switchSession, closeSessionTab, cycleSessionTab, cycleAgent,
   } = deps;
@@ -163,7 +164,7 @@ export function registerTuiKeyboard(deps: TuiKeyboardDependencies): void {
     const leaderActions = [
       "command.palette.show", "provider.list", "editor.open", "open.menu", "session.new", "session.list", "prompt.queue",
       "model.list", "agent.list", "theme.switch", "settings.open", "session.timeline", "session.export", "session.undo", "session.redo", "session.tab.close",
-      "session.tab.next", "session.tab.previous", "session.tab.reopen",
+      "session.tab.next", "session.tab.previous", "session.tab.reopen", "session.find",
       ...Array.from({ length: 10 }, (_, index) => "session.tab.select." + (index + 1)),
       "session.page.up", "session.page.down", "session.interrupt",
     ];
@@ -309,6 +310,11 @@ export function registerTuiKeyboard(deps: TuiKeyboardDependencies): void {
     if (matches("session.timeline")) {
       consume("session.timeline");
       openTimelineDialog();
+      return;
+    }
+    if (matches("session.find")) {
+      consume("session.find");
+      openFindDialog();
       return;
     }
     if (matches("session.export")) {

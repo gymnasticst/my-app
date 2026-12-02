@@ -66,6 +66,7 @@ export interface DialogSelectionDependencies {
   applySetting(id: string): void;
   selectModel(value: string): boolean;
   switchSession(id: string): void;
+  selectFindResult(messageId: string): void;
 }
 
 export function createDialogSelectionHandler(deps: DialogSelectionDependencies) {
@@ -81,7 +82,7 @@ export function createDialogSelectionHandler(deps: DialogSelectionDependencies) 
     openThemesDialog, openSettingsDialog, openGitStatusDialog, openToolsDialog,
     openMcpDialog, openUsageDialog, openTimelineDialog, openHelpDialog,
     openDiffsDialog, openWorktreesDialog, openPromptEditor, requestSnapshotAction,
-    exportSession, switchSession,
+    exportSession, switchSession, selectFindResult,
   } = deps;
   const props = deps.services;
 
@@ -189,6 +190,11 @@ export function createDialogSelectionHandler(deps: DialogSelectionDependencies) 
             }
             setPendingSnapshotId(undefined);
             setPendingSnapshotAction(undefined);
+            return;
+          }
+          if (state.kind === "sessionFind") {
+            selectFindResult(item.value);
+            dialogs.close();
             return;
           }
           if (state.kind === "sessions") {

@@ -44,6 +44,7 @@ export const KEYBIND_DEFAULTS: Record<string, string> = {
   "provider.list": "ctrl+shift+p",
   "editor.open": "<leader>e",
   "session.timeline": "<leader>g",
+  "session.find": "ctrl+f",
   "session.export": "<leader>x",
   "session.undo": "<leader>u",
   "session.redo": "<leader>r",
