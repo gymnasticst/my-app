@@ -39,9 +39,8 @@ interface CompletionState {
 const SLASH_COMMANDS = [
   "/new", "/clear", "/sessions", "/resume", "/model", "/models", "/agent",
   "/theme", "/themes", "/settings", "/providers", "/connect", "/status",
-  "/usage", "/timeline", "/worktrees", "/diffs", "/undo", "/redo", "/export",
   "/init", "/reasoning", "/thinking", "/expand", "/details", "/image",
-  "/stats", "/commands", "/help", "/quit", "/exit",
+  "/commands", "/help", "/quit", "/exit",
 ];
 
 export interface SolidTuiAppProps extends TuiRuntime {
@@ -930,6 +929,11 @@ function SolidTuiContent(props: SolidTuiAppProps) {
           dialogs.close();
         }}
       />
+      <Show when={attachments().length > 0}>
+        <box paddingLeft={1} paddingRight={1}>
+          <text fg={theme().colors.dim} wrapMode="none" truncate>Attachments: {attachments().join(", ")}</text>
+        </box>
+      </Show>
       <Show when={completion()}>
         <box
           borderStyle="rounded"
