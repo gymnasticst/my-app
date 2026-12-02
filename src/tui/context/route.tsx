@@ -1,9 +1,6 @@
 /** @jsxImportSource @opentui/react */
-import React, { createContext, useContext, useMemo, useState } from "react";
-
-export type HomeRoute = { type: "home" };
-export type SessionRoute = { type: "session"; sessionId: string };
-export type Route = HomeRoute | SessionRoute;
+import React, { createContext, useContext, useMemo, useState, useSyncExternalStore } from "react";
+import { createRouteStore, type Route, type RouteStore } from "../controllers/route-store.js";
 
 type RouteContextValue = {
   data: Route;
@@ -12,10 +9,11 @@ type RouteContextValue = {
 
 const RouteContext = createContext<RouteContextValue | undefined>(undefined);
 
-/** Application-level route state, separate from session/backend state. */
+/** React adapter over framework-neutral routing; Solid can consume the same store. */
 export function RouteProvider(props: { initialRoute?: Route; children: React.ReactNode }) {
-  const [data, setData] = useState<Route>(props.initialRoute ?? { type: "home" });
-  const value = useMemo(() => ({ data, navigate: setData }), [data]);
+  const [store] = useState<RouteStore>(() => createRouteStore(props.initialRoute));
+  const data = useSyncExternalStore(store.subscribe, store.getSnapshot, store.getSnapshot);
+  const value = useMemo(() => ({ data, navigate: store.navigate }), [data, store]);
   return <RouteContext.Provider value={value}>{props.children}</RouteContext.Provider>;
 }
 
