@@ -50,4 +50,10 @@ test("message search indexes tool output and file content but never image bytes"
   assert.match(searchable, /assets\/screen\.png/);
   assert.equal(searchable.includes("private-base64-image-bytes"), false);
 });
-\n\ntest("transcript highlighting uses case-insensitive substring matching", () => {\n  assert.equal(transcriptLineMatchesQuery("Update database schema", "DATABASE"), true);\n  assert.equal(transcriptLineMatchesQuery("Update database schema", "missing"), false);\n  assert.equal(transcriptLineMatchesQuery("anything", "  "), false);\n});\n
+
+
+test("transcript highlighting uses case-insensitive substring matching", () => {
+  assert.equal(transcriptLineMatchesQuery("Update database schema", "DATABASE"), true);
+  assert.equal(transcriptLineMatchesQuery("Update database schema", "missing"), false);
+  assert.equal(transcriptLineMatchesQuery("anything", "  "), false);
+});
