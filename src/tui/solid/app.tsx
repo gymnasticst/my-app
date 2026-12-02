@@ -1175,6 +1175,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
     setInput("");
     setCompletion(undefined);
     setError(undefined);
+    completionController.invalidate();
     setBusy(true);
     setActivity("Starting agent…");
     const images = queuedImages ?? attachments();
