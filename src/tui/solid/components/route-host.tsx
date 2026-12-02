@@ -19,7 +19,7 @@ export function RouteHost(props: {
   currentSessionId?: string;
   activeSession?: Session;
   onSelectSession: (id: string) => void;
-  homeComposer: (width: number) => JSX.Element;
+  homeComposer: (props: { width: number }) => JSX.Element;
   modelConfigured: boolean;
   showSidebar: boolean;
   showScrollbar: boolean;
