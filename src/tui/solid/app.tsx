@@ -1,4 +1,28 @@
-/** @jsxImportSource @opentui/solid */
+/** 
+  const navigateFindResult = (direction: number) => {
+    const current = findMatches();
+    if (!current || current.messageIds.length === 0) {
+      openFindDialog();
+      return;
+    }
+    const index = nextFindMatchIndex(current.index, current.messageIds.length, direction);
+    if (index === undefined) return;
+    const messageId = current.messageIds[index];
+    if (!messageId) return;
+    const taskCount = todos().length;
+    const transcriptHeight = Math.max(1, contentHeight() - 6 - (taskCount ? 3 : 2) - (taskCount ? Math.min(taskCount, 4) + 1 : 0));
+    const offset = scrollOffsetForMessage(transcript(), messageId, transcriptHeight);
+    if (offset === undefined) {
+      setFindMatches(undefined);
+      setFindQuery("");
+      setError("A matching message is no longer in the current transcript.");
+      return;
+    }
+    setFindMatches({ ...current, index });
+    setScrollOffset(offset);
+    setNotice("Match " + (index + 1) + "/" + current.messageIds.length);
+  };
+@jsxImportSource @opentui/solid */
 import { createEffect, createMemo, createSignal, type JSX } from "solid-js";
 import { createComponent } from "@opentui/solid";
 import { useRenderer, useTerminalDimensions } from "@opentui/solid";
@@ -8,7 +32,7 @@ import { readGlobalConfigFile, writeGlobalConfig } from "../../core/config/loade
 import { createCompletionController } from "./controllers/completion.js";
 import type { PermissionQueue } from "../controllers/permission-queue.js";
 import { createSessionViewModel } from "./controllers/session-view.js";
-import { scrollOffsetForMessage, searchableMessageText } from "./controllers/session-find.js";
+import { scrollOffsetForMessage, searchableMessageText, nextFindMatchIndex } from "./controllers/session-find.js";
 import { getVisibleCompletions } from "./controllers/completion-view.js";
 import { createPromptHistoryController } from "../controllers/prompt-history.js";
 import type { TuiRuntime } from "../runtime.js";
@@ -303,10 +327,12 @@ function SolidTuiContent(props: SolidTuiAppProps) {
   const contentHeight = sessionView.contentHeight;
   const transcript = sessionView.transcript;
   const [findQuery, setFindQuery] = createSignal("");
-  createEffect(() => { session.activeSession?.id; setFindQuery(""); });
+  const [findMatches, setFindMatches] = createSignal<{ query: string; messageIds: string[]; index: number }>();
+  createEffect(() => { session.activeSession?.id; setFindQuery(""); setFindMatches(undefined); });
 
   const openFindDialog = () => {
     setFindQuery("");
+    setFindMatches(undefined);
     if (route.data.type !== "session") {
       setError("Message search is available inside a session.");
       return;
@@ -332,7 +358,13 @@ function SolidTuiContent(props: SolidTuiAppProps) {
       return;
     }
     setScrollOffset(offset);
-    setFindQuery(query.trim());
+    const normalized = query.trim().toLowerCase();
+    setFindQuery(normalized);
+    const messageIds = normalized
+      ? messages().filter((message) => searchableMessageText(message).toLowerCase().includes(normalized)).map((message) => message.id)
+      : [];
+    const index = messageIds.indexOf(messageId);
+    setFindMatches(index >= 0 ? { query: normalized, messageIds, index } : undefined);
     setError(undefined);
     setNotice("Moved to matching message.");
   };
@@ -531,6 +563,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
     openSettingsDialog,
     openTimelineDialog,
     openFindDialog,
+    navigateFindResult,
     exportSession,
     requestSnapshotAction,
     createNewSession,

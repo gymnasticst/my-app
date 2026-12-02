@@ -57,3 +57,11 @@ test("transcript highlighting uses case-insensitive substring matching", () => {
   assert.equal(transcriptLineMatchesQuery("Update database schema", "missing"), false);
   assert.equal(transcriptLineMatchesQuery("anything", "  "), false);
 });
+
+test("cycles through search matches in both directions and wraps at each end", () => {
+  assert.equal(nextFindMatchIndex(0, 3, -1), 2);
+  assert.equal(nextFindMatchIndex(2, 3, 1), 0);
+  assert.equal(nextFindMatchIndex(1, 3, 1), 2);
+  assert.equal(nextFindMatchIndex(1, 3, -1), 0);
+  assert.equal(nextFindMatchIndex(0, 0, 1), undefined);
+});

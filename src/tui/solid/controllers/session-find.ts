@@ -42,3 +42,10 @@ export function transcriptLineMatchesQuery(text: string, query: string): boolean
   const normalized = query.trim().toLocaleLowerCase();
   return normalized.length > 0 && text.toLocaleLowerCase().includes(normalized);
 }
+
+/** Cycle through a bounded result list in either direction. */
+export function nextFindMatchIndex(current: number, total: number, direction: number): number | undefined {
+  if (total <= 0) return undefined;
+  const step = direction < 0 ? -1 : direction > 0 ? 1 : 0;
+  return ((Math.trunc(current) + step) % total + total) % total;
+}
