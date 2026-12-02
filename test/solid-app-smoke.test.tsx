@@ -60,11 +60,16 @@ test("Solid TUI root mounts against the real CodeAgent runtime services", async 
           "TextareaRenderable",
           "the mounted Home composer must own terminal focus before input is sent",
         );
-        const stoppedKeys: Array<{ name: string; sequence: string; stack?: string }> = [];
+        const blockedKeys: Array<{ name: string; sequence: string; kind: string; stack?: string }> = [];
         setup.renderer.keyInput.prependListener("keypress", (event) => {
+          const prevent = event.preventDefault.bind(event);
           const stop = event.stopPropagation.bind(event);
+          event.preventDefault = () => {
+            blockedKeys.push({ name: event.name, sequence: event.sequence, kind: "preventDefault", stack: new Error().stack });
+            prevent();
+          };
           event.stopPropagation = () => {
-            stoppedKeys.push({ name: event.name, sequence: event.sequence, stack: new Error().stack });
+            blockedKeys.push({ name: event.name, sequence: event.sequence, kind: "stopPropagation", stack: new Error().stack });
             stop();
           };
         });
@@ -74,7 +79,7 @@ test("Solid TUI root mounts against the real CodeAgent runtime services", async 
 
         await setup.mockInput.typeText("typed input");
         await setup.flush();
-        assert.deepEqual(stoppedKeys, [], "printable input must not be swallowed by global keyboard handlers");
+        assert.deepEqual(blockedKeys, [], "printable input must not be blocked by global keyboard handlers");
         assert.match(setup.captureCharFrame(), /typed input/);
 
         await setup.mockInput.pasteBracketedText(" pasted text");
