@@ -2,6 +2,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Box, Text, useApp, useInput, usePaste, useTerminalSize } from "./opentui-compat.js";
 import { applyAgentEvent } from "./events.js";
+import { createAgentEventQueue } from "./controllers/agent-event-queue.js";
 import { openExternalEditor } from "./editor.js";
 import { createTuiClipboard } from "./clipboard.js";
 import { writeFileSync } from "node:fs";
@@ -229,7 +230,7 @@ function AppContent(props: AppProps): React.ReactNode {
   const runSeqRef = useRef(0);
   const eventRef = useRef<(event: AgentEvent) => void>(() => undefined);
   const flushRef = useRef<() => void>(() => undefined);
-  const pendingRef = useRef<AgentEvent[]>([]);
+  const eventQueueRef = useRef(createAgentEventQueue());
   const permissionQueueRef = useRef<PermissionQueueEntry[]>([]);
 
   const modelFetchRef = useRef(0);
@@ -1815,18 +1816,17 @@ function AppContent(props: AppProps): React.ReactNode {
     if (event.sessionId !== sessionIdRef.current) return;
 
     if (event.type === "message.started" || event.type === "message.completed") {
-      pendingRef.current.push(event);
+      eventQueueRef.current.push(event);
       if (event.type === "message.completed") setReloadTick((tick) => tick + 1);
       return;
     }
-    pendingRef.current.push(event);
+    eventQueueRef.current.push(event);
   };
   eventRef.current = handleEvent;
 
   const flush = () => {
-    const events = pendingRef.current;
+    const events = eventQueueRef.current.take();
     if (!events.length) return;
-    pendingRef.current = [];
     setMessages((prev) => events.reduce((next, event) => applyAgentEvent(next, event), prev));
   };
   flushRef.current = flush;
