@@ -20,7 +20,7 @@ export function PromptComposer(props: {
   height: number;
   borderColor: string;
   colors: ThemeColors;
-  value: string;
+  value: string | (() => string);
   disabled?: boolean;
   placeholder?: string;
   onChange?: (value: string, cursorOffset?: number) => void;
@@ -31,6 +31,8 @@ export function PromptComposer(props: {
   const renderer = useRenderer();
   let input: TextareaRenderable | undefined;
   let disposed = false;
+  const getValue = () => typeof props.value === "function" ? props.value() : props.value;
+
   const handle: PromptComposerHandle = {
     focus: () => input?.focus(),
     blur: () => input?.blur(),
@@ -38,7 +40,7 @@ export function PromptComposer(props: {
       input?.setText("");
       props.onChange?.("");
     },
-    getText: () => input?.plainText ?? props.value,
+    getText: () => input?.plainText ?? getValue(),
     getCursorOffset: () => input?.cursorOffset ?? 0,
     setText: (value, cursorOffset) => {
       input?.setText(value);
@@ -58,7 +60,7 @@ export function PromptComposer(props: {
   };
 
   createEffect(() => {
-    const value = props.value;
+    const value = getValue();
     recordTuiTestState("composer-props", { textareaId: input?.id ?? null, valueLength: value.length, cursor: input?.cursorOffset ?? 0 });
     if (input && input.plainText !== value) input.setText(value);
     syncEditorViewport(input);
