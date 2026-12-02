@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { sessionTabsWindow } from "../src/tui/components/session-tabs.js";
+import { sessionTabsWindow } from "../src/tui/controllers/session-tabs.js";
 
 test("session tab rail shows every tab when the list fits", () => {
   assert.deepEqual(sessionTabsWindow(4, 2, 6), { start: 0, end: 4, before: 0, after: 0 });
