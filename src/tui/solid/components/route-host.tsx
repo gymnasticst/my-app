@@ -14,7 +14,8 @@ export function RouteHost(props: {
   height: number;
   width: number;
   colors: ThemeColors;
-  homeComposer: (props: { width: number }) => JSX.Element;
+  homeComposer: (props: { width: number; placeholder: string }) => JSX.Element;
+  homeShellMode: boolean;
   sessionComposer: (props: { width: number }) => JSX.Element;
   onSidebarWidthChange: (width: number) => void;
   transcript: Accessor<readonly ViewLine[]>;
@@ -40,6 +41,7 @@ export function RouteHost(props: {
           height={props.height}
           width={props.width}
           colors={props.colors}
+          shellMode={props.homeShellMode}
           composer={props.homeComposer}
         />
       </Match>
