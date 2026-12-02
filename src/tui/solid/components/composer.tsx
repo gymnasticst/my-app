@@ -8,6 +8,7 @@ export interface PromptComposerHandle {
   blur(): void;
   clear(): void;
   getText(): string;
+  isFocused(): boolean;
 }
 
 export function PromptComposer(props: {
@@ -32,6 +33,7 @@ export function PromptComposer(props: {
       props.onChange?.("");
     },
     getText: () => input?.plainText ?? "",
+    isFocused: () => input?.focused ?? false,
   };
 
   createEffect(() => {
