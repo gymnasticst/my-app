@@ -43,6 +43,7 @@ import {
   type TabState,
 } from "./tab-state.js";
 import { useSessionTabs } from "./controllers/use-session-tabs.js";
+import { usePromptHistory } from "./controllers/use-prompt-history.js";
 import { useSessionWorkspace } from "./controllers/use-session-workspace.js";
 import { enqueuePrompt, dequeuePrompt, type QueuedPrompt } from "./prompt-queue.js";
 import { sessionFrameLayout, sessionSidebarFits } from "./layout.js";
@@ -205,8 +206,6 @@ function AppContent(props: AppProps): React.ReactNode {
   const [spinnerFrame, setSpinnerFrame] = useState(0);
   const [startedAt, setStartedAt] = useState<number>(Date.now());
   const [clock, setClock] = useState(0);
-  const [history, setHistory] = useState<string[]>([]);
-  const [historyIndex, setHistoryIndex] = useState(-1);
   const [reloadTick, setReloadTick] = useState(0);
   const [fileCommands] = useState(() => loadCommands(directory));
   const [attachments, setAttachments] = useState<string[]>([]);
@@ -223,9 +222,6 @@ function AppContent(props: AppProps): React.ReactNode {
   const cursorRef = useRef(cursor);
   const inputRef = useRef(input);
   const dialogRef = useRef(dialog);
-  const historyRef = useRef(history);
-  const historyIndexRef = useRef(historyIndex);
-  const draftRef = useRef("");
   const filesRef = useRef<Array<{ relative: string }> | undefined>(undefined);
   const runtimeRef = useRef<AgentRuntime | undefined>(undefined);
   const controllerRef = useRef<AbortController | undefined>(undefined);
@@ -247,6 +243,14 @@ function AppContent(props: AppProps): React.ReactNode {
   const transcriptHeightRef = useRef(6);
   const readyRef = useRef(runtimeReady);
   const attachmentsRef = useRef(attachments);
+
+  const promptHistory = usePromptHistory({
+    setInput,
+    inputRef,
+    setCursor,
+    cursorRef,
+    clearCompletion: () => setCompletion(undefined),
+  });
   const leaderPendingRef = useRef(false);
   const leaderTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
@@ -259,8 +263,6 @@ function AppContent(props: AppProps): React.ReactNode {
   cursorRef.current = cursor;
   inputRef.current = input;
   dialogRef.current = dialog;
-  historyRef.current = history;
-  historyIndexRef.current = historyIndex;
   readyRef.current = runtimeReady;
   attachmentsRef.current = attachments;
 
@@ -577,13 +579,7 @@ function AppContent(props: AppProps): React.ReactNode {
       },
     ]);
 
-    setHistory((prev) => {
-      const next = [...prev.filter((entry) => entry !== prompt), prompt].slice(-200);
-      historyRef.current = next;
-      return next;
-    });
-    setHistoryIndex(-1);
-    historyIndexRef.current = -1;
+    promptHistory.add(prompt);
 
     const controller = new AbortController();
     controllerRef.current = controller;
@@ -870,34 +866,7 @@ function AppContent(props: AppProps): React.ReactNode {
     setCompletion(undefined);
   };
 
-  const historyStep = (delta: number) => {
-    const entries = historyRef.current;
-    if (!entries.length) return;
-    let index = historyIndexRef.current;
-    if (index === -1) {
-      draftRef.current = inputRef.current;
-      index = entries.length;
-    }
-    index += delta;
-    if (index >= entries.length) {
-      setHistoryIndex(-1);
-      historyIndexRef.current = -1;
-      setInput(draftRef.current);
-      inputRef.current = draftRef.current;
-      setCursor(draftRef.current.length);
-      cursorRef.current = draftRef.current.length;
-      return;
-    }
-    if (index < 0) index = 0;
-    const value = entries[index] ?? "";
-    setHistoryIndex(index);
-    historyIndexRef.current = index;
-    setInput(value);
-    inputRef.current = value;
-    setCursor(value.length);
-    cursorRef.current = value.length;
-    setCompletion(undefined);
-  };
+  const historyStep = (delta: number) => promptHistory.step(delta);
 
   const itemsFor = (kind: DialogKind, source: Config = appConfig, settingsCategory?: string): DialogItem[] => {
     switch (kind) {
@@ -2429,7 +2398,7 @@ function AppContent(props: AppProps): React.ReactNode {
       return;
     }
     if (key.downArrow) {
-      if (historyIndexRef.current !== -1) historyStep(1);
+      if (promptHistory.index !== -1) historyStep(1);
       return;
     }
     if (key.backspace) {
