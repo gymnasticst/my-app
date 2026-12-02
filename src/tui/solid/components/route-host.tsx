@@ -1,5 +1,5 @@
 /** @jsxImportSource @opentui/solid */
-import { Match, Switch } from "solid-js";
+import { Match, Switch, type JSX } from "solid-js";
 import type { Session } from "../../../core/session/model.js";
 import type { ViewLine } from "../../viewport.js";
 import type { ThemeColors } from "../../themes.js";
@@ -18,6 +18,7 @@ export function RouteHost(props: {
   currentSessionId?: string;
   activeSession?: Session;
   onSelectSession: (id: string) => void;
+  homeComposer: () => JSX.Element;
   showSidebar: boolean;
   showScrollbar: boolean;
   lines: readonly ViewLine[];
@@ -35,6 +36,7 @@ export function RouteHost(props: {
         sessions={props.sessions}
         showRecent={props.width >= 100}
         onSelectSession={props.onSelectSession}
+        composer={props.homeComposer}
       />
     }>
       <Match when={route.data.type === "home"}>
