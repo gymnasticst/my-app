@@ -11,13 +11,13 @@ export function StatusBar(props: {
   onCancel(): void;
 }) {
   return (
-    <row gap={2}>
+    <box flexDirection="row" gap={2}>
       <text fg={props.colors.muted}>
         {props.busy ? props.activity || "Agent is working…" : props.agent + " · " + (props.model ?? "no model")}
       </text>
       <Show when={props.busy}>
         <text fg={props.colors.error} onMouseUp={props.onCancel}>[Stop · Esc]</text>
       </Show>
-    </row>
+    </box>
   );
 }
