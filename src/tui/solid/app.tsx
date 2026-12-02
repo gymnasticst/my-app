@@ -49,7 +49,7 @@ interface CompletionState {
 
 const SLASH_COMMANDS = [
   "/new", "/clear", "/sessions", "/resume", "/model", "/models", "/agent",
-  "/theme", "/themes", "/settings", "/providers", "/connect", "/status",
+  "/theme", "/themes", "/settings", "/providers", "/connect", "/mcp", "/status",
   "/init", "/reasoning", "/thinking", "/expand", "/details", "/image",
   "/timeline", "/undo", "/redo", "/usage", "/stats", "/editor", "/rename", "/delete", "/export", "/disconnect", "/commands", "/help", "/quit", "/exit",
 ];
@@ -180,6 +180,21 @@ function SolidTuiContent(props: SolidTuiAppProps) {
       });
     dialogs.open({ kind: "settings", query: "", index: 0 }, items);
   };
+  const openMcpDialog = () => {
+    const statuses = props.agentRuntime.mcpServerStatuses();
+    if (!statuses.length) {
+      setNotice("No MCP servers configured.");
+      return;
+    }
+    dialogs.open({ kind: "mcp", query: "", index: 0 }, statuses.map((server) => ({
+      value: server.name,
+      label: server.name + " · " + server.kind,
+      hint: server.error
+        ? "error: " + server.error
+        : server.tools + " tools connected" + (server.url ? " · " + server.url : server.command ? " · " + server.command.join(" ") : ""),
+    })));
+  };
+
   const openUsageDialog = () => {
     const summary = summarizeMessages([...session.messages], props.config.pricing);
     if (!summary.byModel.length) {
@@ -272,6 +287,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
     { value: "sessions", label: "Sessions", hint: "Browse recent sessions" },
     { value: "models", label: "Models", hint: "Choose a model" },
     { value: "providers", label: "Providers", hint: "Browse providers and discover models" },
+    { value: "mcp", label: "MCP servers", hint: "Connection status and exposed tools" },
     { value: "agents", label: "Agents", hint: "Choose an agent" },
     { value: "editor", label: "External editor", hint: "Edit the current prompt in $EDITOR" },
     { value: "themes", label: "Themes", hint: "Change appearance" },
@@ -956,6 +972,9 @@ function SolidTuiContent(props: SolidTuiAppProps) {
       case "connect":
         openProvidersDialog();
         return;
+      case "mcp":
+        openMcpDialog();
+        return;
       case "usage":
       case "stats":
         openUsageDialog();
@@ -1311,6 +1330,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
             if (item.value === "sessions") openSessionsDialog();
             else if (item.value === "models") openModelsDialog();
             else if (item.value === "providers") openProvidersDialog();
+            else if (item.value === "mcp") openMcpDialog();
             else if (item.value === "agents") openAgentsDialog();
             else if (item.value === "editor") void openPromptEditor();
             else if (item.value === "themes") openThemesDialog();
@@ -1357,6 +1377,11 @@ function SolidTuiContent(props: SolidTuiAppProps) {
               }
             }
             setPendingDeleteSessionId(undefined);
+            return;
+          }
+          if (state.kind === "mcp") {
+            setNotice(item.hint ?? item.label);
+            dialogs.close();
             return;
           }
           if (state.kind === "timeline") {
