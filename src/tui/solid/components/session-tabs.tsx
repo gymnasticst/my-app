@@ -1,7 +1,8 @@
 /** @jsxImportSource @opentui/solid */
-import { For, Show } from "solid-js";
+import { createMemo, For, Show } from "solid-js";
 import type { ThemeColors } from "../../themes.js";
 import { truncate } from "../../../util/text.js";
+import { sessionTabsWindow } from "../../controllers/session-tabs.js";
 
 export interface SessionTabItem {
   id: string;
@@ -12,15 +13,23 @@ export function SessionTabsBar(props: {
   sessions: readonly SessionTabItem[];
   activeSessionId?: string;
   colors: ThemeColors;
+  slots?: number;
   onSelect: (id: string) => void;
   onClose: (id: string) => void;
   canReopen?: boolean;
   onReopen?: () => void;
   onNew: () => void;
 }) {
+  const selectedIndex = createMemo(() => Math.max(0, props.sessions.findIndex((session) => session.id === props.activeSessionId)));
+  const window = createMemo(() => sessionTabsWindow(props.sessions.length, selectedIndex(), props.slots ?? 8));
+  const visible = createMemo(() => props.sessions.slice(window().start, window().end));
+
   return (
     <box height={1} flexDirection="row" gap={2} paddingLeft={1} paddingRight={1} overflow="hidden">
-      <For each={props.sessions.slice(0, 8)}>
+      <Show when={window().before > 0}>
+        <text fg={props.colors.dim} wrapMode="none">‹{window().before}</text>
+      </Show>
+      <For each={visible()}>
         {(session) => (
           <box flexDirection="row" gap={0}>
             <text
@@ -36,8 +45,8 @@ export function SessionTabsBar(props: {
           </box>
         )}
       </For>
-      <Show when={props.sessions.length >= 8}>
-        <text fg={props.colors.dim} wrapMode="none">+{props.sessions.length - 8}</text>
+      <Show when={window().after > 0}>
+        <text fg={props.colors.dim} wrapMode="none">+{window().after}</text>
       </Show>
       <Show when={props.canReopen}>
         <text fg={props.colors.accent} wrapMode="none" onMouseUp={props.onReopen}>[↶]</text>
