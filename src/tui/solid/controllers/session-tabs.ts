@@ -21,6 +21,7 @@ export interface SessionTabControllerOptions {
   agent: AgentContextValue;
   permission: PermissionContextValue;
   busy: Accessor<boolean>;
+  cancelRun(): void;
   setBusy: Setter<boolean>;
   setActivity: Setter<string>;
   setQueuedPrompts: Setter<QueuedPrompt[]>;
@@ -59,12 +60,7 @@ export function createSessionTabController(options: SessionTabControllerOptions)
       options.route.navigate({ type: "session", sessionId: id });
       return;
     }
-    if (options.busy()) {
-      options.agent.cancel();
-      options.permission.denyAll();
-      options.setBusy(false);
-      options.setActivity("");
-    }
+    if (options.busy()) options.cancelRun();
     options.setQueuedPrompts([]);
     options.setAttachments([]);
     options.setScrollOffset(0);

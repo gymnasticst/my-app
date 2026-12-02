@@ -22,6 +22,7 @@ import { PromptComposer } from "./components/composer.js";
 import { TuiAppShell } from "./components/app-shell.js";
 import { createDialogSelectionHandler } from "./controllers/dialog-selection.js";
 import { createSessionTabController } from "./controllers/session-tabs.js";
+import { createTuiRunControls } from "./controllers/run-controls.js";
 import { registerTuiKeyboard } from "./controllers/keyboard.js";
 import { createPromptSubmitHandler } from "./controllers/prompt-submit.js";
 import { createSlashCommandHandler } from "./controllers/slash-commands.js";
@@ -115,19 +116,15 @@ function SolidTuiContent(props: SolidTuiAppProps) {
   const promptHistory = createPromptHistoryController();
   const historyEcho = { value: undefined as string | undefined };
 
-  const clearQueuedPrompts = () => {
-    const ids = new Set(queuedPrompts().map((item) => item.id));
-    setQueuedPrompts([]);
-    if (ids.size) setMessages((current) => current.filter((message) => !ids.has(message.id)));
-  };
-
-  const cancelRun = () => {
-    agent.cancel();
-    permission.denyAll();
-    setBusy(false);
-    setActivity("");
-    clearQueuedPrompts();
-  };
+  const { clearQueuedPrompts, cancelRun } = createTuiRunControls({
+    agent,
+    permission,
+    queuedPrompts,
+    setQueuedPrompts,
+    setMessages,
+    setBusy,
+    setActivity,
+  });
 
   const sessionTabs = createSessionTabController({
     store: props.store,
@@ -138,6 +135,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
     agent,
     permission,
     busy,
+    cancelRun,
     setBusy,
     setActivity,
     setQueuedPrompts,
