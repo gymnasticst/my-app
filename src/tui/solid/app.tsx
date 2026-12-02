@@ -55,6 +55,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
   const dialogs = useDialog();
   const [theme, setTheme] = createSignal(getTheme(props.initialTheme));
   const [input, setInput] = createSignal("");
+  const [openSessionIds, setOpenSessionIds] = createSignal<string[]>(props.initialSessionId ? [props.initialSessionId] : []);
   const [appConfig, setAppConfig] = createSignal(props.config);
   const [showReasoning, setShowReasoning] = createSignal(true);
   const [expanded, setExpanded] = createSignal(false);
@@ -180,6 +181,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
   createEffect(() => {
     const active = session.activeSession;
     if (!active) return;
+    if (!openSessionIds().includes(active.id)) setOpenSessionIds((ids) => [...ids, active.id].slice(-9));
     if (active.model) setModel(active.model);
     if (active.agent) setAgentName(active.agent);
   });
@@ -188,6 +190,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
     if (event.type === "session.created") {
       session.refresh();
       session.select(event.sessionId);
+      setOpenSessionIds((ids) => ids.includes(event.sessionId) ? ids : [...ids, event.sessionId].slice(-9));
       route.navigate({ type: "session", sessionId: event.sessionId });
       return;
     }
@@ -219,6 +222,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
       permission.denyAll();
       setBusy(false);
     }
+    setOpenSessionIds((ids) => ids.includes(id) ? ids : [...ids, id].slice(-9));
     route.navigate({ type: "session", sessionId: id });
   };
 
@@ -229,10 +233,34 @@ function SolidTuiContent(props: SolidTuiAppProps) {
       setBusy(false);
     }
     const created = session.create({ agent: agentName(), model: model() });
+    setOpenSessionIds((ids) => [...ids.filter((id) => id !== created.id), created.id].slice(-9));
     route.navigate({ type: "session", sessionId: created.id });
     setMessages([]);
     setInput("");
     setError(undefined);
+  };
+
+  const closeSessionTab = (id: string) => {
+    const current = openSessionIds();
+    const index = current.indexOf(id);
+    if (index < 0) return;
+    const next = current.filter((value) => value !== id);
+    setOpenSessionIds(next);
+    if (session.activeSession?.id !== id) return;
+    if (busy()) {
+      agent.cancel();
+      permission.denyAll();
+      setBusy(false);
+    }
+    const fallback = next[Math.min(index, next.length - 1)];
+    if (fallback) {
+      session.select(fallback);
+      route.navigate({ type: "session", sessionId: fallback });
+      setMessages([...session.messages]);
+    } else {
+      route.navigate({ type: "home" });
+      setMessages([]);
+    }
   };
 
   const submit = async (value: string) => {
@@ -292,6 +320,10 @@ function SolidTuiContent(props: SolidTuiAppProps) {
   }));
   const visible = createMemo(() => sliceTranscript(transcript(), contentHeight(), scrollOffset()));
   const sessions = createMemo(() => session.sessions.map((item) => ({ id: item.id, title: item.title })));
+  const openTabs = createMemo(() => openSessionIds().flatMap((id) => {
+    const item = session.sessions.find((entry) => entry.id === id);
+    return item ? [{ id: item.id, title: item.title }] : [];
+  }));
   const homeLines = createMemo(() => [
     { text: "CODEAGENT", color: theme().colors.accent, bold: true },
     { text: "AI coding agent for your terminal", color: theme().colors.text },
@@ -310,10 +342,11 @@ function SolidTuiContent(props: SolidTuiAppProps) {
         <text fg={theme().colors.muted} wrapMode="none">{props.directory}</text>
       </box>
       <SessionTabsBar
-        sessions={sessions()}
+        sessions={openTabs()}
         activeSessionId={session.activeSession?.id}
         colors={theme().colors}
         onSelect={switchSession}
+        onClose={closeSessionTab}
         onNew={createNewSession}
       />
       <Switch fallback={<HomeScreen
