@@ -35,14 +35,21 @@ export function createTuiSettingsActions(options: TuiSettingsActionsOptions) {
     })),
   );
 
-  const openModelsDialog = () => options.dialogs.open(
-    { kind: "models", query: "", index: 0 },
-    options.providers.configuredModels().map((item) => ({
-      value: item.ref,
-      label: item.name,
-      hint: item.provider,
-    })),
-  );
+  const openModelsDialog = () => {
+    const models = options.providers.configuredModels();
+    if (!models.length) {
+      openProvidersDialog();
+      return;
+    }
+    options.dialogs.open(
+      { kind: "models", query: "", index: 0 },
+      models.map((item) => ({
+        value: item.ref,
+        label: item.name,
+        hint: item.provider,
+      })),
+    );
+  };
 
   const openAgentsDialog = () => options.dialogs.open(
     { kind: "agents", query: "", index: 0 },
