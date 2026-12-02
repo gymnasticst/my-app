@@ -25,7 +25,8 @@ export interface TuiAppShellProps {
   shellMode: boolean;
   visibleCompletions: Accessor<{ item: string; index: number }[]>;
   permissionRequest: Accessor<PermissionRequest | undefined>;
-  homeComposer: (props: { width: number }) => JSX.Element;
+  homeComposer: (props: { width: number; placeholder: string }) => JSX.Element;
+  homeShellMode: boolean;
   sessionComposer: (props: { width: number }) => JSX.Element;
   contentHeight: number;
   onScrollHeightChange: (height: number) => void;
@@ -69,6 +70,7 @@ export function TuiAppShell(props: TuiAppShellProps) {
         width={props.width}
         colors={colors()}
         homeComposer={props.homeComposer}
+        homeShellMode={props.homeShellMode}
         sessionComposer={props.sessionComposer}
         onSidebarWidthChange={props.onSidebarWidthChange}
         transcript={props.transcript}
