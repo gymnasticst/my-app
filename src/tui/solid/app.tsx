@@ -99,6 +99,9 @@ function SolidTuiContent(props: SolidTuiAppProps) {
   const [messages, setMessages] = createSignal([...session.messages]);
   const [scrollOffset, setScrollOffset] = createSignal(0);
   const [composer, setComposer] = createSignal<PromptComposerHandle>();
+  const [completion, setCompletion] = createSignal<CompletionState>();
+  const fileCommands = loadCommands(props.directory);
+  let fileCache: ReturnType<typeof walkFiles> | undefined;
   const promptHistory = createPromptHistoryController();
   let expectedHistoryValue: string | undefined;
 
@@ -156,8 +159,42 @@ function SolidTuiContent(props: SolidTuiAppProps) {
     { value: "settings", label: "Settings", hint: "Configure the TUI" },
   ]);
 
+  const computeCompletion = (value: string, cursor: number): CompletionState | undefined => {
+    const before = value.slice(0, cursor);
+    const mention = /(^|\s)(@[^\s]*)$/.exec(before);
+    if (mention) {
+      const token = mention[2] ?? "";
+      const query = token.slice(1).toLowerCase();
+      try {
+        fileCache ??= walkFiles(props.directory, { maxFiles: 3000 });
+      } catch {
+        fileCache = [];
+      }
+      const items = (fileCache ?? [])
+        .map((file) => "@" + file.relative)
+        .filter((entry) => entry.toLowerCase().includes(query))
+        .slice(0, 60);
+      if (items.length) return { start: cursor - token.length, end: cursor, items, index: 0, kind: "file" };
+    }
+    if (value.startsWith("/") && !before.includes(" ")) {
+      const all = [
+        ...SLASH_COMMANDS.map((name) => ({ name })),
+        ...fileCommands.map((command) => ({ name: "/" + command.name })),
+      ];
+      const items = [...new Set(all.filter((command) => command.name.startsWith(before)).map((command) => command.name))];
+      if (items.length) return { start: 0, end: before.length, items, index: 0, kind: "command" };
+    }
+    return undefined;
+  };
+
   useKeyboard((key) => {
     if (dialogs.dialog) return;
+    if (composer()?.isFocused() && key.name === "tab" && completion()) {
+      key.preventDefault();
+      key.stopPropagation();
+      acceptCompletion(key.shift ? -1 : 1);
+      return;
+    }
     const typed = key.name;
     const modifiers: KeyModifiers = {
       ctrl: key.ctrl,
@@ -474,6 +511,21 @@ function SolidTuiContent(props: SolidTuiAppProps) {
     setClosedSessionIds([]);
   };
 
+  const acceptCompletion = (direction = 1, forcedIndex?: number) => {
+    const current = completion();
+    const state = current ?? computeCompletion(input(), composer()?.getCursorOffset() ?? input().length);
+    if (!state || !state.items.length) return;
+    const index = forcedIndex ?? (current ? (state.index + direction + state.items.length) % state.items.length : 0);
+    const item = state.items[index];
+    if (!item) return;
+    const value = input();
+    const next = value.slice(0, state.start) + item + value.slice(state.end);
+    const position = state.start + item.length;
+    setCompletion({ ...state, index, end: position });
+    setInput(next);
+    composer()?.setText(next, position);
+  };
+
   const submit = async (value: string) => {
     const prompt = value.trim();
     if (!prompt || busy()) return;
@@ -723,13 +775,14 @@ function SolidTuiContent(props: SolidTuiAppProps) {
         colors={theme().colors}
         value={input()}
         disabled={busy() || Boolean(dialogs.dialog)}
-        onChange={(value) => {
+        onChange={(value, cursorOffset) => {
           setInput(value);
           if (expectedHistoryValue === value) expectedHistoryValue = undefined;
           else {
             expectedHistoryValue = undefined;
             promptHistory.reset();
           }
+          setCompletion(computeCompletion(value, cursorOffset));
         }}
         onReady={setComposer}
         onSubmit={(value) => void submit(value)}
