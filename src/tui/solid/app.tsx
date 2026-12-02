@@ -35,6 +35,7 @@ import { useSession } from "./context/session.js";
 import { usePermission } from "./context/permission.js";
 import { PromptComposer, type PromptComposerHandle } from "./components/composer.js";
 import { DialogHost } from "./components/dialog-host.js";
+import { createDialogSelectionHandler } from "./controllers/dialog-selection.js";
 import { PermissionPrompt } from "./components/permission-prompt.js";
 import { ProviderAuthPrompt } from "./components/provider-auth-prompt.js";
 import { TodoPanel } from "./components/todo-panel.js";
@@ -1154,6 +1155,72 @@ function SolidTuiContent(props: SolidTuiAppProps) {
     }
   };
 
+  const handleDialogSelection = createDialogSelectionHandler({
+    services: {
+      snapshots: props.snapshots,
+      providers: props.providers,
+      store: props.store,
+      config: props.config,
+      agents: props.agents,
+    },
+    dialogs,
+    session,
+    agent,
+    permission,
+    route,
+    busy,
+    pendingDeleteSessionId,
+    pendingSnapshotId,
+    pendingSnapshotAction,
+    theme,
+    appConfig,
+    setQueuedPrompts,
+    setAttachments,
+    setBusy,
+    setActivity,
+    setOpenSessionIds,
+    setClosedSessionIds,
+    setMessages,
+    setNotice,
+    setError,
+    setPendingDeleteSessionId,
+    setPendingSnapshotId,
+    setPendingSnapshotAction,
+    setAuthProvider,
+    setSecretInput,
+    setModel,
+    setAgentName,
+    setAppConfig,
+    setTheme,
+    setShowReasoning,
+    setExpanded,
+    setVerbosity,
+    setShowSidebar,
+    setShowScrollbar,
+    setGrouping,
+    setMarkdown,
+    setImagePreview,
+    setTps,
+    openSessionsDialog,
+    openModelsDialog,
+    openProvidersDialog,
+    openAgentsDialog,
+    openThemesDialog,
+    openSettingsDialog,
+    openGitStatusDialog,
+    openToolsDialog,
+    openMcpDialog,
+    openUsageDialog,
+    openTimelineDialog,
+    openHelpDialog,
+    openDiffsDialog,
+    openWorktreesDialog,
+    openPromptEditor,
+    requestSnapshotAction,
+    exportSession,
+    switchSession,
+  });
+
   const submit = async (value: string, queuedImages?: string[]) => {
     const prompt = value.trim();
     if (!prompt) return;
@@ -1305,199 +1372,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
       <DialogHost
         colors={theme().colors}
         height={10}
-        onSelect={(state: DialogState, item: DialogItem) => {
-          if (state.kind === "palette") {
-            dialogs.close();
-            if (item.value === "sessions") openSessionsDialog();
-            else if (item.value === "models") openModelsDialog();
-            else if (item.value === "providers") openProvidersDialog();
-            else if (item.value === "mcp") openMcpDialog();
-            else if (item.value === "tools") openToolsDialog();
-            else if (item.value === "git") openGitStatusDialog();
-            else if (item.value === "diffs") void openDiffsDialog();
-            else if (item.value === "worktrees") void openWorktreesDialog();
-            else if (item.value === "agents") openAgentsDialog();
-            else if (item.value === "editor") void openPromptEditor();
-            else if (item.value === "themes") openThemesDialog();
-            else if (item.value === "settings") openSettingsDialog();
-            else if (item.value === "timeline") openTimelineDialog();
-            else if (item.value === "usage") openUsageDialog();
-            else if (item.value === "undo") requestSnapshotAction("undo");
-            else if (item.value === "redo") requestSnapshotAction("redo");
-            else if (item.value === "export") exportSession("markdown");
-            else if (item.value === "help") openHelpDialog();
-            return;
-          }
-          if (state.kind === "sessionDeleteConfirm") {
-            const sessionId = pendingDeleteSessionId();
-            dialogs.close();
-            if (item.value === "confirm" && sessionId) {
-              const wasActive = session.activeSession?.id === sessionId;
-              if (wasActive) {
-                setQueuedPrompts([]);
-                setAttachments([]);
-              }
-              if (wasActive && busy()) {
-                agent.cancel();
-                permission.denyAll();
-                setBusy(false);
-                setActivity("");
-              }
-              if (session.delete(sessionId)) {
-                setOpenSessionIds((ids) => ids.filter((id) => id !== sessionId));
-                setClosedSessionIds((ids) => ids.filter((id) => id !== sessionId));
-                if (wasActive) {
-                  const next = session.activeSession;
-                  if (next) {
-                    setOpenSessionIds((ids) => ids.includes(next.id) ? ids : [...ids, next.id].slice(-10));
-                    route.navigate({ type: "session", sessionId: next.id });
-                    setMessages([...session.messages]);
-                  } else {
-                    route.navigate({ type: "home" });
-                    setMessages([]);
-                  }
-                }
-                setNotice("Session deleted.");
-                setError(undefined);
-              }
-            }
-            setPendingDeleteSessionId(undefined);
-            return;
-          }
-          if (state.kind === "mcp") {
-            setNotice(item.hint ?? item.label);
-            dialogs.close();
-            return;
-          }
-          if (state.kind === "tools") {
-            setNotice(item.label + ": " + (item.hint ?? ""));
-            dialogs.close();
-            return;
-          }
-          if (state.kind === "git" || state.kind === "diffs" || state.kind === "worktrees") {
-            setNotice(item.label + (item.hint ? " · " + item.hint : ""));
-            dialogs.close();
-            return;
-          }
-          if (state.kind === "timeline") {
-            const snapshot = props.snapshots.get(item.value);
-            if (!snapshot) {
-              setError("Checkpoint no longer exists.");
-              dialogs.close();
-              return;
-            }
-            setPendingSnapshotId(snapshot.id);
-            setPendingSnapshotAction(snapshot.state === "active" ? "undo" : "redo");
-            dialogs.close();
-            dialogs.open({ kind: "timelineActions", query: "", index: 0 }, [
-              { value: "confirm", label: snapshot.state === "active" ? "Confirm undo" : "Confirm redo", hint: snapshot.files.length + " file(s) will be restored" },
-              { value: "cancel", label: "Cancel" },
-            ]);
-            return;
-          }
-          if (state.kind === "timelineActions") {
-            const snapshotId = pendingSnapshotId();
-            const action = pendingSnapshotAction();
-            dialogs.close();
-            if (item.value === "confirm" && snapshotId && action) {
-              try {
-                const result = action === "undo"
-                  ? props.snapshots.undoSnapshot(snapshotId)
-                  : props.snapshots.redoSnapshot(snapshotId);
-                session.refresh();
-                setMessages([...session.messages]);
-                setNotice((action === "undo" ? "Undid " : "Redid ") + result.snapshot.files.length + " file(s).");
-                setError(undefined);
-              } catch (cause) {
-                setError(cause instanceof Error ? cause.message : String(cause));
-              }
-            }
-            setPendingSnapshotId(undefined);
-            setPendingSnapshotAction(undefined);
-            return;
-          }
-          if (state.kind === "sessions") {
-            switchSession(item.value);
-          } else if (state.kind === "providers") {
-            const provider = props.providers.info().find((entry) => entry.id === item.value);
-            if (!provider) {
-              setError("Provider not found: " + item.value);
-            } else if (!provider.configured && !provider.local) {
-              setAuthProvider(provider.id);
-              setSecretInput("");
-              dialogs.close();
-              dialogs.open({ kind: "providerAuth", query: "", index: 0 }, []);
-            } else {
-              setError("Loading models from " + provider.name + "…");
-              void props.providers.listModels(provider.id, { refresh: true }).then((models) => {
-                setError(models.length ? undefined : "No models returned by " + provider.name + ".");
-                dialogs.open({ kind: "models", query: "", index: 0 }, models.map((id) => ({
-                  value: provider.id + "/" + id,
-                  label: id,
-                  hint: provider.name,
-                })));
-              }).catch((cause) => {
-                setError(cause instanceof Error ? cause.message : String(cause));
-              });
-            }
-          } else if (state.kind === "models") {
-            try {
-              props.providers.resolveModel(item.value);
-              setModel(item.value);
-              const id = session.activeSession?.id;
-              if (id) props.store.updateSession(id, { model: item.value });
-            } catch (cause) {
-              setError(cause instanceof Error ? cause.message : String(cause));
-            }
-          } else if (state.kind === "settings") {
-            const setting = uiSettings().find((entry) => entry.id === item.value);
-            if (setting) {
-              const current = setting.id === "theme" ? theme().name : settingValue(appConfig() as unknown as Record<string, unknown>, setting);
-              const index = setting.values.indexOf(current);
-              const next = setting.values[(index + 1 + setting.values.length) % setting.values.length] ?? setting.defaultValue;
-              try {
-                const nextConfig = updateSetting(appConfig() as unknown as Record<string, unknown>, setting, next) as typeof props.config;
-                if (setting.id === "theme") {
-                  setTheme(getTheme(next));
-                  writeSettings({ ...readSettings(), theme: next });
-                } else if (setting.id === "animations") {
-                  writeSettings(updateSetting(readSettings(), setting, next));
-                } else {
-                  writeGlobalConfig(updateSetting(readGlobalConfigFile(), setting, next));
-                }
-                setAppConfig(nextConfig);
-                if (setting.id === "session.thinking") setShowReasoning(next === "show");
-                if (setting.id === "session.tool_output") setExpanded(next === "full");
-                if (setting.id === "session.verbosity") setVerbosity(next as "low" | "medium" | "high");
-                if (setting.id === "session.sidebar") setShowSidebar(next !== "hide");
-                if (setting.id === "session.scrollbar") setShowScrollbar(next === "on");
-                if (setting.id === "session.grouping") setGrouping(next as "auto" | "none");
-                if (setting.id === "session.markdown") setMarkdown(next as "source" | "rendered");
-                if (setting.id === "session.image_preview") setImagePreview(next === "on");
-                if (setting.id === "session.tps") setTps(next === "on");
-              } catch (cause) {
-                setError(cause instanceof Error ? cause.message : String(cause));
-              }
-            }
-          } else if (state.kind === "theme") {
-            const selected = getTheme(item.value);
-            setTheme(selected);
-            try {
-              writeSettings({ ...readSettings(), theme: selected.name });
-            } catch (cause) {
-              setError(`Theme applied, but settings were not saved: ${cause instanceof Error ? cause.message : String(cause)}`);
-            }
-          } else if (state.kind === "agents") {
-            const selected = props.agents.get(item.value);
-            if (selected && selected.mode !== "subagent") {
-              setAgentName(selected.name);
-              const id = session.activeSession?.id;
-              if (id) props.store.updateSession(id, { agent: selected.name });
-            }
-          }
-          dialogs.close();
-        }}
-      />
+        onSelect={handleDialogSelection}      />
       <Show when={attachments().length > 0}>
         <box paddingLeft={1} paddingRight={1}>
           <text fg={theme().colors.dim} wrapMode="none" truncate>Attachments: {attachments().join(", ")}</text>
