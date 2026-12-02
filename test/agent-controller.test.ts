@@ -83,3 +83,49 @@ test("abort invalidates the active run and clears its signal", async () => {
   pending.resolve(result());
   await running;
 });
+
+test("agent controller streams runtime events to subscribers in arrival order", async () => {
+  const event = { type: "text.delta", sessionId: "s-1", messageId: "m-1", partIndex: 0, delta: "hello" } as const;
+  const runtime = {
+    run: async (input: RunInput) => {
+      input.onEvent?.(event);
+      return result();
+    },
+  } as unknown as AgentRuntime;
+  const controller = createAgentController();
+  const observed: unknown[] = [];
+  const unsubscribe = controller.subscribe((value) => observed.push(value));
+  await controller.run(runtime, { prompt: "hello" }, {
+    onSuccess: () => undefined,
+    onError: (error) => assert.fail(String(error)),
+    onFinally: () => undefined,
+  });
+  unsubscribe();
+  assert.deepEqual(observed, [event]);
+  assert.deepEqual(controller.takeEvents(), [event]);
+});
+
+test("agent controller does not publish events from a cancelled run", async () => {
+  const pending = deferred<RunResult>();
+  let emit: RunInput["onEvent"] | undefined;
+  const runtime = {
+    run: (input: RunInput) => {
+      emit = input.onEvent;
+      return pending.promise;
+    },
+  } as unknown as AgentRuntime;
+  const controller = createAgentController();
+  const observed: unknown[] = [];
+  controller.subscribe((event) => observed.push(event));
+  const running = controller.run(runtime, { prompt: "slow task" }, {
+    onSuccess: () => undefined,
+    onError: () => undefined,
+    onFinally: () => undefined,
+  });
+  controller.cancel();
+  emit?.({ type: "idle", sessionId: "s-1" });
+  pending.resolve(result());
+  await running;
+  assert.deepEqual(observed, []);
+  assert.deepEqual(controller.takeEvents(), []);
+});
