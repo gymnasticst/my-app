@@ -40,6 +40,12 @@ function applyTemplate(content: string, directory: string): string {
   return content.replace(/\{\{directory\}\}/g, directory);
 }
 
+function globNameToRegExp(namePart: string): RegExp {
+  const escaped = namePart.replace(/[\\^$.*+?()[\]{}|]/g, "\\$&");
+  const wildcard = escaped.replace(/\\\*/g, ".*");
+  return new RegExp(`^${wildcard}$`);
+}
+
 /** Global AGENTS.md, project AGENTS.md files (root to cwd) and config.instructions globs. */
 export function loadInstructions(config: Config, directory: string): InstructionFile[] {
   const files: InstructionFile[] = [];
@@ -77,7 +83,7 @@ export function loadInstructions(config: Config, directory: string): Instruction
     try {
       if (!existsSync(base)) continue;
       for (const entry of readdirSync(base)) {
-        if (namePart.includes("*") ? new RegExp(`^${namePart.replace(/\./g, "\\.").replace(/\*/g, ".*")}$`).test(entry) : entry === namePart) {
+        if (namePart.includes("*") ? globNameToRegExp(namePart).test(entry) : entry === namePart) {
           add(join(base, entry));
         }
       }
