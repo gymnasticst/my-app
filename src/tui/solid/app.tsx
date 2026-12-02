@@ -468,7 +468,6 @@ function SolidTuiContent(props: SolidTuiAppProps) {
     }
     if (event.type === "message.started") {
       if (event.sessionId === session.activeSession?.id) setActivity("Thinking…");
-      return;
     }
     if (event.type === "tool.started") {
       if (event.sessionId === session.activeSession?.id) setActivity("Running " + (event.part.title ?? event.part.name) + "…");
