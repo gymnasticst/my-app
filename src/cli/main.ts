@@ -9,6 +9,7 @@ import { authCommand } from "./commands/auth.js";
 import { configCommand } from "./commands/config.js";
 import { doctorCommand } from "./commands/doctor.js";
 import { mcpCommand } from "./commands/mcp.js";
+import { pluginsCommand, pluginsHelp } from "./commands/plugins.js";
 import { agentsCommand } from "./commands/agents.js";
 import { worktreeCommand } from "./commands/worktree.js";
 import { pathsCommand, upgradeCommand, uninstallCommand } from "./commands/maintenance.js";
@@ -32,6 +33,7 @@ const COMMANDS = new Set([
   "config",
   "doctor",
   "mcp",
+  "plugins",
   "agents",
   "agent",
   "worktree",
@@ -69,6 +71,7 @@ ${ui.bold("Commands")}
   ${ui.secondary("auth")}         Store and inspect API keys (0600)
   ${ui.secondary("config")}       Read and change ca.json
   ${ui.secondary("mcp")}          Add, remove and inspect MCP servers
+  ${ui.secondary("plugins")}      Review and manage project plugin trust
   ${ui.secondary("worktree")}     Manage git worktrees
   ${ui.secondary("init")}         Generate AGENTS.md from the real project
   ${ui.secondary("undo redo")}    Restore or reapply file checkpoints
@@ -144,6 +147,8 @@ git, ripgrep, shell and auth file permissions.`;
       return `Usage: ca mcp <list|add|remove|tools>
 
 Local stdio and remote HTTP MCP servers. Tools are exposed as <server>_<tool>.`;
+    case "plugins":
+      return pluginsHelp();
     case "agents":
       return `Usage: ca agents <list|show|create|remove> [name]
 
@@ -250,6 +255,8 @@ export async function runCli(argv: string[]): Promise<number> {
       return doctorCommand(args);
     case "mcp":
       return mcpCommand(args);
+    case "plugins":
+      return pluginsCommand(args);
     case "agents":
     case "agent":
       return agentsCommand(args);

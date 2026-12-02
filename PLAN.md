@@ -128,6 +128,7 @@ file change. The installed command starts and prints help.
 - [ ] Model variants, capabilities, custom request headers/body and provider options.
 - [ ] Web search alongside the existing URL-fetch tool.
 - [ ] MCP OAuth, resources, prompts, notifications, reconnect and full lifecycle.
+- [x] Require explicit, project-scoped trust before importing project-local JavaScript plugins; bind approvals to canonical path and SHA-256, support revocation, and fail closed in non-interactive runtimes.
 - [ ] Plugin package loading, more lifecycle hooks and plugin-provided tools/agents.
 - [ ] OpenCode-compatible skills discovery paths, supporting resources and remote
   skill catalogs.
@@ -208,7 +209,7 @@ critical parity gaps remain.
 - Non-loopback API binds require a bearer token.
 - Sandbox claims require OS-level tests; a filtered environment alone is not a
   sandbox.
-- Plugin/MCP processes are trusted code unless an OS sandbox is explicitly used.
+- User-global plugins and configured MCP processes are trusted code unless an OS sandbox is explicitly used. Project-local plugins are blocked before import until the user explicitly trusts the exact canonical file and content digest.
 
 ## Current limitations and scope
 

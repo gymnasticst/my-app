@@ -169,6 +169,7 @@ current project, with project configuration taking precedence.
 | ca commands | List file-based slash commands and skills |
 | ca stats | Token and estimated cost summaries |
 | ca mcp | Configure MCP servers |
+| ca plugins | Review, trust and revoke project-local plugins |
 | ca serve | Start the headless HTTP API |
 | ca init | Generate project instructions in AGENTS.md |
 | ca undo / ca redo | Restore or reapply file checkpoints |
@@ -283,6 +284,14 @@ sandbox mode still have the operating-system rights of the CodeAgent process.
 Do not treat sandboxing as a replacement for reviewing commands, permissions
 or backups.
 
+Project-local JavaScript plugins in .ca/plugins/ are untrusted and skipped before
+import until explicitly approved. Review the canonical path and content digest with
+`ca plugins list`, approve one plugin with `ca plugins trust <name>` (the command asks for confirmation), and revoke it
+with `ca plugins revoke <name>`. Approval is scoped to the project, canonical file
+path and exact content hash; changing the file requires a new approval. `ca run --yes`
+never approves plugins; `ca plugins trust <name> --yes` is the explicit non-interactive approval command. User-global plugins in the CodeAgent config directory
+are treated as user-installed code. See [plugin security](docs/PLUGIN_SECURITY.md).
+
 The HTTP API binds to 127.0.0.1 by default. Binding to a non-loopback
 interface requires a bearer token:
 
@@ -311,8 +320,9 @@ cancels the associated run.
   to restore its pre-run files after explicit confirmation.
 - LSP: configured language servers can report diagnostics after edits.
 - MCP: local stdio and remote HTTP servers expose external tools.
-- Plugins: JavaScript modules can hook tool execution and session
-  lifecycle events under ~/.config/ca/plugins/ or .ca/plugins/.
+- Plugins: user-global JavaScript modules in ~/.config/ca/plugins/ are treated as
+  user-installed code; project-local modules in .ca/plugins/ require explicit,
+  hash- and path-scoped trust before import. See docs/PLUGIN_SECURITY.md.
 
 ## Development and verification
 
