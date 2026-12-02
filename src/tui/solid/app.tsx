@@ -180,6 +180,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
     applyModel,
     applyAgent,
     applyTheme,
+    cycleAgent,
   } = settingsActions;
 
   const dialogActions = createTuiDialogActions({
@@ -260,19 +261,6 @@ function SolidTuiContent(props: SolidTuiAppProps) {
     setBusy,
     setMessages,
   });
-
-  const cycleAgent = (direction: number) => {
-    const names = [...props.agents.values()]
-      .filter((item) => item.mode !== "subagent" && !item.hidden)
-      .map((item) => item.name);
-    if (names.length < 2) return;
-    const current = names.indexOf(agentName());
-    const next = names[(current + direction + names.length) % names.length];
-    if (!next) return;
-    setAgentName(next);
-    const id = session.activeSession?.id;
-    if (id) props.store.updateSession(id, { agent: next });
-  };
 
   const acceptCompletion = (direction = 1, forcedIndex?: number) => {
     const current = completion();
