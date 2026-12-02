@@ -30,7 +30,7 @@ export type OpenTuiKeyEvent = {
   hyper?: boolean;
 };
 
-/** Normalize OpenTUI keyboard events for Ferro's OpenCode-style keybind layer. */
+/** Normalize OpenTUI keyboard events for CodeAgent's OpenCode-style keybind layer. */
 export function mapInputKey(event: OpenTuiKeyEvent): InputKey {
   const name = event.name.toLowerCase();
   return {
