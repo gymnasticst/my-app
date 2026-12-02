@@ -3,6 +3,7 @@ import { For, Show, type JSX } from "solid-js";
 import { truncate } from "../../../util/text.js";
 import type { SessionListItem } from "../components/session-sidebar.js";
 import type { ThemeColors } from "../../themes.js";
+import { recordTuiTestState } from "../../test-state.js";
 
 /** Home route: centered project entry point with quick access to recent sessions. */
 export function HomeScreen(props: {
