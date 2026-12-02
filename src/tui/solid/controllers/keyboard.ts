@@ -13,7 +13,6 @@ import type { ViewLine } from "../../viewport.js";
 import { saveCredential } from "../../../core/auth/store.js";
 import { keybindBehavior, keybindLeaderMatches, keybindMatches, type KeybindConfig, type KeyModifiers } from "../../keybind.js";
 import { settingValue, uiSettings } from "../../settings.js";
-import { recordTuiTestState } from "../../test-state.js";
 
 interface PromptHistory {
   step(direction: number, current: string): string | undefined;
@@ -291,7 +290,6 @@ export function registerTuiKeyboard(deps: TuiKeyboardDependencies): void {
     if (paletteMatches) {
       consume("command.palette.show");
       openPaletteDialog();
-      recordTuiTestState("palette-open");
       return;
     }
     if (matches("provider.list")) {
