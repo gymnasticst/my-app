@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { testRender } from "@opentui/solid";
-import { createComponent } from "solid-js";
+import { createComponent } from "@opentui/solid";
 import { loadConfig } from "../src/core/config/loader.js";
 import { ProviderRegistry } from "../src/core/providers/registry.js";
 import { SessionStore } from "../src/core/session/db.js";
