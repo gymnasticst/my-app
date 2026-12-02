@@ -29,6 +29,7 @@ import { createSlashCommandHandler } from "./controllers/slash-commands.js";
 import { registerAgentRuntimeEvents } from "./controllers/runtime-events.js";
 import { createTuiSettingsActions } from "./controllers/settings-actions.js";
 import { createTuiProviderModelActions } from "./controllers/provider-model-actions.js";
+import { rememberRecentModel } from "./controllers/model-preferences.js";
 import { createTuiDialogActions } from "./controllers/dialog-actions.js";
 import { createTuiState } from "./controllers/state.js";
 import { createTuiSessionActions } from "./controllers/session-actions.js";
@@ -165,6 +166,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
     setAuthProvider,
     setSecretInput,
     persistModel: (value) => writeGlobalConfig({ ...readGlobalConfigFile(), model: value }),
+    recordRecentModel: rememberRecentModel,
   });
   const { openProvidersDialog, openModelsDialog, applyModel } = providerModelActions;
 

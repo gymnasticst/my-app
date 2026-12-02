@@ -128,6 +128,7 @@ test("model selection persists the default and active session through one owner"
   let persisted: string | undefined;
   let updated: { id: string; patch: { model: string } } | undefined;
   let error: string | undefined;
+  let recent: string | undefined;
   const actions = createTuiProviderModelActions({
     dialogs: { open: () => undefined },
     providers: { splitModelRef: () => ({ provider: "openrouter", model: "gpt-4o-mini" }) },
@@ -136,10 +137,12 @@ test("model selection persists the default and active session through one owner"
     setModel: (value) => { selected = value; },
     setError: (value) => { error = typeof value === "function" ? value(error) : value; },
     persistModel: (value) => { persisted = value; },
+    recordRecentModel: (value) => { recent = value; },
   } as unknown as TuiProviderModelActionsOptions);
   assert.equal(actions.selectModel("openrouter/openai/gpt-4o-mini"), true);
   assert.equal(selected, "openrouter/openai/gpt-4o-mini");
   assert.equal(persisted, selected);
+  assert.equal(recent, selected);
   assert.deepEqual(updated, { id: "session-1", patch: { model: selected } });
   assert.equal(error, undefined);
 });

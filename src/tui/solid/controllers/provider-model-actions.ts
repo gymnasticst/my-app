@@ -15,6 +15,7 @@ export interface TuiProviderModelActionsOptions {
   persistModel(value: string): void;
   setAuthProvider: Setter<string | undefined>;
   setSecretInput: Setter<string>;
+  recordRecentModel?(value: string): void;
 }
 
 /** Owns provider entry points and asynchronous model-catalog discovery. */
@@ -124,6 +125,8 @@ export function createTuiProviderModelActions(options: TuiProviderModelActionsOp
       const sessionId = options.session.activeSession?.id;
       if (sessionId) options.store.updateSession(sessionId, { model: value });
       options.setError(undefined);
+      try { options.recordRecentModel?.(value); }
+      catch (cause) { options.setError(cause instanceof Error ? cause.message : String(cause)); }
       return true;
     } catch (cause) {
       options.setError(cause instanceof Error ? cause.message : String(cause));
@@ -139,6 +142,8 @@ export function createTuiProviderModelActions(options: TuiProviderModelActionsOp
       const sessionId = options.session.activeSession?.id;
       if (sessionId) options.store.updateSession(sessionId, { model: value });
       options.setError(undefined);
+      try { options.recordRecentModel?.(value); }
+      catch (cause) { options.setError(cause instanceof Error ? cause.message : String(cause)); }
     } catch (cause) {
       options.setError(cause instanceof Error ? cause.message : String(cause));
     }

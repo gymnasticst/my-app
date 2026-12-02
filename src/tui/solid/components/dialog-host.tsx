@@ -65,6 +65,7 @@ export function DialogHost(props: {
             colors={props.colors}
             height={props.height}
             selectedModel={props.selectedModel}
+            onError={props.setError}
             onSelect={(item) => props.onSelect(state(), item)}
           />
         )}

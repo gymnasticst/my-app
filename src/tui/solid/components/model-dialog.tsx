@@ -1,5 +1,5 @@
 /** @jsxImportSource @opentui/solid */
-import { createMemo } from "solid-js";
+import { createMemo, createSignal } from "solid-js";
 import { useKeyboard, usePaste, useTerminalDimensions } from "@opentui/solid";
 import { decodePasteBytes, stripAnsiSequences } from "@opentui/core";
 import { Dialog, DialogLayout } from "./dialog.js";
@@ -7,6 +7,7 @@ import { DialogSelect } from "./dialog-select.js";
 import type { DialogItem, DialogState } from "../../controllers/dialog-store.js";
 import type { ThemeColors } from "../../themes.js";
 import { useDialog } from "../context/dialog.js";
+import { readModelPreferences, toggleFavoriteModel } from "../controllers/model-preferences.js";
 
 const LOADING_VALUE = "__loading__";
 
@@ -17,17 +18,33 @@ export function ModelDialog(props: {
   height?: number;
   selectedModel?: string;
   onSelect: (item: DialogItem) => void;
+  onError?: (message: string) => void;
 }) {
   const dialog = useDialog();
   const dimensions = useTerminalDimensions();
+  const [preferences, setPreferences] = createSignal(readModelPreferences());
   const panelHeight = () => Math.max(1, Math.min(props.height ?? 18, dimensions().height - 2));
   const filtered = createMemo(() => {
     const query = dialog.dialog?.query.trim().toLowerCase() ?? "";
-    const items = dialog.dialogItems.filter((item) => item.value !== LOADING_VALUE);
-    if (!query) return items;
-    return items.filter((item) =>
-      `${item.label} ${item.value} ${item.hint ?? ""}`.toLowerCase().includes(query),
-    );
+    const preferencesValue = preferences();
+    const favorites = preferencesValue.favorites;
+    const recent = preferencesValue.recent.filter((value) => !favorites.includes(value));
+    const items = dialog.dialogItems
+      .filter((item) => item.value !== LOADING_VALUE)
+      .filter((item) => !query || (item.label + " " + item.value + " " + (item.hint ?? "")).toLowerCase().includes(query));
+    const rank = (value: string) => {
+      const favorite = favorites.indexOf(value);
+      if (favorite >= 0) return favorite;
+      const recentIndex = recent.indexOf(value);
+      if (recentIndex >= 0) return favorites.length + recentIndex;
+      return favorites.length + recent.length;
+    };
+    return [...items]
+      .sort((a, b) => rank(a.value) - rank(b.value) || a.value.localeCompare(b.value))
+      .map((item) => {
+        const marker = favorites.includes(item.value) ? "★ Favorite" : recent.includes(item.value) ? "Recent" : undefined;
+        return { ...item, hint: [marker, item.hint].filter(Boolean).join(" · ") || undefined };
+      });
   });
   const loading = createMemo(() => dialog.dialogItems.some((item) => item.value === LOADING_VALUE));
   const visibleItems = createMemo(() => {
@@ -49,6 +66,7 @@ export function ModelDialog(props: {
   });
 
   useKeyboard((key) => {
+    if (key.eventType === "release") return;
     const state = dialog.dialog;
     if (!state) return;
     if (key.name === "escape") {
@@ -63,6 +81,21 @@ export function ModelDialog(props: {
       const count = filtered().length;
       if (!count) return;
       dialog.setDialog({ ...state, index: (state.index + (key.name === "up" ? -1 : 1) + count) % count });
+      return;
+    }
+    if (!state.query.trim() && key.name.toLowerCase() === "f" && !key.ctrl && !key.meta && !key.super && !key.hyper) {
+      key.preventDefault();
+      key.stopPropagation();
+      const selected = filtered()[state.index];
+      if (!selected) return;
+      try {
+        const next = toggleFavoriteModel(selected.value);
+        setPreferences(next);
+        const nextIndex = filtered().findIndex((item) => item.value === selected.value);
+        dialog.setDialog({ ...state, index: Math.max(0, nextIndex) });
+      } catch (cause) {
+        props.onError?.(cause instanceof Error ? cause.message : String(cause));
+      }
       return;
     }
     if (key.name === "return") {
@@ -100,7 +133,7 @@ export function ModelDialog(props: {
       <DialogLayout
         title="Select model"
         description={state().query ? `Filter: ${state().query}` : `Current: ${props.selectedModel ?? "not set"} · Search by model ID or provider`}
-        footer="↑↓ navigate · enter select · esc close"
+        footer="↑↓ navigate · enter select · f favorite · esc close"
         accentColor={props.colors.accent}
         mutedColor={props.colors.dim}
         onClose={() => dialog.pop()}
