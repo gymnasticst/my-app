@@ -18,6 +18,7 @@ import { useSession } from "./context/session.js";
 import { usePermission } from "./context/permission.js";
 import { PromptComposer } from "./components/composer.js";
 import { DialogHost } from "./components/dialog-host.js";
+import { SessionTabsBar } from "./components/session-tabs.js";
 import { HomeScreen } from "./routes/home.js";
 import { SessionScreen } from "./routes/session.js";
 
@@ -262,6 +263,19 @@ function SolidTuiContent(props: SolidTuiAppProps) {
         <text fg={theme().colors.accent} wrapMode="none">CodeAgent</text>
         <text fg={theme().colors.muted} wrapMode="none">{props.directory}</text>
       </box>
+      <SessionTabsBar
+        sessions={sessions()}
+        activeSessionId={session.activeSession?.id}
+        colors={theme().colors}
+        onSelect={(id) => route.navigate({ type: "session", sessionId: id })}
+        onNew={() => {
+          const created = session.create({ agent: agentName(), model: model() });
+          route.navigate({ type: "session", sessionId: created.id });
+          setMessages([]);
+          setInput("");
+          setError(undefined);
+        }}
+      />
       <Switch fallback={<HomeScreen
         height={contentHeight()}
         lines={homeLines()}
