@@ -19,7 +19,6 @@ import { createCompletionController, type CompletionState } from "./controllers/
 import { readGlobalConfigFile, readSettings, writeGlobalConfig, writeSettings } from "../../core/config/loader.js";
 import type { PermissionQueue } from "../controllers/permission-queue.js";
 import type { DialogItem, DialogState } from "../controllers/dialog-store.js";
-import { applyAgentEvent } from "../events.js";
 import { buildTranscript } from "../viewport.js";
 import { getTheme, THEMES } from "../themes.js";
 import { settingLabel, settingValue, uiSettings, updateSetting } from "../settings.js";
@@ -38,6 +37,7 @@ import { createDialogSelectionHandler } from "./controllers/dialog-selection.js"
 import { createSessionTabController } from "./controllers/session-tabs.js";
 import { registerTuiKeyboard } from "./controllers/keyboard.js";
 import { createPromptSubmitHandler, type QueuedPrompt } from "./controllers/prompt-submit.js";
+import { registerAgentRuntimeEvents } from "./controllers/runtime-events.js";
 import { PermissionPrompt } from "./components/permission-prompt.js";
 import { ProviderAuthPrompt } from "./components/provider-auth-prompt.js";
 import { TodoPanel } from "./components/todo-panel.js";
@@ -415,56 +415,18 @@ function SolidTuiContent(props: SolidTuiAppProps) {
     if (active.agent) setAgentName(active.agent);
   });
 
-  const unsubscribe = agent.subscribe((event) => {
-    if (event.type === "session.created") {
-      session.refresh();
-      session.select(event.sessionId);
-      setOpenSessionIds((ids) => ids.includes(event.sessionId) ? ids : [...ids, event.sessionId].slice(-10));
-      route.navigate({ type: "session", sessionId: event.sessionId });
-      return;
-    }
-    if (event.type === "session.updated") {
-      session.refresh();
-      return;
-    }
-    if (event.type === "todo.updated") {
-      if (event.sessionId === session.activeSession?.id) setTodos(event.todo);
-      return;
-    }
-    if (event.type === "message.started") {
-      if (event.sessionId === session.activeSession?.id) setActivity("Thinking…");
-    }
-    if (event.type === "tool.started") {
-      if (event.sessionId === session.activeSession?.id) setActivity("Running " + (event.part.title ?? event.part.name) + "…");
-    } else if (event.type === "tool.updated") {
-      completionController.invalidate();
-      if (event.sessionId === session.activeSession?.id) {
-        setActivity(event.part.status === "completed" ? "Processing results…" : "Running " + (event.part.title ?? event.part.name) + "…");
-      }
-    } else if (event.type === "text.delta") {
-      if (event.sessionId === session.activeSession?.id) setActivity("Generating response…");
-    } else if (event.type === "message.completed") {
-      if (event.sessionId === session.activeSession?.id) setActivity("Finalizing…");
-    }
-    if (event.type === "error") {
-      if (event.sessionId === session.activeSession?.id) setError(event.error);
-      return;
-    }
-    if (event.type === "idle") {
-      if (event.sessionId === session.activeSession?.id) {
-        setBusy(false);
-        setActivity("");
-      }
-      return;
-    }
-    if (!("sessionId" in event) || event.sessionId !== session.activeSession?.id) return;
-    setMessages((current) => applyAgentEvent(current, event));
-    if (event.type === "message.completed") {
-      session.refresh();
-      setMessages([...session.messages]);
-    }
+  registerAgentRuntimeEvents({
+    agent,
+    session,
+    route,
+    completionController,
+    setOpenSessionIds,
+    setTodos,
+    setActivity,
+    setError,
+    setBusy,
+    setMessages,
   });
-  onCleanup(unsubscribe);
 
   const cycleAgent = (direction: number) => {
     const names = [...props.agents.values()]
