@@ -98,7 +98,7 @@ test("always approval is reused by later turns in the same session", async () =>
 
 test("always approval cannot override an explicit deny rule", () => {
   const config = ConfigSchema.parse({ permission: { bash: "deny" } });
-  const approvals = new Set<string>((["ses_test:bash:rm -rf /"]));
+  const approvals = new Set<string>(["ses_test:bash:rm -rf /"]);
   const engine = PermissionEngine.forSession(config, undefined, approvals, {
     sessionId: "ses_test",
   });
