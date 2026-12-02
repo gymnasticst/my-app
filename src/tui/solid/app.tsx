@@ -189,6 +189,29 @@ function SolidTuiContent(props: SolidTuiAppProps) {
   });
   onCleanup(unsubscribe);
 
+  const switchSession = (id: string) => {
+    if (id === session.activeSession?.id) return;
+    if (busy()) {
+      agent.cancel();
+      permission.denyAll();
+      setBusy(false);
+    }
+    route.navigate({ type: "session", sessionId: id });
+  };
+
+  const createNewSession = () => {
+    if (busy()) {
+      agent.cancel();
+      permission.denyAll();
+      setBusy(false);
+    }
+    const created = session.create({ agent: agentName(), model: model() });
+    route.navigate({ type: "session", sessionId: created.id });
+    setMessages([]);
+    setInput("");
+    setError(undefined);
+  };
+
   const submit = async (value: string) => {
     const prompt = value.trim();
     if (!prompt || busy()) return;
@@ -267,14 +290,8 @@ function SolidTuiContent(props: SolidTuiAppProps) {
         sessions={sessions()}
         activeSessionId={session.activeSession?.id}
         colors={theme().colors}
-        onSelect={(id) => route.navigate({ type: "session", sessionId: id })}
-        onNew={() => {
-          const created = session.create({ agent: agentName(), model: model() });
-          route.navigate({ type: "session", sessionId: created.id });
-          setMessages([]);
-          setInput("");
-          setError(undefined);
-        }}
+        onSelect={switchSession}
+        onNew={createNewSession}
       />
       <Switch fallback={<HomeScreen
         height={contentHeight()}
@@ -300,7 +317,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
             showScrollbar={showScrollbar()}
             sessions={sessions()}
             currentSessionId={session.activeSession?.id}
-            onSelectSession={(id) => route.navigate({ type: "session", sessionId: id })}
+            onSelectSession={switchSession}
             lines={visible().lines}
             totalLines={transcript().length}
             scrollOffset={scrollOffset()}
@@ -341,10 +358,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
         height={10}
         onSelect={(state: DialogState, item: DialogItem) => {
           if (state.kind === "sessions") {
-            if (session.select(item.value)) {
-              route.navigate({ type: "session", sessionId: item.value });
-              setMessages([...session.messages]);
-            }
+            switchSession(item.value);
           } else if (state.kind === "models") {
             try {
               props.providers.resolveModel(item.value);
