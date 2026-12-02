@@ -321,6 +321,12 @@ export function buildTranscript(messages: SessionMessage[], options: TranscriptO
   return lines;
 }
 
+
+/** Remove the status glyph already represented by the semantic status label. */
+export function stripToolStatusIcon(text: string): string {
+  return text.replace(/^\s*[○◐✓✗⊘]\s*/, "") || text;
+}
+
 export interface SliceResult {
   lines: ViewLine[];
   above: number;

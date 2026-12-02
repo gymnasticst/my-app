@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import type { SessionMessage } from "../src/core/session/model.js";
 import { getTheme } from "../src/tui/themes.js";
-import { buildTranscript } from "../src/tui/viewport.js";
+import { buildTranscript, stripToolStatusIcon } from "../src/tui/viewport.js";
 
 const theme = getTheme("codeagent");
 
@@ -131,4 +131,11 @@ test("transcript throughput footer uses persisted token usage and message durati
   assert.doesNotMatch(hidden, /tokens\/s/);
   assert.match(shown, /50 tokens\/s/);
   assert.match(shown, /100 output tokens/);
+});
+
+
+test("semantic tool labels remove the leading status glyph exactly once", () => {
+  assert.equal(stripToolStatusIcon("  ✓ read src/main.ts"), "read src/main.ts");
+  assert.equal(stripToolStatusIcon("◐ bash npm test"), "bash npm test");
+  assert.equal(stripToolStatusIcon("read src/main.ts"), "read src/main.ts");
 });

@@ -2,7 +2,7 @@
 import { createEffect, For, Show } from "solid-js";
 import { TextAttributes, type ScrollBoxRenderable } from "@opentui/core";
 import type { ThemeColors } from "../../themes.js";
-import type { ViewLine } from "../../viewport.js";
+import { stripToolStatusIcon, type ViewLine } from "../../viewport.js";
 
 export function TranscriptViewport(props: {
   height: number;
@@ -57,7 +57,7 @@ export function TranscriptViewport(props: {
                   {line.status === "completed" ? "DONE" : line.status === "running" ? "RUN" : line.status === "error" ? "FAIL" : line.status === "denied" ? "DENIED" : "WAIT"}
                 </text>
                 <text fg={line.color ?? props.colors.text} wrapMode="none" truncate>
-                  {line.text.replace(/^\\s*[○◐✓✗⊘]\\s*/, "") || line.text}
+                  {stripToolStatusIcon(line.text)}
                 </text>
               </box>
             </Show>
