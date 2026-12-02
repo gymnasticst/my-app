@@ -132,7 +132,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
 
   useKeyboard((key) => {
     if (dialogs.dialog) return;
-    const typed = key.sequence || key.name;
+    const typed = key.name;
     const modifiers: KeyModifiers = {
       ctrl: key.ctrl,
       shift: key.shift,
