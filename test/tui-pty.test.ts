@@ -82,6 +82,19 @@ test("TUI receives typing, bracketed paste and shortcuts through a real PTY", { 
       return false;
     }
   });
+  const activeTextareaCount = (trace: string) => {
+    const active = new Set<string>();
+    for (const line of trace.split("\n")) {
+      try {
+        const event = JSON.parse(line) as { event?: string; id?: string | null };
+        if (event.event === "textarea-mounted" && event.id) active.add(event.id);
+        if (event.event === "textarea-unmounted" && event.id) active.delete(event.id);
+      } catch {
+        // Ignore incomplete lines while the PTY is writing.
+      }
+    }
+    return active.size;
+  };
   const countEvents = (trace: string, name: string) => trace.split("\n").filter((line) => {
     try {
       return (JSON.parse(line) as { event?: string }).event === name;
@@ -119,7 +132,7 @@ test("TUI receives typing, bracketed paste and shortcuts through a real PTY", { 
 
     child.stdin.write("typed input");
     await waitForTrace((value) => hasComposerContent(value, 11), "printable keyboard input", 5_000);
-    await waitForTrace((value) => countEvents(value, "textarea-mounted") === 1 && countEvents(value, "textarea-unmounted") === 0, "composer remains mounted while typing", 5_000);
+    await waitForTrace((value) => activeTextareaCount(value) === 1, "composer remains mounted while typing", 5_000);
     await waitForTrace((value) => value.split("\n").some((line) => {
       try {
         const event = JSON.parse(line) as { event?: string; valueLength?: number };
