@@ -1,7 +1,7 @@
 import { bool, flag, type Args } from "../args.js";
 import { confirm } from "../prompt.js";
 import { table, ui } from "../format.js";
-import { listProjectPlugins, revokeProjectPlugin, trustProjectPlugin } from "../../core/plugin/trust.js";
+import { listProjectPlugins, revokeProjectPlugin, safePluginText, trustProjectPlugin } from "../../core/plugin/trust.js";
 import { resolveDirectory } from "../util.js";
 import { CodeAgentError } from "../../util/errors.js";
 
@@ -18,10 +18,10 @@ export async function pluginsCommand(args: Args): Promise<number> {
     process.stdout.write(table(
       ["plugin", "trust", "SHA-256", "canonical path"],
       plugins.map((plugin) => [
-        plugin.name,
+        safePluginText(plugin.name),
         plugin.blockedReason ? ui.error("blocked") : plugin.trusted ? ui.success("trusted") : ui.warning("untrusted"),
         plugin.sha256 ?? "—",
-        plugin.path + (plugin.blockedReason ? "\n" + ui.muted(plugin.blockedReason) : ""),
+        safePluginText(plugin.path) + (plugin.blockedReason ? "\n" + ui.muted(safePluginText(plugin.blockedReason)) : ""),
       ]),
     ) + "\n");
     return 0;
@@ -38,8 +38,8 @@ export async function pluginsCommand(args: Args): Promise<number> {
     }
     process.stdout.write(
       "Review this project plugin before approving it:\n" +
-      "  name: " + candidate.name + "\n" +
-      "  canonical path: " + candidate.path + "\n" +
+      "  name: " + safePluginText(candidate.name) + "\n" +
+      "  canonical path: " + safePluginText(candidate.path) + "\n" +
       "  SHA-256: " + candidate.sha256 + "\n" +
       "  scope: this project and this exact file content\n",
     );
@@ -54,7 +54,7 @@ export async function pluginsCommand(args: Args): Promise<number> {
       return 2;
     }
     const approved = trustProjectPlugin(directory, name, { path: candidate.path, sha256: candidate.sha256 });
-    process.stdout.write(ui.success("Trusted " + approved.name + ". Restart CodeAgent to load it.") + "\n");
+    process.stdout.write(ui.success("Trusted " + safePluginText(approved.name) + ". Restart CodeAgent to load it.") + "\n");
     return 0;
   }
 
@@ -62,8 +62,8 @@ export async function pluginsCommand(args: Args): Promise<number> {
     const revoked = revokeProjectPlugin(directory, name);
     process.stdout.write(
       revoked
-        ? ui.success("Revoked trust for " + name + ". It will not execute in subsequent runtimes.") + "\n"
-        : ui.muted("No trust record found for " + name + " in this project.") + "\n",
+        ? ui.success("Revoked trust for " + safePluginText(name) + ". It will not execute in subsequent runtimes.") + "\n"
+        : ui.muted("No trust record found for " + safePluginText(name) + " in this project.") + "\n",
     );
     return 0;
   }
