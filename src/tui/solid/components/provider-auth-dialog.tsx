@@ -33,8 +33,9 @@ export function ProviderAuthDialog(props: {
 
   const appendSecret = (value: string) => {
     if (!value) return;
+    const currentLength = props.secret.length;
     props.setSecret((current) => current + value);
-    recordTuiTestState("provider-auth-input", { secretLength: props.secret.length + value.length });
+    recordTuiTestState("provider-auth-input", { secretLength: currentLength + value.length });
   };
 
   usePaste((event) => {
@@ -57,8 +58,9 @@ export function ProviderAuthDialog(props: {
     }
     if (saving()) return;
     if (key.name === "backspace") {
+      const currentLength = props.secret.length;
       props.setSecret((value) => value.slice(0, -1));
-      recordTuiTestState("provider-auth-input", { secretLength: Math.max(0, props.secret.length - 1) });
+      recordTuiTestState("provider-auth-input", { secretLength: Math.max(0, currentLength - 1) });
       return;
     }
     if (key.name === "return") {
