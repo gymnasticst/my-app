@@ -1,5 +1,5 @@
 import { bool, flag, type Args } from "../args.js";
-import { askLine } from "../prompt.js";
+import { confirm } from "../prompt.js";
 import { table, ui } from "../format.js";
 import { listProjectPlugins, revokeProjectPlugin, trustProjectPlugin } from "../../core/plugin/trust.js";
 import { resolveDirectory } from "../util.js";
@@ -44,8 +44,8 @@ export async function pluginsCommand(args: Args): Promise<number> {
       "  scope: this project and this exact file content\n",
     );
     if (process.stdin.isTTY) {
-      const answer = (await askLine("Trust this exact plugin file? [y/N] ")).trim().toLowerCase();
-      if (answer !== "y" && answer !== "yes") {
+      const approvedByUser = await confirm("Trust this exact plugin file?");
+      if (!approvedByUser) {
         process.stdout.write(ui.muted("Approval cancelled; plugin remains untrusted.") + "\n");
         return 1;
       }
