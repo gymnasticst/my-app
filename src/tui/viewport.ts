@@ -133,6 +133,89 @@ export function buildTranscript(messages: SessionMessage[], options: TranscriptO
       for (let partIndex = 0; partIndex < message.parts.length; partIndex++) {
         const part = message.parts[partIndex]!;
         if (part.type === "text") {
+          const text = part.text.trim();
+          if (!text) continue;
+          if (options.markdown === "source") {
+            pushWrapped(lines, text, width, { color: theme.text }, "  ");
+          } else {
+            lines.push({
+              id: `${message.id}:part:${partIndex}`,
+              partId: `${message.id}:part:${partIndex}`,
+              text,
+              markdown: text,
+              color: theme.text,
+              kind: "content",
+            });
+          }
+        } else if (part.type === "file") {
+          const label = part.error ? `@${part.path} — ${part.error}` : `@${part.path} attached`;
+          lines.push({ text: truncate(`  ${label}`, width), color: part.error ? theme.warning : theme.dim, kind: "file", partId: `${message.id}:part:${partIndex}` });
+        } else if (part.type === "image" && options.imagePreview) {
+          const label = part.path ? `image · ${part.path}` : `image · ${part.mediaType}`;
+          lines.push({ text: truncate(`  ▧ ${label}`, width), color: theme.dim, kind: "image", partId: `${message.id}:part:${partIndex}` });
+        }
+      }
+      for (let index = messageStart; index < lines.length; index++) {
+        lines[index]!.messageId = message.id;
+        lines[index]!.role = message.role;
+      }
+      continue;
+    }
+
+    lines.push({ text: "", color: theme.text });
+    const header = `◆ ${message.agent ?? "CodeAgent"}${message.model ? ` · ${message.model}` : ""}`;
+    lines.push({
+      text: truncate(header, width),
+      color: theme.assistant,
+      bold: true,
+      kind: "message-header",
+    });
+
+    for (let partIndex = 0; partIndex < message.parts.length; partIndex++) {
+      const part = message.parts[partIndex]!;
+      if (
+        options.grouping !== "none" &&
+        part.type === "tool" &&
+        ["read", "list", "glob", "grep"].includes(part.name) &&
+        part.status === "completed"
+      ) {
+        const group: Extract<SessionMessage["parts"][number], { type: "tool" }>[] = [part];
+        let cursor = partIndex + 1;
+        while (cursor < message.parts.length) {
+          const candidate = message.parts[cursor]!;
+          if (
+            candidate.type !== "tool" ||
+            !["read", "list", "glob", "grep"].includes(candidate.name) ||
+            candidate.status !== "completed"
+          ) break;
+          group.push(candidate);
+          cursor++;
+        }
+        if (group.length > 1) {
+          lines.push({
+            text: truncate(`  ◈ ${group.length} file and search operations`, width),
+            color: theme.secondary,
+            bold: true,
+            kind: "tool-group",
+          });
+          for (const operation of group) {
+            const summary = toolSummary(operation);
+            lines.push({
+              text: truncate(`    ✓ ${operation.name}${summary ? ` ${summary}` : ""}`, width),
+              color: theme.success,
+              kind: "tool",
+              partId: operation.callId,
+              status: operation.status,
+            });
+            if ((expanded || options.verbosity === "high") && operation.output) {
+              outputLines(lines, operation.output, width, theme, expanded ? 60 : 24, { kind: "tool-output", partId: operation.callId });
+            }
+          }
+          partIndex = cursor - 1;
+          continue;
+        }
+      }
+      if (part.type === "text") {
         const text = part.text.trim();
         if (!text) continue;
         if (options.markdown === "source") {
