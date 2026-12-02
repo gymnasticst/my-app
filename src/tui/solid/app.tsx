@@ -86,8 +86,14 @@ function SolidTuiContent(props: SolidTuiAppProps) {
   const [input, setInput] = createSignal("");
   const [attachments, setAttachments] = createSignal<string[]>([]);
   const [queuedPrompts, setQueuedPrompts] = createSignal<QueuedPrompt[]>([]);
-  const [openSessionIds, setOpenSessionIds] = createSignal<string[]>(props.initialSessionId ? [props.initialSessionId] : []);
-  const [closedSessionIds, setClosedSessionIds] = createSignal<string[]>([]);
+  const persistedTabs = props.store.getSessionTabs(props.directory);
+  const initialOpenSessionIds = props.initialSessionId
+    ? [...persistedTabs.openIds.filter((id) => id !== props.initialSessionId), props.initialSessionId].slice(-9)
+    : persistedTabs.openIds;
+  const [openSessionIds, setOpenSessionIds] = createSignal<string[]>(initialOpenSessionIds);
+  const [closedSessionIds, setClosedSessionIds] = createSignal<string[]>(
+    persistedTabs.closedIds.filter((id) => !initialOpenSessionIds.includes(id)),
+  );
   const [appConfig, setAppConfig] = createSignal(props.config);
   const [showReasoning, setShowReasoning] = createSignal(readSetting("session.thinking") !== "hide");
   const [expanded, setExpanded] = createSignal(readSetting("session.tool_output") === "full");
@@ -689,6 +695,13 @@ function SolidTuiContent(props: SolidTuiAppProps) {
     });
     onCleanup(() => {
       cancelled = true;
+    });
+  });
+
+  createEffect(() => {
+    props.store.saveSessionTabs(props.directory, {
+      openIds: openSessionIds(),
+      closedIds: closedSessionIds(),
     });
   });
 
