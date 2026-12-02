@@ -88,6 +88,7 @@ export async function runTui(options: TuiOptions): Promise<number> {
       targetFps: 30,
       maxFps: 60,
     });
+
     await render(
       () => (
         <SolidTuiApp
@@ -109,6 +110,7 @@ export async function runTui(options: TuiOptions): Promise<number> {
       ),
       renderer,
     );
+
     await new Promise<void>((resolveExit) => {
       if (renderer!.isDestroyed) {
         resolveExit();
