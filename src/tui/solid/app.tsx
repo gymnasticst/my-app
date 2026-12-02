@@ -13,7 +13,7 @@ import { applyAgentEvent } from "../events.js";
 import { buildTranscript, sliceTranscript } from "../viewport.js";
 import { getTheme, THEMES } from "../themes.js";
 import { settingLabel, settingValue, uiSettings, updateSetting } from "../settings.js";
-import { keybindLeaderMatches, keybindMatches, type KeybindConfig, type KeyModifiers } from "../keybind.js";
+import { keybindLabel, keybindLeaderMatches, keybindMatches, type KeybindConfig, type KeyModifiers } from "../keybind.js";
 import { createPromptHistoryController } from "../controllers/prompt-history.js";
 import type { TuiRuntime } from "../runtime.js";
 import { SolidTuiProvider } from "./provider.js";
@@ -152,6 +152,31 @@ function SolidTuiContent(props: SolidTuiAppProps) {
       });
     dialogs.open({ kind: "settings", query: "", index: 0 }, items);
   };
+  const openHelpDialog = () => {
+    const bindings = appConfig().keybinds as KeybindConfig | undefined;
+    const actions = [
+      ["Command palette", "command.palette.show"],
+      ["Sessions", "open.menu"],
+      ["New session", "session.new"],
+      ["Choose model", "model.list"],
+      ["Choose agent", "agent.list"],
+      ["Switch theme", "theme.switch"],
+      ["Open settings", "settings.open"],
+      ["Next tab", "session.tab.next"],
+      ["Previous tab", "session.tab.previous"],
+      ["Close tab", "session.tab.close"],
+      ["Reopen closed tab", "session.tab.reopen"],
+      ["Interrupt agent", "session.interrupt"],
+      ["Scroll up", "session.page.up"],
+      ["Scroll down", "session.page.down"],
+    ];
+    dialogs.open({ kind: "help", query: "", index: 0 }, actions.map(([label, id]) => ({
+      value: id,
+      label,
+      hint: keybindLabel(bindings, id),
+    })));
+  };
+
   const openPaletteDialog = () => dialogs.open({ kind: "palette", query: "", index: 0 }, [
     { value: "sessions", label: "Sessions", hint: "Browse recent sessions" },
     { value: "models", label: "Models", hint: "Choose a model" },
@@ -159,6 +184,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
     { value: "agents", label: "Agents", hint: "Choose an agent" },
     { value: "themes", label: "Themes", hint: "Change appearance" },
     { value: "settings", label: "Settings", hint: "Configure the TUI" },
+    { value: "help", label: "Keyboard shortcuts", hint: "Show keybindings" },
   ]);
 
   const computeCompletion = (value: string, cursor: number): CompletionState | undefined => {
@@ -650,7 +676,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
         setError(fileCommands.length ? "Commands: " + fileCommands.map((item) => "/" + item.name).join(", ") : "No file commands found.");
         return;
       case "help":
-        openPaletteDialog();
+        openHelpDialog();
         return;
       case "quit":
       case "exit":
@@ -848,6 +874,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
             else if (item.value === "agents") openAgentsDialog();
             else if (item.value === "themes") openThemesDialog();
             else if (item.value === "settings") openSettingsDialog();
+            else if (item.value === "help") openHelpDialog();
             return;
           }
           if (state.kind === "sessions") {
