@@ -15,6 +15,7 @@ export interface PromptComposerHandle {
 }
 
 export function PromptComposer(props: {
+  width: number;
   height: number;
   borderColor: string;
   colors: ThemeColors;
@@ -69,7 +70,7 @@ export function PromptComposer(props: {
 
   return (
     <box
-      width="100%"
+      width={props.width}
       height={Math.max(3, props.height)}
       borderStyle="rounded"
       borderColor={props.borderColor}
@@ -78,7 +79,7 @@ export function PromptComposer(props: {
       flexDirection="column"
     >
       <textarea
-        width="100%"
+        width={Math.max(1, props.width - 4)}
         minHeight={1}
         maxHeight={Math.max(1, props.height - 2)}
         placeholder={props.placeholder ?? "Ask CodeAgent to build, fix or explain… (@ files, / commands, /image)"}
