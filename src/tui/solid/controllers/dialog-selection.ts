@@ -103,7 +103,7 @@ export function createDialogSelectionHandler(deps: DialogSelectionDependencies) 
   } = deps;
   const props = deps.services;
 
-  return (state: DialogState, item: DialogItem) => {(state: DialogState, item: DialogItem) => {
+  return (state: DialogState, item: DialogItem) => {
           if (state.kind === "palette") {
             dialogs.close();
             if (item.value === "sessions") openSessionsDialog();
@@ -294,6 +294,5 @@ export function createDialogSelectionHandler(deps: DialogSelectionDependencies) 
             }
           }
           dialogs.close();
-        }
   };
 }
