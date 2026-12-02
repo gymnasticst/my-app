@@ -70,12 +70,6 @@ export async function runTui(options: TuiOptions): Promise<number> {
   let services: Awaited<ReturnType<typeof createSolidTuiServices>> | undefined;
 
   try {
-    renderer = await createCliRenderer({
-      exitOnCtrlC: false,
-      useMouse: true,
-      targetFps: 30,
-      maxFps: 60,
-    });
     // Start the backend before creating the Solid root. OpenTUI's Solid renderer
     // mounts one root per render() call; mutating a signal created outside that
     // root is not a reliable way to bootstrap the application tree.
