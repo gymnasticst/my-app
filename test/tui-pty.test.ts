@@ -65,6 +65,15 @@ test("TUI receives typing, bracketed paste and shortcuts through a real PTY", { 
   child.on("error", (error) => { spawnError = error; });
 
   const readTrace = () => existsSync(debugLogPath) ? readFileSync(debugLogPath, "utf8") : "";
+  const hasTextareaContent = (trace: string, expected: string) => trace.split("\\n").some((line) => {
+    if (!line.startsWith("textarea-content ")) return false;
+    try {
+      const event = JSON.parse(line.slice("textarea-content ".length)) as { text?: string; width?: number; height?: number };
+      return event.text === expected && (event.width ?? 0) > 0 && (event.height ?? 0) > 0;
+    } catch {
+      return false;
+    }
+  });
   const waitForTrace = async (predicate: (trace: string) => boolean, label: string, timeoutMs: number) => {
     const deadline = Date.now() + timeoutMs;
     while (Date.now() < deadline) {
@@ -103,10 +112,12 @@ test("TUI receives typing, bracketed paste and shortcuts through a real PTY", { 
     await waitForOutput(() => output.includes("Ask CodeAgent to build"), "the Home composer", 12_000);
 
     child.stdin.write("typed input");
-    await waitForTrace((value) => value.includes("textarea-content " + JSON.stringify({ text: "typed input", cursor: 11 })), "printable keyboard input", 5_000);
+    await waitForTrace((value) => hasTextareaContent(value, "typed input"), "printable input in a laid-out composer", 5_000);
+    await waitForOutput(() => output.includes("typed input"), "visible composer text after typing", 5_000);
 
     child.stdin.write("\x1b[200~ pasted text\x1b[201~");
-    await waitForTrace((value) => value.includes("textarea-content " + JSON.stringify({ text: "typed input pasted text", cursor: 23 })), "bracketed paste", 5_000);
+    await waitForTrace((value) => hasTextareaContent(value, "typed input pasted text"), "bracketed paste in a laid-out composer", 5_000);
+    await waitForOutput(() => output.includes("typed input pasted text"), "visible pasted composer text", 5_000);
 
     child.stdin.write("\x10");
     await waitForTrace((value) => value.includes("palette-open"), "Ctrl+P command palette", 5_000);
@@ -114,7 +125,8 @@ test("TUI receives typing, bracketed paste and shortcuts through a real PTY", { 
     child.stdin.write("\x1b");
     await delay(500);
     child.stdin.write("!");
-    await waitForTrace((value) => value.includes("textarea-content " + JSON.stringify({ text: "typed input pasted text!", cursor: 24 })), "composer input after closing the palette", 5_000);
+    await waitForTrace((value) => hasTextareaContent(value, "typed input pasted text!"), "composer input after closing the palette", 5_000);
+    await waitForOutput(() => output.includes("typed input pasted text!"), "visible composer input after closing the palette", 5_000);
 
     child.stdin.write("\x03");
     await waitForOutput(() => child.exitCode !== null || child.signalCode !== null, "clean TUI exit", 5_000);
