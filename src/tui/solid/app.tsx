@@ -621,7 +621,12 @@ function SolidTuiContent(props: SolidTuiAppProps) {
 
   createEffect(() => {
     const active = session.activeSession;
-    if (!active) return;
+    if (!active) {
+      setTodos([]);
+      setModel(props.initialModel);
+      setAgentName(props.initialAgent);
+      return;
+    }
     setTodos(active.todo ?? []);
     if (!untrack(openSessionIds).includes(active.id)) setOpenSessionIds((ids) => [...ids, active.id].slice(-9));
     if (active.model) setModel(active.model);
