@@ -56,6 +56,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
   const [theme, setTheme] = createSignal(getTheme(props.initialTheme));
   const [input, setInput] = createSignal("");
   const [openSessionIds, setOpenSessionIds] = createSignal<string[]>(props.initialSessionId ? [props.initialSessionId] : []);
+  const [closedSessionIds, setClosedSessionIds] = createSignal<string[]>([]);
   const [appConfig, setAppConfig] = createSignal(props.config);
   const [showReasoning, setShowReasoning] = createSignal(true);
   const [expanded, setExpanded] = createSignal(false);
@@ -147,6 +148,11 @@ function SolidTuiContent(props: SolidTuiAppProps) {
           return { value: setting.id, label: setting.title, hint: `${setting.category} · ${settingLabel(setting, value)}` };
         });
       dialogs.open({ kind: "settings", query: "", index: 0 }, items);
+      return;
+    }
+    if (key.ctrl && key.shift && key.name === "t") {
+      key.preventDefault();
+      reopenSessionTab();
       return;
     }
     if (key.ctrl && key.name === "t") {
@@ -246,6 +252,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
     if (index < 0) return;
     const next = current.filter((value) => value !== id);
     setOpenSessionIds(next);
+    setClosedSessionIds((ids) => [...ids.filter((value) => value !== id), id].slice(-9));
     if (session.activeSession?.id !== id) return;
     if (busy()) {
       agent.cancel();
@@ -261,6 +268,20 @@ function SolidTuiContent(props: SolidTuiAppProps) {
       route.navigate({ type: "home" });
       setMessages([]);
     }
+  };
+
+  const reopenSessionTab = () => {
+    const closed = closedSessionIds();
+    for (let index = closed.length - 1; index >= 0; index--) {
+      const id = closed[index];
+      if (!id) continue;
+      const stored = props.store.getSession(id);
+      if (!stored || stored.directory !== props.directory) continue;
+      setClosedSessionIds(closed.slice(0, index));
+      switchSession(id);
+      return;
+    }
+    setClosedSessionIds([]);
   };
 
   const submit = async (value: string) => {
@@ -348,6 +369,8 @@ function SolidTuiContent(props: SolidTuiAppProps) {
         colors={theme().colors}
         onSelect={switchSession}
         onClose={closeSessionTab}
+        canReopen={closedSessionIds().length > 0}
+        onReopen={reopenSessionTab}
         onNew={createNewSession}
       />
       <Switch fallback={<HomeScreen
