@@ -126,6 +126,11 @@ export async function runTui(options: TuiOptions): Promise<number> {
       ),
       renderer,
     );
+    if (process.env.CODEAGENT_DEBUG_TUI === "1") {
+      renderer.keyInput.on("keypress", (event) => {
+        process.stderr.write("[CodeAgent TUI dispatch] " + JSON.stringify({ name: event.name, sequence: event.sequence, ctrl: event.ctrl, option: event.option, defaultPrevented: event.defaultPrevented, propagationStopped: event.propagationStopped, focused: renderer?.currentFocusedRenderable?.constructor.name ?? "none" }) + "\\n");
+      });
+    }
 
     await new Promise<void>((resolveExit) => {
       if (renderer!.isDestroyed) {
