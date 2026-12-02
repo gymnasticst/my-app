@@ -63,12 +63,14 @@ test("TUI receives typing, bracketed paste and shortcuts through a real PTY", { 
   const readTrace = () => existsSync(debugLogPath) ? readFileSync(debugLogPath, "utf8") : "";
   const hasComposerContent = (trace: string, expectedLength: number) => trace.split("\n").some((line) => {
     try {
-      const event = JSON.parse(line) as { event?: string; length?: number; cursor?: number; width?: number; height?: number };
+      const event = JSON.parse(line) as { event?: string; length?: number; cursor?: number; width?: number; height?: number; viewportWidth?: number; viewportHeight?: number };
       return event.event === "composer-settled" &&
         event.length === expectedLength &&
         event.cursor === expectedLength &&
         (event.width ?? 0) > 0 &&
-        (event.height ?? 0) > 0;
+        (event.height ?? 0) > 0 &&
+        event.viewportWidth === event.width &&
+        event.viewportHeight === event.height;
     } catch {
       return false;
     }
