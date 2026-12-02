@@ -36,6 +36,7 @@ import { usePermission } from "./context/permission.js";
 import { PromptComposer, type PromptComposerHandle } from "./components/composer.js";
 import { DialogHost } from "./components/dialog-host.js";
 import { createDialogSelectionHandler } from "./controllers/dialog-selection.js";
+import { createSessionTabController } from "./controllers/session-tabs.js";
 import { PermissionPrompt } from "./components/permission-prompt.js";
 import { ProviderAuthPrompt } from "./components/provider-auth-prompt.js";
 import { TodoPanel } from "./components/todo-panel.js";
@@ -86,14 +87,6 @@ function SolidTuiContent(props: SolidTuiAppProps) {
   const [input, setInput] = createSignal("");
   const [attachments, setAttachments] = createSignal<string[]>([]);
   const [queuedPrompts, setQueuedPrompts] = createSignal<QueuedPrompt[]>([]);
-  const persistedTabs = props.store.getSessionTabs(props.directory);
-  const initialOpenSessionIds = props.initialSessionId
-    ? [...persistedTabs.openIds.filter((id) => id !== props.initialSessionId), props.initialSessionId].slice(-10)
-    : persistedTabs.openIds;
-  const [openSessionIds, setOpenSessionIds] = createSignal<string[]>(initialOpenSessionIds);
-  const [closedSessionIds, setClosedSessionIds] = createSignal<string[]>(
-    persistedTabs.closedIds.filter((id) => !initialOpenSessionIds.includes(id)),
-  );
   const [appConfig, setAppConfig] = createSignal(props.config);
   const [showReasoning, setShowReasoning] = createSignal(readSetting("session.thinking") !== "hide");
   const [expanded, setExpanded] = createSignal(readSetting("session.tool_output") === "full");
@@ -142,6 +135,38 @@ function SolidTuiContent(props: SolidTuiAppProps) {
     setActivity("");
     setQueuedPrompts([]);
   };
+
+  const sessionTabs = createSessionTabController({
+    store: props.store,
+    directory: props.directory,
+    initialSessionId: props.initialSessionId,
+    session,
+    route,
+    agent,
+    permission,
+    busy,
+    setBusy,
+    setActivity,
+    setQueuedPrompts,
+    setAttachments,
+    setScrollOffset,
+    setMessages,
+    setInput,
+    setError,
+    agentName,
+    model,
+  });
+  const {
+    openSessionIds,
+    setOpenSessionIds,
+    closedSessionIds,
+    setClosedSessionIds,
+    switchSession,
+    createNewSession,
+    closeSessionTab,
+    cycleSessionTab,
+    reopenSessionTab,
+  } = sessionTabs;
 
   const openSessionsDialog = () => dialogs.open({ kind: "sessions", query: "", index: 0 }, session.sessions.map((item) => ({
     value: item.id,
@@ -710,13 +735,6 @@ function SolidTuiContent(props: SolidTuiAppProps) {
   });
 
   createEffect(() => {
-    props.store.saveSessionTabs(props.directory, {
-      openIds: openSessionIds(),
-      closedIds: closedSessionIds(),
-    });
-  });
-
-  createEffect(() => {
     const active = session.activeSession;
     setMessages(active ? [...session.messages] : []);
   });
@@ -793,71 +811,6 @@ function SolidTuiContent(props: SolidTuiAppProps) {
   });
   onCleanup(unsubscribe);
 
-  const switchSession = (id: string) => {
-    if (id === session.activeSession?.id) {
-      setOpenSessionIds((ids) => ids.includes(id) ? ids : [...ids, id].slice(-10));
-      route.navigate({ type: "session", sessionId: id });
-      return;
-    }
-    if (busy()) {
-      agent.cancel();
-      permission.denyAll();
-      setBusy(false);
-      setActivity("");
-    }
-    setQueuedPrompts([]);
-    setAttachments([]);
-    setScrollOffset(0);
-    setOpenSessionIds((ids) => ids.includes(id) ? ids : [...ids, id].slice(-10));
-    route.navigate({ type: "session", sessionId: id });
-  };
-
-  const createNewSession = () => {
-    setQueuedPrompts([]);
-    setAttachments([]);
-    setScrollOffset(0);
-    if (busy()) {
-      agent.cancel();
-      permission.denyAll();
-      setBusy(false);
-      setActivity("");
-    }
-    const created = session.create({ agent: agentName(), model: model() });
-    setOpenSessionIds((ids) => [...ids.filter((id) => id !== created.id), created.id].slice(-10));
-    route.navigate({ type: "session", sessionId: created.id });
-    setMessages([]);
-    setInput("");
-    setError(undefined);
-  };
-
-  const closeSessionTab = (id: string) => {
-    const current = openSessionIds();
-    const index = current.indexOf(id);
-    if (index < 0) return;
-    const next = current.filter((value) => value !== id);
-    setOpenSessionIds(next);
-    setScrollOffset(0);
-    setClosedSessionIds((ids) => [...ids.filter((value) => value !== id), id].slice(-10));
-    if (session.activeSession?.id !== id) return;
-    setQueuedPrompts([]);
-    setAttachments([]);
-    if (busy()) {
-      agent.cancel();
-      permission.denyAll();
-      setBusy(false);
-      setActivity("");
-    }
-    const fallback = next[Math.min(index, next.length - 1)];
-    if (fallback) {
-      session.select(fallback);
-      route.navigate({ type: "session", sessionId: fallback });
-      setMessages([...session.messages]);
-    } else {
-      route.navigate({ type: "home" });
-      setMessages([]);
-    }
-  };
-
   const cycleAgent = (direction: number) => {
     const names = [...props.agents.values()]
       .filter((item) => item.mode !== "subagent" && !item.hidden)
@@ -869,29 +822,6 @@ function SolidTuiContent(props: SolidTuiAppProps) {
     setAgentName(next);
     const id = session.activeSession?.id;
     if (id) props.store.updateSession(id, { agent: next });
-  };
-
-  const cycleSessionTab = (direction: number) => {
-    const ids = openSessionIds();
-    if (ids.length < 2) return;
-    const current = ids.indexOf(session.activeSession?.id ?? "");
-    const start = current < 0 ? 0 : current;
-    const next = ids[(start + direction + ids.length) % ids.length];
-    if (next) switchSession(next);
-  };
-
-  const reopenSessionTab = () => {
-    const closed = closedSessionIds();
-    for (let index = closed.length - 1; index >= 0; index--) {
-      const id = closed[index];
-      if (!id) continue;
-      const stored = props.store.getSession(id);
-      if (!stored || stored.directory !== props.directory) continue;
-      setClosedSessionIds(closed.slice(0, index));
-      switchSession(id);
-      return;
-    }
-    setClosedSessionIds([]);
   };
 
   const acceptCompletion = (direction = 1, forcedIndex?: number) => {
@@ -1320,10 +1250,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
     return state.items.slice(start, start + limit).map((item, offset) => ({ item, index: start + offset }));
   });
   const sessions = createMemo(() => session.sessions.map((item) => ({ id: item.id, title: item.title })));
-  const openTabs = createMemo(() => openSessionIds().flatMap((id) => {
-    const item = session.sessions.find((entry) => entry.id === id);
-    return item ? [{ id: item.id, title: item.title }] : [];
-  }));
+  const openTabs = createMemo(() => sessionTabs.openTabs());
   return (
     <box flexDirection="column" height={dimensions().height} backgroundColor={theme().colors.bg}>
       <box height={1} flexDirection="row" justifyContent="space-between" paddingLeft={1} paddingRight={1}>
