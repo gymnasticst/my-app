@@ -213,7 +213,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
             <text fg={theme.colors.warning} wrapMode="none" truncate>Permission required · {request().title}</text>
             <text fg={theme.colors.muted} wrapMode="none" truncate>{request().action} · {request().resource}</text>
             <Show when={request().details}>
-              <text fg={theme.colors.text} wrapMode="word">{request().details}</text>
+              <text fg={theme.colors.text}>{request().details}</text>
             </Show>
             <box flexDirection="row" gap={2}>
               <text fg={theme.colors.success} onMouseUp={() => permission.answer("allow")}>[A] Allow once</text>
