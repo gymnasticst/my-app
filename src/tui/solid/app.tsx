@@ -88,10 +88,6 @@ function SolidTuiContent(props: SolidTuiAppProps) {
     const setting = uiSettings().find((entry) => entry.id === id);
     return setting ? settingValue(props.config as unknown as Record<string, unknown>, setting) : "";
   };
-  const readSetting = (id: string) => {
-    const setting = uiSettings().find((entry) => entry.id === id);
-    return setting ? settingValue(props.config as unknown as Record<string, unknown>, setting) : "";
-  };
   const [input, setInput] = createSignal("");
   const [attachments, setAttachments] = createSignal<string[]>([]);
   const [queuedPrompts, setQueuedPrompts] = createSignal<QueuedPrompt[]>([]);
