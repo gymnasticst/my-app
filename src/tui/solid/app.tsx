@@ -2,11 +2,12 @@
 import { createEffect, createMemo, createSignal, onCleanup, Show, Switch, Match } from "solid-js";
 import { useKeyboard, useTerminalDimensions } from "@opentui/solid";
 import type { AgentRuntime } from "../../core/agent/runtime.js";
+import { readSettings, writeSettings } from "../../core/config/loader.js";
 import type { PermissionQueue } from "../controllers/permission-queue.js";
 import type { DialogItem, DialogState } from "../controllers/dialog-store.js";
 import { applyAgentEvent } from "../events.js";
 import { buildTranscript, sliceTranscript } from "../viewport.js";
-import { getTheme } from "../themes.js";
+import { getTheme, THEMES } from "../themes.js";
 import type { TuiRuntime } from "../runtime.js";
 import { SolidTuiProvider } from "./provider.js";
 import { useAgent } from "./context/agent.js";
@@ -50,7 +51,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
   const agent = useAgent();
   const permission = usePermission();
   const dialogs = useDialog();
-  const theme = getTheme(props.initialTheme);
+  const [theme, setTheme] = createSignal(getTheme(props.initialTheme));
   const [input, setInput] = createSignal("");
   const [model, setModel] = createSignal(props.initialModel);
   const [agentName, setAgentName] = createSignal(props.initialAgent);
@@ -94,6 +95,15 @@ function SolidTuiContent(props: SolidTuiAppProps) {
         value: item.ref,
         label: item.name,
         hint: item.provider,
+      })));
+      return;
+    }
+    if (key.ctrl && key.name === "t") {
+      key.preventDefault();
+      dialogs.open({ kind: "theme", query: "", index: 0 }, THEMES.map((item) => ({
+        value: item.name,
+        label: item.label,
+        hint: item.name,
       })));
       return;
     }
@@ -197,7 +207,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
   const transcriptWidth = () => Math.max(20, dimensions().width - (dimensions().width >= 100 ? 31 : 4));
   const transcript = createMemo(() => buildTranscript(messages(), {
     width: transcriptWidth(),
-    theme,
+    theme: theme(),
     expanded: false,
     showReasoning: true,
     streaming: busy(),
@@ -206,7 +216,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
   const visible = createMemo(() => sliceTranscript(transcript(), contentHeight(), scrollOffset()));
   const sessions = createMemo(() => session.sessions.map((item) => ({ id: item.id, title: item.title })));
   const homeLines = createMemo(() => [
-    { text: "CODEAGENT", color: theme.colors.accent, bold: true },
+    { text: "CODEAGENT", color: theme().colors.accent, bold: true },
     { text: "AI coding agent for your terminal", color: theme.colors.text },
     { text: "" },
     { text: props.directory, color: theme.colors.muted },
@@ -299,6 +309,14 @@ function SolidTuiContent(props: SolidTuiAppProps) {
               if (id) props.store.updateSession(id, { model: item.value });
             } catch (cause) {
               setError(cause instanceof Error ? cause.message : String(cause));
+            }
+          } else if (state.kind === "theme") {
+            const selected = getTheme(item.value);
+            setTheme(selected);
+            try {
+              writeSettings({ ...readSettings(), theme: selected.name });
+            } catch (cause) {
+              setError(`Theme applied, but settings were not saved: ${cause instanceof Error ? cause.message : String(cause)}`);
             }
           } else if (state.kind === "agents") {
             const selected = props.agents.get(item.value);
