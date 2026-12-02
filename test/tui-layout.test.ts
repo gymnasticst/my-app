@@ -8,6 +8,7 @@ import {
   clampSessionTabsWidth,
   sessionFrameLayout,
   sessionSidebarFits,
+  routeContentHeight,
 } from "../src/tui/layout.js";
 
 test("uses the OpenCode session-pane breakpoint", () => {
@@ -34,4 +35,14 @@ test("clamps side panes to available terminal width", () => {
   assert.ok(clampSessionTabsWidth(SESSION_SIDEBAR_WIDTH, 90) <= 90 - SESSION_CONTENT_MIN_WIDTH);
   assert.ok(clampSessionPaneWidth(1000, 120) <= 120 - SESSION_CONTENT_MIN_WIDTH);
   assert.ok(clampSessionPaneWidth(1, 120) >= 24);
+});
+
+test("reserves the Home composer in the centered route and the Session composer in the footer", () => {
+  assert.equal(routeContentHeight(40, "home"), 37);
+  assert.equal(routeContentHeight(40, "session"), 33);
+});
+
+test("route height reserves permission, dialog and todo panels without collapsing", () => {
+  assert.equal(routeContentHeight(40, "session", true, true, 3), 15);
+  assert.equal(routeContentHeight(12, "session", true, true, 20), 3);
 });
