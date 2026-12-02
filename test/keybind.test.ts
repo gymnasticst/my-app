@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { KEYBIND_DEFAULTS, keybindLabel, keybindLeaderMatches, keybindMatches } from "../src/tui/keybind.js";
+import { KEYBIND_DEFAULTS, keybindBehavior, keybindLabel, keybindLeaderMatches, keybindMatches } from "../src/tui/keybind.js";
 import { mapInputKey } from "../src/tui/input.js";
 
 test("uses built-in defaults when no override is present", () => {
@@ -56,8 +56,17 @@ test("supports array alternatives and structured key strokes", () => {
 
 test("supports OpenCode binding descriptors and release filtering", () => {
   assert.equal(keybindMatches({ paste: { key: "ctrl+v", preventDefault: false } }, "paste", "v", { ctrl: true }), true);
+  assert.deepEqual(
+    keybindBehavior({ paste: { key: "ctrl+v", preventDefault: false } }, "paste", "v", { ctrl: true }),
+    { preventDefault: false, fallthrough: false },
+  );
   assert.equal(keybindMatches({ paste: { key: "ctrl+v", event: "release" } }, "paste", "v", { ctrl: true }), false);
+  assert.equal(keybindBehavior({ paste: { key: "ctrl+v", event: "release" } }, "paste", "v", { ctrl: true }), undefined);
   assert.equal(keybindMatches({ paste: [{ key: { name: "v", ctrl: true }, fallthrough: true }] }, "paste", "v", { ctrl: true }), true);
+  assert.deepEqual(
+    keybindBehavior({ paste: [{ key: { name: "v", ctrl: true }, fallthrough: true }] }, "paste", "v", { ctrl: true }),
+    { preventDefault: true, fallthrough: true },
+  );
 });
 
 test("formats structured bindings for the settings label", () => {
