@@ -36,7 +36,7 @@ export function RouteHost(props: {
 
   return (
     <Switch fallback={null}>
-      <Match when={() => route.data.type === "home"}>
+      <Match when={route.data.type === "home"}>
         <HomeScreen
           height={props.height}
           width={props.width}
@@ -49,7 +49,7 @@ export function RouteHost(props: {
           modelConfigured={props.modelConfigured}
         />
       </Match>
-      <Match when={() => route.data.type === "session"}>
+      <Match when={route.data.type === "session"}>
         <SessionScreen
           height={props.height}
           sidebarWidth={frame().sidebarWidth}
