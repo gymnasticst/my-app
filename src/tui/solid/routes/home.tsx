@@ -16,7 +16,7 @@ export function HomeScreen(props: {
   modelConfigured: boolean;
   onSelectSession: (id: string) => void;
 }) {
-  const composerWidth = Math.max(1, Math.min(75, props.width - 2 - (props.showRecent ? 31 : 0)));
+  const composerWidth = () => Math.max(1, Math.min(75, props.width - 2 - (props.showRecent && props.sessions.length > 0 ? 31 : 0)));
 
   return (
     <box flexDirection="row" height={props.height} paddingLeft={1} paddingRight={1} overflow="hidden" gap={1}>
@@ -32,7 +32,7 @@ export function HomeScreen(props: {
           <text fg={props.colors.dim} wrapMode="none">Select a model or connect a provider to get started.</text>
         </Show>
         <box width="100%" maxWidth={75} paddingTop={1}>
-          {props.composer(composerWidth)}
+          {props.composer(composerWidth())}
         </box>
       </box>
       <Show when={props.showRecent && props.sessions.length > 0}>
