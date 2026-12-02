@@ -12,6 +12,7 @@ export interface PromptHistoryController {
   add: (prompt: string) => void;
   step: (delta: number) => void;
   index: number;
+  isNavigating: () => boolean;
 }
 
 /** Owns prompt history, draft restoration, and previous/next navigation. */
@@ -58,5 +59,5 @@ export function usePromptHistory(options: PromptHistoryOptions): PromptHistoryCo
     options.clearCompletion();
   };
 
-  return { add, step, index };
+  return { add, step, index, isNavigating: () => indexRef.current !== -1 };
 }
