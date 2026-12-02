@@ -163,12 +163,12 @@ function bindingItems(value: KeybindValue | undefined): BindingItem[] {
   return [value as BindingItem];
 }
 
-function itemMatches(item: BindingItem, typed: string, key: KeyModifiers, leaderPending: boolean): boolean {
+function itemMatches(item: BindingItem, typed: string, key: KeyModifiers, leaderPending: boolean, eventType: "press" | "release" = "press"): boolean {
+  if (eventType === "release" && !isDescriptor(item)) return false;
+  if (isDescriptor(item) && item.event && item.event !== eventType) return false;
   const strokes = typeof item === "string"
     ? item.split(",")
-    : [isKeyStroke(item) ? strokeFromObject(item) : item.event === "release"
-      ? ""
-      : typeof item.key === "string" ? item.key : strokeFromObject(item.key)];
+    : [isKeyStroke(item) ? strokeFromObject(item) : typeof item.key === "string" ? item.key : strokeFromObject(item.key)];
 
   return strokes.some((stroke) => {
     if (!stroke) return false;
@@ -193,13 +193,14 @@ export function keybindBehavior(
   typed: string,
   key: KeyModifiers,
   leaderPending = false,
+  eventType: "press" | "release" = "press",
 ): KeybindBehavior | undefined {
   const legacyId = id === "settings.open" ? "opencode.settings" : undefined;
   const configured = config?.[id] ?? (legacyId ? config?.[legacyId] : undefined);
   const value = configured === undefined ? KEYBIND_DEFAULTS[id] : configured;
   if (value === false || value === true || value === "none" || value === undefined) return undefined;
   for (const item of bindingItems(value)) {
-    if (!itemMatches(item, typed, key, leaderPending)) continue;
+    if (!itemMatches(item, typed, key, leaderPending, eventType)) continue;
     if (isDescriptor(item)) {
       if (item.event === "release") continue;
       return {
@@ -218,12 +219,13 @@ export function keybindMatches(
   typed: string,
   key: KeyModifiers,
   leaderPending = false,
+  eventType: "press" | "release" = "press",
 ): boolean {
   const legacyId = id === "settings.open" ? "opencode.settings" : undefined;
   const configured = config?.[id] ?? (legacyId ? config?.[legacyId] : undefined);
   const value = configured === undefined ? KEYBIND_DEFAULTS[id] : configured;
   if (value === false || value === true || value === "none" || value === undefined) return false;
-  return bindingItems(value).some((item) => itemMatches(item, typed, key, leaderPending));
+  return bindingItems(value).some((item) => itemMatches(item, typed, key, leaderPending, eventType));
 }
 
 export function keybindLabel(config: KeybindConfig | undefined, id: string): string {
