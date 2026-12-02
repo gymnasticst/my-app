@@ -165,6 +165,10 @@ function SolidTuiContent(props: SolidTuiAppProps) {
       return;
     }
     const snapshots = props.snapshots.list(sessionId);
+    if (!snapshots.length) {
+      setError("No file checkpoints in this session yet.");
+      return;
+    }
     dialogs.open({ kind: "timeline", query: "", index: 0 }, snapshots.map((snapshot) => ({
       value: snapshot.id,
       label: snapshot.id.slice(-8) + " · " + snapshot.files.length + " file(s)",
@@ -952,6 +956,11 @@ function SolidTuiContent(props: SolidTuiAppProps) {
           <text fg={theme().colors.error} wrapMode="none" truncate>{error()}</text>
         </box>
       </Show>
+      <Show when={notice()}>
+        <box paddingLeft={1} paddingRight={1}>
+          <text fg={theme().colors.success} wrapMode="none" truncate>{notice()}</text>
+        </box>
+      </Show>
       <Show when={permission.pending}>
         {(request) => (
           <box
@@ -990,6 +999,43 @@ function SolidTuiContent(props: SolidTuiAppProps) {
             else if (item.value === "undo") requestSnapshotAction("undo");
             else if (item.value === "redo") requestSnapshotAction("redo");
             else if (item.value === "help") openHelpDialog();
+            return;
+          }
+          if (state.kind === "timeline") {
+            const snapshot = props.snapshots.get(item.value);
+            if (!snapshot) {
+              setError("Checkpoint no longer exists.");
+              dialogs.close();
+              return;
+            }
+            setPendingSnapshotId(snapshot.id);
+            setPendingSnapshotAction(snapshot.state === "active" ? "undo" : "redo");
+            dialogs.close();
+            dialogs.open({ kind: "snapshotConfirm", query: "", index: 0 }, [
+              { value: "confirm", label: snapshot.state === "active" ? "Confirm undo" : "Confirm redo", hint: snapshot.files.length + " file(s) will be restored" },
+              { value: "cancel", label: "Cancel" },
+            ]);
+            return;
+          }
+          if (state.kind === "snapshotConfirm") {
+            const snapshotId = pendingSnapshotId();
+            const action = pendingSnapshotAction();
+            dialogs.close();
+            if (item.value === "confirm" && snapshotId && action) {
+              try {
+                const result = action === "undo"
+                  ? props.snapshots.undoSnapshot(snapshotId)
+                  : props.snapshots.redoSnapshot(snapshotId);
+                session.refresh();
+                setMessages([...session.messages]);
+                setNotice((action === "undo" ? "Undid " : "Redid ") + result.snapshot.files.length + " file(s).");
+                setError(undefined);
+              } catch (cause) {
+                setError(cause instanceof Error ? cause.message : String(cause));
+              }
+            }
+            setPendingSnapshotId(undefined);
+            setPendingSnapshotAction(undefined);
             return;
           }
           if (state.kind === "sessions") {
