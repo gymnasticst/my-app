@@ -103,7 +103,11 @@ export async function runTui(options: TuiOptions): Promise<number> {
       debugInputTimer = setInterval(() => {
         if (renderer && renderer.frameId !== debugFrameId) {
           debugFrameId = renderer.frameId;
-          traceInput("frame", { frameId: debugFrameId, scheduler: renderer.getSchedulerState() });
+          let renderedText = "";
+          renderer.currentRenderBuffer.withBuffers((cells) => {
+            renderedText = Array.from(cells.char, (value) => value > 0 ? String.fromCodePoint(value) : " ").join("");
+          });
+          traceInput("frame", { frameId: debugFrameId, scheduler: renderer.getSchedulerState(), renderedText });
         }
         const events = renderer?.getDebugInputs() ?? [];
         if (events.length > debugInputCount) {
