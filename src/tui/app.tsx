@@ -42,6 +42,7 @@ import {
   reopenLastClosedTab,
   type TabState,
 } from "./tab-state.js";
+import { useSessionTabs } from "./controllers/use-session-tabs.js";
 import { enqueuePrompt, dequeuePrompt, type QueuedPrompt } from "./prompt-queue.js";
 import { sessionFrameLayout, sessionSidebarFits } from "./layout.js";
 import { SessionHeader } from "./components/session-chrome.js";
@@ -167,13 +168,18 @@ function AppContent(props: AppProps): React.ReactNode {
 
   const initialSession = props.initialSessionId ? store.getSession(props.initialSessionId) : undefined;
 
-  const [tabs, setTabs] = useState<TabState[]>([
-    {
-      sessionId: initialSession?.id,
-      title: initialSession?.title ?? "new session",
-    },
-  ]);
-  const [activeIndex, setActiveIndex] = useState(0);
+  const {
+    tabs,
+    setTabs,
+    activeIndex,
+    setActiveIndex,
+    tabsRef,
+    activeRef,
+    closedTabsRef,
+  } = useSessionTabs({
+    sessionId: initialSession?.id,
+    title: initialSession?.title ?? "new session",
+  });
   const [messages, setMessages] = useState<SessionMessage[]>(() =>
     props.initialSessionId ? store.listMessages(props.initialSessionId) : [],
   );
@@ -208,8 +214,7 @@ function AppContent(props: AppProps): React.ReactNode {
   const sessionId = tabs[activeIndex]?.sessionId;
   useEffect(() => { route.navigate(sessionId ? { type: "session", sessionId } : { type: "home" }); }, [sessionId]);
   const sessionIdRef = useRef<string | undefined>(sessionId);
-  const tabsRef = useRef(tabs);
-  const activeRef = useRef(activeIndex);
+
   const modelRef = useRef(model);
   const agentRef = useRef(agentName);
   const themeRef = useRef(theme);
@@ -228,7 +233,7 @@ function AppContent(props: AppProps): React.ReactNode {
   const flushRef = useRef<() => void>(() => undefined);
   const pendingRef = useRef<AgentEvent[]>([]);
   const permissionQueueRef = useRef<PermissionQueueEntry[]>([]);
-  const closedTabsRef = useRef<Array<{ tab: TabState; index: number }>>([]);
+
   const modelFetchRef = useRef(0);
   const queuedPromptsRef = useRef<QueuedPrompt[]>([]);
   const submitPromptRef = useRef<(text: string, images?: string[]) => Promise<void>>(async () => undefined);
@@ -245,8 +250,7 @@ function AppContent(props: AppProps): React.ReactNode {
   const leaderTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   sessionIdRef.current = sessionId;
-  tabsRef.current = tabs;
-  activeRef.current = activeIndex;
+
   modelRef.current = model;
   agentRef.current = agentName;
   themeRef.current = theme;
