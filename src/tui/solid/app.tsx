@@ -1256,7 +1256,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
       </box>
       <SessionTabsBar
         sessions={openTabs()}
-        activeSessionId={session.activeSession?.id}
+        activeSessionId={route.data.type === "session" ? session.activeSession?.id : undefined}
         slots={Math.max(1, Math.floor((dimensions().width - 20) / 18))}
         colors={theme().colors}
         onSelect={switchSession}
