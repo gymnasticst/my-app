@@ -11,7 +11,7 @@ export interface RouteContextValue {
 
 const RouteContext = createContext<RouteContextValue>();
 
-/** SolidJS adapter over the same framework-neutral route store used by React. */
+/** SolidJS adapter over the framework-neutral route store used by the active TUI. */
 export function RouteProvider(props: ParentProps<{ initialRoute?: Route }>) {
   const store: RouteStore = createRouteStore(props.initialRoute);
   const [data, setData] = createSignal<Route>(store.getSnapshot());

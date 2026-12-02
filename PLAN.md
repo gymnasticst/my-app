@@ -47,9 +47,10 @@ parity ledger and CI:
 
 - [x] CLI and non-interactive runner.
 - [x] SolidJS + OpenTUI route-based Home/Session UI with centered Home composer,
-  Session footer composer, responsive transcript/sidebar, shared dialogs, permission
-  prompts, command palette, model/agent/session pickers, themes, native scrolling
-  and up to ten session tabs with numeric shortcuts.
+  Session footer composer, responsive transcript/sidebar, shared dialog stack with
+  dedicated provider-auth and searchable-selection components, permission prompts,
+  command palette, model/agent/session pickers, themes, native scrolling and up to
+  ten session tabs with numeric shortcuts.
 - [x] OpenAI-compatible and Anthropic streaming adapters.
 - [x] Custom provider endpoints, credential storage, retry and timeout handling.
 - [x] Agent tool loop with read/write/edit/list/glob/grep/bash/todo/task tools.
