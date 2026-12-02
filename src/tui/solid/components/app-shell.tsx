@@ -28,6 +28,7 @@ export interface TuiAppShellProps {
   homeComposer: (props: { width: number }) => JSX.Element;
   sessionComposer: (props: { width: number }) => JSX.Element;
   contentHeight: number;
+  onScrollHeightChange: (height: number) => void;
   canReopen: boolean;
   providers: ProviderRegistry;
   onSelectSession(id: string): void;
@@ -72,6 +73,7 @@ export function TuiAppShell(props: TuiAppShellProps) {
         onSidebarWidthChange={props.onSidebarWidthChange}
         transcript={props.transcript}
         findQuery={props.findQuery}
+        onScrollHeightChange={props.onScrollHeightChange}
       />
       <Show when={state.error()}>
         <box paddingLeft={1} paddingRight={1}>
