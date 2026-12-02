@@ -301,7 +301,7 @@ export function registerTuiKeyboard(deps: TuiKeyboardDependencies): void {
       return;
     }
     if (matches("open.menu") || matches("session.list")) {
-      consume("open.menu");
+      consume(matches("open.menu") ? "open.menu" : "session.list");
       openSessionsDialog();
       return;
     }
@@ -388,8 +388,7 @@ export function registerTuiKeyboard(deps: TuiKeyboardDependencies): void {
       return;
     }
     if (matches("session.tab.close")) {
-      key.preventDefault();
-      key.stopPropagation();
+      consume("session.tab.close");
       const active = session.activeSession?.id;
       if (active) closeSessionTab(active);
       return;
