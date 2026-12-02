@@ -116,6 +116,13 @@ export function PromptComposer(props: {
             viewportHeight: input?.editorView.getViewport().height ?? 0,
             frameId: renderer.frameId,
             rendererRunning: renderer.getSchedulerState().isRunning,
+            rendererIsRendering: renderer.getSchedulerState().isRendering,
+            rendererHasScheduledRender: renderer.getSchedulerState().hasScheduledRender,
+            outputIdleRenderScheduled: (renderer as any).outputIdleRenderScheduled ?? false,
+            ordinaryFrameWaitingForOutput: (renderer as any).ordinaryFrameWaitingForOutput ?? false,
+            nativeSessionBlocked: (renderer as any).nativeSession?.blocked ?? false,
+            nativeSessionOutputPending: Boolean((renderer as any).nativeSession?.output),
+            nativeSessionIdleWaiting: Boolean((renderer as any).nativeSession?.idleWait),
           });
           props.onChange?.(input?.plainText ?? "", input?.cursorOffset ?? 0);
           syncEditorViewport(input);
@@ -128,6 +135,13 @@ export function PromptComposer(props: {
               height: input?.height ?? 0,
               frameId: renderer.frameId,
               rendererRunning: renderer.getSchedulerState().isRunning,
+              rendererIsRendering: renderer.getSchedulerState().isRendering,
+              rendererHasScheduledRender: renderer.getSchedulerState().hasScheduledRender,
+              outputIdleRenderScheduled: (renderer as any).outputIdleRenderScheduled ?? false,
+              ordinaryFrameWaitingForOutput: (renderer as any).ordinaryFrameWaitingForOutput ?? false,
+              nativeSessionBlocked: (renderer as any).nativeSession?.blocked ?? false,
+              nativeSessionOutputPending: Boolean((renderer as any).nativeSession?.output),
+              nativeSessionIdleWaiting: Boolean((renderer as any).nativeSession?.idleWait),
             });
           });
         }}
