@@ -47,7 +47,7 @@ test("slash /btw generates a side answer without submitting to the main agent", 
   let error: string | undefined;
   const handler = createSlashCommandHandler({
     session: { activeSession: { id: "session-1" } },
-    agentRuntime: { ask: async ({ sessionId, prompt }: { sessionId: string; prompt: string }) => {
+    agentRuntime: { askSideQuestion: async ({ sessionId, prompt }: { sessionId: string; prompt: string }) => {
       assert.equal(sessionId, "session-1");
       assert.equal(prompt, "What changed?");
       return "A concise answer.";

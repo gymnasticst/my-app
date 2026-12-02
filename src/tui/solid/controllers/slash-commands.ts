@@ -70,7 +70,7 @@ export function createSlashCommandHandler(deps: SlashCommandDependencies) {
         }
         deps.setError(undefined);
         deps.setNotice("Answering side question…");
-        void deps.agentRuntime.ask({ sessionId: active.id, prompt: arg }).then((answer) => {
+        void deps.agentRuntime.askSideQuestion({ sessionId: active.id, prompt: arg }).then((answer) => {
           deps.setNotice(undefined);
           deps.dialogs.open(
             { kind: "btwAnswer", query: "", index: 0, category: arg },

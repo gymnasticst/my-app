@@ -236,7 +236,7 @@ export class AgentRuntime {
   }
 
   /** Generate a one-shot side answer from session history without saving a message or invoking tools. */
-  async ask(input: { sessionId: string; prompt: string; signal?: AbortSignal }): Promise<string> {
+  async askSideQuestion(input: { sessionId: string; prompt: string; signal?: AbortSignal }): Promise<string> {
     const prompt = input.prompt.trim();
     if (!prompt) throw new CodeAgentError("USAGE", "A side question is required.");
     const session = this.store.requireSession(input.sessionId);
