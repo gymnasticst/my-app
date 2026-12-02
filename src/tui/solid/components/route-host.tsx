@@ -20,6 +20,7 @@ export function RouteHost(props: {
   activeSession?: Session;
   onSelectSession: (id: string) => void;
   homeComposer: () => JSX.Element;
+  modelConfigured: boolean;
   showSidebar: boolean;
   showScrollbar: boolean;
   lines: readonly ViewLine[];
@@ -43,6 +44,7 @@ export function RouteHost(props: {
         showRecent={props.width >= 100}
         onSelectSession={props.onSelectSession}
         composer={props.homeComposer}
+        modelConfigured={props.modelConfigured}
       />
     }>
       <Match when={route.data.type === "home"}>
@@ -54,6 +56,7 @@ export function RouteHost(props: {
           showRecent={props.width >= 100}
           onSelectSession={props.onSelectSession}
           composer={props.homeComposer}
+          modelConfigured={props.modelConfigured}
         />
       </Match>
       <Match when={route.data.type === "session"}>
