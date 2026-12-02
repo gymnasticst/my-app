@@ -1,5 +1,6 @@
 /** @jsxImportSource @opentui/solid */
-import { createComponent, type ParentProps } from "solid-js";
+import type { ParentProps } from "solid-js";
+import { createComponent } from "@opentui/solid";
 import type { AgentRuntime } from "../../core/agent/runtime.js";
 import type { SessionStore } from "../../core/session/db.js";
 import type { PermissionQueue } from "../controllers/permission-queue.js";
