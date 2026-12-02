@@ -6,44 +6,42 @@ CLI command: **ca**
 npm package: **codeagent**  
 Default branch: **main**
 
-## Goal
+## Goal — complete OpenCode architecture replacement
 
-Build a standalone terminal AI coding agent under the CodeAgent brand, using the
-current OpenCode product and documentation as the feature reference. The goal
-is a practical CLI/TUI parity target, not a UI mock or a thin chat wrapper.
+Build CodeAgent as a branded port of the current OpenCode application architecture, not as an independent implementation that merely uses OpenCode as a feature reference. Reproduce the upstream TUI, interaction semantics, backend/runtime, data model, CLI lifecycle, server/API contracts and extension systems. The exact upstream source revision is pinned below and is the implementation reference.
 
-The implementation must work against real project files, run real commands,
-persist sessions, request permissions and verify changes. A feature is not
-complete merely because a source file or menu item exists.
+**Final-state requirement: the old CodeAgent UI runtime and old CodeAgent backend/runtime must not exist in the shipped application or remain reachable in source.** No facade, adapter, fallback, dual registry, duplicate session store or hidden delegation to old services is acceptable. Existing user data may be converted once into the new data model by an isolated migration utility; normal operation must use only the new runtime.
 
-The full upstream comparison is maintained in
-[docs/OPENCODE_PARITY.md](docs/OPENCODE_PARITY.md). That file is the detailed
-feature-by-feature register and must be updated whenever parity work changes.
+CodeAgent-specific differences are limited to the brand, CLI command `ca`, and explicit product requirements. They must not silently alter OpenCode behavior. Preserve all applicable upstream license notices and attribution.
 
-## Product architecture
+The authoritative source-to-port ledger is [docs/OPENCODE_PARITY.md](docs/OPENCODE_PARITY.md). Every upstream module, route, dialog, interaction and runtime subsystem in scope must be mapped to a CodeAgent implementation path and backed by tests or reproducible manual evidence.
 
-- **Runtime:** TypeScript, ESM, Node.js >=26.4.0 (required by the OpenTUI renderer).
-- **TUI:** SolidJS + `@opentui/solid` on OpenTUI; one active TUI runtime, with route-based Home/Session composition and shared providers.
-- **Agent runtime:** streamed model responses, tool loop, permissions, sessions,
-  event model, checkpoints and child agents.
-- **Providers:** OpenAI-compatible and Anthropic-compatible adapters; custom
-  endpoints are configurable.
-- **Tools:** project filesystem, shell, web fetch, diagnostics, skills and
-  subagents. The parity ledger lists tools still missing.
-- **Storage:** SQLite via node:sqlite, WAL mode; paths configurable through
-  CODEAGENT_HOME and CODEAGENT_DB.
-- **Configuration:** Zod schemas, JSON/JSONC and layered global/project config.
-- **API:** optional HTTP/SSE server, loopback by default, bearer-token protected
-  when bound to a non-loopback interface.
-- **Extensions:** local plugins, MCP servers, Markdown agents, commands and skills.
-- **Distribution:** source installer, planned npm/Homebrew/binary channels.
-- **Secrets:** environment variables or local auth store; POSIX auth files use
-  restrictive permissions.
+## Pinned upstream reference
 
-## Current baseline — implemented source surface
+- Repository: https://github.com/anomalyco/opencode
+- Branch at audit: `dev`
+- Commit: `0d7474c9f4cbbb155638dc2bcd39d1b85d08c849`
+- All parity claims must be tied to this immutable commit or a later explicitly re-audited pin.
 
-These are present in the source tree; individual test status is tracked in the
-parity ledger and CI:
+## Target product architecture
+
+- **Application architecture:** port OpenCode's package/module boundaries and lifecycle; do not retain the old CodeAgent core as a hidden implementation layer.
+- **TUI:** SolidJS + `@opentui/solid`; exact upstream route, component, dialog, layout, keybinding, composer, transcript and responsive behavior.
+- **Backend/runtime:** OpenCode-derived server/application lifecycle, agent loop, event flow, sessions/messages/parts, context/compaction, permissions and cancellation.
+- **Providers/AI:** OpenCode-derived provider registry, auth/credential flows, model catalog/discovery, protocol adapters, streaming, retries, usage and error semantics.
+- **Tools:** OpenCode-derived tool registry, schemas, execution lifecycle, permissions, file operations, shell, diagnostics and task progress.
+- **Storage/configuration:** OpenCode-derived data model, database/migrations, cache/index lifecycle, layered configuration and reload behavior.
+- **Extensions:** OpenCode-compatible MCP, plugins, hooks, skills, agents, commands, formatters and language integrations in scope.
+- **CLI/server:** OpenCode-compatible command dispatch, interactive and non-interactive execution, HTTP/API and diagnostics, under the `ca` command and CodeAgent brand.
+- **Distribution/security:** retain a working CodeAgent installer while porting upstream runtime security, trust, sandbox and credential boundaries.
+
+## Non-negotiable removal rule
+
+Once the corresponding upstream subsystem is operational, delete the replaced CodeAgent implementation and its dead tests, scripts, dependencies and documentation. Do not keep old runtime code under renamed directories. Keep only genuinely neutral utilities or explicitly approved CodeAgent-specific extensions that are directly consumed by the new architecture.
+
+## Historical baseline — current implementation before full replacement
+
+The following describes the legacy implementation that is being replaced. These checkboxes are historical inventory only; they do not satisfy the new OpenCode-port acceptance criteria:
 
 - [x] CLI and non-interactive runner.
 - [x] SolidJS + OpenTUI route-based Home/Session UI with a shared application shell, centered Home composer,
@@ -64,20 +62,28 @@ parity ledger and CI:
 - [x] Diagnostics, token/cost summaries and CLI update/uninstall commands.
 - [x] MIT LICENSE and independent-project NOTICE.
 
-## Phase 0 — research, design and compliance
+
+## Full application replacement gate (supersedes historical baseline)
+
+The historical feature checklist below records what the pre-port CodeAgent implementation contains. It is not a list of components to preserve. Issue #25 and the pinned upstream source define the target architecture. A legacy feature is complete only after its behavior is ported to the OpenCode-derived implementation, covered by tests, and the replaced legacy implementation is removed.
+
+Required replacement layers: application/bootstrap; CLI; TUI routes/components/dialogs/keybindings; server/API/event transport; sessions/messages/parts/context; agent loop; providers/auth/model catalog; tools/permissions; database/storage/migrations; configuration; MCP/plugins/hooks/skills/agents; security/sandbox/trust; diagnostics and packaging.
+
+A migration utility may translate old CodeAgent data once. It must not load the old runtime, and it must not be used by normal application execution. No old CodeAgent backend service, registry, event bus, session store, provider client or tool runner may remain in the production dependency graph.
+
+## Phase 0 — upstream audit, architecture port and compliance
 
 - [x] Inspect the upstream OpenCode repository and current official documentation.
 - [x] Record the main upstream feature areas for CLI/TUI parity.
 - [x] Confirm CodeAgent's independent brand and command names.
 - [x] Create a feature-by-feature implementation and verification ledger.
-- [ ] Complete a source-code-level architectural audit of all relevant upstream
-  packages and compare implementation trade-offs.
+- [ ] Complete a source-code-level audit of all relevant upstream packages at the pinned commit and create a source-to-port ledger.
+- [ ] Port the OpenCode application/backend architecture and replace the legacy CodeAgent runtime; do not delegate to old services.
 - [ ] Generate a dependency license/SPDX inventory and check transitive licenses.
 - [ ] Record any source reuse and preserve all upstream copyright/license notices.
 - [ ] Review security implications of plugins, MCP, shell and remote API exposure.
 
-Acceptance: every feature in the scope appears in the parity ledger with a
-status, a gap description and a test/verification requirement.
+Acceptance: every upstream module and behavior in scope appears in the parity ledger with its pinned source path, CodeAgent path, adaptation notes, evidence and status. The old runtime is not an accepted fallback.
 
 ## Phase 1 — core CLI, TUI and agent
 
@@ -253,4 +259,4 @@ critical parity gaps remain.
 - The only working branch is `main`. Implement approved work directly on `main`; do not create feature branches or pull requests for routine development.
 - Before reusing any existing non-main branch, compare it with `main` and selectively carry over only verified, still-missing changes. Do not merge stale histories wholesale.
 - Delete non-main branches once their unique work is either safely incorporated or confirmed obsolete. Never delete a branch with unreviewed unique work.
-- The complete OpenCode-compatible TUI migration is tracked in [Issue #25](https://github.com/gymnasticst/my-app/issues/25). SolidJS scaffolding is not acceptance; completion requires the issue's interaction, runtime and verification criteria.
+- The complete OpenCode UI **and backend/runtime replacement** is tracked in [Issue #25](https://github.com/gymnasticst/my-app/issues/25). Existing SolidJS scaffolding and CodeAgent core services are transitional legacy implementation, not acceptance. The final release must contain only the OpenCode-derived runtime adapted for CodeAgent.
