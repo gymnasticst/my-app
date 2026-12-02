@@ -19,6 +19,17 @@ export function DialogHost(props: {
     );
   });
 
+  const visibleItems = createMemo(() => {
+    const items = filtered();
+    const state = dialog.dialog;
+    const limit = Math.max(1, (props.height ?? 12) - 3);
+    const start = Math.min(
+      Math.max(0, (state?.index ?? 0) - limit + 1),
+      Math.max(0, items.length - limit),
+    );
+    return items.slice(start, start + limit).map((item, offset) => ({ item, index: start + offset }));
+  });
+
   useKeyboard((key) => {
     const state = dialog.dialog;
     if (!state) return;
@@ -78,14 +89,14 @@ export function DialogHost(props: {
           <text fg={props.colors.dim} wrapMode="none" truncate>
             {state().query ? `Filter: ${state().query}` : "Type to filter · ↑↓ select · enter confirm · esc back"}
           </text>
-          <For each={filtered().slice(0, Math.max(1, (props.height ?? 12) - 3))}>
-            {(item, index) => (
-              <text wrapMode="none" truncate onMouseUp={() => props.onSelect(state(), item)}>
+          <For each={visibleItems()}>
+            {(entry) => (
+              <text wrapMode="none" truncate onMouseUp={() => props.onSelect(state(), entry.item)}>
                 <span style={{
-                  fg: index() === state().index ? props.colors.selectionText : props.colors.text,
-                  bg: index() === state().index ? props.colors.accent : undefined,
+                  fg: entry.index === state().index ? props.colors.selectionText : props.colors.text,
+                  bg: entry.index === state().index ? props.colors.accent : undefined,
                 }}>
-                  {index() === state().index ? "› " : "  "}{item.label}{item.hint ? `  · ${item.hint}` : ""}
+                  {entry.index === state().index ? "› " : "  "}{entry.item.label}{entry.item.hint ? `  · ${entry.item.hint}` : ""}
                 </span>
               </text>
             )}
