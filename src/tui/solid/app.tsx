@@ -1,0 +1,214 @@
+/** @jsxImportSource @opentui/solid */
+import { createEffect, createMemo, createSignal, onCleanup, Show, Switch, Match } from "solid-js";
+import { useTerminalDimensions } from "@opentui/solid";
+import type { AgentRuntime } from "../../core/agent/runtime.js";
+import { applyAgentEvent } from "../events.js";
+import { buildTranscript, sliceTranscript } from "../viewport.js";
+import { getTheme } from "../themes.js";
+import type { TuiRuntime } from "../runtime.js";
+import { SolidTuiProvider } from "./provider.js";
+import { useAgent } from "./context/agent.js";
+import { useRoute } from "./context/route.js";
+import { useSession } from "./context/session.js";
+import { PromptComposer } from "./components/composer.js";
+import { HomeScreen } from "./routes/home.js";
+import { SessionScreen } from "./routes/session.js";
+
+export interface SolidTuiAppProps extends TuiRuntime {
+  agentRuntime: AgentRuntime;
+}
+
+export function SolidTuiApp(props: SolidTuiAppProps) {
+  const initialRoute = props.initialSessionId
+    ? { type: "session" as const, sessionId: props.initialSessionId }
+    : { type: "home" as const };
+
+  return (
+    <SolidTuiProvider
+      store={props.store}
+      directory={props.directory}
+      agentRuntime={props.agentRuntime}
+      initialSessionId={props.initialSessionId}
+      initialRoute={initialRoute}
+    >
+      <SolidTuiContent {...props} />
+    </SolidTuiProvider>
+  );
+}
+
+function SolidTuiContent(props: SolidTuiAppProps) {
+  const dimensions = useTerminalDimensions();
+  const route = useRoute();
+  const session = useSession();
+  const agent = useAgent();
+  const theme = getTheme(props.initialTheme);
+  const [input, setInput] = createSignal("");
+  const [busy, setBusy] = createSignal(false);
+  const [error, setError] = createSignal<string>();
+  const [messages, setMessages] = createSignal([...session.messages]);
+  const [scrollOffset] = createSignal(0);
+
+  createEffect(() => {
+    const active = session.activeSession;
+    if (active) setMessages([...session.messages]);
+  });
+
+  createEffect(() => {
+    const current = route.data;
+    if (current.type === "session" && session.activeSession?.id !== current.sessionId) {
+      session.select(current.sessionId);
+    }
+  });
+
+  const unsubscribe = agent.subscribe((event) => {
+    if (event.type === "session.created") {
+      session.refresh();
+      session.select(event.sessionId);
+      route.navigate({ type: "session", sessionId: event.sessionId });
+      return;
+    }
+    if (event.type === "session.updated") {
+      session.refresh();
+      return;
+    }
+    if (event.type === "error") {
+      if (event.sessionId === session.activeSession?.id) setError(event.error);
+      return;
+    }
+    if (event.type === "idle") {
+      if (event.sessionId === session.activeSession?.id) setBusy(false);
+      return;
+    }
+    if (!("sessionId" in event) || event.sessionId !== session.activeSession?.id) return;
+    setMessages((current) => applyAgentEvent(current, event));
+    if (event.type === "message.completed") {
+      session.refresh();
+      setMessages([...session.messages]);
+    }
+  });
+  onCleanup(unsubscribe);
+
+  const submit = async (value: string) => {
+    const prompt = value.trim();
+    if (!prompt || busy()) return;
+    const model = props.initialModel;
+    if (!model) {
+      setError("No model configured. Configure a provider and select a model before sending a prompt.");
+      return;
+    }
+
+    try {
+      props.providers.resolveModel(model);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause));
+      return;
+    }
+
+    const target = session.activeSession ?? session.create({
+      agent: props.initialAgent,
+      model,
+    });
+    route.navigate({ type: "session", sessionId: target.id });
+    setInput("");
+    setError(undefined);
+    setBusy(true);
+
+    await agent.run({
+      prompt,
+      sessionId: target.id,
+      agent: props.initialAgent,
+      model,
+    }, {
+      onSuccess: (result) => {
+        session.refresh();
+        setMessages([...session.messages]);
+        if (result.error) setError(result.error);
+      },
+      onError: (cause) => setError(cause instanceof Error ? cause.message : String(cause)),
+      onFinally: () => setBusy(false),
+    });
+  };
+
+  const contentHeight = () => Math.max(3, dimensions().height - 5);
+  const transcriptWidth = () => Math.max(20, dimensions().width - (dimensions().width >= 100 ? 31 : 4));
+  const transcript = createMemo(() => buildTranscript(messages(), {
+    width: transcriptWidth(),
+    theme,
+    expanded: false,
+    showReasoning: true,
+    streaming: busy(),
+    verbosity: "medium",
+  }));
+  const visible = createMemo(() => sliceTranscript(transcript(), contentHeight(), scrollOffset()));
+  const sessions = createMemo(() => session.sessions.map((item) => ({ id: item.id, title: item.title })));
+  const homeLines = createMemo(() => [
+    { text: "CODEAGENT", color: theme.colors.accent, bold: true },
+    { text: "AI coding agent for your terminal", color: theme.colors.text },
+    { text: "" },
+    { text: props.directory, color: theme.colors.muted },
+    { text: "" },
+    { text: "Start a task", color: theme.colors.assistant, bold: true },
+    { text: "Describe what you want to build, inspect, or change.", color: theme.colors.text },
+    { text: "Your existing providers, tools, permissions, and session store are used.", color: theme.colors.dim },
+  ]);
+
+  return (
+    <box flexDirection="column" height={dimensions().height} backgroundColor={theme.colors.bg}>
+      <box height={1} flexDirection="row" justifyContent="space-between" paddingLeft={1} paddingRight={1}>
+        <text fg={theme.colors.accent} wrapMode="none">CodeAgent</text>
+        <text fg={theme.colors.muted} wrapMode="none">{props.directory}</text>
+      </box>
+      <Switch fallback={<HomeScreen
+        height={contentHeight()}
+        lines={homeLines()}
+        totalLines={homeLines().length}
+        scrollOffset={0}
+        colors={theme.colors}
+      />}>
+        <Match when={route.data.type === "home"}>
+          <HomeScreen
+            height={contentHeight()}
+            lines={homeLines()}
+            totalLines={homeLines().length}
+            scrollOffset={0}
+            colors={theme.colors}
+          />
+        </Match>
+        <Match when={route.data.type === "session"}>
+          <SessionScreen
+            height={contentHeight()}
+            sidebarWidth={26}
+            showSidebar={dimensions().width >= 100}
+            showScrollbar={true}
+            sessions={sessions()}
+            currentSessionId={session.activeSession?.id}
+            onSelectSession={(id) => route.navigate({ type: "session", sessionId: id })}
+            lines={visible().lines}
+            totalLines={transcript().length}
+            scrollOffset={scrollOffset()}
+            aboveLine={visible().above > 0 ? `↑ ${visible().above} earlier lines` : undefined}
+            colors={theme.colors}
+          />
+        </Match>
+      </Switch>
+      <Show when={error()}>
+        <box paddingLeft={1} paddingRight={1}>
+          <text fg={theme.colors.error} wrapMode="none" truncate>{error()}</text>
+        </box>
+      </Show>
+      <PromptComposer
+        height={4}
+        borderColor={busy() ? theme.colors.accent : theme.colors.border}
+        colors={theme.colors}
+        value={input()}
+        disabled={busy()}
+        onChange={setInput}
+        onSubmit={(value) => void submit(value)}
+      />
+      <box height={1} flexDirection="row" justifyContent="space-between" paddingLeft={1} paddingRight={1}>
+        <text fg={theme.colors.dim} wrapMode="none">{busy() ? "Agent is working…" : `${props.initialAgent} · ${props.initialModel ?? "no model"}`}</text>
+        <text fg={theme.colors.dim} wrapMode="none">{busy() ? "Esc: interrupt (coming with keymap port)" : "Enter: send"}</text>
+      </box>
+    </box>
+  );
+}
