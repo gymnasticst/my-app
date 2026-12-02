@@ -37,6 +37,7 @@ import { DialogHost } from "./components/dialog-host.js";
 import { createDialogSelectionHandler } from "./controllers/dialog-selection.js";
 import { createSessionTabController } from "./controllers/session-tabs.js";
 import { registerTuiKeyboard } from "./controllers/keyboard.js";
+import { createPromptSubmitHandler, type QueuedPrompt } from "./controllers/prompt-submit.js";
 import { PermissionPrompt } from "./components/permission-prompt.js";
 import { ProviderAuthPrompt } from "./components/provider-auth-prompt.js";
 import { TodoPanel } from "./components/todo-panel.js";
@@ -806,81 +807,32 @@ function SolidTuiContent(props: SolidTuiAppProps) {
     switchSession,
   });
 
-  const submit = async (value: string, queuedImages?: string[]) => {
-    const prompt = value.trim();
-    if (!prompt) return;
-    if (prompt.startsWith("/")) {
-      setInput("");
-      setCompletion(undefined);
-      promptHistory.reset();
-      runSlashCommand(prompt);
-      return;
-    }
-    if (busy()) {
-      const images = queuedImages ?? attachments();
-      setAttachments([]);
-      setQueuedPrompts((items) => [...items, { prompt, images }]);
-      promptHistory.add(prompt);
-      setInput("");
-      setCompletion(undefined);
-      setNotice("Prompt queued (" + (queuedPrompts().length + 1) + ").");
-      return;
-    }
-    const selectedModel = model();
-    if (!selectedModel) {
-      setError("No model configured. Configure a provider and select a model before sending a prompt.");
-      return;
-    }
-
-    try {
-      props.providers.resolveModel(selectedModel);
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : String(cause));
-      return;
-    }
-
-    const active = session.activeSession;
-    const target = route.data.type === "session" && active && openSessionIds().includes(active.id)
-      ? active
-      : session.create({ agent: agentName(), model: selectedModel });
-    setOpenSessionIds((ids) => ids.includes(target.id) ? ids : [...ids, target.id].slice(-10));
-    route.navigate({ type: "session", sessionId: target.id });
-    promptHistory.add(prompt);
-    setScrollOffset(0);
-    setInput("");
-    setCompletion(undefined);
-    setError(undefined);
-    completionController.invalidate();
-    setBusy(true);
-    setActivity("Starting agent…");
-    const images = queuedImages ?? attachments();
-    setAttachments([]);
-
-    await agent.run({
-      prompt,
-      sessionId: target.id,
-      agent: agentName(),
-      model: selectedModel,
-      ...(images.length ? { images } : {}),
-    }, {
-      onSuccess: (result) => {
-        session.refresh();
-        setMessages([...session.messages]);
-        if (result.error) setError(result.error);
-      },
-      onError: (cause) => setError(cause instanceof Error ? cause.message : String(cause)),
-      onFinally: () => {
-        completionController.invalidate();
-        setBusy(false);
-        setActivity("");
-        const next = queuedPrompts()[0];
-        if (next) {
-          setQueuedPrompts((items) => items.slice(1));
-          void submit(next.prompt, next.images);
-        }
-      },
-    });
-  };
+  const submit = createPromptSubmitHandler({
+    setInput,
+    setCompletion,
+    promptHistory,
+    runSlashCommand,
+    busy,
+    attachments,
+    setAttachments,
+    queuedPrompts,
+    setQueuedPrompts,
+    setNotice,
+    model,
+    setError,
+    providers: props.providers,
+    session,
+    route,
+    openSessionIds,
+    setOpenSessionIds,
+    agentName,
+    setScrollOffset,
+    completionController,
+    setBusy,
+    setActivity,
+    agent,
+    setMessages,
+  });
 
   const todoHeight = () => todos().length ? Math.min(todos().length, 4) + 1 : 0;
   const contentHeight = () => Math.max(3, dimensions().height - 5 - (permission.pending ? 4 : 0) - (dialogs.dialog ? 11 : 0) - todoHeight());
