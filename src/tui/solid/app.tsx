@@ -535,7 +535,10 @@ function SolidTuiContent(props: SolidTuiAppProps) {
       onSidebarWidthChange={(width) => {
         try {
           const current = readGlobalConfigFile();
-          const next = { ...current, session: { ...current.session, sidebar_width: width } };
+          const currentSession = current.session && typeof current.session === "object" && !Array.isArray(current.session)
+            ? current.session
+            : {};
+          const next = { ...current, session: { ...currentSession, sidebar_width: width } };
           writeGlobalConfig(next);
           setAppConfig(next);
           setSidebarWidth(width);
