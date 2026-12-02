@@ -99,6 +99,19 @@ export function createTuiSettingsActions(options: TuiSettingsActionsOptions) {
     options.setError(undefined);
   };
 
+  const cycleAgent = (direction: number) => {
+    const names = [...options.agents.values()]
+      .filter((item) => item.mode !== "subagent" && !item.hidden)
+      .map((item) => item.name);
+    if (names.length < 2) return;
+    const current = names.indexOf(options.session.activeSession?.agent ?? "");
+    const next = names[(current + direction + names.length) % names.length];
+    if (!next) return;
+    options.setAgentName(next);
+    const sessionId = options.session.activeSession?.id;
+    if (sessionId) options.store.updateSession(sessionId, { agent: next });
+  };
+
   const applyTheme = (value: string) => {
     const selected = THEMES.find((item) => item.name === value || item.label.toLowerCase() === value.toLowerCase());
     if (!selected) {
@@ -123,5 +136,6 @@ export function createTuiSettingsActions(options: TuiSettingsActionsOptions) {
     applyModel,
     applyAgent,
     applyTheme,
+    cycleAgent,
   };
 }
