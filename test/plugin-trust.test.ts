@@ -7,7 +7,7 @@ import { z } from "zod";
 import { ConfigSchema } from "../src/core/config/schema.js";
 import { PluginHost } from "../src/core/plugin/host.js";
 import { defineTool } from "../src/core/tools/types.js";
-import { listProjectPlugins, revokeProjectPlugin, trustProjectPlugin } from "../src/core/plugin/trust.js";
+import { listProjectPlugins, revokeProjectPlugin, safePluginText, trustProjectPlugin } from "../src/core/plugin/trust.js";
 import { appPaths, resetPathsCache } from "../src/util/paths.js";
 
 function fixture() {
@@ -202,4 +202,10 @@ test("before hooks operate on isolated arguments that still pass through tool sc
     execute: async () => ({ output: "not reached" }),
   });
   assert.throws(() => tool.parse(rewritten), /Invalid arguments for bash/);
+});
+
+
+test("plugin metadata is escaped before it is printed to a terminal", () => {
+  assert.equal(safePluginText("plugin\u001b[31m"), "plugin\\u001b[31m");
+  assert.equal(safePluginText("name\u009b31m"), "name\\u009b31m");
 });
