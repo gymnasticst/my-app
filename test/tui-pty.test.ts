@@ -45,6 +45,7 @@ test("TUI receives typing, bracketed paste and shortcuts through a real PTY", { 
       TERM: "xterm-256color",
       LANG: "C.UTF-8",
       CODEAGENT_DEBUG_TUI: "1",
+      TSX_TSCONFIG_PATH: join(process.cwd(), "tsconfig.json"),
     },
     stdio: ["pipe", "pipe", "pipe"],
   });
