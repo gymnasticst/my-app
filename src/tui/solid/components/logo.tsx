@@ -18,7 +18,7 @@ const compact = [
 ];
 
 function renderLine(line: string, colors: ThemeColors, compactMode: boolean) {
-  return Array.from(line).map((char, index) => {
+  return Array.from(line).map((char) => {
     const shadow = colors.surface;
     if (char === "_") {
       return <text fg={colors.accent} bg={shadow} selectable={false}>{" "}</text>;
@@ -46,7 +46,7 @@ function renderLine(line: string, colors: ThemeColors, compactMode: boolean) {
 
 /** Adaptive CodeAgent wordmark following OpenCode's centered responsive logo slot. */
 export function CodeAgentLogo(props: { width: number; height: number; colors: ThemeColors }) {
-  const lines = () => props.width < 22 ? compact : full;
+  const lines = () => props.width < 50 ? compact : full;
   return (
     <box flexDirection="column">
       <For each={props.height < 12 ? [] : lines()}>
