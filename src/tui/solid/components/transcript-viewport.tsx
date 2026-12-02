@@ -1,5 +1,6 @@
 /** @jsxImportSource @opentui/solid */
 import { For, Show } from "solid-js";
+import { TextAttributes } from "@opentui/core";
 import type { ThemeColors } from "../../themes.js";
 import type { ViewLine } from "../../viewport.js";
 
@@ -27,8 +28,8 @@ export function TranscriptViewport(props: {
         <For each={props.lines.slice(0, transcriptRows)}>
           {(line) => (
             <text
-              fg={line.color ?? props.colors.text}
-              attributes={line.bold ? 1 : undefined}
+              fg={line.dim ? props.colors.dim : (line.color ?? props.colors.text)}
+              attributes={(line.bold ? TextAttributes.BOLD : 0) | (line.italic ? TextAttributes.ITALIC : 0)}
               wrapMode="none"
               truncate
             >
