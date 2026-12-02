@@ -25,6 +25,7 @@ export function SessionScreen(props: {
   messages: readonly SessionMessage[];
   goal?: GoalState;
   busy: boolean;
+  highlightQuery: string;
   totalLines: number;
   scrollOffset: number;
   onScrollOffsetChange?: (offset: number) => void;
@@ -77,6 +78,7 @@ export function SessionScreen(props: {
         onScrollOffsetChange={props.onScrollOffsetChange}
         showScrollbar={props.showScrollbar}
         colors={props.colors}
+        highlightQuery={props.highlightQuery}
       />
       <Show when={props.showSidebar}>
         <box

@@ -21,6 +21,7 @@ export function RouteHost(props: {
   onSelectAgent: () => void;
   onSidebarWidthChange: (width: number) => void;
   transcript: Accessor<readonly ViewLine[]>;
+  findQuery: string;
 }) {
   const route = useRoute();
   const session = useSession();
@@ -65,6 +66,7 @@ export function RouteHost(props: {
           messages={state.messages()}
           goal={state.goal()}
           busy={state.busy()}
+          highlightQuery={props.findQuery}
           totalLines={props.transcript().length}
           scrollOffset={state.scrollOffset()}
           onScrollOffsetChange={state.setScrollOffset}

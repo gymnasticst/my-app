@@ -66,7 +66,7 @@ export interface DialogSelectionDependencies {
   applySetting(id: string): void;
   selectModel(value: string): boolean;
   switchSession(id: string): void;
-  selectFindResult(messageId: string): void;
+  selectFindResult(messageId: string, query: string): void;
 }
 
 export function createDialogSelectionHandler(deps: DialogSelectionDependencies) {
@@ -193,7 +193,7 @@ export function createDialogSelectionHandler(deps: DialogSelectionDependencies) 
             return;
           }
           if (state.kind === "sessionFind") {
-            selectFindResult(item.value);
+            selectFindResult(item.value, state.query);
             dialogs.close();
             return;
           }

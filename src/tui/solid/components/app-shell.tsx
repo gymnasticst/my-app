@@ -22,6 +22,7 @@ export interface TuiAppShellProps {
   directory: string;
   openTabs: Accessor<readonly SessionTabItem[]>;
   transcript: Accessor<readonly ViewLine[]>;
+  findQuery: string;
   visibleCompletions: Accessor<{ item: string; index: number }[]>;
   permissionRequest: Accessor<PermissionRequest | undefined>;
   homeComposer: (props: { width: number }) => JSX.Element;
@@ -73,10 +74,11 @@ export function TuiAppShell(props: TuiAppShellProps) {
         colors={colors()}
         homeComposer={props.homeComposer}
         sessionComposer={props.sessionComposer}
-                onSelectModel={props.onSelectModel}
+        onSelectModel={props.onSelectModel}
         onSelectAgent={props.onSelectAgent}
         onSidebarWidthChange={props.onSidebarWidthChange}
         transcript={props.transcript}
+        findQuery={props.findQuery}
       />
       <Show when={state.error()}>
         <box paddingLeft={1} paddingRight={1}>

@@ -36,3 +36,9 @@ export function searchableMessageText(message: SessionMessage): string {
     return [];
   }).filter(Boolean).join("\n").trim();
 }
+
+/** Case-insensitive line match used to keep transcript highlighting consistent with search. */
+export function transcriptLineMatchesQuery(text: string, query: string): boolean {
+  const normalized = query.trim().toLocaleLowerCase();
+  return normalized.length > 0 && text.toLocaleLowerCase().includes(normalized);
+}

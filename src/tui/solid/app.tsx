@@ -1,5 +1,5 @@
 /** @jsxImportSource @opentui/solid */
-import { createMemo, type JSX } from "solid-js";
+import { createEffect, createMemo, createSignal, type JSX } from "solid-js";
 import { createComponent } from "@opentui/solid";
 import { useRenderer, useTerminalDimensions } from "@opentui/solid";
 import type { AgentRuntime } from "../../core/agent/runtime.js";
@@ -302,8 +302,11 @@ function SolidTuiContent(props: SolidTuiAppProps) {
   });
   const contentHeight = sessionView.contentHeight;
   const transcript = sessionView.transcript;
+  const [findQuery, setFindQuery] = createSignal("");
+  createEffect(() => { session.activeSession?.id; setFindQuery(""); });
 
   const openFindDialog = () => {
+    setFindQuery("");
     if (route.data.type !== "session") {
       setError("Message search is available inside a session.");
       return;
@@ -320,7 +323,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
     dialogs.open({ kind: "sessionFind", query: "", index: 0 }, items);
   };
 
-  const selectFindResult = (messageId: string) => {
+  const selectFindResult = (messageId: string, query: string) => {
     const taskCount = todos().length;
     const transcriptHeight = Math.max(1, contentHeight() - 6 - (taskCount ? 3 : 2) - (taskCount ? Math.min(taskCount, 4) + 1 : 0));
     const offset = scrollOffsetForMessage(transcript(), messageId, transcriptHeight);
@@ -329,6 +332,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
       return;
     }
     setScrollOffset(offset);
+    setFindQuery(query.trim());
     setError(undefined);
     setNotice("Moved to matching message.");
   };

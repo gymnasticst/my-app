@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import type { SessionMessage } from "../src/core/session/model.js";
 import { searchableMessageText } from "../src/tui/solid/controllers/session-find.js";
 import test from "node:test";
-import { scrollOffsetForMessage } from "../src/tui/solid/controllers/session-find.js";
+import { scrollOffsetForMessage, transcriptLineMatchesQuery } from "../src/tui/solid/controllers/session-find.js";
 
 test("centers a found message in the transcript viewport", () => {
   const lines = Array.from({ length: 100 }, (_, index) => ({
@@ -50,3 +50,4 @@ test("message search indexes tool output and file content but never image bytes"
   assert.match(searchable, /assets\/screen\.png/);
   assert.equal(searchable.includes("private-base64-image-bytes"), false);
 });
+\n\ntest("transcript highlighting uses case-insensitive substring matching", () => {\n  assert.equal(transcriptLineMatchesQuery("Update database schema", "DATABASE"), true);\n  assert.equal(transcriptLineMatchesQuery("Update database schema", "missing"), false);\n  assert.equal(transcriptLineMatchesQuery("anything", "  "), false);\n});\n

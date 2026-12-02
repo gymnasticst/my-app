@@ -117,7 +117,7 @@ test("session find selection navigates to the selected transcript message", () =
   const handler = createDialogSelectionHandler({
     services: {},
     dialogs: { close: () => { closed = true; } },
-    selectFindResult: (messageId: string) => { selected = messageId; },
+    selectFindResult: (messageId: string, query: string) => { selected = messageId + ":" + query; },
   } as unknown as DialogSelectionDependencies);
 
   handler(
@@ -125,6 +125,6 @@ test("session find selection navigates to the selected transcript message", () =
     { value: "message-42", label: "Update database schema", hint: "assistant" },
   );
 
-  assert.equal(selected, "message-42");
+  assert.equal(selected, "message-42:database");
   assert.equal(closed, true);
 });
