@@ -222,7 +222,11 @@ function SolidTuiContent(props: SolidTuiAppProps) {
   onCleanup(unsubscribe);
 
   const switchSession = (id: string) => {
-    if (id === session.activeSession?.id) return;
+    if (id === session.activeSession?.id) {
+      setOpenSessionIds((ids) => ids.includes(id) ? ids : [...ids, id].slice(-9));
+      route.navigate({ type: "session", sessionId: id });
+      return;
+    }
     if (busy()) {
       agent.cancel();
       permission.denyAll();
