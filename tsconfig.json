@@ -7,7 +7,7 @@
       "ESNext",
       "DOM"
     ],
-    "jsx": "react-jsx",
+    "jsx": "preserve",
     "strict": true,
     "noUncheckedIndexedAccess": true,
     "esModuleInterop": true,
