@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -23,6 +23,7 @@ test("TUI receives typing, bracketed paste and shortcuts through a real PTY", { 
 
   const home = mkdtempSync(join(tmpdir(), "codeagent-tui-pty-home-"));
   const project = mkdtempSync(join(tmpdir(), "codeagent-tui-pty-project-"));
+  const stdinLogPath = join(home, "stdin.log");
   const command = [
     "stty cols 120 rows 40",
     "exec " + [
@@ -46,6 +47,7 @@ test("TUI receives typing, bracketed paste and shortcuts through a real PTY", { 
       LANG: "C.UTF-8",
       CODEAGENT_DEBUG_TUI: "1",
       TSX_TSCONFIG_PATH: join(process.cwd(), "tsconfig.json"),
+      OTUI_STDIN_LOG: stdinLogPath,
     },
     stdio: ["pipe", "pipe", "pipe"],
   });
@@ -69,7 +71,8 @@ test("TUI receives typing, bracketed paste and shortcuts through a real PTY", { 
       }
       await delay(25);
     }
-    throw new Error("Timed out waiting for " + label + "\nstdout:\n" + output.slice(-6000) + "\nstderr:\n" + errors);
+    const stdinBytes = existsSync(stdinLogPath) ? readFileSync(stdinLogPath).toString("hex") : "(log not created)";
+    throw new Error("Timed out waiting for " + label + "\nstdin bytes (hex): " + stdinBytes + "\nstdout:\n" + output.slice(-6000) + "\nstderr:\n" + errors);
   };
 
   try {
