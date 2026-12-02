@@ -52,7 +52,6 @@ export interface DialogSelectionDependencies {
   setPendingSnapshotAction: Setter<"undo" | "redo" | undefined>;
   setAuthProvider: Setter<string | undefined>;
   setSecretInput: Setter<string>;
-  setModel: Setter<string | undefined>;
   setAgentName: Setter<string>;
   setTheme: Setter<Theme>;
   openSessionsDialog(): void;
@@ -74,7 +73,7 @@ export interface DialogSelectionDependencies {
   requestSnapshotAction(action: "undo" | "redo"): void;
   exportSession(format: "markdown" | "json"): void;
   applySetting(id: string): void;
-  persistModel(value: string): void;
+  selectModel(value: string): boolean;
   switchSession(id: string): void;
 }
 
@@ -85,8 +84,8 @@ export function createDialogSelectionHandler(deps: DialogSelectionDependencies) 
     setQueuedPrompts, setAttachments, setBusy, setActivity,
     setOpenSessionIds, setClosedSessionIds, setMessages,
     setNotice, setError, setPendingDeleteSessionId, setPendingSnapshotId,
-    setPendingSnapshotAction, setAuthProvider, setSecretInput, setModel,
-    persistModel,
+    setPendingSnapshotAction, setAuthProvider, setSecretInput,
+    selectModel,
     setAgentName, setTheme, theme, appConfig, applySetting,
     openSessionsDialog, openModelsDialog, openProvidersDialog, openProviderModels, openAgentsDialog,
     openThemesDialog, openSettingsDialog, openGitStatusDialog, openToolsDialog,
@@ -228,17 +227,7 @@ export function createDialogSelectionHandler(deps: DialogSelectionDependencies) 
               openProviderModels(provider.id);
             }
           } else if (state.kind === "models") {
-            try {
-              props.providers.splitModelRef(item.value);
-              persistModel(item.value);
-              setModel(item.value);
-              const id = session.activeSession?.id;
-              if (id) props.store.updateSession(id, { model: item.value });
-              setError(undefined);
-            } catch (cause) {
-              setError(cause instanceof Error ? cause.message : String(cause));
-              return;
-            }
+            if (!selectModel(item.value)) return;
           } else if (state.kind === "settings") {
             applySetting(item.value);
             openSettingsDialog();

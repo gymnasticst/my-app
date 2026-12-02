@@ -11,6 +11,7 @@ export interface TuiProviderModelActionsOptions {
   session: SessionContextValue;
   setModel: Setter<string | undefined>;
   setError: Setter<string | undefined>;
+  persistModel(value: string): void;
 }
 
 /** Owns provider entry points and asynchronous model-catalog discovery. */
@@ -95,6 +96,22 @@ export function createTuiProviderModelActions(options: TuiProviderModelActionsOp
     });
   };
 
+  const updateSelectedModel = (value: string, persistDefault: boolean) => {
+    try {
+      options.providers.splitModelRef(value);
+      if (persistDefault) options.persistModel(value);
+      options.setModel(value);
+      const sessionId = options.session.activeSession?.id;
+      if (sessionId) options.store.updateSession(sessionId, { model: value });
+      options.setError(undefined);
+      return true;
+    } catch (cause) {
+      options.setError(cause instanceof Error ? cause.message : String(cause));
+      return false;
+    }
+  };
+
+  const selectModel = (value: string) => updateSelectedModel(value, true);
   const applyModel = (value: string) => {
     try {
       options.providers.resolveModel(value);
@@ -106,5 +123,5 @@ export function createTuiProviderModelActions(options: TuiProviderModelActionsOp
       options.setError(cause instanceof Error ? cause.message : String(cause));
     }
   };
-  return { openProvidersDialog, openModelsDialog, openProviderModels, applyModel };
+  return { openProvidersDialog, openModelsDialog, openProviderModels, selectModel, applyModel };
 }

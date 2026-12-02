@@ -173,6 +173,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
     session,
     setModel,
     setError,
+    persistModel: (value) => writeGlobalConfig({ ...readGlobalConfigFile(), model: value }),
   });
   const { openProvidersDialog, openModelsDialog, applyModel } = providerModelActions;
 
@@ -322,11 +323,10 @@ function SolidTuiContent(props: SolidTuiAppProps) {
     setPendingSnapshotAction,
     setAuthProvider,
     setSecretInput,
-    setModel,
     setAgentName,
     setTheme,
     applySetting,
-    persistModel: (value) => writeGlobalConfig({ ...readGlobalConfigFile(), model: value }),
+    selectModel: providerModelActions.selectModel,
     openSessionsDialog,
     openModelsDialog,
     openProvidersDialog,

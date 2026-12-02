@@ -122,3 +122,41 @@ test("provider-to-model discovery is owned by the provider controller", async ()
   }]);
   assert.equal(error, undefined);
 });
+
+test("model selection persists the default and active session through one owner", () => {
+  let selected: string | undefined;
+  let persisted: string | undefined;
+  let updated: { id: string; patch: { model: string } } | undefined;
+  let error: string | undefined;
+  const actions = createTuiProviderModelActions({
+    dialogs: { open: () => undefined },
+    providers: { splitModelRef: () => ({ provider: "openrouter", model: "gpt-4o-mini" }) },
+    store: { updateSession: (id, patch) => { updated = { id, patch }; } },
+    session: { activeSession: { id: "session-1" } },
+    setModel: (value) => { selected = value; },
+    setError: (value) => { error = typeof value === "function" ? value(error) : value; },
+    persistModel: (value) => { persisted = value; },
+  } as unknown as TuiProviderModelActionsOptions);
+  assert.equal(actions.selectModel("openrouter/openai/gpt-4o-mini"), true);
+  assert.equal(selected, "openrouter/openai/gpt-4o-mini");
+  assert.equal(persisted, selected);
+  assert.deepEqual(updated, { id: "session-1", patch: { model: selected } });
+  assert.equal(error, undefined);
+});
+
+test("failed model persistence does not update the active model", () => {
+  let selected: string | undefined;
+  let error: string | undefined;
+  const actions = createTuiProviderModelActions({
+    dialogs: { open: () => undefined },
+    providers: { splitModelRef: () => ({ provider: "openrouter", model: "gpt-4o-mini" }) },
+    store: { updateSession: () => undefined },
+    session: { activeSession: undefined },
+    setModel: (value) => { selected = value; },
+    setError: (value) => { error = typeof value === "function" ? value(error) : value; },
+    persistModel: () => { throw new Error("read-only config"); },
+  } as unknown as TuiProviderModelActionsOptions);
+  assert.equal(actions.selectModel("openrouter/openai/gpt-4o-mini"), false);
+  assert.equal(selected, undefined);
+  assert.equal(error, "read-only config");
+});
