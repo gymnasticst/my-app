@@ -393,6 +393,15 @@ function SolidTuiContent(props: SolidTuiAppProps) {
     }
   };
 
+  const cycleSessionTab = (direction: number) => {
+    const ids = openSessionIds();
+    if (ids.length < 2) return;
+    const current = ids.indexOf(session.activeSession?.id ?? "");
+    const start = current < 0 ? 0 : current;
+    const next = ids[(start + direction + ids.length) % ids.length];
+    if (next) switchSession(next);
+  };
+
   const reopenSessionTab = () => {
     const closed = closedSessionIds();
     for (let index = closed.length - 1; index >= 0; index--) {
@@ -560,6 +569,16 @@ function SolidTuiContent(props: SolidTuiAppProps) {
         colors={theme().colors}
         height={10}
         onSelect={(state: DialogState, item: DialogItem) => {
+          if (state.kind === "palette") {
+            dialogs.close();
+            if (item.value === "sessions") openSessionsDialog();
+            else if (item.value === "models") openModelsDialog();
+            else if (item.value === "providers") openProvidersDialog();
+            else if (item.value === "agents") openAgentsDialog();
+            else if (item.value === "themes") openThemesDialog();
+            else if (item.value === "settings") openSettingsDialog();
+            return;
+          }
           if (state.kind === "sessions") {
             switchSession(item.value);
           } else if (state.kind === "providers") {
