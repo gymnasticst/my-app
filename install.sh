@@ -168,9 +168,14 @@ ok "Install location: $INSTALL_ROOT"
 ok "Command location: $BIN_DIR"
 
 step "Installing CodeAgent"
-PACK_FILE="$(cd "$SOURCE_DIR" && npm pack --silent --pack-destination "$TMP_DIR")"
-[[ -f "$TMP_DIR/$PACK_FILE" ]] || fail "npm pack did not produce an installable package."
-npm install --prefix "$INSTALL_ROOT" "$TMP_DIR/$PACK_FILE" --no-audit --no-fund || fail "Package installation failed."
+(cd "$SOURCE_DIR" && npm pack --silent --pack-destination "$TMP_DIR" >/dev/null) \
+  || fail "npm pack could not create an installable package."
+shopt -s nullglob
+PACK_FILES=("$TMP_DIR"/*.tgz)
+shopt -u nullglob
+[[ "${#PACK_FILES[@]}" -eq 1 && -f "${PACK_FILES[0]}" ]] \
+  || fail "npm pack did not produce exactly one installable package."
+npm install --prefix "$INSTALL_ROOT" "${PACK_FILES[0]}" --no-audit --no-fund || fail "Package installation failed."
 printf '%s\n' "$INSTALL_ROOT" > "$INSTALL_ROOT/.ca-install-root"
 printf -v QUOTED_INSTALL_ROOT '%q' "$INSTALL_ROOT"
 printf -v QUOTED_BIN_DIR '%q' "$BIN_DIR"

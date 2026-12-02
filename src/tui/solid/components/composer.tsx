@@ -1,6 +1,7 @@
 /** @jsxImportSource @opentui/solid */
 import { TextareaRenderable, type KeyEvent } from "@opentui/core";
 import { createEffect, onCleanup } from "solid-js";
+import { recordTuiTestState } from "../../test-state.js";
 import type { ThemeColors } from "../../themes.js";
 
 export interface PromptComposerHandle {
@@ -14,6 +15,7 @@ export interface PromptComposerHandle {
 }
 
 export function PromptComposer(props: {
+  width: number;
   height: number;
   borderColor: string;
   colors: ThemeColors;
@@ -35,7 +37,7 @@ export function PromptComposer(props: {
       input?.setText("");
       props.onChange?.("");
     },
-    getText: () => input?.plainText ?? "",
+    getText: () => input?.plainText ?? props.value ?? "",
     getCursorOffset: () => input?.cursorOffset ?? 0,
     setText: (value, cursorOffset) => {
       input?.setText(value);
@@ -46,9 +48,8 @@ export function PromptComposer(props: {
 
   createEffect(() => {
     const value = props.value;
-    if (input && value !== undefined && input.plainText !== value) {
-      input.setText(value);
-    }
+    if (input && value !== undefined && input.plainText !== value) input.setText(value);
+    recordTuiTestState("composer-props", { textareaId: String(input?.id ?? ""), valueLength: value?.length ?? 0, cursor: input?.cursorOffset ?? 0 });
   });
 
   createEffect(() => {
@@ -69,6 +70,7 @@ export function PromptComposer(props: {
 
   return (
     <box
+      width={props.width}
       height={Math.max(3, props.height)}
       borderStyle="rounded"
       borderColor={props.borderColor}
@@ -77,14 +79,24 @@ export function PromptComposer(props: {
       flexDirection="column"
     >
       <textarea
-        width="100%"
+        width={Math.max(1, props.width - 4)}
+        height={Math.max(1, props.height - 2)}
         minHeight={1}
         maxHeight={Math.max(1, props.height - 2)}
         placeholder={props.placeholder ?? "Ask CodeAgent to build, fix or explain… (@ files, / commands, /image)"}
         placeholderColor={props.colors.dim}
         textColor={props.colors.text}
         focusedTextColor={props.colors.text}
-        onContentChange={() => props.onChange?.(input?.plainText ?? "", input?.cursorOffset ?? 0)}
+        onContentChange={() => {
+          recordTuiTestState("composer-change", {
+            length: input?.plainText.length ?? 0,
+            cursor: input?.cursorOffset ?? 0,
+            width: input?.width ?? 0,
+            height: input?.height ?? 0,
+            focused: input?.focused ?? false,
+          });
+          props.onChange?.(input?.plainText ?? "", input?.cursorOffset ?? 0);
+        }}
         onKeyDown={(event: KeyEvent) => {
           if (event.name === "escape" && props.onInterrupt) {
             event.preventDefault();
@@ -102,9 +114,9 @@ export function PromptComposer(props: {
         }}
         ref={(renderable: TextareaRenderable) => {
           input = renderable;
-          if (props.value !== undefined && renderable.plainText !== props.value) {
-            renderable.setText(props.value);
-          }
+          const value = props.value ?? "";
+          if (renderable.plainText !== value) renderable.setText(value);
+          recordTuiTestState("textarea-mounted", { id: String(renderable.id ?? ""), width: renderable.width, height: renderable.height });
           // OpenTUI registers focusable renderables when they enter the retained
           // tree. Focusing from the ref callback can run before that insertion.
           queueMicrotask(() => {

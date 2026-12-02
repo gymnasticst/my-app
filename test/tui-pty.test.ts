@@ -1,0 +1,167 @@
+import assert from "node:assert/strict";
+import { spawn, spawnSync } from "node:child_process";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import test from "node:test";
+
+function shellQuote(value: string): string {
+  return "'" + value.replace(/'/g, "'\\''") + "'";
+}
+
+function delay(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+test("TUI receives typing, bracketed paste and shortcuts through a real PTY", { timeout: 30_000 }, async (t) => {
+  const probe = spawnSync("script", ["--version"], { encoding: "utf8" });
+  if (probe.status !== 0 || !/util-linux/i.test((probe.stdout ?? "") + (probe.stderr ?? ""))) {
+    t.skip("requires util-linux script(1) for a real pseudo-terminal");
+    return;
+  }
+
+  const home = mkdtempSync(join(tmpdir(), "codeagent-tui-pty-home-"));
+  const project = mkdtempSync(join(tmpdir(), "codeagent-tui-pty-project-"));
+  const debugLogPath = join(home, "debug.log");
+  const entry = join(process.cwd(), "dist/index.js");
+  const command = [
+    "stty cols 120 rows 40",
+    "exec " + [
+      shellQuote(process.execPath),
+      "--experimental-ffi",
+      "--conditions=browser",
+      shellQuote(entry),
+    ].join(" "),
+  ].join("; ");
+  const child = spawn("script", ["-qefc", command, "/dev/null"], {
+    cwd: project,
+    env: {
+      PATH: process.env.PATH ?? "/usr/bin:/bin",
+      HOME: home,
+      XDG_CONFIG_HOME: join(home, ".config"),
+      XDG_DATA_HOME: join(home, ".local", "share"),
+      TMPDIR: tmpdir(),
+      TERM: "xterm-256color",
+      LANG: "C.UTF-8",
+      CODEAGENT_TUI_TEST_STATE: debugLogPath,
+    },
+    stdio: ["pipe", "pipe", "pipe"],
+  });
+
+  let output = "";
+  let errors = "";
+  let spawnError: Error | undefined;
+  child.stdout.setEncoding("utf8");
+  child.stderr.setEncoding("utf8");
+  child.stdout.on("data", (chunk: string) => { output += chunk; });
+  child.stderr.on("data", (chunk: string) => { errors += chunk; });
+  child.on("error", (error) => { spawnError = error; });
+
+  const readTrace = () => existsSync(debugLogPath) ? readFileSync(debugLogPath, "utf8") : "";
+  const hasComposerContent = (trace: string, expectedLength: number) => trace.split("\n").some((line) => {
+    try {
+      const event = JSON.parse(line) as { event?: string; length?: number; cursor?: number; width?: number; height?: number; viewportWidth?: number; viewportHeight?: number };
+      return event.event === "composer-change" &&
+        event.length === expectedLength &&
+        event.cursor === expectedLength &&
+        (event.width ?? 0) > 0 &&
+        (event.height ?? 0) > 0 &&
+        event.focused === true;
+    } catch {
+      return false;
+    }
+  });
+  const hasEvent = (trace: string, name: string) => trace.split("\n").some((line) => {
+    try {
+      return (JSON.parse(line) as { event?: string }).event === name;
+    } catch {
+      return false;
+    }
+  });
+  const activeTextareaCount = (trace: string) => {
+    const active = new Set<string>();
+    for (const line of trace.split("\n")) {
+      try {
+        const event = JSON.parse(line) as { event?: string; id?: string | null };
+        if (event.event === "textarea-mounted" && event.id) active.add(event.id);
+        if (event.event === "textarea-unmounted" && event.id) active.delete(event.id);
+      } catch {
+        // Ignore incomplete lines while the PTY is writing.
+      }
+    }
+    return active.size;
+  };
+  const countEvents = (trace: string, name: string) => trace.split("\n").filter((line) => {
+    try {
+      return (JSON.parse(line) as { event?: string }).event === name;
+    } catch {
+      return false;
+    }
+  }).length;
+  const waitForTrace = async (predicate: (trace: string) => boolean, label: string, timeoutMs: number) => {
+    const deadline = Date.now() + timeoutMs;
+    while (Date.now() < deadline) {
+      if (spawnError) throw spawnError;
+      const trace = readTrace();
+      if (predicate(trace)) return trace;
+      if (child.exitCode !== null || child.signalCode !== null) throw new Error("TUI exited before " + label + "\ntrace:\n" + trace + "\nstderr:\n" + errors);
+      await delay(25);
+    }
+    throw new Error("Timed out waiting for " + label + "\ntrace:\n" + readTrace() + "\nstdout:\n" + output.slice(-4000) + "\nstderr:\n" + errors);
+  };
+  const waitForOutput = async (predicate: () => boolean, label: string, timeoutMs: number) => {
+    const deadline = Date.now() + timeoutMs;
+    while (Date.now() < deadline) {
+      if (spawnError) throw spawnError;
+      if (predicate()) return;
+      if (child.exitCode !== null || child.signalCode !== null) {
+        throw new Error("TUI exited before " + label + "\nstdout:\n" + output.slice(-6000) + "\nstderr:\n" + errors);
+      }
+      await delay(25);
+    }
+    const debugTrace = existsSync(debugLogPath) ? readFileSync(debugLogPath, "utf8") : "(debug log not created)";
+    throw new Error("Timed out waiting for " + label + "\ndebug trace:\n" + debugTrace + "\nstdout:\n" + output.slice(-6000) + "\nstderr:\n" + errors);
+  };
+
+  try {
+    await waitForOutput(() => output.includes("Ask CodeAgent to build"), "the Home composer", 12_000);
+
+    child.stdin.write("typed input");
+    await waitForTrace((value) => hasComposerContent(value, 11), "printable keyboard input", 5_000);
+    await waitForTrace((value) => activeTextareaCount(value) === 1, "composer remains mounted while typing", 5_000);
+    await waitForTrace((value) => value.split("\n").some((line) => {
+      try {
+        const event = JSON.parse(line) as { event?: string; valueLength?: number };
+        return event.event === "composer-props" && event.valueLength === 11;
+      } catch {
+        return false;
+      }
+    }), "controlled composer state updates", 5_000);
+    await waitForOutput(() => output.includes("typed input"), "visible composer text after typing", 5_000);
+
+    child.stdin.write("\x1b[200~ pasted text\x1b[201~");
+    await waitForTrace((value) => hasComposerContent(value, 23), "bracketed paste", 5_000);
+    await waitForOutput(() => output.includes("typed input pasted text"), "visible pasted composer text", 5_000);
+
+    child.stdin.write("\x10");
+    await waitForOutput(() => output.includes("Command palette"), "Ctrl+P command palette", 5_000);
+
+    child.stdin.write("\x1b");
+    await delay(250);
+    await delay(100);
+    child.stdin.write("!");
+    await waitForTrace((value) => hasComposerContent(value, 24), "composer input after closing the palette", 5_000);
+    await waitForOutput(() => output.slice(output.lastIndexOf("Command palette")).includes("!"), "composer accepts visible input after closing the palette", 5_000);
+
+    child.stdin.write("\x03");
+    await waitForOutput(() => child.exitCode !== null || child.signalCode !== null, "clean TUI exit", 5_000);
+    assert.equal(child.exitCode, 0, "TUI should exit cleanly after Ctrl+C");
+  } finally {
+    if (child.exitCode === null && child.signalCode === null) {
+      child.kill("SIGTERM");
+      await Promise.race([new Promise<void>((resolve) => child.once("exit", () => resolve())), delay(2_000)]);
+    }
+    rmSync(project, { recursive: true, force: true });
+    rmSync(home, { recursive: true, force: true });
+  }
+});

@@ -100,7 +100,6 @@ export function registerTuiKeyboard(deps: TuiKeyboardDependencies): void {
     event.preventDefault();
     event.stopPropagation();
     setSecretInput((value) => value + pasted);
-  
   });
 
   useKeyboard((key) => {
@@ -287,7 +286,8 @@ export function registerTuiKeyboard(deps: TuiKeyboardDependencies): void {
       }
       return;
     }
-    if (matches("command.palette.show")) {
+    const paletteMatches = matches("command.palette.show");
+    if (paletteMatches) {
       consume("command.palette.show");
       openPaletteDialog();
       return;
