@@ -81,6 +81,32 @@ test("Solid TUI root mounts against the real CodeAgent runtime services", async 
   try {
     await renderApp();
     const session = store.createSession({ directory, title: "Solid route smoke", agent: "build" });
+    store.appendMessage({
+      id: "smoke-user-message",
+      sessionId: session.id,
+      role: "user",
+      parts: [{ type: "text", text: "Inspect the current implementation" }],
+      createdAt: Date.now(),
+    });
+    store.appendMessage({
+      id: "smoke-assistant-message",
+      sessionId: session.id,
+      role: "assistant",
+      agent: "build",
+      model: "test/model",
+      parts: [
+        { type: "text", text: "I will inspect the source." },
+        {
+          type: "tool",
+          callId: "smoke-read-call",
+          name: "read",
+          input: { filePath: "src/main.ts" },
+          status: "completed",
+          output: "export const ready = true;",
+        },
+      ],
+      createdAt: Date.now(),
+    });
     await renderApp(session.id);
   } finally {
     await services.dispose();
