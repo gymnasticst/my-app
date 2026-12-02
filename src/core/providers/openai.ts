@@ -189,7 +189,20 @@ export class OpenAIProvider implements Provider {
     const fetchImpl = this.fetchImpl ?? fetch;
     const headers: Record<string, string> = { ...this.headers };
     if (this.apiKey) headers.authorization = `Bearer ${this.apiKey}`;
-    const res = await fetchImpl(`${this.baseURL}/models`, { method: "GET", headers, signal });
+    let res: Response;
+    try {
+      res = await fetchImpl(`${this.baseURL}/models`, { method: "GET", headers, signal });
+    } catch (error) {
+      if (error instanceof Error && (error.name === "AbortError" || error.name === "TimeoutError")) {
+        throw error;
+      }
+      throw new ProviderError(
+        this.id,
+        `${this.id}: could not reach ${this.baseURL} while listing models: ${describeNetworkFailure(error)}`,
+        undefined,
+        { cause: error },
+      );
+    }
     if (!res.ok) {
       const body = await res.text().catch(() => "");
       const detail = extractErrorMessage(body) ?? `${res.status} ${res.statusText}`;
@@ -264,6 +277,40 @@ export function parseArguments(raw: string | undefined, provider: string, tool: 
   } catch {
     throw new ProviderError(provider, `${provider} returned invalid JSON arguments for tool "${tool}"`);
   }
+}
+
+function describeNetworkFailure(error: unknown): string {
+  if (!(error instanceof Error)) return String(error);
+  const details = [error.message];
+  let cause: unknown = error.cause;
+  const seen = new Set<unknown>();
+  for (let depth = 0; cause && depth < 3 && !seen.has(cause); depth += 1) {
+    seen.add(cause);
+    if (typeof cause !== "object") {
+      details.push(String(cause));
+      break;
+    }
+    const value = cause as {
+      message?: unknown;
+      code?: unknown;
+      syscall?: unknown;
+      hostname?: unknown;
+      address?: unknown;
+      port?: unknown;
+      cause?: unknown;
+    };
+    if (typeof value.message === "string" && value.message && !details.includes(value.message)) {
+      details.push(value.message);
+    }
+    for (const key of ["code", "syscall", "hostname", "address", "port"] as const) {
+      const item = value[key];
+      if ((typeof item === "string" && item) || (typeof item === "number" && Number.isFinite(item))) {
+        details.push(`${key}=${item}`);
+      }
+    }
+    cause = value.cause;
+  }
+  return [...new Set(details)].join(" · ");
 }
 
 export function extractErrorMessage(body: string): string | undefined {
