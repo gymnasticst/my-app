@@ -90,7 +90,8 @@ test("project plugin symlinks escaping .ca/plugins are blocked and cannot be tru
   const f = fixture();
   t.after(f.cleanup);
   const outside = join(f.root, "outside.mjs");
-  writeFileSync(outside, "globalThis.__outsidePluginExecuted = true; export default () => ({});");
+  const marker = join(f.root, "outside-plugin-side-effect");
+  writeFileSync(outside, pluginSource(marker));
   symlinkSync(outside, join(f.project, ".ca", "plugins", "escape.mjs"));
 
   const candidate = listProjectPlugins(f.project).find((entry) => entry.name === "escape");
@@ -98,7 +99,7 @@ test("project plugin symlinks escaping .ca/plugins are blocked and cannot be tru
   assert.throws(() => trustProjectPlugin(f.project, "escape"), /Cannot trust/);
   const host = await PluginHost.load(ConfigSchema.parse({}), f.project);
   assert.deepEqual(host.names(), []);
-  assert.equal(existsSync(outside + ".executed"), false);
+  assert.equal(existsSync(marker), false);
 });
 
 test("global plugins remain user-installed and load while project plugins stay untrusted", async (t) => {
