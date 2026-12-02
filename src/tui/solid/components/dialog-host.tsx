@@ -121,7 +121,7 @@ export function DialogHost(props: {
 
   createEffect(() => {
     const state = dialog.dialog;
-    recordTuiTestState("dialog-host-state", { kind: state?.kind ?? null });
+    recordTuiTestState("dialog-host-state", { kind: state?.kind ?? "closed" });
   });
   const visibleDialog = createMemo(() => dialog.dialog);
 
