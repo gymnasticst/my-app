@@ -41,19 +41,20 @@ test("Solid TUI root mounts against the real CodeAgent runtime services", async 
     agentRuntime: services.runtime,
     permissionQueue: services.permissionQueue,
   };
-  const setup = await testRender(
-    () => createComponent(SolidTuiApp, appProps),
-    { width: 120, height: 40 },
-  );
-
+  let destroyRenderer: (() => void) | undefined;
   try {
+    const setup = await testRender(
+      () => createComponent(SolidTuiApp, appProps),
+      { width: 120, height: 40 },
+    );
+    destroyRenderer = () => setup.renderer.destroy();
     await setup.renderOnce();
     assert.equal(setup.renderer.isDestroyed, false);
     setup.renderer.currentRenderBuffer.withBuffers((cells) => {
       assert.ok(Array.from(cells.char).some((value) => value > 0));
     });
   } finally {
-    setup.renderer.destroy();
+    destroyRenderer?.();
     await services.dispose();
     store.close();
     rmSync(directory, { recursive: true, force: true });
