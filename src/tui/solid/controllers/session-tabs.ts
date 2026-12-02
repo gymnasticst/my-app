@@ -36,7 +36,9 @@ export interface SessionTabControllerOptions {
 export function createSessionTabController(options: SessionTabControllerOptions) {
   const persisted = options.store.getSessionTabs(options.directory);
   const initialOpenIds = options.initialSessionId
-    ? [...persisted.openIds.filter((id) => id !== options.initialSessionId), options.initialSessionId].slice(-10)
+    ? (persisted.openIds.includes(options.initialSessionId)
+      ? persisted.openIds
+      : [...persisted.openIds, options.initialSessionId].slice(-10))
     : persisted.openIds;
   const [openSessionIds, setOpenSessionIds] = createSignal<string[]>(initialOpenIds);
   const [closedSessionIds, setClosedSessionIds] = createSignal<string[]>(
