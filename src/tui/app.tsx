@@ -2,9 +2,9 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Box, Text, useApp, useInput, usePaste, useTerminalSize } from "./opentui-compat.js";
 import { applyAgentEvent } from "./events.js";
-import { createAgentEventQueue } from "./controllers/agent-event-queue.js";
 import { createAgentEventHandler } from "./controllers/agent-event-handler.js";
-import { createAgentRunControl } from "./controllers/agent-run-control.js";
+import { createAgentRuntimeController } from "./controllers/agent-runtime-controller.js";
+import { createPermissionQueue } from "./controllers/permission-queue.js";
 import { openExternalEditor } from "./editor.js";
 import { createTuiClipboard } from "./clipboard.js";
 import { writeFileSync } from "node:fs";
@@ -12,10 +12,6 @@ import { join } from "node:path";
 import { homedir } from "node:os";
 import type { Config } from "../core/config/schema.js";
 import { readSettings, writeSettings } from "../core/config/loader.js";
-import type { SessionStore } from "../core/session/db.js";
-import type { SnapshotStore } from "../core/session/snapshots.js";
-import type { ProviderRegistry } from "../core/providers/registry.js";
-import type { AgentDefinition } from "../core/agent/agents.js";
 import { AgentRuntime, type AgentEvent } from "../core/agent/runtime.js";
 import type { AskHandler, PermissionAnswer, PermissionRequest } from "../core/permission/engine.js";
 import type { Part, Session, SessionMessage, TodoItem } from "../core/session/model.js";
@@ -24,7 +20,6 @@ import { buildTranscript, sliceTranscript, wrappedInputLines, type ViewLine } fr
 import { getTheme, THEMES, type Theme } from "./themes.js";
 import { settingCategory } from "./settings.js";
 import { BRAND, VERSION } from "../brand.js";
-import type { UpdateCheckResult } from "../util/update-check.js";
 import { walkFiles } from "../core/tools/path-utils.js";
 import { truncate } from "../util/text.js";
 import { errorMessage } from "../util/errors.js";
@@ -45,7 +40,7 @@ import {
   reopenLastClosedTab,
   type TabState,
 } from "./tab-state.js";
-import { executeAgentRun } from "./controllers/agent-runner.js";
+import { createAgentController } from "./controllers/agent-controller.js";
 import { useSessionTabs } from "./controllers/use-session-tabs.js";
 import { usePromptHistory } from "./controllers/use-prompt-history.js";
 import { useSessionWorkspace } from "./controllers/use-session-workspace.js";
@@ -59,6 +54,7 @@ import { RouteProvider, useRoute } from "./context/route.js";
 import { DialogProvider, useDialog, type DialogKind, type DialogState, type DialogItem } from "./context/dialog.js";
 import { HomeScreen } from "./routes/home.js";
 import { SessionScreen } from "./routes/session.js";
+import type { TuiRuntime } from "./runtime.js";
 
 interface CompletionState {
   start: number;
@@ -66,11 +62,6 @@ interface CompletionState {
   items: string[];
   index: number;
   kind: "file" | "command";
-}
-
-interface PermissionQueueEntry {
-  request: PermissionRequest;
-  resolve: (answer: PermissionAnswer) => void;
 }
 
 const SLASH_COMMANDS: Array<{ name: string; hint: string }> = [
@@ -140,20 +131,7 @@ function filterItems(items: DialogItem[], query: string): DialogItem[] {
   );
 }
 
-export interface AppProps {
-  directory: string;
-  config: Config;
-  store: SessionStore;
-  snapshots: SnapshotStore;
-  providers: ProviderRegistry;
-  agents: Map<string, AgentDefinition>;
-  initialSessionId?: string;
-  initialModel?: string;
-  initialAgent: string;
-  initialTheme: string;
-  git: GitInfo;
-  updateCheck?: Promise<UpdateCheckResult | undefined>;
-}
+export type AppProps = TuiRuntime;
 
 export function App(props: AppProps): React.ReactNode {
   const initialRoute = props.initialSessionId
@@ -228,11 +206,11 @@ function AppContent(props: AppProps): React.ReactNode {
   const dialogRef = useRef(dialog);
   const filesRef = useRef<Array<{ relative: string }> | undefined>(undefined);
   const runtimeRef = useRef<AgentRuntime | undefined>(undefined);
-  const runControlRef = useRef(createAgentRunControl());
+  const runtimeControllerRef = useRef(createAgentRuntimeController());
+  const agentControllerRef = useRef(createAgentController());
   const eventRef = useRef<(event: AgentEvent) => void>(() => undefined);
   const flushRef = useRef<() => void>(() => undefined);
-  const eventQueueRef = useRef(createAgentEventQueue());
-  const permissionQueueRef = useRef<PermissionQueueEntry[]>([]);
+  const permissionQueueRef = useRef(createPermissionQueue());
 
   const modelFetchRef = useRef(0);
   const queuedPromptsRef = useRef<QueuedPrompt[]>([]);
@@ -308,15 +286,14 @@ function AppContent(props: AppProps): React.ReactNode {
   }, [clipboard, renderer]);
 
   const denyAllPermissions = () => {
-    const pending = permissionQueueRef.current.splice(0);
-    for (const entry of pending) entry.resolve("deny");
+    permissionQueueRef.current.denyAll();
     setPermission(undefined);
   };
 
   const cancelRun = (text?: string) => {
     queuedPromptsRef.current = [];
     setQueuedCount(0);
-    runControlRef.current.cancel();
+    agentControllerRef.current.cancel();
     busyRef.current = false;
     setBusy(false);
     denyAllPermissions();
@@ -582,17 +559,13 @@ function AppContent(props: AppProps): React.ReactNode {
 
     promptHistory.add(prompt);
 
-    const runToken = runControlRef.current.begin();
-
-    await executeAgentRun(runtimeRef.current!, {
+    await agentControllerRef.current.run(runtimeRef.current!, {
       prompt,
       sessionId: sessionIdRef.current,
       agent: agentRef.current,
       model: modelRef.current,
       images: pendingImages,
-      signal: runToken.controller.signal,
     }, {
-      isCurrent: runToken.isCurrent,
       onSuccess: (result) => {
         if (!sessionIdRef.current) bindSession(result.sessionId, result.session.title);
         refreshSession(result.sessionId);
@@ -605,7 +578,6 @@ function AppContent(props: AppProps): React.ReactNode {
       onFinally: () => {
         setBusy(false);
         busyRef.current = false;
-        runControlRef.current.finish(runToken);
         if (appConfig.attention?.sound) process.stdout.write("\x07");
         if (appConfig.attention?.notifications) {
           process.stdout.write(`\x1b]9;CodeAgent: ${errorText ? "Run needs attention" : "Task completed"}\x07`);
@@ -1729,19 +1701,18 @@ function AppContent(props: AppProps): React.ReactNode {
 
   useEffect(() => {
     let disposed = false;
-    let runtime: AgentRuntime | undefined;
-    const ask: AskHandler = (request) =>
-      new Promise<PermissionAnswer>((resolve) => {
-        permissionQueueRef.current.push({ request, resolve });
-        const first = permissionQueueRef.current[0];
-        if (first) {
-          setPermissionChoice(0);
-          setPermission(first.request);
-        }
-      });
+    const ask: AskHandler = (request) => {
+      const pending = permissionQueueRef.current.peek();
+      const answer = permissionQueueRef.current.enqueue(request);
+      if (!pending) {
+        setPermissionChoice(0);
+        setPermission(request);
+      }
+      return answer;
+    };
 
     setRuntimeReady(false);
-    AgentRuntime.create({
+    void runtimeControllerRef.current.start({
       config: appConfig,
       directory,
       store,
@@ -1752,11 +1723,7 @@ function AppContent(props: AppProps): React.ReactNode {
       onEvent: (event) => eventRef.current(event),
     })
       .then((instance) => {
-        if (disposed) {
-          void instance.close({ store: false });
-          return;
-        }
-        runtime = instance;
+        if (disposed || !instance) return;
         runtimeRef.current = instance;
         setRuntimeReady(true);
       })
@@ -1768,11 +1735,11 @@ function AppContent(props: AppProps): React.ReactNode {
 
     return () => {
       disposed = true;
-      for (const entry of permissionQueueRef.current.splice(0)) entry.resolve("deny");
+      permissionQueueRef.current.denyAll();
       setPermission(undefined);
-      runControlRef.current.abort();
-      if (runtime) void runtime.close({ store: false });
+      agentControllerRef.current.abort();
       runtimeRef.current = undefined;
+      void runtimeControllerRef.current.stop({ store: false });
       if (notifyTimerRef.current) clearTimeout(notifyTimerRef.current);
     };
   }, [appConfig, directory, store, snapshots, providers]);
@@ -1798,13 +1765,13 @@ function AppContent(props: AppProps): React.ReactNode {
       setBusy(false);
       busyRef.current = false;
     },
-    onTranscriptEvent: (event) => eventQueueRef.current.push(event),
+    onTranscriptEvent: (event) => agentControllerRef.current.enqueue(event),
     onMessageCompleted: () => setReloadTick((tick) => tick + 1),
   });
   eventRef.current = handleEvent;
 
   const flush = () => {
-    const events = eventQueueRef.current.take();
+    const events = agentControllerRef.current.takeEvents();
     if (!events.length) return;
     setMessages((prev) => events.reduce((next, event) => applyAgentEvent(next, event), prev));
   };
@@ -2118,11 +2085,9 @@ function AppContent(props: AppProps): React.ReactNode {
   };
 
   const answerPermission = (answer: PermissionAnswer) => {
-    const entry = permissionQueueRef.current.shift();
-    entry?.resolve(answer);
-    const next = permissionQueueRef.current[0];
+    const next = permissionQueueRef.current.answer(answer);
     setPermissionChoice(0);
-    setPermission(next?.request);
+    setPermission(next);
   };
 
   useEffect(() => {
