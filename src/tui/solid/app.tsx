@@ -5,6 +5,9 @@ import type { AgentRuntime } from "../../core/agent/runtime.js";
 import type { TodoItem } from "../../core/session/model.js";
 import { loadCommands, renderCommand } from "../../core/commands/loader.js";
 import { loadImage } from "../../core/attachments.js";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { sessionToJson, sessionToMarkdown } from "../../core/session/export.js";
 import { INIT_PROMPT } from "../../cli/commands/init.js";
 import { walkFiles } from "../../core/tools/path-utils.js";
 import { readGlobalConfigFile, readSettings, writeGlobalConfig, writeSettings } from "../../core/config/loader.js";
@@ -41,7 +44,7 @@ const SLASH_COMMANDS = [
   "/new", "/clear", "/sessions", "/resume", "/model", "/models", "/agent",
   "/theme", "/themes", "/settings", "/providers", "/connect", "/status",
   "/init", "/reasoning", "/thinking", "/expand", "/details", "/image",
-  "/timeline", "/undo", "/redo", "/rename", "/delete", "/commands", "/help", "/quit", "/exit",
+  "/timeline", "/undo", "/redo", "/rename", "/delete", "/export", "/commands", "/help", "/quit", "/exit",
 ];
 
 export interface SolidTuiAppProps extends TuiRuntime {
@@ -231,6 +234,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
     { value: "timeline", label: "Timeline", hint: "Undo and redo file checkpoints" },
     { value: "undo", label: "Undo", hint: "Restore the latest file checkpoint" },
     { value: "redo", label: "Redo", hint: "Re-apply an undone checkpoint" },
+    { value: "export", label: "Export session", hint: "Write Markdown or JSON to .codeagent/exports" },
     { value: "help", label: "Keyboard shortcuts", hint: "Show keybindings" },
   ]);
 
@@ -706,6 +710,30 @@ function SolidTuiContent(props: SolidTuiAppProps) {
     setError(undefined);
   };
 
+  const exportSession = (format: "markdown" | "json") => {
+    const active = session.activeSession;
+    if (!active) {
+      setError("Open a session before exporting it.");
+      return;
+    }
+    try {
+      const directory = join(props.directory, ".codeagent", "exports");
+      mkdirSync(directory, { recursive: true });
+      const safeId = active.id.replace(/[^a-zA-Z0-9_-]/g, "").slice(-24) || "session";
+      const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+      const extension = format === "json" ? "json" : "md";
+      const path = join(directory, "session-" + safeId + "-" + stamp + "." + extension);
+      const content = format === "json"
+        ? sessionToJson(active, [...session.messages])
+        : sessionToMarkdown(active, [...session.messages]);
+      writeFileSync(path, content, { encoding: "utf8", flag: "wx" });
+      setNotice("Session exported: " + path);
+      setError(undefined);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause));
+    }
+  };
+
   const runSlashCommand = (command: string) => {
     const [name, ...rest] = command.slice(1).trim().split(/\\s+/);
     const arg = rest.join(" ").trim();
@@ -799,6 +827,9 @@ function SolidTuiContent(props: SolidTuiAppProps) {
         return;
       case "redo":
         requestSnapshotAction("redo");
+        return;
+      case "export":
+        exportSession(arg.toLowerCase() === "json" ? "json" : "markdown");
         return;
       case "commands":
         setError(fileCommands.length ? "Commands: " + fileCommands.map((item) => "/" + item.name).join(", ") : "No file commands found.");
@@ -1031,6 +1062,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
             else if (item.value === "timeline") openTimelineDialog();
             else if (item.value === "undo") requestSnapshotAction("undo");
             else if (item.value === "redo") requestSnapshotAction("redo");
+            else if (item.value === "export") exportSession("markdown");
             else if (item.value === "help") openHelpDialog();
             return;
           }
