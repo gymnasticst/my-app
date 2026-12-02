@@ -92,7 +92,7 @@ export function PromptComposer(props: {
         textColor={props.colors.text}
         focusedTextColor={props.colors.text}
         onContentChange={() => {
-          traceInput("textarea-content", { text: input?.plainText ?? "", cursor: input?.cursorOffset ?? 0 });
+          traceInput("textarea-content", { id: input?.id, x: input?.x, y: input?.y, width: input?.width, height: input?.height, focused: input?.focused, text: input?.plainText ?? "", cursor: input?.cursorOffset ?? 0 });
           props.onChange?.(input?.plainText ?? "", input?.cursorOffset ?? 0);
         }}
         onKeyDown={(event: KeyEvent) => {
