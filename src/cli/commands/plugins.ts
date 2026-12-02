@@ -1,10 +1,11 @@
-import { flag, type Args } from "../args.js";
+import { bool, flag, type Args } from "../args.js";
+import { askLine } from "../prompt.js";
 import { table, ui } from "../format.js";
 import { listProjectPlugins, revokeProjectPlugin, trustProjectPlugin } from "../../core/plugin/trust.js";
 import { resolveDirectory } from "../util.js";
 import { CodeAgentError } from "../../util/errors.js";
 
-export function pluginsCommand(args: Args): number {
+export async function pluginsCommand(args: Args): Promise<number> {
   const subcommand = args.positionals[0] ?? "list";
   const directory = resolveDirectory(flag(args, "directory"));
 
@@ -41,6 +42,16 @@ export function pluginsCommand(args: Args): number {
       "  SHA-256: " + candidate.sha256 + "\n" +
       "  scope: this project and this exact file content\n",
     );
+    if (process.stdin.isTTY) {
+      const answer = (await askLine("Trust this exact plugin file? [y/N] ")).trim().toLowerCase();
+      if (answer !== "y" && answer !== "yes") {
+        process.stdout.write(ui.muted("Approval cancelled; plugin remains untrusted.") + "\n");
+        return 1;
+      }
+    } else if (!bool(args, "yes")) {
+      process.stdout.write(ui.warning("No trust decision recorded. After reviewing the path and digest, repeat with --yes.") + "\n");
+      return 2;
+    }
     const approved = trustProjectPlugin(directory, name);
     process.stdout.write(ui.success("Trusted " + approved.name + ". Restart CodeAgent to load it.") + "\n");
     return 0;
@@ -64,9 +75,9 @@ export function pluginsCommand(args: Args): number {
 export function pluginsHelp(): string {
   return "Usage: ca plugins <list|trust|revoke> [name]\n\n" +
     "  list                 Show project plugins, trust status and canonical paths\n" +
-    "  trust <name>         Approve one exact plugin path and SHA-256 for this project\n" +
+    "  trust <name> [--yes] Approve one exact plugin path and SHA-256 for this project\n" +
     "  revoke <name>        Revoke the project's trust decision\n\n" +
     "Project-local JavaScript is never imported until explicitly trusted. User-global\n" +
     "plugins in the CodeAgent config directory remain trusted as user-installed code.\n" +
-    "A content or canonical-path change invalidates project trust.";
+    "A content or canonical-path change invalidates project trust. Non-interactive trust requires --yes.";
 }
