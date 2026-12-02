@@ -10,6 +10,7 @@ import { buildTranscript, sliceTranscript } from "../viewport.js";
 import { getTheme, THEMES } from "../themes.js";
 import { settingLabel, settingValue, uiSettings, updateSetting } from "../settings.js";
 import { keybindLeaderMatches, keybindMatches, type KeybindConfig, type KeyModifiers } from "../keybind.js";
+import { createPromptHistoryController } from "../controllers/prompt-history.js";
 import type { TuiRuntime } from "../runtime.js";
 import { SolidTuiProvider } from "./provider.js";
 import { useAgent } from "./context/agent.js";
@@ -80,6 +81,8 @@ function SolidTuiContent(props: SolidTuiAppProps) {
   const [messages, setMessages] = createSignal([...session.messages]);
   const [scrollOffset, setScrollOffset] = createSignal(0);
   const [composer, setComposer] = createSignal<PromptComposerHandle>();
+  const promptHistory = createPromptHistoryController();
+  let expectedHistoryValue: string | undefined;
 
   let leaderPending = false;
   let leaderTimer: ReturnType<typeof setTimeout> | undefined;
@@ -209,6 +212,26 @@ function SolidTuiContent(props: SolidTuiAppProps) {
         permission.answer(answer);
         return;
       }
+    }
+    if (composer()?.isFocused() && matches("prompt.history.previous")) {
+      const previous = promptHistory.step(-1, input());
+      if (previous !== undefined) {
+        expectedHistoryValue = previous;
+        setInput(previous);
+        key.preventDefault();
+        key.stopPropagation();
+      }
+      return;
+    }
+    if (composer()?.isFocused() && matches("prompt.history.next")) {
+      const next = promptHistory.step(1, input());
+      if (next !== undefined) {
+        expectedHistoryValue = next;
+        setInput(next);
+        key.preventDefault();
+        key.stopPropagation();
+      }
+      return;
     }
     if (busy() && matches("session.interrupt")) {
       key.preventDefault();
@@ -455,6 +478,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
       : session.create({ agent: agentName(), model: selectedModel });
     setOpenSessionIds((ids) => ids.includes(target.id) ? ids : [...ids, target.id].slice(-9));
     route.navigate({ type: "session", sessionId: target.id });
+    promptHistory.add(prompt);
     setInput("");
     setError(undefined);
     setBusy(true);
@@ -681,7 +705,14 @@ function SolidTuiContent(props: SolidTuiAppProps) {
         colors={theme().colors}
         value={input()}
         disabled={busy() || Boolean(dialogs.dialog)}
-        onChange={setInput}
+        onChange={(value) => {
+          setInput(value);
+          if (expectedHistoryValue === value) expectedHistoryValue = undefined;
+          else {
+            expectedHistoryValue = undefined;
+            promptHistory.reset();
+          }
+        }}
         onReady={setComposer}
         onSubmit={(value) => void submit(value)}
         onInterrupt={() => {
