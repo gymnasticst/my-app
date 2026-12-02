@@ -205,6 +205,10 @@ export class AgentRuntime {
     });
   }
 
+  availableTools() {
+    return [...this.tools.all(), ...this.mcpTools].map((tool) => ({ name: tool.name, description: tool.description }));
+  }
+
   mcpServerStatuses() {
     return this.mcpManager?.serverStatuses() ?? [];
   }
