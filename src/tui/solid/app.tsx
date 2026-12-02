@@ -9,6 +9,7 @@ import { applyAgentEvent } from "../events.js";
 import { buildTranscript, sliceTranscript } from "../viewport.js";
 import { getTheme, THEMES } from "../themes.js";
 import { settingLabel, settingValue, uiSettings, updateSetting } from "../settings.js";
+import { keybindLeaderMatches, keybindMatches, type KeybindConfig, type KeyModifiers } from "../keybind.js";
 import type { TuiRuntime } from "../runtime.js";
 import { SolidTuiProvider } from "./provider.js";
 import { useAgent } from "./context/agent.js";
@@ -75,33 +76,128 @@ function SolidTuiContent(props: SolidTuiAppProps) {
   const [scrollOffset, setScrollOffset] = createSignal(0);
   const [composer, setComposer] = createSignal<PromptComposerHandle>();
 
+  let leaderPending = false;
+  let leaderTimer: ReturnType<typeof setTimeout> | undefined;
+  const clearLeader = () => {
+    leaderPending = false;
+    if (leaderTimer) clearTimeout(leaderTimer);
+    leaderTimer = undefined;
+  };
+  onCleanup(clearLeader);
+
+  const openSessionsDialog = () => dialogs.open({ kind: "sessions", query: "", index: 0 }, session.sessions.map((item) => ({
+    value: item.id,
+    label: item.title,
+    hint: item.model ?? "no model",
+  })));
+  const openProvidersDialog = () => dialogs.open({ kind: "providers", query: "", index: 0 }, props.providers.info().map((item) => ({
+    value: item.id,
+    label: item.name,
+    hint: item.local ? "local" : item.configured ? String(item.models.length) + " models · connected" : "API key not configured",
+  })));
+  const openModelsDialog = () => dialogs.open({ kind: "models", query: "", index: 0 }, props.providers.configuredModels().map((item) => ({
+    value: item.ref,
+    label: item.name,
+    hint: item.provider,
+  })));
+  const openAgentsDialog = () => dialogs.open({ kind: "agents", query: "", index: 0 }, [...props.agents.values()]
+    .filter((item) => item.mode !== "subagent" && !item.hidden)
+    .map((item) => ({ value: item.name, label: item.name, hint: item.description })));
+  const openThemesDialog = () => dialogs.open({ kind: "theme", query: "", index: 0 }, THEMES.map((item) => ({
+    value: item.name,
+    label: item.label,
+    hint: item.name,
+  })));
+  const openSettingsDialog = () => {
+    const supported = new Set([
+      "session.thinking", "session.tool_output", "session.verbosity", "session.sidebar",
+      "session.scrollbar", "session.grouping", "session.image_preview", "session.tps", "session.markdown",
+    ]);
+    const items = uiSettings()
+      .filter((setting) => setting.id === "theme" || supported.has(setting.id))
+      .map((setting) => {
+        const value = setting.id === "theme" ? theme().name : settingValue(appConfig() as unknown as Record<string, unknown>, setting);
+        return { value: setting.id, label: setting.title, hint: setting.category + " · " + settingLabel(setting, value) };
+      });
+    dialogs.open({ kind: "settings", query: "", index: 0 }, items);
+  };
+  const openPaletteDialog = () => dialogs.open({ kind: "palette", query: "", index: 0 }, [
+    { value: "sessions", label: "Sessions", hint: "Browse recent sessions" },
+    { value: "models", label: "Models", hint: "Choose a model" },
+    { value: "providers", label: "Providers", hint: "Browse providers and discover models" },
+    { value: "agents", label: "Agents", hint: "Choose an agent" },
+    { value: "themes", label: "Themes", hint: "Change appearance" },
+    { value: "settings", label: "Settings", hint: "Configure the TUI" },
+  ]);
+
   useKeyboard((key) => {
     if (dialogs.dialog) return;
-    if (!composer()?.isFocused()) {
-      if (key.name === "pageup") {
-        key.preventDefault();
-        setScrollOffset((offset) => Math.min(Math.max(0, transcript().length - contentHeight()), offset + Math.max(1, contentHeight() - 2)));
-        return;
-      }
-      if (key.name === "pagedown") {
-        key.preventDefault();
-        setScrollOffset((offset) => Math.max(0, offset - Math.max(1, contentHeight() - 2)));
-        return;
-      }
-      if (key.ctrl && key.name === "home") {
-        key.preventDefault();
-        setScrollOffset(Math.max(0, transcript().length - contentHeight()));
-        return;
-      }
-      if (key.ctrl && key.name === "end") {
-        key.preventDefault();
-        setScrollOffset(0);
-        return;
-      }
+    const typed = key.sequence || key.name;
+    const modifiers: KeyModifiers = {
+      ctrl: key.ctrl,
+      shift: key.shift,
+      alt: key.option,
+      meta: key.meta,
+      super: key.super,
+      hyper: key.hyper,
+      return: key.name === "return",
+      escape: key.name === "escape",
+      tab: key.name === "tab",
+      backspace: key.name === "backspace",
+      delete: key.name === "delete",
+      upArrow: key.name === "up",
+      downArrow: key.name === "down",
+      leftArrow: key.name === "left",
+      rightArrow: key.name === "right",
+      pageUp: key.name === "pageup",
+      pageDown: key.name === "pagedown",
+      home: key.name === "home",
+      end: key.name === "end",
+    };
+    const bindings = appConfig().keybinds as KeybindConfig | undefined;
+    const wasLeaderPending = leaderPending;
+
+    if (!wasLeaderPending && keybindLeaderMatches(bindings, typed, modifiers)) {
+      leaderPending = true;
+      if (leaderTimer) clearTimeout(leaderTimer);
+      const timeoutSetting = uiSettings().find((setting) => setting.id === "leader.timeout");
+      const timeout = timeoutSetting
+        ? Number(settingValue(appConfig() as unknown as Record<string, unknown>, timeoutSetting))
+        : 1000;
+      leaderTimer = setTimeout(clearLeader, Number.isFinite(timeout) && timeout > 0 ? timeout : 1000);
+      key.preventDefault();
+      key.stopPropagation();
+      return;
+    }
+
+    if (wasLeaderPending) clearLeader();
+    const matches = (id: string) => keybindMatches(bindings, id, typed, modifiers, wasLeaderPending);
+    const leaderActions = [
+      "command.palette.show", "provider.list", "open.menu", "session.new", "session.list",
+      "model.list", "agent.list", "theme.switch", "settings.open", "session.tab.close",
+      "session.tab.next", "session.tab.previous", "session.tab.reopen", "session.page.up",
+      "session.page.down", "session.interrupt",
+    ];
+    if (wasLeaderPending && !leaderActions.some(matches)) {
+      key.preventDefault();
+      key.stopPropagation();
+      return;
+    }
+
+    if (!composer()?.isFocused() && matches("session.page.up")) {
+      key.preventDefault();
+      key.stopPropagation();
+      setScrollOffset((offset) => Math.min(Math.max(0, transcript().length - contentHeight()), offset + Math.max(1, contentHeight() - 2)));
+      return;
+    }
+    if (!composer()?.isFocused() && matches("session.page.down")) {
+      key.preventDefault();
+      key.stopPropagation();
+      setScrollOffset((offset) => Math.max(0, offset - Math.max(1, contentHeight() - 2)));
+      return;
     }
     if (permission.pending) {
-      const typed = key.sequence.toLowerCase();
-      const answer = typed === "a" ? "allow" : typed === "y" ? "always" : typed === "d" ? "deny" : undefined;
+      const answer = typed.toLowerCase() === "a" ? "allow" : typed.toLowerCase() === "y" ? "always" : typed.toLowerCase() === "d" ? "deny" : undefined;
       if (answer) {
         key.preventDefault();
         key.stopPropagation();
@@ -109,7 +205,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
         return;
       }
     }
-    if (busy() && key.name === "escape") {
+    if (busy() && matches("session.interrupt")) {
       key.preventDefault();
       key.stopPropagation();
       agent.cancel();
@@ -117,67 +213,81 @@ function SolidTuiContent(props: SolidTuiAppProps) {
       setBusy(false);
       return;
     }
-    if (key.ctrl && key.name === "o") {
+    if (matches("command.palette.show")) {
       key.preventDefault();
-      dialogs.open({ kind: "sessions", query: "", index: 0 }, session.sessions.map((item) => ({
-        value: item.id,
-        label: item.title,
-        hint: item.model ?? "no model",
-      })));
+      key.stopPropagation();
+      openPaletteDialog();
       return;
     }
-    if (key.ctrl && key.name === "p") {
+    if (matches("provider.list")) {
       key.preventDefault();
-      dialogs.open({ kind: "providers", query: "", index: 0 }, props.providers.info().map((item) => ({
-        value: item.id,
-        label: item.name,
-        hint: item.local ? "local" : item.configured ? String(item.models.length) + " models · connected" : "API key not configured",
-      })));
+      key.stopPropagation();
+      openProvidersDialog();
       return;
     }
-    if (key.ctrl && key.name === "k") {
+    if (matches("open.menu") || matches("session.list")) {
       key.preventDefault();
-      dialogs.open({ kind: "models", query: "", index: 0 }, props.providers.configuredModels().map((item) => ({
-        value: item.ref,
-        label: item.name,
-        hint: item.provider,
-      })));
+      key.stopPropagation();
+      openSessionsDialog();
       return;
     }
-    if (key.ctrl && key.sequence === ",") {
+    if (matches("model.list")) {
       key.preventDefault();
-      const supported = new Set([
-        "session.thinking", "session.tool_output", "session.verbosity", "session.sidebar",
-        "session.scrollbar", "session.grouping", "session.image_preview", "session.tps", "session.markdown",
-      ]);
-      const items = uiSettings()
-        .filter((setting) => setting.id === "theme" || supported.has(setting.id))
-        .map((setting) => {
-          const value = setting.id === "theme" ? theme().name : settingValue(appConfig() as unknown as Record<string, unknown>, setting);
-          return { value: setting.id, label: setting.title, hint: `${setting.category} · ${settingLabel(setting, value)}` };
-        });
-      dialogs.open({ kind: "settings", query: "", index: 0 }, items);
+      key.stopPropagation();
+      openModelsDialog();
       return;
     }
-    if (key.ctrl && key.shift && key.name === "t") {
+    if (matches("agent.list")) {
       key.preventDefault();
+      key.stopPropagation();
+      openAgentsDialog();
+      return;
+    }
+    if (matches("theme.switch")) {
+      key.preventDefault();
+      key.stopPropagation();
+      openThemesDialog();
+      return;
+    }
+    if (matches("settings.open")) {
+      key.preventDefault();
+      key.stopPropagation();
+      openSettingsDialog();
+      return;
+    }
+    if (matches("session.new")) {
+      key.preventDefault();
+      key.stopPropagation();
+      createNewSession();
+      return;
+    }
+    if (matches("session.tab.reopen")) {
+      key.preventDefault();
+      key.stopPropagation();
       reopenSessionTab();
       return;
     }
-    if (key.ctrl && key.name === "t") {
+    if (matches("session.tab.close")) {
       key.preventDefault();
-      dialogs.open({ kind: "theme", query: "", index: 0 }, THEMES.map((item) => ({
-        value: item.name,
-        label: item.label,
-        hint: item.name,
-      })));
+      key.stopPropagation();
+      const active = session.activeSession?.id;
+      if (active) closeSessionTab(active);
       return;
     }
-    if (key.ctrl && key.name === "g") {
+    if (matches("session.tab.next") || matches("session.tab.previous")) {
       key.preventDefault();
-      dialogs.open({ kind: "agents", query: "", index: 0 }, [...props.agents.values()]
-        .filter((item) => item.mode !== "subagent" && !item.hidden)
-        .map((item) => ({ value: item.name, label: item.name, hint: item.description })));
+      key.stopPropagation();
+      cycleSessionTab(matches("session.tab.next") ? 1 : -1);
+      return;
+    }
+    if (!composer()?.isFocused() && key.ctrl && key.name === "home") {
+      key.preventDefault();
+      setScrollOffset(Math.max(0, transcript().length - contentHeight()));
+      return;
+    }
+    if (!composer()?.isFocused() && key.ctrl && key.name === "end") {
+      key.preventDefault();
+      setScrollOffset(0);
     }
   });
 
