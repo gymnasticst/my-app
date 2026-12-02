@@ -1,5 +1,5 @@
 /** @jsxImportSource @opentui/solid */
-import { createEffect, createMemo, createSignal, onCleanup, Show, Switch, Match, untrack } from "solid-js";
+import { createEffect, createMemo, createSignal, onCleanup, Show, Switch, Match, untrack, type JSX } from "solid-js";
 import { createComponent } from "@opentui/solid";
 import { useKeyboard, usePaste, useRenderer, useTerminalDimensions } from "@opentui/solid";
 import { decodePasteBytes, stripAnsiSequences } from "@opentui/core";
@@ -67,7 +67,7 @@ export function SolidTuiApp(props: SolidTuiAppProps) {
     get children() {
       return createComponent(SolidTuiContent, props);
     },
-  });
+  }) as unknown as JSX.Element;
 }
 
 function SolidTuiContent(props: SolidTuiAppProps) {
