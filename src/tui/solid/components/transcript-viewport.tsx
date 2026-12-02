@@ -1,5 +1,5 @@
 /** @jsxImportSource @opentui/solid */
-import { createEffect, For } from "solid-js";
+import { createEffect, For, Show } from "solid-js";
 import { TextAttributes, type ScrollBoxRenderable } from "@opentui/core";
 import type { ThemeColors } from "../../themes.js";
 import type { ViewLine } from "../../viewport.js";
@@ -36,14 +36,31 @@ export function TranscriptViewport(props: {
       >
         <For each={props.lines}>
           {(line) => (
-            <text
-              fg={line.dim ? props.colors.dim : (line.color ?? props.colors.text)}
-              attributes={(line.bold ? TextAttributes.BOLD : 0) | (line.italic ? TextAttributes.ITALIC : 0)}
-              wrapMode="none"
-              truncate
+            <Show
+              when={line.kind === "tool" && line.status}
+              fallback={
+                <text
+                  fg={line.dim ? props.colors.dim : (line.color ?? props.colors.text)}
+                  attributes={(line.bold || line.kind === "message-header" || line.kind === "tool-group" ? TextAttributes.BOLD : 0) | (line.italic || line.kind === "reasoning" ? TextAttributes.ITALIC : 0)}
+                  wrapMode="none"
+                  truncate
+                >
+                  {line.text || " "}
+                </text>
+              }
             >
-              {line.text || " "}
-            </text>
+              <box flexDirection="row" gap={1} height={1}>
+                <text
+                  fg={line.status === "completed" ? props.colors.success : line.status === "error" ? props.colors.error : line.status === "denied" ? props.colors.warning : props.colors.accent}
+                  wrapMode="none"
+                >
+                  {line.status === "completed" ? "DONE" : line.status === "running" ? "RUN" : line.status === "error" ? "FAIL" : line.status === "denied" ? "DENIED" : "WAIT"}
+                </text>
+                <text fg={line.color ?? props.colors.text} wrapMode="none" truncate>
+                  {line.text.replace(/^\\s*[○◐✓✗⊘]\\s*/, "") || line.text}
+                </text>
+              </box>
+            </Show>
           )}
         </For>
       </scrollbox>

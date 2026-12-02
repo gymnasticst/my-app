@@ -92,6 +92,10 @@ test("transcript tool grouping combines consecutive read and search operations",
   const separate = render(message, { grouping: "none" });
 
   assert.match(grouped, /2 file and search operations/);
+  const rows = buildTranscript([message], { width: 80, theme, expanded: false, showReasoning: true, grouping: "auto" });
+  assert.equal(rows.find((row) => row.kind === "tool-group")?.messageId, message.id);
+  assert.equal(rows.find((row) => row.kind === "tool" && row.partId === "read-1")?.status, "completed");
+  assert.ok(rows.every((row) => typeof row.id === "string" && row.id.length > 0));
   assert.match(grouped, /read src\/main.ts/);
   assert.match(grouped, /grep TODO/);
   assert.doesNotMatch(separate, /2 file and search operations/);

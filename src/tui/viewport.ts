@@ -1,8 +1,16 @@
-import type { SessionMessage } from "../core/session/model.js";
+import type { SessionMessage, ToolStatus } from "../core/session/model.js";
 import { displayWidth, stripAnsi, truncate, wrapText } from "../util/text.js";
 import type { Theme, ThemeColors } from "./themes.js";
 
+export type TranscriptRowKind = "message-header" | "content" | "reasoning" | "tool-group" | "tool" | "tool-detail" | "tool-output" | "file" | "image" | "metadata" | "error";
+
 export interface ViewLine {
+  /** Semantic row identity and ownership, retained through rendering. */
+  id?: string;
+  kind?: TranscriptRowKind;
+  messageId?: string;
+  partId?: string;
+  status?: ToolStatus;
   text: string;
   color?: string;
   dim?: boolean;
@@ -50,7 +58,7 @@ function outputLines(
   width: number,
   theme: ThemeColors,
   limit: number,
-  options: { wrap?: boolean; compactDiff?: boolean } = {},
+  options: { wrap?: boolean; compactDiff?: boolean; kind?: TranscriptRowKind; partId?: string } = {},
 ): void {
   let all = sanitize(output).replace(/\n+$/, "").split("\n");
   if (options.compactDiff) {
@@ -63,8 +71,8 @@ function outputLines(
   }
   const shown = all.slice(0, limit);
   for (const line of shown) {
-    if (options.wrap === false) lines.push({ text: truncate("  │ " + line, width), color: theme.muted });
-    else pushWrapped(lines, line, width, { color: theme.muted }, "  │ ");
+    if (options.wrap === false) lines.push({ text: truncate("  │ " + line, width), color: theme.muted, kind: options.kind ?? "tool-output", partId: options.partId });
+    else pushWrapped(lines, line, width, { color: theme.muted, kind: options.kind ?? "tool-output", partId: options.partId }, "  │ ");
   }
   if (all.length > shown.length) {
     lines.push({ text: truncate(`  … ${all.length - shown.length} more lines (ctrl+e)`, width), color: theme.dim });
@@ -109,6 +117,7 @@ export function buildTranscript(messages: SessionMessage[], options: TranscriptO
   const toolOutputLimit = expanded ? 60 : options.verbosity === "low" ? 1 : options.verbosity === "high" ? 24 : 6;
 
   for (const message of messages) {
+    const messageStart = lines.length;
     if (message.role === "user") {
       lines.push({ text: "", color: theme.text });
       const delivery = message.deliveryStatus;
@@ -116,18 +125,20 @@ export function buildTranscript(messages: SessionMessage[], options: TranscriptO
         text: truncate(`› You${delivery ? ` · ${delivery}` : ""}`, width),
         color: delivery === "queued" ? theme.warning : theme.user,
         bold: true,
+        kind: "message-header",
       });
       for (const part of message.parts) {
         if (part.type === "text") {
           pushWrapped(lines, part.text.trim(), width, { color: theme.text }, "  ");
         } else if (part.type === "file") {
           const label = part.error ? `@${part.path} — ${part.error}` : `@${part.path} attached`;
-          lines.push({ text: truncate(`  ${label}`, width), color: part.error ? theme.warning : theme.dim });
+          lines.push({ text: truncate(`  ${label}`, width), color: part.error ? theme.warning : theme.dim, kind: "file" });
         } else if (part.type === "image" && options.imagePreview) {
           const label = part.path ? `image · ${part.path}` : `image · ${part.mediaType}`;
-          lines.push({ text: truncate(`  ▧ ${label}`, width), color: theme.dim });
+          lines.push({ text: truncate(`  ▧ ${label}`, width), color: theme.dim, kind: "image" });
         }
       }
+      for (let index = messageStart; index < lines.length; index++) lines[index]!.messageId = message.id;
       continue;
     }
 
@@ -137,6 +148,7 @@ export function buildTranscript(messages: SessionMessage[], options: TranscriptO
       text: truncate(header, width),
       color: theme.assistant,
       bold: true,
+      kind: "message-header",
     });
 
     for (let partIndex = 0; partIndex < message.parts.length; partIndex++) {
@@ -164,15 +176,19 @@ export function buildTranscript(messages: SessionMessage[], options: TranscriptO
             text: truncate(`  ◈ ${group.length} file and search operations`, width),
             color: theme.secondary,
             bold: true,
+            kind: "tool-group",
           });
           for (const operation of group) {
             const summary = toolSummary(operation);
             lines.push({
               text: truncate(`    ✓ ${operation.name}${summary ? ` ${summary}` : ""}`, width),
               color: theme.success,
+              kind: "tool",
+              partId: operation.callId,
+              status: operation.status,
             });
             if ((expanded || options.verbosity === "high") && operation.output) {
-              outputLines(lines, operation.output, width, theme, expanded ? 60 : 24);
+              outputLines(lines, operation.output, width, theme, expanded ? 60 : 24, { kind: "tool-output", partId: operation.callId });
             }
           }
           partIndex = cursor - 1;
@@ -225,10 +241,10 @@ export function buildTranscript(messages: SessionMessage[], options: TranscriptO
 
       if (part.type === "reasoning") {
         if (!showReasoning || !part.text.trim()) continue;
-        lines.push({ text: truncate("  ~ thinking", width), color: theme.dim, italic: true });
+        lines.push({ text: truncate("  ~ thinking", width), color: theme.dim, italic: true, kind: "reasoning" });
         const reasoningLines = sanitize(part.text).split("\n").slice(expanded ? -40 : -4);
         for (const line of reasoningLines) {
-          pushWrapped(lines, line, width, { color: theme.dim, italic: true }, "  │ ");
+          pushWrapped(lines, line, width, { color: theme.dim, italic: true, kind: "reasoning" }, "  │ ");
         }
         continue;
       }
@@ -245,22 +261,24 @@ export function buildTranscript(messages: SessionMessage[], options: TranscriptO
                 : theme.accent;
         const summary = toolSummary(part);
         const label = `${icon} ${part.name}${summary ? ` ${summary}` : ""}`;
-        lines.push({ text: truncate(`  ${label}`, width), color: statusColor, bold: false });
+        lines.push({ text: truncate(`  ${label}`, width), color: statusColor, bold: false, kind: "tool", partId: part.callId, status: part.status });
         if (part.status === "running") {
-          lines.push({ text: truncate("    running…", width), color: theme.dim });
+          lines.push({ text: truncate("    running…", width), color: theme.dim, kind: "tool-detail", partId: part.callId, status: part.status });
         }
         if (part.status === "denied") {
-          lines.push({ text: truncate("    denied by permission policy", width), color: theme.warning });
+          lines.push({ text: truncate("    denied by permission policy", width), color: theme.warning, kind: "tool-detail", partId: part.callId, status: part.status });
         }
         if (part.output && part.status !== "running") {
           const isDiff = typeof part.metadata?.diff === "string";
           outputLines(lines, part.output, width, theme, toolOutputLimit, {
             wrap: !isDiff || options.diffWrap !== false,
             compactDiff: isDiff && options.diffStyle === "compact",
+            kind: "tool-output",
+            partId: part.callId,
           });
         }
         if (part.status === "error" && part.error) {
-          lines.push({ text: truncate(`    ${part.error}`, width), color: theme.error });
+          lines.push({ text: truncate(`    ${part.error}`, width), color: theme.error, kind: "error", partId: part.callId, status: part.status });
         }
         continue;
       }
@@ -277,17 +295,23 @@ export function buildTranscript(messages: SessionMessage[], options: TranscriptO
       lines.push({
         text: truncate(`  ${Math.round(rate).toLocaleString()} tokens/s · ${message.usage.output.toLocaleString()} output tokens`, width),
         color: theme.dim,
+        kind: "metadata",
       });
     }
 
     if (message.error) {
-      lines.push({ text: truncate(`  ⚠ ${message.error}`, width), color: theme.error });
+      lines.push({ text: truncate(`  ⚠ ${message.error}`, width), color: theme.error, kind: "error" });
     }
+    for (let index = messageStart; index < lines.length; index++) lines[index]!.messageId = message.id;
   }
 
   while (lines.length > 1 && lines[lines.length - 1]!.text === "" && lines[lines.length - 2]!.text === "") {
     lines.pop();
   }
+
+  lines.forEach((line, index) => {
+    line.id ??= `${line.messageId ?? "transcript"}:${line.partId ?? line.kind ?? "row"}:${index}`;
+  });
 
   if (options.streaming && lines.length) {
     const last = lines[lines.length - 1]!;
