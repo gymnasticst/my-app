@@ -16,10 +16,11 @@ export async function pluginsCommand(args: Args): Promise<number> {
       return 0;
     }
     process.stdout.write(table(
-      ["plugin", "trust", "canonical path"],
+      ["plugin", "trust", "SHA-256", "canonical path"],
       plugins.map((plugin) => [
         plugin.name,
         plugin.blockedReason ? ui.error("blocked") : plugin.trusted ? ui.success("trusted") : ui.warning("untrusted"),
+        plugin.sha256 ?? "—",
         plugin.path + (plugin.blockedReason ? "\n" + ui.muted(plugin.blockedReason) : ""),
       ]),
     ) + "\n");
