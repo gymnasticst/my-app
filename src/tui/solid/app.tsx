@@ -157,7 +157,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
   };
   const openHelpDialog = () => {
     const bindings = appConfig().keybinds as KeybindConfig | undefined;
-    const actions = [
+    const actions: Array<[string, string]> = [
       ["Command palette", "command.palette.show"],
       ["Sessions", "open.menu"],
       ["New session", "session.new"],
