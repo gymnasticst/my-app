@@ -548,7 +548,18 @@ function SolidTuiContent(props: SolidTuiAppProps) {
         </box>
       </Show>
       <PermissionPrompt request={() => permission.pending} colors={theme().colors} onAnswer={(answer) => permission.answer(answer)} />
-      <ProviderAuthPrompt active={dialogs.dialog?.kind === "providerAuth"} provider={authProvider()} secretLength={secretInput().length} colors={theme().colors} />
+      <ProviderAuthPrompt
+        active={dialogs.dialog?.kind === "providerAuth"}
+        provider={authProvider()}
+        secretLength={secretInput().length}
+        colors={theme().colors}
+        onCancel={() => {
+          setSecretInput("");
+          setAuthProvider(undefined);
+          dialogs.close();
+          setError(undefined);
+        }}
+      />
       <DialogHost
         colors={theme().colors}
         height={18}

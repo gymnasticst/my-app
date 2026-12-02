@@ -153,6 +153,17 @@ test("TUI receives typing, bracketed paste and shortcuts through a real PTY", { 
     await waitForTrace((value) => hasComposerContent(value, 24), "composer input after closing the palette", 5_000);
     await waitForOutput(() => output.slice(output.lastIndexOf("Command palette")).includes("!"), "composer accepts visible input after closing the palette", 5_000);
 
+    child.stdin.write("\x10");
+    await waitForOutput(() => output.slice(output.lastIndexOf("Command palette")).includes("Command palette"), "reopen command palette", 5_000);
+    child.stdin.write("\x1b[B\x1b[B");
+    await delay(200);
+    child.stdin.write("\r");
+    await delay(250);
+    child.stdin.write("\r");
+    await waitForOutput(() => output.includes("API key ·"), "provider authentication uses the shared modal dialog", 5_000);
+    child.stdin.write("\x1b");
+    await delay(150);
+
     child.stdin.write("\x03");
     await waitForOutput(() => child.exitCode !== null || child.signalCode !== null, "clean TUI exit", 5_000);
     assert.equal(child.exitCode, 0, "TUI should exit cleanly after Ctrl+C");
