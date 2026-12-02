@@ -202,7 +202,6 @@ export function keybindBehavior(
   for (const item of bindingItems(value)) {
     if (!itemMatches(item, typed, key, leaderPending, eventType)) continue;
     if (isDescriptor(item)) {
-      if (item.event === "release") continue;
       return {
         preventDefault: item.preventDefault !== false,
         fallthrough: item.fallthrough === true,
