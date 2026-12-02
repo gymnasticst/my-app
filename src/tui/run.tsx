@@ -2,7 +2,6 @@
 import { resolve } from "node:path";
 import { CliRenderEvents, createCliRenderer } from "@opentui/core";
 import { render } from "@opentui/solid";
-
 import { loadConfig, readSettings } from "../core/config/loader.js";
 import { SessionStore } from "../core/session/db.js";
 import { SnapshotStore } from "../core/session/snapshots.js";

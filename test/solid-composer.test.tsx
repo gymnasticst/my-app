@@ -28,7 +28,9 @@ test("prompt composer focuses its textarea after it is mounted", async () => {
     await new Promise((resolve) => queueMicrotask(resolve));
     assert.equal(handle?.isFocused(), true);
 
-    handle?.setText("typed input");
+    await setup.mockInput.typeText("typed input");
+    await setup.flush();
+    assert.equal(handle?.getText(), "typed input");
     assert.equal(changed, "typed input");
   } finally {
     setup.renderer.destroy();
