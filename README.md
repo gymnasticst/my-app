@@ -39,7 +39,7 @@ ca
 To install a particular branch, tag or commit:
 
 ~~~bash
-curl -fsSL https://raw.githubusercontent.com/gymnasticst/my-app/main/install.sh | CODEAGENT_REF=v0.2.0 bash
+curl -fsSL https://raw.githubusercontent.com/gymnasticst/my-app/main/install.sh | CODEAGENT_REF=v0.3.0 bash
 ~~~
 
 You can also install from npm once a published release is available:
