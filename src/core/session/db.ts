@@ -51,6 +51,12 @@ CREATE TABLE IF NOT EXISTS snapshots (
   FOREIGN KEY (session_id) REFERENCES sessions(id) ON DELETE CASCADE
 );
 CREATE INDEX IF NOT EXISTS idx_snapshots_session ON snapshots(session_id, created_at DESC);
+CREATE TABLE IF NOT EXISTS tui_session_tabs (
+  directory TEXT PRIMARY KEY,
+  open_ids TEXT NOT NULL,
+  closed_ids TEXT NOT NULL,
+  updated_at INTEGER NOT NULL
+);
 `;
 
 interface SessionRow {
@@ -74,6 +80,16 @@ interface MessageRow {
   seq: number;
   created_at: number;
   updated_at: number;
+}
+
+export interface SessionTabsState {
+  openIds: string[];
+  closedIds: string[];
+}
+
+interface SessionTabsRow {
+  open_ids: string;
+  closed_ids: string;
 }
 
 export class SessionStore {
@@ -232,6 +248,51 @@ export class SessionStore {
       `SELECT * FROM sessions ${where} ORDER BY updated_at DESC LIMIT ?`,
     ).all(...params) as unknown as SessionRow[];
     return rows.map(rowToSession);
+  }
+
+  getSessionTabs(directory: string): SessionTabsState {
+    const row = this.stmt(
+      "SELECT open_ids, closed_ids FROM tui_session_tabs WHERE directory = ?",
+    ).get(directory) as SessionTabsRow | undefined;
+    if (!row) return { openIds: [], closedIds: [] };
+
+    const valid = new Set(
+      (this.stmt("SELECT id FROM sessions WHERE directory = ?").all(directory) as Array<{ id: string }>).map((item) => item.id),
+    );
+    const parse = (value: string): string[] => {
+      try {
+        const parsed: unknown = JSON.parse(value);
+        if (!Array.isArray(parsed)) return [];
+        return [...new Set(parsed.filter((item): item is string => typeof item === "string" && valid.has(item)))].slice(-9);
+      } catch {
+        return [];
+      }
+    };
+    const openIds = parse(row.open_ids);
+    const open = new Set(openIds);
+    const closedIds = parse(row.closed_ids).filter((id) => !open.has(id));
+    return { openIds, closedIds };
+  }
+
+  saveSessionTabs(directory: string, state: SessionTabsState): void {
+    const valid = new Set(
+      (this.stmt("SELECT id FROM sessions WHERE directory = ?").all(directory) as Array<{ id: string }>).map((item) => item.id),
+    );
+    const normalize = (values: unknown): string[] => {
+      if (!Array.isArray(values)) return [];
+      return [...new Set(values.filter((item): item is string => typeof item === "string" && valid.has(item)))].slice(-9);
+    };
+    const openIds = normalize(state.openIds);
+    const open = new Set(openIds);
+    const closedIds = normalize(state.closedIds).filter((id) => !open.has(id));
+    this.stmt(
+      `INSERT INTO tui_session_tabs (directory, open_ids, closed_ids, updated_at)
+       VALUES (?, ?, ?, ?)
+       ON CONFLICT(directory) DO UPDATE SET
+         open_ids = excluded.open_ids,
+         closed_ids = excluded.closed_ids,
+         updated_at = excluded.updated_at`,
+    ).run(directory, JSON.stringify(openIds), JSON.stringify(closedIds), Date.now());
   }
 
   latestSession(directory: string): Session | undefined {
