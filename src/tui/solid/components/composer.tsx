@@ -95,8 +95,11 @@ export function PromptComposer(props: {
             cursor: input?.cursorOffset ?? 0,
             containerWidth: props.width,
             containerHeight: props.height,
+            x: input?.x ?? 0,
+            y: input?.y ?? 0,
             width: input?.width ?? 0,
             height: input?.height ?? 0,
+            focused: input?.focused ?? false,
           });
           props.onChange?.(input?.plainText ?? "", input?.cursorOffset ?? 0);
           renderer.requestRender();
