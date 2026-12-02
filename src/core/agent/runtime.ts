@@ -74,6 +74,13 @@ export interface RunResult {
   session: Session;
 }
 
+export interface ShellRunInput {
+  sessionId: string;
+  command: string;
+  signal?: AbortSignal;
+  onEvent?: (event: AgentEvent) => void;
+}
+
 export interface AgentRuntimeOptions {
   config: Config;
   loaded?: LoadedConfig;
@@ -268,6 +275,145 @@ export class AgentRuntime {
     return result;
   }
 
+
+  /** Execute a user-entered shell command through the same permissioned bash tool as agent runs. */
+  async runShellCommand(input: ShellRunInput): Promise<RunResult> {
+    const command = input.command.trim();
+    if (!command) throw new CodeAgentError("USAGE", "A shell command is required.");
+    throwIfAborted(input.signal);
+
+    const currentSession = this.store.requireSession(input.sessionId);
+    const agents = loadAgents(this.config, this.directory);
+    const agentName = currentSession.agent ?? this.config.default_agent ?? "build";
+    const agent = resolveAgent(agents, agentName, this.config);
+    if (agent.tools?.bash === false) {
+      throw new CodeAgentError("PERMISSION", "The current agent is not allowed to run shell commands.");
+    }
+    const tool = this.tools.get("bash");
+    if (!tool) throw new CodeAgentError("TOOL", "The bash tool is not available.");
+
+    const { permissions, ask } = this.createPermissionContext(currentSession.id, agent);
+    const assistant: SessionMessage = {
+      id: newId("msg"),
+      sessionId: currentSession.id,
+      role: "assistant",
+      agent: agent.name,
+      model: currentSession.model,
+      parts: [],
+      createdAt: Date.now(),
+    };
+    const part: ToolPart = {
+      type: "tool",
+      callId: newId("call"),
+      name: "bash",
+      input: { command },
+      status: "running",
+      startedAt: Date.now(),
+    };
+    assistant.parts.push(part);
+    this.store.appendMessage(assistant);
+    this.emit({ type: "message.started", sessionId: currentSession.id, message: assistant }, input.onEvent);
+    this.emit({ type: "tool.started", sessionId: currentSession.id, messageId: assistant.id, partIndex: 0, part }, input.onEvent);
+
+    const todo = (): TodoItem[] => this.store.getSession(currentSession.id)?.todo ?? [];
+    const setTodo = (todos: TodoItem[]) => {
+      this.store.setTodo(currentSession.id, todos);
+      this.emit({ type: "todo.updated", sessionId: currentSession.id, todo: todos }, input.onEvent);
+      const updated = this.store.getSession(currentSession.id);
+      if (updated) this.emit({ type: "session.updated", sessionId: currentSession.id, session: updated }, input.onEvent);
+    };
+    const context: ToolContext = {
+      directory: this.directory,
+      sessionId: currentSession.id,
+      signal: input.signal,
+      sandbox: this.config.sandbox?.enabled ?? false,
+      sandboxNetwork: this.config.sandbox?.network ?? false,
+      config: this.config,
+      permissions,
+      logger: log.child({ sessionId: currentSession.id }),
+      snapshots: this.snapshots,
+      ask,
+      getTodo: todo,
+      setTodo,
+      onOutput: (chunk) => this.emit({
+        type: "tool.output",
+        sessionId: currentSession.id,
+        messageId: assistant.id,
+        partIndex: 0,
+        delta: chunk,
+      }, input.onEvent),
+    };
+
+    let result: ToolResult;
+    let aborted = false;
+    try {
+      let args: unknown = tool.parse({ command });
+      if (this.plugins) args = await this.plugins.beforeTool({ tool: tool.name, sessionId: currentSession.id, args });
+      result = await tool.execute(tool.parse(args), context);
+      if (this.plugins) {
+        result = await this.plugins.afterTool({ tool: tool.name, sessionId: currentSession.id, args }, result);
+      }
+    } catch (error) {
+      aborted = error instanceof AbortedError || isAbortError(error) || Boolean(input.signal?.aborted);
+      result = {
+        title: "bash",
+        output: aborted ? "Aborted by user" : errorMessage(error),
+        isError: true,
+      };
+    }
+
+    part.endedAt = Date.now();
+    part.status = result.denied ? "denied" : result.isError ? "error" : "completed";
+    part.title = result.title ?? command;
+    part.output = truncateMiddle(result.output, 60_000);
+    part.error = part.status === "error" ? result.output.split("\n")[0] : undefined;
+    if (result.metadata) part.metadata = result.metadata;
+    if (result.isError && !result.denied) assistant.error = result.output;
+    assistant.completedAt = Date.now();
+    this.store.updateMessage(assistant);
+    this.emit({
+      type: "tool.updated",
+      sessionId: currentSession.id,
+      messageId: assistant.id,
+      partIndex: 0,
+      part,
+    }, input.onEvent);
+    this.emit({ type: "message.completed", sessionId: currentSession.id, message: assistant }, input.onEvent);
+    await this.plugins?.messageCompleted(assistant);
+    const updatedSession = this.store.getSession(currentSession.id) ?? currentSession;
+    this.emit({ type: "session.updated", sessionId: currentSession.id, session: updatedSession }, input.onEvent);
+    this.emit({ type: "idle", sessionId: currentSession.id }, input.onEvent);
+
+    return {
+      sessionId: currentSession.id,
+      messageId: assistant.id,
+      text: result.output,
+      error: result.isError && !result.denied && !aborted ? result.output : undefined,
+      session: updatedSession,
+    };
+  }
+
+  private createPermissionContext(sessionId: string, agent: AgentDefinition | undefined) {
+    const ask: AskHandler | undefined = this.ask
+      ? async (request) => {
+          const answer = await this.ask!(request);
+          if (answer === "always") {
+            const target = request.sessionId ?? sessionId;
+            this.approvals.add(`${target}:${request.action}:${request.resource}`);
+          }
+          return answer;
+        }
+      : undefined;
+    return {
+      ask,
+      permissions: PermissionEngine.forSession(this.config, agent, this.approvals, {
+        sessionId,
+        ask,
+        autoApprove: this.autoApprove,
+      }),
+    };
+  }
+
   async run(input: RunInput): Promise<RunResult> {
     const prompt = input.prompt ?? "";
     const sink = input.onEvent;
@@ -283,7 +429,7 @@ export class AgentRuntime {
     const modelRef = input.model ?? session?.model ?? agent.model ?? this.config.model;
     if (!modelRef) {
       throw new CodeAgentError("CONFIG", "No model configured.", {
-        hint: "Set `model` in ferro.json (e.g. \"openai/gpt-4o\"), run `ferro models`, or pass --model provider/model.",
+        hint: "Set `model` in codeagent.json (e.g. \"openai/gpt-4o\"), run `ca models`, or pass --model provider/model.",
       });
     }
     const model = this.providers.resolveModel(modelRef);
@@ -365,22 +511,7 @@ export class AgentRuntime {
     this.store.appendMessage(assistant);
     this.emit({ type: "message.started", sessionId: currentSession.id, message: assistant }, sink);
 
-    const approvals = this.approvals;
-    const askWrapper: AskHandler | undefined = this.ask
-      ? async (request) => {
-          const answer = await this.ask!(request);
-          if (answer === "always") {
-            const sessionId = request.sessionId ?? currentSession.id;
-            approvals.add(`${sessionId}:${request.action}:${request.resource}`);
-          }
-          return answer;
-        }
-      : undefined;
-    const permissions = PermissionEngine.forSession(this.config, agent, approvals, {
-      sessionId: currentSession.id,
-      ask: askWrapper,
-      autoApprove: this.autoApprove,
-    });
+    const { permissions, ask: askWrapper } = this.createPermissionContext(currentSession.id, agent);
 
     const context = await this.instructions();
     const goal = this.store.getGoal(currentSession.id);

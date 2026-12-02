@@ -23,6 +23,7 @@ export interface TuiAppShellProps {
   openTabs: Accessor<readonly SessionTabItem[]>;
   transcript: Accessor<readonly ViewLine[]>;
   findQuery: string;
+  shellMode: boolean;
   visibleCompletions: Accessor<{ item: string; index: number }[]>;
   permissionRequest: Accessor<PermissionRequest | undefined>;
   homeComposer: (props: { width: number }) => JSX.Element;
@@ -119,6 +120,7 @@ export function TuiAppShell(props: TuiAppShellProps) {
       <box height={1} paddingLeft={1} paddingRight={1}>
         <StatusBar
           busy={state.busy()}
+          shellMode={props.shellMode}
           activity={state.activity()}
           agent={state.agentName()}
           model={state.model()}

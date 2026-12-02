@@ -23,6 +23,8 @@ interface PromptHistory {
 
 export interface TuiKeyboardDependencies {
   dialogs: DialogContextValue;
+  shellMode: Accessor<boolean>;
+  setShellMode: Setter<boolean>;
   providers: ProviderRegistry;
   session: SessionContextValue;
   permission: PermissionContextValue;
@@ -75,7 +77,7 @@ export interface TuiKeyboardDependencies {
 
 export function registerTuiKeyboard(deps: TuiKeyboardDependencies): void {
   const {
-    dialogs, providers, session, permission, setError, setNotice, composer, completion,
+    dialogs, shellMode, setShellMode, providers, session, permission, setError, setNotice, composer, completion,
     acceptCompletion, appConfig, cancelRun, promptHistory, input, setInput,
     setCompletion, busy, attachments, setAttachments, queuedPrompts,
     setQueuedPrompts, setMessages, setScrollOffset, transcript, contentHeight, setExpanded,
@@ -97,6 +99,26 @@ export function registerTuiKeyboard(deps: TuiKeyboardDependencies): void {
   useKeyboard((key) => {
     const eventType = key.eventType === "release" ? "release" : "press";
     if (dialogs.dialog) return;
+    if (shellMode() && composer()?.isFocused() && eventType === "press" && key.name === "escape") {
+      key.preventDefault();
+      key.stopPropagation();
+      setShellMode(false);
+      recordTuiTestState("shell-mode", { enabled: false });
+      return;
+    }
+    if (shellMode() && composer()?.isFocused() && eventType === "press" && key.name === "tab") {
+      key.preventDefault();
+      key.stopPropagation();
+      return;
+    }
+    if (shellMode() && composer()?.isFocused() && eventType === "press" &&
+        key.name === "backspace" && composer()?.getCursorOffset() === 0) {
+      key.preventDefault();
+      key.stopPropagation();
+      setShellMode(false);
+      recordTuiTestState("shell-mode", { enabled: false });
+      return;
+    }
     if (eventType === "press" && composer()?.isFocused() && key.name === "tab" && completion()) {
       key.preventDefault();
       key.stopPropagation();
@@ -161,6 +183,15 @@ export function registerTuiKeyboard(deps: TuiKeyboardDependencies): void {
       return;
     }
 
+    if (eventType === "press" && composer()?.isFocused() && matches("prompt.shell.toggle") &&
+        !shellMode() && !busy() && input().length === 0 && composer()?.getCursorOffset() === 0) {
+      consume("prompt.shell.toggle");
+      setShellMode(true);
+      recordTuiTestState("shell-mode", { enabled: true });
+      setError(undefined);
+      setNotice(undefined);
+      return;
+    }
     if (composer()?.isFocused() && matches("agent.cycle")) {
       consume("agent.cycle");
       cycleAgent(1);
@@ -206,6 +237,14 @@ export function registerTuiKeyboard(deps: TuiKeyboardDependencies): void {
         setInput(next);
         consume("prompt.history.next");
       }
+      return;
+    }
+    if (shellMode() && key.ctrl && key.name === "c") {
+      consume("app.exit");
+      if (!input()) {
+        setShellMode(false);
+        recordTuiTestState("shell-mode", { enabled: false });
+      } else setInput("");
       return;
     }
     if (busy() && matches("session.interrupt")) {

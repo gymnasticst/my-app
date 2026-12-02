@@ -1,7 +1,7 @@
 /** @jsxImportSource @opentui/solid */
 import { createContext, onCleanup, useContext, type JSX, type ParentProps } from "solid-js";
 import { createComponent } from "@opentui/solid";
-import type { AgentEvent, AgentRuntime, RunInput } from "../../../core/agent/runtime.js";
+import type { AgentEvent, AgentRuntime, RunInput, ShellRunInput } from "../../../core/agent/runtime.js";
 import {
   createAgentController,
   type AgentController,
@@ -10,6 +10,7 @@ import {
 
 export interface AgentContextValue {
   run(request: RunInput, handlers: AgentControllerHandlers): Promise<void>;
+  runShell(request: ShellRunInput, handlers: AgentControllerHandlers): Promise<void>;
   cancel(): void;
   abort(): void;
   subscribe(listener: (event: AgentEvent) => void): () => void;
@@ -30,6 +31,7 @@ export function AgentProvider(props: ParentProps<{ runtime: AgentRuntime }>) {
 
   const value: AgentContextValue = {
     run: (request, handlers) => controller.run(props.runtime, request, handlers),
+    runShell: (request, handlers) => controller.runShell(props.runtime, request, handlers),
     cancel: controller.cancel,
     abort: controller.abort,
     subscribe: controller.subscribe,

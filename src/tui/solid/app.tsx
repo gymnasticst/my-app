@@ -1,5 +1,5 @@
 /** @jsxImportSource @opentui/solid */
-import { createMemo, type JSX } from "solid-js";
+import { createMemo, createSignal, type JSX } from "solid-js";
 import { createComponent } from "@opentui/solid";
 import { useRenderer, useTerminalDimensions } from "@opentui/solid";
 import type { AgentRuntime } from "../../core/agent/runtime.js";
@@ -119,6 +119,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
   const computeCompletion = completionController.compute;
   const promptHistory = createPromptHistoryController();
   const historyEcho = { value: undefined as string | undefined };
+  const [shellMode, setShellMode] = createSignal(false);
 
   const { clearQueuedPrompts, cancelRun } = createTuiRunControls({
     agent,
@@ -419,6 +420,8 @@ function SolidTuiContent(props: SolidTuiAppProps) {
 
   const submit = createPromptSubmitHandler({
     setInput,
+    shellMode,
+    setShellMode,
     setCompletion,
     promptHistory,
     runSlashCommand,
@@ -491,10 +494,11 @@ function SolidTuiContent(props: SolidTuiAppProps) {
     <PromptComposer
       width={props.width}
       height={4}
-      borderColor={busy() ? theme().colors.accent : theme().colors.border}
+      borderColor={busy() || shellMode() ? theme().colors.accent : theme().colors.border}
       colors={theme().colors}
       value={input()}
       disabled={Boolean(dialogs.dialog)}
+      placeholder={shellMode() ? "Run a shell command… (Esc to leave)" : undefined}
       onChange={(value, cursorOffset) => {
         setInput(value);
         if (historyEcho.value === value) historyEcho.value = undefined;
@@ -506,7 +510,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
       }}
       onReady={setComposer}
       onSubmit={(value) => void submit(value)}
-      onInterrupt={cancelRun}
+      onInterrupt={() => shellMode() ? setShellMode(false) : cancelRun()}
     />
   );
 
@@ -515,6 +519,8 @@ function SolidTuiContent(props: SolidTuiAppProps) {
 
   registerTuiKeyboard({
     dialogs,
+    shellMode,
+    setShellMode,
     providers: props.providers,
     session,
     permission,
@@ -574,6 +580,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
       openTabs={openTabs}
       transcript={transcript}
       findQuery={findQuery()}
+      shellMode={shellMode()}
       visibleCompletions={visibleCompletions}
       permissionRequest={() => permission.pending}
       homeComposer={PromptComposerSlot}

@@ -203,3 +203,71 @@ test("side question uses session context without tools or persistent messages", 
   assert.ok(messages.some((message) => message.content.includes("A quick side question")));
   await runtime.close({ store: false });
 });
+
+
+test("user shell command executes through the permissioned bash tool and persists streamed output", async (t) => {
+  const project = tempProject();
+  t.after(() => project.cleanup());
+  const store = new SessionStore(":memory:");
+  t.after(() => store.close());
+  const config = ConfigSchema.parse({});
+  const session = store.createSession({ directory: project.directory, agent: "build" });
+  const events: AgentEvent[] = [];
+  const runtime = new AgentRuntime({
+    config,
+    directory: project.directory,
+    store,
+    snapshots: new SnapshotStore(store, join(project.home, "snapshots")),
+    providers: new ProviderRegistry(config, {}),
+    autoApprove: true,
+  });
+
+  const result = await runtime.runShellCommand({
+    sessionId: session.id,
+    command: "printf 'shell-mode-output'",
+    onEvent: (event) => events.push(event),
+  });
+  assert.match(result.text, /shell-mode-output/);
+  assert.equal(result.error, undefined);
+  const message = store.listMessages(session.id).at(-1);
+  assert.equal(message?.role, "assistant");
+  const part = message?.parts.find((item) => item.type === "tool");
+  assert.ok(part && part.type === "tool");
+  assert.equal(part.name, "bash");
+  assert.equal(part.status, "completed");
+  assert.match(part.output ?? "", /shell-mode-output/);
+  assert.ok(events.some((event) => event.type === "tool.started"));
+  assert.ok(events.some((event) => event.type === "tool.output"));
+  assert.ok(events.some((event) => event.type === "tool.updated"));
+  assert.ok(events.some((event) => event.type === "message.completed"));
+  await runtime.close({ store: false });
+});
+
+test("user shell command respects bash permissions and records a denied tool part", async (t) => {
+  const project = tempProject();
+  t.after(() => project.cleanup());
+  const store = new SessionStore(":memory:");
+  t.after(() => store.close());
+  const config = ConfigSchema.parse({});
+  const session = store.createSession({ directory: project.directory, agent: "build" });
+  const runtime = new AgentRuntime({
+    config,
+    directory: project.directory,
+    store,
+    snapshots: new SnapshotStore(store, join(project.home, "snapshots")),
+    providers: new ProviderRegistry(config, {}),
+  });
+
+  const result = await runtime.runShellCommand({
+    sessionId: session.id,
+    command: "touch should-not-exist",
+  });
+  assert.equal(result.error, undefined);
+  assert.match(result.text, /Permission denied/);
+  assert.equal(existsSync(join(project.directory, "should-not-exist")), false);
+  const message = store.listMessages(session.id).at(-1);
+  const part = message?.parts.find((item) => item.type === "tool");
+  assert.ok(part && part.type === "tool");
+  assert.equal(part.status, "denied");
+  await runtime.close({ store: false });
+});

@@ -27,3 +27,23 @@ export async function executeAgentRun(
     if (handlers.isCurrent()) handlers.onFinally();
   }
 }
+
+type AgentShellRequest = Parameters<AgentRuntime["runShellCommand"]>[0];
+
+/** Runs one user-entered shell command through the runtime with the same stale-run guard. */
+export async function executeAgentShell(
+  runtime: AgentRuntime,
+  request: AgentShellRequest,
+  handlers: AgentRunHandlers,
+): Promise<void> {
+  try {
+    const result = await runtime.runShellCommand(request);
+    if (!handlers.isCurrent()) return;
+    handlers.onSuccess(result);
+  } catch (error) {
+    if (!handlers.isCurrent()) return;
+    handlers.onError(error);
+  } finally {
+    if (handlers.isCurrent()) handlers.onFinally();
+  }
+}

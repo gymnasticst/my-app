@@ -153,3 +153,9 @@ test("matches prompt history shortcuts", () => {
   assert.equal(keybindMatches(undefined, "prompt.history.previous", "", { alt: true, upArrow: true }), true);
   assert.equal(keybindMatches(undefined, "prompt.history.next", "", { alt: true, downArrow: true }), true);
 });
+
+
+test("matches OpenCode shell mode toggle", () => {
+  assert.equal(KEYBIND_DEFAULTS["prompt.shell.toggle"], "!");
+  assert.equal(keybindMatches(undefined, "prompt.shell.toggle", "!"), true);
+});

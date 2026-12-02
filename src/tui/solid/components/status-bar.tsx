@@ -5,6 +5,7 @@ import type { GoalState } from "../../../core/session/model.js";
 
 export function StatusBar(props: {
   busy: boolean;
+  shellMode?: boolean;
   activity: string;
   agent: string;
   model?: string;
@@ -19,11 +20,13 @@ export function StatusBar(props: {
       <Show
         when={props.busy}
         fallback={
-          <box flexDirection="row" gap={1}>
+          <Show when={props.shellMode} fallback={<box flexDirection="row" gap={1}>
             <text fg={props.colors.muted} onMouseUp={props.onSelectAgent}>{props.agent}</text>
             <text fg={props.colors.dim}>·</text>
             <text fg={props.colors.muted} onMouseUp={props.onSelectModel}>{props.model ?? "Select model"}</text>
-          </box>
+          </box>}>
+            <text fg={props.colors.accent}>Shell</text>
+          </Show>
         }
       >
         <text fg={props.colors.muted}>{props.activity || "Agent is working…"}</text>

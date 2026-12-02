@@ -17,6 +17,8 @@ interface PromptHistory {
 
 export interface PromptSubmitDependencies {
   setInput: Setter<string>;
+  shellMode: Accessor<boolean>;
+  setShellMode: Setter<boolean>;
   setCompletion: Setter<CompletionState | undefined>;
   promptHistory: PromptHistory;
   runSlashCommand(prompt: string): void;
@@ -45,7 +47,7 @@ export interface PromptSubmitDependencies {
 /** Owns prompt validation, session creation, queueing and the AgentRuntime round trip. */
 export function createPromptSubmitHandler(deps: PromptSubmitDependencies) {
   const {
-    setInput, setCompletion, promptHistory, runSlashCommand, busy,
+    setInput, setCompletion, promptHistory, runSlashCommand, busy, shellMode, setShellMode,
     attachments, setAttachments, queuedPrompts, setQueuedPrompts, setNotice,
     model, setError, session, route, openSessionIds, setOpenSessionIds,
     agentName, setScrollOffset, completionController, setBusy, setActivity,
@@ -54,6 +56,47 @@ export function createPromptSubmitHandler(deps: PromptSubmitDependencies) {
   const submit = async (value: string, queuedImages?: string[], queuedMessageId?: string): Promise<void> => {
     const prompt = value.trim();
     if (!prompt) return;
+    if (shellMode()) {
+      const command = prompt;
+      if (!command) {
+        setShellMode(false);
+        return;
+      }
+      if (busy()) {
+        setError("Wait for the active run to finish before executing a shell command.");
+        return;
+      }
+      const activeSession = session.activeSession;
+      const target = route.data.type === "session" && activeSession && openSessionIds().includes(activeSession.id)
+        ? activeSession
+        : session.create({ agent: agentName(), model: model() });
+      setOpenSessionIds((ids) => ids.includes(target.id) ? ids : [...ids, target.id].slice(-10));
+      route.navigate({ type: "session", sessionId: target.id });
+      promptHistory.add(command);
+      setScrollOffset(0);
+      setInput("");
+      setCompletion(undefined);
+      setError(undefined);
+      setNotice(undefined);
+      completionController.invalidate();
+      setShellMode(false);
+      setBusy(true);
+      setActivity("Running shell command…");
+      await agent.runShell({ sessionId: target.id, command }, {
+        onSuccess: (result) => {
+          session.refresh();
+          setMessages([...session.messages]);
+          if (result.error) setError(result.error);
+        },
+        onError: (cause) => setError(cause instanceof Error ? cause.message : String(cause)),
+        onFinally: () => {
+          completionController.invalidate();
+          setBusy(false);
+          setActivity("");
+        },
+      });
+      return;
+    }
     if (prompt.startsWith("/")) {
       setInput("");
       setCompletion(undefined);

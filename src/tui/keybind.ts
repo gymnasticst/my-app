@@ -75,6 +75,7 @@ export const KEYBIND_DEFAULTS: Record<string, string> = {
   "session.tab.select.9": "<leader>9,ctrl+9",
   "session.tab.select.10": "<leader>0,ctrl+0",
   "prompt.queue": "<leader>enter",
+  "prompt.shell.toggle": "!",
   "prompt.history.previous": "alt+up",
   "prompt.history.next": "alt+down",
   "session.page.up": "pageup",

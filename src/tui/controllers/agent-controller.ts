@@ -1,6 +1,6 @@
-import type { AgentEvent, AgentRuntime, RunInput, RunResult } from "../../core/agent/runtime.js";
+import type { AgentEvent, AgentRuntime, RunInput, RunResult, ShellRunInput } from "../../core/agent/runtime.js";
 import { createAgentEventQueue } from "./agent-event-queue.js";
-import { executeAgentRun } from "./agent-runner.js";
+import { executeAgentRun, executeAgentShell } from "./agent-runner.js";
 import { createAgentRunControl } from "./agent-run-control.js";
 
 export interface AgentControllerHandlers {
@@ -28,6 +28,26 @@ export function createAgentController() {
     run(runtime: AgentRuntime, request: RunInput, handlers: AgentControllerHandlers): Promise<void> {
       const token = control.begin();
       return executeAgentRun(runtime, {
+        ...request,
+        signal: token.controller.signal,
+        onEvent: (event) => {
+          if (!token.isCurrent()) return;
+          publish(event);
+          handlers.onEvent?.(event);
+        },
+      }, {
+        isCurrent: token.isCurrent,
+        onSuccess: handlers.onSuccess,
+        onError: handlers.onError,
+        onFinally: () => {
+          control.finish(token);
+          handlers.onFinally();
+        },
+      });
+    },
+    runShell(runtime: AgentRuntime, request: ShellRunInput, handlers: AgentControllerHandlers): Promise<void> {
+      const token = control.begin();
+      return executeAgentShell(runtime, {
         ...request,
         signal: token.controller.signal,
         onEvent: (event) => {
