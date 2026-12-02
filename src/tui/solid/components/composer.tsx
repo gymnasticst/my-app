@@ -102,6 +102,8 @@ export function PromptComposer(props: {
             focused: input?.isFocused() ?? false,
             viewportWidth: input?.editorView.getViewport().width ?? 0,
             viewportHeight: input?.editorView.getViewport().height ?? 0,
+            frameId: renderer.frameId,
+            rendererRunning: renderer.getSchedulerState().isRunning,
           });
           props.onChange?.(input?.plainText ?? "", input?.cursorOffset ?? 0);
           renderer.requestRender();
@@ -111,6 +113,8 @@ export function PromptComposer(props: {
               cursor: input?.cursorOffset ?? 0,
               width: input?.width ?? 0,
               height: input?.height ?? 0,
+              frameId: renderer.frameId,
+              rendererRunning: renderer.getSchedulerState().isRunning,
             });
           });
         }}
