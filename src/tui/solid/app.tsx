@@ -310,6 +310,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
     routeIsSession: () => route.data.type === "session",
     activeSessionId: () => session.activeSession?.id,
     messages,
+    transcript,
     contentHeight,
     todoCount: () => todos().length,
     dialogs,
