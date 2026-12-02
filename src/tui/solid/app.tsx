@@ -5,6 +5,7 @@ import type { AgentRuntime } from "../../core/agent/runtime.js";
 import type { TodoItem } from "../../core/session/model.js";
 import { loadCommands, renderCommand } from "../../core/commands/loader.js";
 import { loadImage } from "../../core/attachments.js";
+import { saveCredential } from "../../core/auth/store.js";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { sessionToJson, sessionToMarkdown } from "../../core/session/export.js";
@@ -107,6 +108,8 @@ function SolidTuiContent(props: SolidTuiAppProps) {
   const [pendingSnapshotId, setPendingSnapshotId] = createSignal<string>();
   const [pendingSnapshotAction, setPendingSnapshotAction] = createSignal<"undo" | "redo">();
   const [pendingDeleteSessionId, setPendingDeleteSessionId] = createSignal<string>();
+  const [authProvider, setAuthProvider] = createSignal<string>();
+  const [secretInput, setSecretInput] = createSignal("");
   const [messages, setMessages] = createSignal([...session.messages]);
   const [todos, setTodos] = createSignal<TodoItem[]>(session.activeSession?.todo ?? []);
   const [scrollOffset, setScrollOffset] = createSignal(0);
@@ -267,6 +270,59 @@ function SolidTuiContent(props: SolidTuiAppProps) {
   };
 
   useKeyboard((key) => {
+    if (dialogs.dialog?.kind === "providerAuth") {
+      key.preventDefault();
+      key.stopPropagation();
+      if (key.name === "escape") {
+        setSecretInput("");
+        setAuthProvider(undefined);
+        dialogs.close();
+        return;
+      }
+      if (key.name === "backspace") {
+        setSecretInput((value) => value.slice(0, -1));
+        return;
+      }
+      if (key.name === "return") {
+        const provider = authProvider();
+        const secret = secretInput();
+        if (!provider || !secret.trim()) {
+          setError("API key cannot be empty.");
+          return;
+        }
+        try {
+          saveCredential(provider, secret);
+          props.providers.refresh(provider);
+          setSecretInput("");
+          setAuthProvider(undefined);
+          dialogs.close();
+          setError(undefined);
+          setNotice("Credential saved for " + provider + ". Loading models…");
+          void props.providers.listModels(provider, { refresh: true }).then((models) => {
+            if (models.length) {
+              setNotice(undefined);
+              dialogs.open({ kind: "models", query: "", index: 0 }, models.map((id) => ({
+                value: provider + "/" + id,
+                label: id,
+                hint: provider,
+              })));
+            } else {
+              setError("No models returned by " + provider + ".");
+            }
+          }).catch((cause) => {
+            setError(cause instanceof Error ? cause.message : String(cause));
+          });
+        } catch (cause) {
+          setError(cause instanceof Error ? cause.message : String(cause));
+        }
+        return;
+      }
+      if (!key.ctrl && !key.meta && !key.super && !key.hyper && !key.option) {
+        const character = key.sequence.length === 1 ? key.sequence : key.name === "space" ? " " : key.name.length === 1 ? key.name : "";
+        if (character && character >= " ") setSecretInput((value) => value + character);
+      }
+      return;
+    }
     if (dialogs.dialog) return;
     if (composer()?.isFocused() && key.name === "tab" && completion()) {
       key.preventDefault();
@@ -1051,6 +1107,20 @@ function SolidTuiContent(props: SolidTuiAppProps) {
           </box>
         )}
       </Show>
+      <Show when={dialogs.dialog?.kind === "providerAuth"}>
+        <box
+          borderStyle="rounded"
+          borderColor={theme().colors.accent}
+          paddingLeft={1}
+          paddingRight={1}
+          height={4}
+          flexDirection="column"
+        >
+          <text fg={theme().colors.accent}>API key · {authProvider()}</text>
+          <text fg={theme().colors.text}>{"•".repeat(secretInput().length)}▌</text>
+          <text fg={theme().colors.dim}>Enter: save securely · Esc: cancel</text>
+        </box>
+      </Show>
       <DialogHost
         colors={theme().colors}
         height={10}
@@ -1146,7 +1216,10 @@ function SolidTuiContent(props: SolidTuiAppProps) {
             if (!provider) {
               setError("Provider not found: " + item.value);
             } else if (!provider.configured && !provider.local) {
-              setError("Provider " + provider.name + " is not connected. Run the auth login command for this provider, then reopen the provider list.");
+              setAuthProvider(provider.id);
+              setSecretInput("");
+              dialogs.close();
+              dialogs.open({ kind: "providerAuth", query: "", index: 0 }, []);
             } else {
               setError("Loading models from " + provider.name + "…");
               void props.providers.listModels(provider.id, { refresh: true }).then((models) => {
