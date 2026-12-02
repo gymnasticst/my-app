@@ -1,0 +1,37 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { createCompletionController } from "../src/tui/solid/controllers/completion.js";
+
+test("completion offers built-in slash commands and project commands", () => {
+  const directory = mkdtempSync(join(tmpdir(), "codeagent-completion-"));
+  try {
+    const controller = createCompletionController(directory, [{ name: "review" }]);
+    const result = controller.compute("/mo", 3);
+    assert.ok(result?.items.includes("/model"));
+    assert.ok(result?.items.includes("/models"));
+    assert.ok(controller.compute("/rev", 4)?.items.includes("/review"));
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test("completion resolves @file mentions and image paths", () => {
+  const directory = mkdtempSync(join(tmpdir(), "codeagent-completion-"));
+  try {
+    mkdirSync(join(directory, "src"), { recursive: true });
+    mkdirSync(join(directory, "assets"), { recursive: true });
+    writeFileSync(join(directory, "src", "main.ts"), "export {};");
+    writeFileSync(join(directory, "assets", "logo.png"), "image");
+
+    const controller = createCompletionController(directory, []);
+    const mention = controller.compute("@src/ma", 7);
+    assert.ok(mention?.items.includes("@src/main.ts"));
+    const image = controller.compute("/image assets/lo", 16);
+    assert.ok(image?.items.includes("assets/logo.png"));
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
