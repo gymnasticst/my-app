@@ -570,7 +570,6 @@ function AppContent(props: AppProps): React.ReactNode {
       agent: agentRef.current,
       model: modelRef.current,
       images: pendingImages,
-      signal: runToken.controller.signal,
     }, {
       onSuccess: (result) => {
         if (!sessionIdRef.current) bindSession(result.sessionId, result.session.title);
