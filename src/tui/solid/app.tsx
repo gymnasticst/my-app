@@ -576,7 +576,6 @@ function SolidTuiContent(props: SolidTuiAppProps) {
       <TuiAppShell
       width={dimensions().width}
       height={dimensions().height}
-      directory={props.directory}
       openTabs={openTabs}
       transcript={transcript}
       findQuery={findQuery()}
