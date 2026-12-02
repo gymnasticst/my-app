@@ -71,6 +71,7 @@ ${ui.bold("Commands")}
   ${ui.secondary("auth")}         Store and inspect API keys (0600)
   ${ui.secondary("config")}       Read and change ca.json
   ${ui.secondary("mcp")}          Add, remove and inspect MCP servers
+  ${ui.secondary("plugins")}      Review and manage project plugin trust
   ${ui.secondary("worktree")}     Manage git worktrees
   ${ui.secondary("init")}         Generate AGENTS.md from the real project
   ${ui.secondary("undo redo")}    Restore or reapply file checkpoints
