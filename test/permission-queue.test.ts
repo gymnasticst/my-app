@@ -38,8 +38,8 @@ test("permission queue notifies subscribers when prompts arrive and are answered
   const queue = createPermissionQueue();
   const first = request("first");
   const second = request("second");
-  const snapshots: Array<string | undefined> = [];
-  const unsubscribe = queue.subscribe(() => snapshots.push(queue.peek()?.resource));
+  const snapshots: Array<PermissionRequest | undefined> = [];
+  const unsubscribe = queue.subscribe(() => snapshots.push(queue.peek()));
 
   const firstAnswer = queue.enqueue(first);
   const secondAnswer = queue.enqueue(second);
@@ -47,7 +47,7 @@ test("permission queue notifies subscribers when prompts arrive and are answered
   queue.answer("deny");
   unsubscribe();
 
-  assert.deepEqual(snapshots, ["first", "first", "second", undefined]);
+  assert.deepEqual(snapshots, [first, first, second, undefined]);
   assert.equal(queue.size, 0);
   void firstAnswer;
   void secondAnswer;
