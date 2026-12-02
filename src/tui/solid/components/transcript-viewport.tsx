@@ -20,6 +20,7 @@ export function TranscriptViewport(props: {
   colors: ThemeColors;
   highlightQuery?: string;
   onScrollOffsetChange?: (offset: number) => void;
+  onScrollHeightChange?: (height: number) => void;
 }) {
   let viewport: ScrollBoxRenderable | undefined;
   const messages = createMemo<TranscriptMessageGroup[]>(() => {
@@ -37,10 +38,14 @@ export function TranscriptViewport(props: {
     return result;
   });
   const maxOffset = () => Math.max(0, (viewport?.scrollHeight ?? props.totalLines) - props.height);
+  const reportScrollHeight = () => {
+    if (viewport && !viewport.isDestroyed) props.onScrollHeightChange?.(viewport.scrollHeight);
+  };
   const syncScroll = () => {
     if (!viewport || viewport.isDestroyed) return;
     const target = props.scrollOffset === 0 ? Infinity : Math.max(0, maxOffset() - props.scrollOffset);
     viewport.scrollTo({ x: 0, y: target });
+    reportScrollHeight();
   };
   const contentResized = () => syncScroll();
   const bindViewport = (value: ScrollBoxRenderable) => {
@@ -59,6 +64,7 @@ export function TranscriptViewport(props: {
   });
   onCleanup(() => {
     if (viewport && !viewport.isDestroyed) viewport.content.off("resize", contentResized);
+    props.onScrollHeightChange?.(0);
   });
 
   return (
