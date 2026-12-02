@@ -25,10 +25,6 @@ export function envKeyName(provider: string): string {
   return `CODEAGENT_API_KEY_${provider.toUpperCase().replace(/[^A-Z0-9]/g, "_")}`;
 }
 
-export function legacyEnvKeyName(provider: string): string {
-  return `FERRO_API_KEY_${provider.toUpperCase().replace(/[^A-Z0-9]/g, "_")}`;
-}
-
 function readAuth(): AuthFile {
   const path = appPaths().authPath;
   const raw = readFileIfExists(path);
@@ -41,7 +37,7 @@ function readAuth(): AuthFile {
     return { version: 1, credentials: parsed.credentials };
   } catch (error) {
     throw new CodeAgentError("AUTH", `Cannot read ${path}: ${error instanceof Error ? error.message : String(error)}`, {
-      hint: "Remove the file and run `ferro auth login <provider>` again.",
+      hint: "Remove the file and run `ca auth login <provider>` again.",
     });
   }
 }
@@ -87,7 +83,7 @@ export interface ResolveKeyOptions {
 }
 
 export function resolveApiKey(options: ResolveKeyOptions): string | undefined {
-  const candidates = [envKeyName(options.provider), legacyEnvKeyName(options.provider), ...(options.builtinEnv ?? []), ...(options.providerConfig?.env ?? [])];
+  const candidates = [envKeyName(options.provider), ...(options.builtinEnv ?? []), ...(options.providerConfig?.env ?? [])];
   for (const name of candidates) {
     const value = process.env[name];
     if (value && value.trim()) return value.trim();
