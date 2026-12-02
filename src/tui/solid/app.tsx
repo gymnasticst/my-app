@@ -12,6 +12,7 @@ import { openExternalEditor } from "../editor.js";
 import { createCompletionController, type CompletionState } from "./controllers/completion.js";
 import type { PermissionQueue } from "../controllers/permission-queue.js";
 import { buildTranscript } from "../viewport.js";
+import { routeContentHeight } from "../layout.js";
 import { getTheme } from "../themes.js";
 import { settingValue, uiSettings } from "../settings.js";
 import { createPromptHistoryController } from "../controllers/prompt-history.js";
@@ -483,10 +484,12 @@ function SolidTuiContent(props: SolidTuiAppProps) {
   );
 
   const todoHeight = () => todos().length ? Math.min(todos().length, 4) + 1 : 0;
-  const contentHeight = () => Math.max(
-    3,
-    dimensions().height - (route.data.type === "home" ? 3 : 7) -
-      (permission.pending ? 4 : 0) - (dialogs.dialog ? 11 : 0) - todoHeight(),
+  const contentHeight = () => routeContentHeight(
+    dimensions().height,
+    route.data.type,
+    Boolean(permission.pending),
+    Boolean(dialogs.dialog),
+    todoHeight(),
   );
   const transcriptWidth = () => Math.max(20, dimensions().width - (dimensions().width >= 100 ? 31 : 4));
   const transcript = createMemo(() => buildTranscript(messages(), {
