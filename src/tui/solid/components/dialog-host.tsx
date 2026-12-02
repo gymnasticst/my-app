@@ -1,5 +1,5 @@
 /** @jsxImportSource @opentui/solid */
-import { Show, createMemo } from "solid-js";
+import { Show, createMemo, createEffect } from "solid-js";
 import { useKeyboard, usePaste, useTerminalDimensions } from "@opentui/solid";
 import { decodePasteBytes, stripAnsiSequences } from "@opentui/core";
 import { Dialog, DialogLayout } from "./dialog.js";
@@ -7,6 +7,7 @@ import { DialogSelect } from "./dialog-select.js";
 import type { DialogItem, DialogKind, DialogState } from "../../controllers/dialog-store.js";
 import type { ThemeColors } from "../../themes.js";
 import { useDialog } from "../context/dialog.js";
+import { recordTuiTestState } from "../../test-state.js";
 
 const DIALOG_TITLES: Record<DialogKind, string> = {
   palette: "Command palette",
@@ -118,6 +119,10 @@ export function DialogHost(props: {
     }
   });
 
+  createEffect(() => {
+    const state = dialog.dialog;
+    recordTuiTestState("dialog-host-state", { kind: state?.kind ?? null });
+  });
   const visibleDialog = createMemo(() => dialog.dialog);
 
   return (

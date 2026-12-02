@@ -161,6 +161,14 @@ test("TUI receives typing, bracketed paste and shortcuts through a real PTY", { 
     await delay(250);
     child.stdin.write("\r");
     await waitForTrace((trace) => hasEvent(trace, "provider-auth-open"), "provider authentication selection", 5_000);
+    await waitForTrace((trace) => trace.split("\\n").some((line) => {
+      try {
+        const event = JSON.parse(line) as { event?: string; kind?: string | null };
+        return event.event === "dialog-host-state" && event.kind === "providerAuth";
+      } catch {
+        return false;
+      }
+    }), "shared dialog host receives provider authentication state", 5_000);
     await waitForOutput(() => output.includes("API key ·"), "provider authentication uses the shared modal dialog", 5_000);
     child.stdin.write("\x1b");
     await delay(150);

@@ -4,7 +4,7 @@ import { testRender } from "@opentui/solid";
 import { jsx, jsxs } from "@opentui/solid/jsx-runtime";
 import { getTheme } from "../src/tui/themes.js";
 import { CompletionList } from "../src/tui/solid/components/completion-list.js";
-import { ProviderAuthPrompt } from "../src/tui/solid/components/provider-auth-prompt.js";
+import { Dialog, DialogLayout } from "../src/tui/solid/components/dialog.js";
 import { StatusBar } from "../src/tui/solid/components/status-bar.js";
 import { TranscriptViewport } from "../src/tui/solid/components/transcript-viewport.js";
 
@@ -17,7 +17,22 @@ test("Solid TUI presentation components mount in the OpenTUI renderer", async ()
       height: 12,
       children: [
         jsx(StatusBar, { busy: true, activity: "Running tool…", agent: "build", model: "openai/gpt-4o", colors, onCancel: () => undefined, onSelectAgent: () => undefined, onSelectModel: () => undefined }),
-        jsx(ProviderAuthPrompt, { active: true, provider: "openai", secretLength: 24, colors }),
+        jsx(Dialog, {
+          width: 72,
+          height: 10,
+          backgroundColor: colors.bg,
+          borderColor: colors.accent,
+          onClose: () => undefined,
+          children: jsx(DialogLayout, {
+            title: "API key · openai",
+            description: "Credentials are stored in the local auth store.",
+            footer: "Enter: save securely · Esc: cancel",
+            accentColor: colors.accent,
+            mutedColor: colors.dim,
+            onClose: () => undefined,
+            children: jsx("text", { fg: colors.text, children: "••••••••••••••••••••••••▌" }),
+          }),
+        }),
         jsx(CompletionList, {
           items: [{ item: "/model", index: 0 }, { item: "/models", index: 1 }],
           selectedIndex: 0,
