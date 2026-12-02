@@ -1,5 +1,5 @@
 /** @jsxImportSource @opentui/solid */
-import { createMemo, createEffect, For } from "solid-js";
+import { createMemo, createEffect, For, onCleanup } from "solid-js";
 import type { ScrollBoxRenderable } from "@opentui/core";
 import type { ThemeColors } from "../../themes.js";
 import type { ViewLine } from "../../viewport.js";
@@ -22,7 +22,6 @@ export function TranscriptViewport(props: {
   onScrollOffsetChange?: (offset: number) => void;
 }) {
   let viewport: ScrollBoxRenderable | undefined;
-  const maxOffset = () => Math.max(0, props.totalLines - props.height);
   const messages = createMemo<TranscriptMessageGroup[]>(() => {
     const result: TranscriptMessageGroup[] = [];
     props.lines.forEach((line, index) => {
@@ -37,16 +36,35 @@ export function TranscriptViewport(props: {
     });
     return result;
   });
+  const maxOffset = () => Math.max(0, (viewport?.scrollHeight ?? props.totalLines) - props.height);
+  const syncScroll = () => {
+    if (!viewport || viewport.isDestroyed) return;
+    const target = props.scrollOffset === 0 ? Infinity : Math.max(0, maxOffset() - props.scrollOffset);
+    viewport.scrollTo({ x: 0, y: target });
+  };
+  const contentResized = () => syncScroll();
+  const bindViewport = (value: ScrollBoxRenderable) => {
+    if (viewport && !viewport.isDestroyed) viewport.content.off("resize", contentResized);
+    viewport = value;
+    viewport.content.on("resize", contentResized);
+    syncScroll();
+  };
 
   createEffect(() => {
-    const target = Math.max(0, maxOffset() - props.scrollOffset);
-    viewport?.scrollTo({ x: 0, y: target });
+    messages();
+    props.totalLines;
+    props.height;
+    props.scrollOffset;
+    syncScroll();
+  });
+  onCleanup(() => {
+    if (viewport && !viewport.isDestroyed) viewport.content.off("resize", contentResized);
   });
 
   return (
     <box flexDirection="column" flexGrow={1} height={props.height} overflow="hidden">
       <scrollbox
-        ref={(value: ScrollBoxRenderable) => { viewport = value; }}
+        ref={bindViewport}
         flexGrow={1}
         minHeight={0}
         scrollY
