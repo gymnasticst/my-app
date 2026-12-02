@@ -168,6 +168,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
     appConfig,
     setTheme,
     setModel,
+    agentName,
     setAgentName,
     setError,
   });
