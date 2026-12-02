@@ -72,9 +72,12 @@ test("Solid TUI root mounts against the real CodeAgent runtime services", async 
         assert.equal(focused?.focused, true, "focused textarea must be active");
         assert.equal(focused?.isDestroyed, false, "focused textarea must still be mounted");
 
-        // mockInput writes to the test renderer's stdin. renderOnce() pumps that
-        // input through OpenTUI's parser; flush() alone only waits for scheduled
-        // frames and can return immediately while the renderer is idle.
+        // testRender constructs a renderer without running terminal setup.
+        // Production createCliRenderer() runs setupTerminal() before input is read.
+        await setup.renderer.setupTerminal();
+
+        // mockInput writes to the test renderer's stdin. Pump the renderer after
+        // each injection so the native parser and the retained tree both advance.
         const flushInput = async () => {
           await setup.renderOnce();
           await setup.flush();
