@@ -7,13 +7,13 @@ test("Solid TUI state initializes project defaults and exposes reactive setters"
   const config = ConfigSchema.parse({});
   const state = createTuiState({
     config,
-    initialTheme: "default",
+    initialTheme: "codeagent",
     initialAgent: "build",
     messages: [],
     todos: [],
   });
 
-  assert.equal(state.theme().name, "default");
+  assert.equal(state.theme().name, "codeagent");
   assert.equal(state.model(), undefined);
   assert.equal(state.agentName(), "build");
   assert.deepEqual(state.messages(), []);
