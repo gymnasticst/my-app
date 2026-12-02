@@ -52,7 +52,7 @@ export async function pluginsCommand(args: Args): Promise<number> {
       process.stdout.write(ui.warning("No trust decision recorded. After reviewing the path and digest, repeat with --yes.") + "\n");
       return 2;
     }
-    const approved = trustProjectPlugin(directory, name);
+    const approved = trustProjectPlugin(directory, name, { path: candidate.path, sha256: candidate.sha256 });
     process.stdout.write(ui.success("Trusted " + approved.name + ". Restart CodeAgent to load it.") + "\n");
     return 0;
   }
