@@ -377,6 +377,21 @@ function SolidTuiContent(props: SolidTuiAppProps) {
         .slice(0, 60);
       if (items.length) return { start: cursor - token.length, end: cursor, items, index: 0, kind: "file" };
     }
+    const imageArgument = /^\/image\s+([^\s]*)$/.exec(before);
+    if (imageArgument) {
+      const token = imageArgument[1] ?? "";
+      const query = token.toLowerCase();
+      try {
+        fileCache ??= walkFiles(props.directory, { maxFiles: 3000 });
+      } catch {
+        fileCache = [];
+      }
+      const items = (fileCache ?? [])
+        .map((file) => file.relative)
+        .filter((path) => /\.(png|jpe?g|gif|webp|bmp)$/i.test(path) && path.toLowerCase().includes(query))
+        .slice(0, 60);
+      if (items.length) return { start: cursor - token.length, end: cursor, items, index: 0, kind: "file" };
+    }
     if (value.startsWith("/") && !before.includes(" ")) {
       const all = [
         ...SLASH_COMMANDS.map((name) => ({ name })),
