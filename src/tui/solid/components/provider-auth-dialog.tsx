@@ -2,7 +2,7 @@
 import type { ProviderRegistry } from "../../../core/providers/registry.js";
 import { saveCredential } from "../../../core/auth/store.js";
 import { decodePasteBytes, stripAnsiSequences } from "@opentui/core";
-import { createSignal } from "solid-js";
+import { createSignal, onCleanup } from "solid-js";
 import { registerCustomProvider } from "../../../core/providers/custom.js";
 import { useKeyboard, usePaste, useTerminalDimensions } from "@opentui/solid";
 import { Dialog, DialogLayout } from "./dialog.js";
@@ -23,6 +23,12 @@ export function ProviderAuthDialog(props: {
 }) {
   const dimensions = useTerminalDimensions();
   const dialogs = useDialog();
+  const [saving, setSaving] = createSignal(false);
+  const cancel = () => {
+    props.setNotice(undefined);
+    props.onCancel();
+  };
+  onCleanup(() => { if (saving()) props.setNotice(undefined); });
 
   const appendSecret = (value: string) => {
     if (!value) return;
@@ -31,6 +37,7 @@ export function ProviderAuthDialog(props: {
   };
 
   usePaste((event) => {
+    if (saving()) return;
     const pasted = stripAnsiSequences(decodePasteBytes(event.bytes)).replace(/[\\r\\n]/g, "");
     if (!pasted) return;
     event.preventDefault();
@@ -44,9 +51,10 @@ export function ProviderAuthDialog(props: {
     key.stopPropagation();
 
     if (key.name === "escape") {
-      props.onCancel();
+      cancel();
       return;
     }
+    if (saving()) return;
     if (key.name === "backspace") {
       props.setSecret((value) => value.slice(0, -1));
       recordTuiTestState("provider-auth-input", { secretLength: Math.max(0, props.secret.length - 1) });
@@ -60,29 +68,35 @@ export function ProviderAuthDialog(props: {
         return;
       }
       try {
+        const requestDialog = dialogs.dialog;
+        if (!requestDialog || requestDialog.kind !== "providerAuth") return;
         saveCredential(provider, secret);
         props.providers.refresh(provider);
         props.setSecret("");
-        props.onCancel();
+        setSaving(true);
         props.setError(undefined);
         props.setNotice("Credential saved for " + provider + ". Loading models…");
         void props.providers.listModels(provider, { refresh: true }).then((models) => {
-          if (models.length) {
-            props.setNotice(undefined);
-            dialogs.open({ kind: "models", query: "", index: 0 }, models.map((id) => ({
-              value: provider + "/" + id,
-              label: id,
-              hint: provider,
-            })));
-          } else {
-            props.setNotice(undefined);
-            props.setError("Credential saved, but no models were returned by " + provider + ".");
-          }
-        }).catch((cause) => {
+          if (dialogs.dialog !== requestDialog) return;
           props.setNotice(undefined);
+          if (!models.length) {
+            cancel();
+            props.setError("Credential saved, but no models were returned by " + provider + ".");
+            return;
+          }
+          cancel();
+          dialogs.open({ kind: "models", query: "", index: 0 }, models.map((id) => ({
+            value: provider + "/" + id,
+            label: id,
+            hint: provider,
+          })));
+        }).catch((cause) => {
+          if (dialogs.dialog !== requestDialog) return;
+          cancel();
           props.setError(cause instanceof Error ? cause.message : String(cause));
         });
       } catch (cause) {
+        setSaving(false);
         props.setError(cause instanceof Error ? cause.message : String(cause));
       }
       return;
@@ -106,7 +120,7 @@ export function ProviderAuthDialog(props: {
       height={Math.max(1, Math.min(10, dimensions().height - 2))}
       backgroundColor={props.colors.bg}
       borderColor={props.colors.accent}
-      onClose={props.onCancel}
+      onClose={cancel}
     >
       <DialogLayout
         title={`API key · ${props.provider ?? "provider"}`}
@@ -114,7 +128,7 @@ export function ProviderAuthDialog(props: {
         footer="Enter: save securely · Esc: cancel"
         accentColor={props.colors.accent}
         mutedColor={props.colors.dim}
-        onClose={props.onCancel}
+        onClose={cancel}
       >
         <text fg={props.colors.text}>{"•".repeat(props.secret.length)}▌</text>
       </DialogLayout>
@@ -145,27 +159,36 @@ export function CustomProviderDialog(props: {
     if (!value) return;
     setters[field()]!((current) => current + value);
   };
+  const cancel = () => {
+    props.setNotice(undefined);
+    props.onCancel();
+  };
+  onCleanup(() => { if (saving()) props.setNotice(undefined); });
   const save = () => {
     if (saving()) return;
+    const requestDialog = dialogs.dialog;
+    if (!requestDialog || requestDialog.kind !== "providerAdd") return;
     setSaving(true);
     try {
       const provider = registerCustomProvider(props.providers, { name: name(), baseURL: baseURL(), apiKey: apiKey() });
       props.setError(undefined);
       props.setNotice("Provider " + provider.name + " saved. Discovering models…");
-      props.onCancel();
       void props.providers.listModels(provider.id, { refresh: true }).then((models) => {
+        if (dialogs.dialog !== requestDialog) return;
+        props.setNotice(undefined);
         if (!models.length) {
-          props.setNotice(undefined);
+          cancel();
           props.setError("Provider saved, but " + provider.name + " returned no models from " + provider.baseURL + "/models.");
           return;
         }
-        props.setNotice(undefined);
         props.setError(undefined);
+        cancel();
         dialogs.open({ kind: "models", query: "", index: 0 }, models.map((id) => ({
           value: provider.id + "/" + id, label: id, hint: provider.name,
         })));
       }).catch((cause) => {
-        props.setNotice(undefined);
+        if (dialogs.dialog !== requestDialog) return;
+        cancel();
         props.setError("Provider saved, but model discovery failed: " + (cause instanceof Error ? cause.message : String(cause)));
       });
     } catch (cause) {
@@ -174,6 +197,7 @@ export function CustomProviderDialog(props: {
     }
   };
   usePaste((event) => {
+    if (saving()) return;
     const pasted = stripAnsiSequences(decodePasteBytes(event.bytes)).replace(/[\\r\\n]/g, "");
     if (!pasted) return;
     event.preventDefault();
@@ -181,10 +205,11 @@ export function CustomProviderDialog(props: {
     append(pasted);
   });
   useKeyboard((key) => {
-    if (key.eventType === "release" || saving()) return;
+    if (key.eventType === "release") return;
     key.preventDefault();
     key.stopPropagation();
-    if (key.name === "escape") return props.onCancel();
+    if (key.name === "escape") return cancel();
+    if (saving()) return;
     if (key.name === "tab" || key.name === "down") {
       setField((current) => (current + (key.shift ? 2 : 1)) % 3);
       return;
@@ -199,8 +224,8 @@ export function CustomProviderDialog(props: {
     }
   });
   return (
-    <Dialog width={78} height={Math.max(1, Math.min(15, dimensions().height - 2))} backgroundColor={props.colors.bg} borderColor={props.colors.accent} onClose={props.onCancel}>
-      <DialogLayout title="Add custom provider" description="OpenAI-compatible endpoint. The API key is stored separately in the protected auth store." footer="Tab/↑↓: field · Enter: next/save · Ctrl+U: clear field · Esc: cancel · paste supported" accentColor={props.colors.accent} mutedColor={props.colors.dim} onClose={props.onCancel}>
+    <Dialog width={78} height={Math.max(1, Math.min(15, dimensions().height - 2))} backgroundColor={props.colors.bg} borderColor={props.colors.accent} onClose={cancel}>
+      <DialogLayout title="Add custom provider" description="OpenAI-compatible endpoint. The API key is stored separately in the protected auth store." footer="Tab/↑↓: field · Enter: next/save · Ctrl+U: clear field · Esc: cancel · paste supported" accentColor={props.colors.accent} mutedColor={props.colors.dim} onClose={cancel}>
         <box flexDirection="column" gap={1}>
           {labels.map((label, index) => (
             <box flexDirection="column" gap={0}>

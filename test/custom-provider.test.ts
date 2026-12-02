@@ -50,6 +50,11 @@ test("custom provider stores endpoint in config, key in auth store, and discover
   assert.equal(getStoredCredential("my-gateway"), "private-token");
   assert.equal(existsSync(appPaths().authPath), true);
   assert.equal((readFileSync(appPaths().authPath, "utf8").match(/private-token/g) ?? []).length, 1);
+  const secondRegistry = new ProviderRegistry(ConfigSchema.parse({}));
+  assert.throws(() => registerCustomProvider(secondRegistry, {
+    name: "MY GATEWAY", baseURL: "https://other.example/v1", apiKey: "replacement-token",
+  }), /already exists/);
+  assert.equal(getStoredCredential("my-gateway"), "private-token");
 });
 
 test("custom provider rejects invalid endpoints and reserved IDs", (t) => {

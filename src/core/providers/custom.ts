@@ -51,7 +51,7 @@ export function registerCustomProvider(
     ...(existing ?? {}),
     name,
     api: "openai",
-    options: { ...safeOptions, baseURL },
+    options: { baseURL },
   };
   const global = readGlobalConfigFile();
   const globalProviders = global.provider && typeof global.provider === "object" && !Array.isArray(global.provider)
