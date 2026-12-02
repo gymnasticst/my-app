@@ -41,6 +41,9 @@ const DIALOG_TITLES: Record<DialogKind, string> = {
 export function DialogHost(props: {
   colors: ThemeColors;
   height?: number;
+  authProvider?: string;
+  secretLength: number;
+  onAuthCancel: () => void;
   onSelect: (state: DialogState, item: DialogItem) => void;
 }) {
   const dialog = useDialog();
@@ -115,36 +118,37 @@ export function DialogHost(props: {
     }
   });
 
-  const visibleDialog = createMemo(() => {
-    const state = dialog.dialog;
-    return state?.kind === "providerAuth" ? undefined : state;
-  });
+  const visibleDialog = createMemo(() => dialog.dialog);
 
   return (
     <Show when={visibleDialog()}>
       {(state) => (
         <Dialog
           width={88}
-          height={panelHeight()}
+          height={state().kind === "providerAuth" ? Math.min(10, dimensions().height - 2) : panelHeight()}
           backgroundColor={props.colors.bg}
-          borderColor={props.colors.border}
-          onClose={() => dialog.pop()}
+          borderColor={state().kind === "providerAuth" ? props.colors.accent : props.colors.border}
+          onClose={() => state().kind === "providerAuth" ? props.onAuthCancel() : dialog.pop()}
         >
           <DialogLayout
-            title={DIALOG_TITLES[state().kind]}
-            description={state().query ? `Filter: ${state().query}` : "Type to filter · ↑↓ select · enter confirm · esc back"}
-            footer="↑↓ navigate · enter select · esc close"
+            title={state().kind === "providerAuth" ? `API key · ${props.authProvider ?? "provider"}` : DIALOG_TITLES[state().kind]}
+            description={state().kind === "providerAuth" ? "Credentials are stored in the local auth store." : state().query ? `Filter: ${state().query}` : "Type to filter · ↑↓ select · enter confirm · esc back"}
+            footer={state().kind === "providerAuth" ? "Enter: save securely · Esc: cancel" : "↑↓ navigate · enter select · esc close"}
             accentColor={props.colors.accent}
             mutedColor={props.colors.dim}
-            onClose={() => dialog.pop()}
+            onClose={() => state().kind === "providerAuth" ? props.onAuthCancel() : dialog.pop()}
           >
-            <DialogSelect
-              items={visibleItems()}
-              selectedIndex={state().index}
-              empty={filtered().length === 0}
-              colors={props.colors}
-              onSelect={(item) => props.onSelect(state(), item)}
-            />
+            <Show when={state().kind === "providerAuth"} fallback={
+              <DialogSelect
+                items={visibleItems()}
+                selectedIndex={state().index}
+                empty={filtered().length === 0}
+                colors={props.colors}
+                onSelect={(item) => props.onSelect(state(), item)}
+              />
+            }>
+              <text fg={props.colors.text}>{"•".repeat(props.secretLength)}▌</text>
+            </Show>
           </DialogLayout>
         </Dialog>
       )}

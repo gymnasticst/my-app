@@ -31,7 +31,6 @@ import { createTuiSessionActions } from "./controllers/session-actions.js";
 import { createTuiPromptActions } from "./controllers/prompt-actions.js";
 import { registerTuiSessionLifecycle } from "./controllers/session-lifecycle.js";
 import { PermissionPrompt } from "./components/permission-prompt.js";
-import { ProviderAuthPrompt } from "./components/provider-auth-prompt.js";
 import { TodoPanel } from "./components/todo-panel.js";
 import { CompletionList } from "./components/completion-list.js";
 import { QueueIndicator } from "./components/queue-indicator.js";
@@ -548,21 +547,17 @@ function SolidTuiContent(props: SolidTuiAppProps) {
         </box>
       </Show>
       <PermissionPrompt request={() => permission.pending} colors={theme().colors} onAnswer={(answer) => permission.answer(answer)} />
-      <ProviderAuthPrompt
-        active={dialogs.dialog?.kind === "providerAuth"}
-        provider={authProvider()}
-        secretLength={secretInput().length}
+      <DialogHost
         colors={theme().colors}
-        onCancel={() => {
+        height={18}
+        authProvider={authProvider()}
+        secretLength={secretInput().length}
+        onAuthCancel={() => {
           setSecretInput("");
           setAuthProvider(undefined);
           dialogs.close();
           setError(undefined);
         }}
-      />
-      <DialogHost
-        colors={theme().colors}
-        height={18}
         onSelect={handleDialogSelection}
       />
       <Show when={attachments().length > 0}>
