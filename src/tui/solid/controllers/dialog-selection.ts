@@ -88,7 +88,7 @@ export function createDialogSelectionHandler(deps: DialogSelectionDependencies) 
     setPendingSnapshotAction, setAuthProvider, setSecretInput, setModel,
     persistModel,
     setAgentName, setTheme, theme, appConfig, applySetting,
-    openSessionsDialog, openModelsDialog, openProvidersDialog, openAgentsDialog,
+    openSessionsDialog, openModelsDialog, openProvidersDialog, openProviderModels, openAgentsDialog,
     openThemesDialog, openSettingsDialog, openGitStatusDialog, openToolsDialog,
     openMcpDialog, openUsageDialog, openTimelineDialog, openHelpDialog,
     openDiffsDialog, openWorktreesDialog, openPromptEditor, requestSnapshotAction,
