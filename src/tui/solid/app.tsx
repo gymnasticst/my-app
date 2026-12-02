@@ -672,6 +672,13 @@ function SolidTuiContent(props: SolidTuiAppProps) {
   const submit = async (value: string) => {
     const prompt = value.trim();
     if (!prompt || busy()) return;
+    if (prompt.startsWith("/")) {
+      setInput("");
+      setCompletion(undefined);
+      promptHistory.reset();
+      runSlashCommand(prompt);
+      return;
+    }
     const selectedModel = model();
     if (!selectedModel) {
       setError("No model configured. Configure a provider and select a model before sending a prompt.");
@@ -693,14 +700,18 @@ function SolidTuiContent(props: SolidTuiAppProps) {
     route.navigate({ type: "session", sessionId: target.id });
     promptHistory.add(prompt);
     setInput("");
+    setCompletion(undefined);
     setError(undefined);
     setBusy(true);
+    const images = attachments();
+    setAttachments([]);
 
     await agent.run({
       prompt,
       sessionId: target.id,
       agent: agentName(),
       model: selectedModel,
+      ...(images.length ? { images } : {}),
     }, {
       onSuccess: (result) => {
         session.refresh();
