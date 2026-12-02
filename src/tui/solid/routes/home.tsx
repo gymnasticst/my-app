@@ -12,6 +12,7 @@ export function HomeScreen(props: {
   sessions: readonly SessionListItem[];
   showRecent: boolean;
   composer: () => JSX.Element;
+  modelConfigured: boolean;
   onSelectSession: (id: string) => void;
 }) {
   return (
@@ -24,7 +25,9 @@ export function HomeScreen(props: {
         <text fg={props.colors.assistant} attributes={1} wrapMode="none">Start a task</text>
         <text fg={props.colors.text} wrapMode="none">Describe what you want to build, inspect, or change.</text>
         <text fg={props.colors.dim} wrapMode="none">Use @ for files · / for commands · Ctrl+P for the command palette</text>
-        <text fg={props.colors.dim} wrapMode="none">Select a model or connect a provider to get started.</text>
+        <Show when={!props.modelConfigured}>
+          <text fg={props.colors.dim} wrapMode="none">Select a model or connect a provider to get started.</text>
+        </Show>
         <box width="100%" maxWidth={75} paddingTop={1}>
           {props.composer()}
         </box>
