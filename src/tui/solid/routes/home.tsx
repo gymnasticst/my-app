@@ -13,11 +13,12 @@ export function HomeScreen(props: {
   colors: ThemeColors;
   sessions: readonly SessionListItem[];
   showRecent: boolean;
-  composer: (width: number) => JSX.Element;
+  composer: (props: { width: number }) => JSX.Element;
   modelConfigured: boolean;
   onSelectSession: (id: string) => void;
 }) {
   const composerWidth = () => Math.max(1, Math.min(75, props.width - 2 - (props.showRecent && props.sessions.length > 0 ? 31 : 0)));
+  const Composer = props.composer;
 
   return (
     <box flexDirection="row" height={props.height} paddingLeft={1} paddingRight={1} overflow="hidden" gap={1}>
@@ -33,7 +34,7 @@ export function HomeScreen(props: {
           <text fg={props.colors.dim} wrapMode="none">Select a model or connect a provider to get started.</text>
         </Show>
         <box width="100%" maxWidth={75} paddingTop={1}>
-          {props.composer(composerWidth())}
+          <Composer width={composerWidth()} />
         </box>
       </box>
       <Show when={props.showRecent && props.sessions.length > 0}>
