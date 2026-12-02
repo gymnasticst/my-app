@@ -1,5 +1,5 @@
 /** @jsxImportSource @opentui/solid */
-import { createEffect, createMemo, onCleanup, Show, untrack, type JSX } from "solid-js";
+import { createMemo, Show, type JSX } from "solid-js";
 import { createComponent } from "@opentui/solid";
 import { useRenderer, useTerminalDimensions } from "@opentui/solid";
 import type { AgentRuntime } from "../../core/agent/runtime.js";
@@ -29,6 +29,7 @@ import { createTuiDialogActions } from "./controllers/dialog-actions.js";
 import { createTuiState } from "./controllers/state.js";
 import { createTuiSessionActions } from "./controllers/session-actions.js";
 import { createTuiPromptActions } from "./controllers/prompt-actions.js";
+import { registerTuiSessionLifecycle } from "./controllers/session-lifecycle.js";
 import { PermissionPrompt } from "./components/permission-prompt.js";
 import { ProviderAuthPrompt } from "./components/provider-auth-prompt.js";
 import { TodoPanel } from "./components/todo-panel.js";
@@ -221,42 +222,19 @@ function SolidTuiContent(props: SolidTuiAppProps) {
     openPaletteDialog,
   } = dialogActions;
 
-  createEffect(() => {
-    let cancelled = false;
-    void props.updateCheck?.then((result) => {
-      if (!cancelled && result?.updateAvailable) {
-        setNotice("Update available: " + result.latestVersion + " (current " + result.currentVersion + "). Run the update command to install it.");
-      }
-    });
-    onCleanup(() => {
-      cancelled = true;
-    });
-  });
-
-  createEffect(() => {
-    const active = session.activeSession;
-    setMessages(active ? [...session.messages] : []);
-  });
-
-  createEffect(() => {
-    const current = route.data;
-    if (current.type === "session" && session.activeSession?.id !== current.sessionId) {
-      session.select(current.sessionId);
-    }
-  });
-
-  createEffect(() => {
-    const active = session.activeSession;
-    if (!active) {
-      setTodos([]);
-      setModel(props.initialModel);
-      setAgentName(props.initialAgent);
-      return;
-    }
-    setTodos(active.todo ?? []);
-    if (!untrack(openSessionIds).includes(active.id)) setOpenSessionIds((ids) => [...ids, active.id].slice(-10));
-    if (active.model) setModel(active.model);
-    if (active.agent) setAgentName(active.agent);
+  registerTuiSessionLifecycle({
+    updateCheck: props.updateCheck,
+    route,
+    session,
+    openSessionIds,
+    setOpenSessionIds,
+    initialModel: props.initialModel,
+    initialAgent: props.initialAgent,
+    setMessages,
+    setTodos,
+    setModel,
+    setAgentName,
+    setNotice,
   });
 
   registerAgentRuntimeEvents({
