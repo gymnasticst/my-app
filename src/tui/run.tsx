@@ -105,7 +105,7 @@ export async function runTui(options: TuiOptions): Promise<number> {
           debugFrameId = renderer.frameId;
           let renderedText = "";
           renderer.currentRenderBuffer.withBuffers((cells) => {
-            renderedText = Array.from(cells.char, (value) => value > 0 ? String.fromCodePoint(value) : " ").join("");
+            renderedText = Array.from(cells.char, (value) => value > 0 ? String.fromCodePoint(value & 0xffff) : " ").join("");
           });
           traceInput("frame", { frameId: debugFrameId, scheduler: renderer.getSchedulerState(), renderedText });
         }
