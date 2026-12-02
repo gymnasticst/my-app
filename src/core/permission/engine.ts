@@ -1,4 +1,4 @@
-import type { AgentConfig, Config, Effect, PermissionConfig, PermissionValue } from "../config/schema.js";
+import type { Config, Effect, PermissionConfig, PermissionValue } from "../config/schema.js";
 import { DANGEROUS_BASH } from "../config/schema.js";
 import { createLogger } from "../../util/log.js";
 
@@ -31,44 +31,66 @@ const DEFAULTS: Record<PermissionAction, Effect> = {
   task: "allow",
 };
 
+type PermissionRule = { pattern: string; effect: Effect };
+type PermissionRules = Record<PermissionAction, PermissionRule[]>;
+
+const ACTIONS: PermissionAction[] = [
+  "edit", "write", "read", "bash", "webfetch", "websearch", "external_directory", "mcp", "task",
+];
+
+function entries(value: PermissionValue | undefined): PermissionRule[] {
+  if (value === undefined) return [];
+  if (typeof value === "string") return [{ pattern: "*", effect: value }];
+  return Object.entries(value).map(([pattern, effect]) => ({ pattern, effect }));
+}
+
+/**
+ * Preserve rule order across layers: global rules first, then agent rules.
+ * Object entry order is policy order; the last matching rule wins.
+ */
+function mergePermission(global: PermissionConfig | undefined, agent: PermissionConfig | undefined): PermissionRules {
+  return Object.fromEntries(
+    ACTIONS.map((action) => [action, [...entries(global?.[action]), ...entries(agent?.[action])]]),
+  ) as PermissionRules;
+}
+
 export function globToRegExp(pattern: string): RegExp {
+  const optionalCommandArguments = pattern.endsWith(" *");
+  const sourcePattern = optionalCommandArguments ? pattern.slice(0, -2) : pattern;
   let out = "^";
-  for (let i = 0; i < pattern.length; i++) {
-    const char = pattern[i]!;
+  for (let i = 0; i < sourcePattern.length; i++) {
+    const char = sourcePattern[i]!;
     if (char === "*") {
-      if (pattern[i + 1] === "*") {
-        out += ".*";
-        i++;
-      } else {
-        out += ".*";
-      }
+      out += ".*";
     } else if (char === "?") {
       out += ".";
     } else {
       out += char.replace(/[.+^${}()|[\]\\]/g, "\\$&");
     }
   }
+  if (optionalCommandArguments) out += "(?: .*)?";
   out += "$";
   return new RegExp(out, "s");
 }
 
-function matches(pattern: string, value: string): boolean {
+const PATH_ACTIONS = new Set<PermissionAction>(["external_directory", "read", "edit"]);
+const WINDOWS_PATH = /^(?:[a-z][a-z0-9-]{1,62}:)?(?:[A-Za-z]:[\\/]|\/\/|\\\\)/i;
+
+function matches(action: PermissionAction, pattern: string, resource: string): boolean {
+  const isPath = PATH_ACTIONS.has(action);
+  const ignoreCase = isPath && (
+    process.platform === "darwin" ||
+    process.platform === "win32" ||
+    WINDOWS_PATH.test(resource)
+  );
+  const normalizedPattern = isPath ? pattern.replace(/\\/g, "/") : pattern;
+  const normalizedResource = isPath ? resource.replace(/\\/g, "/") : resource;
   try {
-    return globToRegExp(pattern).test(value);
+    const regex = globToRegExp(normalizedPattern);
+    return new RegExp(regex.source, ignoreCase ? "is" : "s").test(normalizedResource);
   } catch {
     return false;
   }
-}
-
-function mergePermission(global: PermissionConfig | undefined, agent: PermissionConfig | undefined): PermissionConfig {
-  const actions: PermissionAction[] = ["edit", "write", "read", "bash", "webfetch", "websearch", "external_directory", "mcp", "task"];
-  const merged: Record<string, PermissionValue | undefined> = {};
-  for (const action of actions) {
-    const agentValue = agent?.[action];
-    const globalValue = global?.[action];
-    merged[action] = agentValue ?? globalValue;
-  }
-  return merged as PermissionConfig;
 }
 
 export interface PermissionEngineOptions {
@@ -78,7 +100,7 @@ export interface PermissionEngineOptions {
 }
 
 export class PermissionEngine {
-  private readonly rules: PermissionConfig;
+  private readonly rules: PermissionRules;
   private readonly ask?: AskHandler;
   private readonly autoApprove: boolean;
   private readonly sessionId?: string;
@@ -110,29 +132,19 @@ export class PermissionEngine {
   }
 
   resolve(action: PermissionAction, resource: string): Effect {
-    const config = this.rules[action];
-    let effect: Effect | undefined;
-    if (typeof config === "string") {
-      effect = config;
-    } else if (config) {
-      for (const [pattern, candidate] of Object.entries(config)) {
-        if (matches(pattern, resource)) {
-          effect = candidate;
-          break;
-        }
-      }
-    }
+    const configured = this.rules[action].findLast((rule) => matches(action, rule.pattern, resource));
+    let effect = configured?.effect;
 
     if (effect === undefined && action === "bash") {
-      effect = DANGEROUS_BASH.find((danger) => matches(danger.pattern, resource))?.effect;
+      effect = DANGEROUS_BASH.find((danger) => matches(action, danger.pattern, resource))?.effect;
     }
     effect ??= DEFAULTS[action];
 
-    // An "always" approval only settles an otherwise-ask decision. It must
-    // never override an explicit allow or deny policy.
+    // Saved approvals settle an otherwise-ask decision; they never override
+    // an explicit configured allow or deny.
     if (effect === "ask") {
       for (const rule of this.always) {
-        if (rule.action === action && matches(rule.pattern, resource)) return "allow";
+        if (rule.action === action && matches(action, rule.pattern, resource)) return "allow";
       }
     }
     return effect;
