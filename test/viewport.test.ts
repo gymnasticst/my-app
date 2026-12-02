@@ -4,7 +4,7 @@ import type { SessionMessage } from "../src/core/session/model.js";
 import { getTheme } from "../src/tui/themes.js";
 import { buildTranscript } from "../src/tui/viewport.js";
 
-const theme = getTheme("ferro");
+const theme = getTheme("codeagent");
 
 function assistant(parts: SessionMessage["parts"]): SessionMessage {
   return {
@@ -27,6 +27,13 @@ function render(message: SessionMessage, options: Partial<Parameters<typeof buil
     ...options,
   }).map((line) => line.text).join("\n");
 }
+
+test("transcript uses the CodeAgent brand when an assistant agent is missing", () => {
+  const message = { ...assistant([{ type: "text", text: "done" }]), agent: undefined };
+  const rendered = render(message);
+  assert.match(rendered, /◆ CodeAgent/);
+  assert.doesNotMatch(rendered, /ferro/i);
+});
 
 test("transcript markdown preference renders raw markdown source", () => {
   const message = assistant([{ type: "text", text: "## Heading\n- first item\n- second item" }]);
