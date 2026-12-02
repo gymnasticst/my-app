@@ -16,7 +16,7 @@ test("Solid TUI presentation components mount in the OpenTUI renderer", async ()
       width: 100,
       height: 12,
       children: [
-        jsx(StatusBar, { busy: true, activity: "Running tool…", agent: "build", model: "openai/gpt-4o", colors, onCancel: () => undefined }),
+        jsx(StatusBar, { busy: true, activity: "Running tool…", agent: "build", model: "openai/gpt-4o", colors, onCancel: () => undefined, onSelectAgent: () => undefined, onSelectModel: () => undefined }),
         jsx(ProviderAuthPrompt, { active: true, provider: "openai", secretLength: 24, colors }),
         jsx(CompletionList, {
           items: [{ item: "/model", index: 0 }, { item: "/models", index: 1 }],
