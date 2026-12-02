@@ -47,7 +47,6 @@ import { StatusBar } from "./components/status-bar.js";
 import { SessionTabsBar } from "./components/session-tabs.js";
 import { RouteHost } from "./components/route-host.js";
 
-interface QueuedPrompt { prompt: string; images: string[]; }
 
 export interface SolidTuiAppProps extends TuiRuntime {
   agentRuntime: AgentRuntime;
