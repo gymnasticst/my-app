@@ -1,10 +1,10 @@
-/** @jsxImportSource @opentui/solid */
 import assert from "node:assert/strict";
 import test from "node:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { testRender } from "@opentui/solid";
+import { createComponent } from "solid-js";
 import { loadConfig } from "../src/core/config/loader.js";
 import { ProviderRegistry } from "../src/core/providers/registry.js";
 import { SessionStore } from "../src/core/session/db.js";
@@ -28,22 +28,21 @@ test("Solid TUI root mounts against the real CodeAgent runtime services", async 
     snapshots,
     providers,
   });
+  const appProps = {
+    directory,
+    config,
+    store,
+    snapshots,
+    providers,
+    agents: loadAgents(config, directory),
+    initialAgent: "build",
+    initialTheme: "default",
+    git: { isRepo: false, root: directory, status: "clean", changedFiles: [], recentCommits: [] },
+    agentRuntime: services.runtime,
+    permissionQueue: services.permissionQueue,
+  };
   const setup = await testRender(
-    () => (
-      <SolidTuiApp
-        directory={directory}
-        config={config}
-        store={store}
-        snapshots={snapshots}
-        providers={providers}
-        agents={loadAgents(config, directory)}
-        initialAgent="build"
-        initialTheme="default"
-        git={{ isRepo: false, root: directory, status: "clean", changedFiles: [], recentCommits: [] }}
-        agentRuntime={services.runtime}
-        permissionQueue={services.permissionQueue}
-      />
-    ),
+    () => createComponent(SolidTuiApp, appProps),
     { width: 120, height: 40 },
   );
 
