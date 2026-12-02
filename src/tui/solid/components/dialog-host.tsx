@@ -1,5 +1,5 @@
 /** @jsxImportSource @opentui/solid */
-import { Show, createMemo, createEffect } from "solid-js";
+import { Show, Match, Switch, createMemo, createEffect } from "solid-js";
 import { useKeyboard, usePaste, useTerminalDimensions } from "@opentui/solid";
 import { decodePasteBytes, stripAnsiSequences } from "@opentui/core";
 import { Dialog, DialogLayout } from "./dialog.js";
@@ -123,60 +123,56 @@ export function DialogHost(props: {
     const state = dialog.dialog;
     recordTuiTestState("dialog-host-state", { kind: state?.kind ?? "closed" });
   });
-  const visibleDialog = createMemo(() => dialog.dialog);
-
   return (
-    <Show when={visibleDialog()}>
-      {(state) => (
-        <Show
-          when={state().kind === "providerAuth"}
-          fallback={
-            <Dialog
-              width={88}
-              height={panelHeight()}
-              backgroundColor={props.colors.bg}
-              borderColor={props.colors.border}
-              onClose={() => dialog.pop()}
-            >
-              <DialogLayout
-                title={DIALOG_TITLES[state().kind]}
-                description={state().query ? `Filter: ${state().query}` : "Type to filter · ↑↓ select · enter confirm · esc back"}
-                footer="↑↓ navigate · enter select · esc close"
-                accentColor={props.colors.accent}
-                mutedColor={props.colors.dim}
-                onClose={() => dialog.pop()}
-              >
-                <DialogSelect
-                  items={visibleItems()}
-                  selectedIndex={state().index}
-                  empty={filtered().length === 0}
-                  colors={props.colors}
-                  onSelect={(item) => props.onSelect(state(), item)}
-                />
-              </DialogLayout>
-            </Dialog>
-          }
+    <Switch>
+      <Match when={dialog.dialog?.kind === "providerAuth"}>
+        <Dialog
+          width={72}
+          height={Math.max(1, Math.min(10, dimensions().height - 2))}
+          backgroundColor={props.colors.bg}
+          borderColor={props.colors.accent}
+          onClose={props.onAuthCancel}
         >
-          <Dialog
-            width={72}
-            height={Math.max(1, Math.min(10, dimensions().height - 2))}
-            backgroundColor={props.colors.bg}
-            borderColor={props.colors.accent}
+          <DialogLayout
+            title={`API key · ${props.authProvider ?? "provider"}`}
+            description="Credentials are stored in the local auth store."
+            footer="Enter: save securely · Esc: cancel"
+            accentColor={props.colors.accent}
+            mutedColor={props.colors.dim}
             onClose={props.onAuthCancel}
           >
+            <text fg={props.colors.text}>{"•".repeat(props.secretLength)}▌</text>
+          </DialogLayout>
+        </Dialog>
+      </Match>
+      <Match when={dialog.dialog && dialog.dialog.kind !== "providerAuth"}>
+        {(state) => (
+          <Dialog
+            width={88}
+            height={panelHeight()}
+            backgroundColor={props.colors.bg}
+            borderColor={props.colors.border}
+            onClose={() => dialog.pop()}
+          >
             <DialogLayout
-              title={`API key · ${props.authProvider ?? "provider"}`}
-              description="Credentials are stored in the local auth store."
-              footer="Enter: save securely · Esc: cancel"
+              title={DIALOG_TITLES[state().kind]}
+              description={state().query ? `Filter: ${state().query}` : "Type to filter · ↑↓ select · enter confirm · esc back"}
+              footer="↑↓ navigate · enter select · esc close"
               accentColor={props.colors.accent}
               mutedColor={props.colors.dim}
-              onClose={props.onAuthCancel}
+              onClose={() => dialog.pop()}
             >
-              <text fg={props.colors.text}>{"•".repeat(props.secretLength)}▌</text>
+              <DialogSelect
+                items={visibleItems()}
+                selectedIndex={state().index}
+                empty={filtered().length === 0}
+                colors={props.colors}
+                onSelect={(item) => props.onSelect(state(), item)}
+              />
             </DialogLayout>
           </Dialog>
-        </Show>
-      )}
-    </Show>
+        )}
+      </Match>
+    </Switch>
   );
 }
