@@ -1,5 +1,6 @@
 /** @jsxImportSource @opentui/solid */
-import { createContext, onCleanup, useContext, type ParentProps } from "solid-js";
+import { createContext, onCleanup, useContext, type JSX, type ParentProps } from "solid-js";
+import { createComponent } from "@opentui/solid";
 import type { AgentEvent, AgentRuntime, RunInput } from "../../../core/agent/runtime.js";
 import {
   createAgentController,
@@ -36,7 +37,7 @@ export function AgentProvider(props: ParentProps<{ runtime: AgentRuntime }>) {
     clearEvents: controller.clearEvents,
   };
 
-  return <AgentContext.Provider value={value}>{props.children}</AgentContext.Provider>;
+  return createComponent(AgentContext.Provider, { value, get children() { return props.children; } }) as unknown as JSX.Element;
 }
 
 export function useAgent(): AgentContextValue {
