@@ -26,9 +26,9 @@ function decodeEntities(text: string): string {
 
 export function htmlToText(html: string): string {
   let text = html
-    .replace(/<script[\s\S]*?<\/script>/gi, " ")
-    .replace(/<style[\s\S]*?<\/style>/gi, " ")
-    .replace(/<!--[\s\S]*?-->/g, " ")
+    .replace(/<script[\s\S]*?<\/script\s*[^>]*>/gi, " ")
+    .replace(/<style[\s\S]*?<\/style\s*[^>]*>/gi, " ")
+    .replace(/<!--[\s\S]*?--!?>(?=\s|$|<)/g, " ")
     .replace(/<\/(p|div|section|article|h[1-6]|li|tr|br)>/gi, "\n")
     .replace(/<br\s*\/?>/gi, "\n")
     .replace(/<li[^>]*>/gi, "- ")
