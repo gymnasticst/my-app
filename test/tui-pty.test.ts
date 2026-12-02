@@ -3,6 +3,7 @@ import { spawn, spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import test from "node:test";
 
 function shellQuote(value: string): string {
@@ -29,7 +30,7 @@ test("TUI receives typing, bracketed paste and shortcuts through a real PTY", { 
       "--experimental-ffi",
       "--conditions=browser",
       "--import",
-      "tsx",
+      shellQuote(fileURLToPath(import.meta.resolve("tsx"))),
       shellQuote(join(process.cwd(), "src/index.ts")),
     ].join(" "),
   ].join("; ");
