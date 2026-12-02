@@ -2,7 +2,9 @@
 import { createEffect, createMemo, createSignal, onCleanup, Show, Switch, Match, For, untrack } from "solid-js";
 import { useKeyboard, useRenderer, useTerminalDimensions } from "@opentui/solid";
 import type { AgentRuntime } from "../../core/agent/runtime.js";
-import { loadCommands } from "../../core/commands/loader.js";
+import { loadCommands, renderCommand } from "../../core/commands/loader.js";
+import { loadImage } from "../../core/attachments.js";
+import { INIT_PROMPT } from "../../cli/commands/init.js";
 import { walkFiles } from "../../core/tools/path-utils.js";
 import { readGlobalConfigFile, readSettings, writeGlobalConfig, writeSettings } from "../../core/config/loader.js";
 import type { PermissionQueue } from "../controllers/permission-queue.js";
@@ -80,6 +82,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
     return setting ? settingValue(props.config as unknown as Record<string, unknown>, setting) : "";
   };
   const [input, setInput] = createSignal("");
+  const [attachments, setAttachments] = createSignal<string[]>([]);
   const [openSessionIds, setOpenSessionIds] = createSignal<string[]>(props.initialSessionId ? [props.initialSessionId] : []);
   const [closedSessionIds, setClosedSessionIds] = createSignal<string[]>([]);
   const [appConfig, setAppConfig] = createSignal(props.config);
@@ -549,6 +552,121 @@ function SolidTuiContent(props: SolidTuiAppProps) {
     setCompletion({ ...state, index, end: position });
     setInput(next);
     composer()?.setText(next, position);
+  };
+
+  const applyModel = (value: string) => {
+    try {
+      props.providers.resolveModel(value);
+      setModel(value);
+      const id = session.activeSession?.id;
+      if (id) props.store.updateSession(id, { model: value });
+      setError(undefined);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause));
+    }
+  };
+
+  const applyAgent = (value: string) => {
+    const selected = props.agents.get(value);
+    if (!selected || selected.mode === "subagent") {
+      setError("Unknown agent: " + value);
+      return;
+    }
+    setAgentName(selected.name);
+    const id = session.activeSession?.id;
+    if (id) props.store.updateSession(id, { agent: selected.name });
+    setError(undefined);
+  };
+
+  const applyTheme = (value: string) => {
+    const selected = THEMES.find((item) => item.name === value || item.label.toLowerCase() === value.toLowerCase());
+    if (!selected) {
+      setError("Unknown theme: " + value);
+      return;
+    }
+    setTheme(getTheme(selected.name));
+    writeSettings({ ...readSettings(), theme: selected.name });
+    setError(undefined);
+  };
+
+  const runSlashCommand = (command: string) => {
+    const [name, ...rest] = command.slice(1).trim().split(/\\s+/);
+    const arg = rest.join(" ").trim();
+    switch (name) {
+      case "new":
+      case "clear":
+        createNewSession();
+        return;
+      case "sessions":
+      case "resume":
+      case "continue":
+        openSessionsDialog();
+        return;
+      case "model":
+      case "models":
+        if (arg) applyModel(arg);
+        else openModelsDialog();
+        return;
+      case "agent":
+        if (arg) applyAgent(arg);
+        else openAgentsDialog();
+        return;
+      case "theme":
+      case "themes":
+        if (arg) applyTheme(arg);
+        else openThemesDialog();
+        return;
+      case "settings":
+        openSettingsDialog();
+        return;
+      case "providers":
+      case "connect":
+        openProvidersDialog();
+        return;
+      case "reasoning":
+      case "thinking":
+        setShowReasoning((value) => !value);
+        return;
+      case "expand":
+      case "details":
+        setExpanded((value) => !value);
+        return;
+      case "image":
+        if (!arg) {
+          setError(attachments().length ? "Attached: " + attachments().join(", ") : "Usage: /image <path>");
+          return;
+        }
+        try {
+          const image = loadImage(arg, props.directory);
+          setAttachments((items) => [...items, image.path ?? arg]);
+          setError(undefined);
+        } catch (cause) {
+          setError(cause instanceof Error ? cause.message : String(cause));
+        }
+        return;
+      case "init":
+        void submit(INIT_PROMPT);
+        return;
+      case "commands":
+        setError(fileCommands.length ? "Commands: " + fileCommands.map((item) => "/" + item.name).join(", ") : "No file commands found.");
+        return;
+      case "help":
+        openPaletteDialog();
+        return;
+      case "quit":
+      case "exit":
+      case "q":
+        renderer.destroy();
+        return;
+      default: {
+        const fileCommand = fileCommands.find((item) => item.name === name);
+        if (fileCommand) {
+          void submit(renderCommand(fileCommand, arg));
+          return;
+        }
+        setError("Unknown command /" + name + " — press Ctrl+P for the command palette.");
+      }
+    }
   };
 
   const submit = async (value: string) => {
