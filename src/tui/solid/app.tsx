@@ -49,7 +49,7 @@ interface CompletionState {
 
 const SLASH_COMMANDS = [
   "/new", "/clear", "/sessions", "/resume", "/model", "/models", "/agent",
-  "/theme", "/themes", "/settings", "/providers", "/connect", "/mcp", "/status",
+  "/theme", "/themes", "/settings", "/providers", "/connect", "/mcp", "/tools", "/status",
   "/init", "/reasoning", "/thinking", "/expand", "/details", "/image",
   "/timeline", "/undo", "/redo", "/usage", "/stats", "/editor", "/rename", "/delete", "/export", "/disconnect", "/commands", "/help", "/quit", "/exit",
 ];
@@ -180,6 +180,15 @@ function SolidTuiContent(props: SolidTuiAppProps) {
       });
     dialogs.open({ kind: "settings", query: "", index: 0 }, items);
   };
+  const openToolsDialog = () => {
+    const tools = props.agentRuntime.availableTools();
+    dialogs.open({ kind: "tools", query: "", index: 0 }, tools.map((tool) => ({
+      value: tool.name,
+      label: tool.name,
+      hint: tool.description,
+    })));
+  };
+
   const openMcpDialog = () => {
     const statuses = props.agentRuntime.mcpServerStatuses();
     if (!statuses.length) {
@@ -288,6 +297,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
     { value: "models", label: "Models", hint: "Choose a model" },
     { value: "providers", label: "Providers", hint: "Browse providers and discover models" },
     { value: "mcp", label: "MCP servers", hint: "Connection status and exposed tools" },
+    { value: "tools", label: "Tools", hint: "Browse built-in and MCP tools" },
     { value: "agents", label: "Agents", hint: "Choose an agent" },
     { value: "editor", label: "External editor", hint: "Edit the current prompt in $EDITOR" },
     { value: "themes", label: "Themes", hint: "Change appearance" },
@@ -975,6 +985,9 @@ function SolidTuiContent(props: SolidTuiAppProps) {
       case "mcp":
         openMcpDialog();
         return;
+      case "tools":
+        openToolsDialog();
+        return;
       case "usage":
       case "stats":
         openUsageDialog();
@@ -1331,6 +1344,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
             else if (item.value === "models") openModelsDialog();
             else if (item.value === "providers") openProvidersDialog();
             else if (item.value === "mcp") openMcpDialog();
+            else if (item.value === "tools") openToolsDialog();
             else if (item.value === "agents") openAgentsDialog();
             else if (item.value === "editor") void openPromptEditor();
             else if (item.value === "themes") openThemesDialog();
@@ -1381,6 +1395,11 @@ function SolidTuiContent(props: SolidTuiAppProps) {
           }
           if (state.kind === "mcp") {
             setNotice(item.hint ?? item.label);
+            dialogs.close();
+            return;
+          }
+          if (state.kind === "tools") {
+            setNotice(item.label + ": " + (item.hint ?? ""));
             dialogs.close();
             return;
           }
