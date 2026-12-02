@@ -87,7 +87,7 @@ export function registerTuiKeyboard(deps: TuiKeyboardDependencies): void {
   } = deps;
   const traceInput = (label: string, value: unknown) => {
     const path = process.env.CODEAGENT_DEBUG_TUI_LOG;
-    if (process.env.CODEAGENT_DEBUG_TUI === "1" && path) appendFileSync(path, label + " " + JSON.stringify(value) + "\\n", { mode: 0o600 });
+    if (process.env.CODEAGENT_DEBUG_TUI === "1" && path) appendFileSync(path, label + " " + JSON.stringify(value) + "\n", { mode: 0o600 });
   };
   let leaderPending = false;
   let leaderTimer: ReturnType<typeof setTimeout> | undefined;
@@ -110,6 +110,7 @@ export function registerTuiKeyboard(deps: TuiKeyboardDependencies): void {
 
   useKeyboard((key) => {
     const eventType = key.eventType === "release" ? "release" : "press";
+    traceInput("keyboard-hook", { name: key.name, sequence: key.sequence, ctrl: key.ctrl, eventType, focused: composer()?.isFocused() ?? false, dialogOpen: Boolean(dialogs.dialog) });
     if (eventType === "release" && dialogs.dialog?.kind === "providerAuth") return;
     if (dialogs.dialog?.kind === "providerAuth") {
       key.preventDefault();
@@ -292,7 +293,10 @@ export function registerTuiKeyboard(deps: TuiKeyboardDependencies): void {
       }
       return;
     }
-    if (matches("command.palette.show")) {
+    const paletteMatches = matches("command.palette.show");
+    traceInput("keyboard-palette-match", { matches: paletteMatches, name: typed, ctrl: key.ctrl, eventType });
+    if (paletteMatches) {
+      traceInput("keyboard-palette-open", { name: typed, ctrl: key.ctrl });
       consume("command.palette.show");
       openPaletteDialog();
       traceInput("palette-open", { dialog: dialogs.dialog?.kind ?? null });
