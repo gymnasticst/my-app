@@ -1031,7 +1031,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
           setInput(value);
           if (historyEcho.value === value) historyEcho.value = undefined;
           else {
-            expectedHistoryValue = undefined;
+            historyEcho.value = undefined;
             promptHistory.reset();
           }
           setCompletion(computeCompletion(value, cursorOffset ?? value.length));
