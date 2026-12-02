@@ -460,8 +460,34 @@ function SolidTuiContent(props: SolidTuiAppProps) {
     destroyRenderer: () => renderer.destroy(),
   });
 
+  const promptComposer = () => (
+    <PromptComposer
+      height={4}
+      borderColor={busy() ? theme().colors.accent : theme().colors.border}
+      colors={theme().colors}
+      value={input()}
+      disabled={Boolean(dialogs.dialog)}
+      onChange={(value, cursorOffset) => {
+        setInput(value);
+        if (historyEcho.value === value) historyEcho.value = undefined;
+        else {
+          historyEcho.value = undefined;
+          promptHistory.reset();
+        }
+        setCompletion(computeCompletion(value, cursorOffset ?? value.length));
+      }}
+      onReady={setComposer}
+      onSubmit={(value) => void submit(value)}
+      onInterrupt={cancelRun}
+    />
+  );
+
   const todoHeight = () => todos().length ? Math.min(todos().length, 4) + 1 : 0;
-  const contentHeight = () => Math.max(3, dimensions().height - 5 - (permission.pending ? 4 : 0) - (dialogs.dialog ? 11 : 0) - todoHeight());
+  const contentHeight = () => Math.max(
+    3,
+    dimensions().height - (route.data.type === "home" ? 3 : 7) -
+      (permission.pending ? 4 : 0) - (dialogs.dialog ? 11 : 0) - todoHeight(),
+  );
   const transcriptWidth = () => Math.max(20, dimensions().width - (dimensions().width >= 100 ? 31 : 4));
   const transcript = createMemo(() => buildTranscript(messages(), {
     width: transcriptWidth(),
@@ -563,6 +589,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
         currentSessionId={session.activeSession?.id}
         activeSession={session.activeSession}
         onSelectSession={switchSession}
+        homeComposer={promptComposer}
         showSidebar={showSidebar()}
         showScrollbar={showScrollbar()}
         lines={transcript()}
@@ -599,25 +626,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
         colors={theme().colors}
         onSelect={(index) => acceptCompletion(1, index)}
       />
-      <PromptComposer
-        height={4}
-        borderColor={busy() ? theme().colors.accent : theme().colors.border}
-        colors={theme().colors}
-        value={input()}
-        disabled={Boolean(dialogs.dialog)}
-        onChange={(value, cursorOffset) => {
-          setInput(value);
-          if (historyEcho.value === value) historyEcho.value = undefined;
-          else {
-            historyEcho.value = undefined;
-            promptHistory.reset();
-          }
-          setCompletion(computeCompletion(value, cursorOffset ?? value.length));
-        }}
-        onReady={setComposer}
-        onSubmit={(value) => void submit(value)}
-        onInterrupt={cancelRun}
-      />
+      <Show when={route.data.type === "session"}>{promptComposer()}</Show>
       <box height={1} paddingLeft={1} paddingRight={1}>
         <StatusBar busy={busy()} activity={activity()} agent={agentName()} model={model()} colors={theme().colors} onCancel={cancelRun} />
       </box>
