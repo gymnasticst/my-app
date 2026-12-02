@@ -10,10 +10,10 @@ import {
   statSync,
   writeFileSync,
 } from "node:fs";
-import { dirname, join, relative, resolve, sep } from "node:path";
+import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { appPaths } from "../../util/paths.js";
 
-const EXTENSION = /\\.(mjs|cjs|js)$/;
+const EXTENSION = /\.(mjs|cjs|js)$/;
 const TRUST_FILE = () => join(appPaths().stateDir, "plugin-trust.json");
 
 export interface ProjectPluginInfo {
@@ -34,7 +34,7 @@ interface TrustRecord {
 
 function isWithin(parent: string, candidate: string): boolean {
   const rel = relative(parent, candidate);
-  return rel === "" || (!rel.startsWith(`..${sep}`) && rel !== ".." && !resolve(rel).startsWith(sep));
+  return rel === "" || (!isAbsolute(rel) && !rel.startsWith(".." + sep) && rel !== "..");
 }
 
 function projectRoot(directory: string): string {
@@ -66,8 +66,8 @@ function readRecords(): TrustRecord[] {
 function writeRecords(records: TrustRecord[]): void {
   const path = TRUST_FILE();
   mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
-  const temporary = `${path}.${process.pid}.tmp`;
-  writeFileSync(temporary, `${JSON.stringify(records, null, 2)}\\n`, { mode: 0o600 });
+  const temporary = path + "." + process.pid + ".tmp";
+  writeFileSync(temporary, JSON.stringify(records, null, 2) + "\n", { mode: 0o600 });
   renameSync(temporary, path);
 }
 
@@ -98,8 +98,8 @@ export function listProjectPlugins(directory: string): ProjectPluginInfo[] {
         result.push({ name, path: canonicalPath, trusted: false, blockedReason: "plugin symlink resolves outside .ca/plugins" });
         continue;
       }
-      if (!statSync(canonicalPath).isFile()) {
-        result.push({ name, path: canonicalPath, trusted: false, blockedReason: "plugin is not a regular file" });
+      if (!EXTENSION.test(canonicalPath) || !statSync(canonicalPath).isFile()) {
+        result.push({ name, path: canonicalPath, trusted: false, blockedReason: "plugin target is not a supported regular file" });
         continue;
       }
       const sha256 = createHash("sha256").update(readFileSync(canonicalPath)).digest("hex");
@@ -119,9 +119,9 @@ export function listProjectPlugins(directory: string): ProjectPluginInfo[] {
 
 export function trustProjectPlugin(directory: string, name: string): ProjectPluginInfo {
   const plugin = listProjectPlugins(directory).find((entry) => entry.name === name);
-  if (!plugin) throw new Error(`Project plugin not found: ${name}`);
+  if (!plugin) throw new Error("Project plugin not found: " + name);
   if (plugin.blockedReason || !plugin.sha256) {
-    throw new Error(`Cannot trust project plugin ${name}: ${plugin.blockedReason ?? "invalid plugin file"}`);
+    throw new Error("Cannot trust project plugin " + name + ": " + (plugin.blockedReason ?? "invalid plugin file"));
   }
   const project = projectRoot(directory);
   const records = readRecords().filter((record) => !(record.project === project && record.name === name));
