@@ -19,7 +19,7 @@ export function createAgentController() {
   return {
     run(runtime: AgentRuntime, request: RunInput, handlers: AgentControllerHandlers): Promise<void> {
       const token = control.begin();
-      return executeAgentRun(runtime, request, {
+      return executeAgentRun(runtime, { ...request, signal: token.controller.signal }, {
         isCurrent: token.isCurrent,
         onSuccess: handlers.onSuccess,
         onError: handlers.onError,
