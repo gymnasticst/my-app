@@ -138,6 +138,10 @@ test("provider status includes models discovered and cached from the provider AP
 
   await registry.listModels("mock", { refresh: true });
   assert.deepEqual(registry.info().find((provider) => provider.id === "mock")?.models, ["model-a", "model-b"]);
+  assert.deepEqual(
+    registry.configuredModels().map((model) => model.ref),
+    ["mock/model-a", "mock/model-b"],
+  );
 });
 
 
