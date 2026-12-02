@@ -117,11 +117,18 @@ export function listProjectPlugins(directory: string): ProjectPluginInfo[] {
   return result.sort((a, b) => a.name.localeCompare(b.name));
 }
 
-export function trustProjectPlugin(directory: string, name: string): ProjectPluginInfo {
+export function trustProjectPlugin(
+  directory: string,
+  name: string,
+  approval: { path: string; sha256: string },
+): ProjectPluginInfo {
   const plugin = listProjectPlugins(directory).find((entry) => entry.name === name);
   if (!plugin) throw new Error("Project plugin not found: " + name);
   if (plugin.blockedReason || !plugin.sha256) {
     throw new Error("Cannot trust project plugin " + name + ": " + (plugin.blockedReason ?? "invalid plugin file"));
+  }
+  if (plugin.path !== approval.path || plugin.sha256 !== approval.sha256) {
+    throw new Error("Project plugin changed after review; inspect the new canonical path and digest before approving it again.");
   }
   const project = projectRoot(directory);
   const records = readRecords().filter((record) => !(record.project === project && record.name === name));
