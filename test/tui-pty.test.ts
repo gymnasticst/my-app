@@ -107,7 +107,7 @@ test("TUI receives typing, bracketed paste and shortcuts through a real PTY", { 
     previousFrame = frameId(trace);
 
     child.stdin.write("\x10");
-    await waitForOutput(() => output.includes("Command palette"), "Ctrl+P command palette", 5_000);
+    await waitForTrace((value) => value.includes("palette-open"), "Ctrl+P command palette", 5_000);
 
     child.stdin.write("\x1b");
     child.stdin.write("!");
