@@ -2,7 +2,6 @@
 import { resolve } from "node:path";
 import { CliRenderEvents, createCliRenderer } from "@opentui/core";
 import { render } from "@opentui/solid";
-import { createSignal, Show } from "solid-js";
 import { loadConfig, readSettings } from "../core/config/loader.js";
 import { SessionStore } from "../core/session/db.js";
 import { SnapshotStore } from "../core/session/snapshots.js";
@@ -70,47 +69,10 @@ export async function runTui(options: TuiOptions): Promise<number> {
   let services: Awaited<ReturnType<typeof createSolidTuiServices>> | undefined;
 
   try {
-    renderer = await createCliRenderer({
-      exitOnCtrlC: false,
-      useMouse: true,
-      targetFps: 30,
-      maxFps: 60,
-    });
-    const [readyServices, setReadyServices] = createSignal<Awaited<ReturnType<typeof createSolidTuiServices>>>();
-
-    await render(
-      () => (
-        <Show
-          when={readyServices()}
-          fallback={
-            <box flexDirection="column" paddingLeft={2} paddingTop={1}>
-              <text>Starting CodeAgent…</text>
-              <text>Initializing agent runtime, providers and MCP tools</text>
-            </box>
-          }
-        >
-          <SolidTuiApp
-            directory={directory}
-            config={config}
-            store={store}
-            snapshots={snapshots}
-            providers={providers}
-            agents={agents}
-            initialSessionId={session?.id}
-            initialModel={initialModel}
-            initialAgent={initialAgent}
-            initialTheme={getTheme(themeName).name}
-            git={git}
-            updateCheck={updateCheck}
-            agentRuntime={readyServices()!.runtime}
-            permissionQueue={readyServices()!.permissionQueue}
-          />
-        </Show>
-      ),
-      renderer,
-    );
-
-    services = await createSolidTuiServices({
+    // Start the backend before creating the Solid root. OpenTUI's Solid renderer
+    // mounts one root per render() call; mutating a signal created outside that
+    // root is not a reliable way to bootstrap the application tree.
+    const initialized = await createSolidTuiServices({
       config,
       loaded,
       directory,
@@ -118,7 +80,36 @@ export async function runTui(options: TuiOptions): Promise<number> {
       snapshots,
       providers,
     });
-    setReadyServices(services);
+    services = initialized;
+
+    renderer = await createCliRenderer({
+      exitOnCtrlC: false,
+      useMouse: true,
+      targetFps: 30,
+      maxFps: 60,
+    });
+
+    await render(
+      () => (
+        <SolidTuiApp
+          directory={directory}
+          config={config}
+          store={store}
+          snapshots={snapshots}
+          providers={providers}
+          agents={agents}
+          initialSessionId={session?.id}
+          initialModel={initialModel}
+          initialAgent={initialAgent}
+          initialTheme={getTheme(themeName).name}
+          git={git}
+          updateCheck={updateCheck}
+          agentRuntime={initialized.runtime}
+          permissionQueue={initialized.permissionQueue}
+        />
+      ),
+      renderer,
+    );
 
     await new Promise<void>((resolveExit) => {
       if (renderer!.isDestroyed) {
