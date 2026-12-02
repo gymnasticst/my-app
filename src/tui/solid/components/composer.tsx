@@ -26,6 +26,7 @@ export function PromptComposer(props: {
   onReady?: (handle: PromptComposerHandle | undefined) => void;
 }) {
   let input: TextareaRenderable | undefined;
+  let disposed = false;
 
   const handle: PromptComposerHandle = {
     focus: () => input?.focus(),
@@ -53,15 +54,18 @@ export function PromptComposer(props: {
   createEffect(() => {
     const disabled = Boolean(props.disabled);
     const current = input;
-    if (!current) return;
+    if (!current || disposed) return;
     queueMicrotask(() => {
-      if (current.isDestroyed) return;
+      if (disposed || current.isDestroyed) return;
       if (disabled) current.blur();
       else current.focus();
     });
   });
 
-  onCleanup(() => props.onReady?.(undefined));
+  onCleanup(() => {
+    disposed = true;
+    props.onReady?.(undefined);
+  });
 
   return (
     <box
@@ -104,7 +108,7 @@ export function PromptComposer(props: {
           // OpenTUI registers focusable renderables when they enter the retained
           // tree. Focusing from the ref callback can run before that insertion.
           queueMicrotask(() => {
-            if (renderable.isDestroyed) return;
+            if (disposed || renderable.isDestroyed) return;
             if (props.disabled) renderable.blur();
             else renderable.focus();
             props.onReady?.(handle);

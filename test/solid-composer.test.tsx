@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createComponent, testRender } from "@opentui/solid";
+import { createSignal } from "solid-js";
 import { getTheme } from "../src/tui/themes.js";
 import { PromptComposer, type PromptComposerHandle } from "../src/tui/solid/components/composer.js";
 
@@ -35,7 +36,7 @@ test("prompt composer focuses its textarea after it is mounted", async () => {
 });
 
 test("prompt composer releases focus while disabled and restores it when enabled", async () => {
-  const [disabled, setDisabled] = (await import("solid-js")).createSignal(false);
+  const [disabled, setDisabled] = createSignal(false);
   let handle: PromptComposerHandle | undefined;
   const setup = await testRender(
     () => createComponent(PromptComposer, {
