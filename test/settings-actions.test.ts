@@ -65,7 +65,10 @@ test("empty model picker opens provider discovery instead of an empty model list
   actions.openModelsDialog();
 
   assert.equal(opened[0]?.kind, "providers");
-  assert.deepEqual(opened[0]?.items, [{ value: "openrouter", label: "OpenRouter", hint: "API key not configured" }]);
+  assert.deepEqual(opened[0]?.items, [
+    { value: "openrouter", label: "OpenRouter", hint: "API key not configured" },
+    { value: "__add_custom_provider__", label: "Add custom provider", hint: "OpenAI-compatible · Base URL + API key" },
+  ]);
 });
 
 
