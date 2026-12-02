@@ -35,7 +35,7 @@ export function SolidTuiProvider(props: SolidTuiProviderProps) {
         >
           <PermissionProvider queue={props.permissionQueue}>
             <AgentProvider runtime={props.agentRuntime}>
-              {props.children}
+              {() => props.children}
             </AgentProvider>
           </PermissionProvider>
         </SessionProvider>
