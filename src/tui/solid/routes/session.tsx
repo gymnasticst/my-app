@@ -22,12 +22,31 @@ export function SessionScreen(props: {
   onScrollOffsetChange?: (offset: number) => void;
   colors: ThemeColors;
 }) {
+  const contentHeight = () => Math.max(1, props.height - 2);
+  const updated = () => props.activeSession?.updatedAt
+    ? new Date(props.activeSession.updatedAt).toLocaleString()
+    : "New session";
+
   return (
-    <box flexDirection="row" height={props.height} paddingLeft={1} paddingRight={1} overflow="hidden" gap={1}>
+    <box flexDirection="column" height={props.height} paddingLeft={1} paddingRight={1} overflow="hidden" gap={1}>
+      <box height={2} flexDirection="column" justifyContent="center" borderStyle="single" borderColor={props.colors.border} paddingLeft={1} paddingRight={1}>
+        <box flexDirection="row" justifyContent="space-between" height={1}>
+          <text fg={props.colors.text} attributes={1} wrapMode="none" truncate>
+            {props.activeSession?.title ?? "New session"}
+          </text>
+          <text fg={props.colors.dim} wrapMode="none">SESSION</text>
+        </box>
+        <box flexDirection="row" gap={2} height={1}>
+          <text fg={props.colors.muted} wrapMode="none" truncate>Agent · {props.activeSession?.agent ?? "build"}</text>
+          <text fg={props.colors.muted} wrapMode="none" truncate>Model · {props.activeSession?.model ?? "not selected"}</text>
+          <text fg={props.colors.dim} wrapMode="none" truncate>{updated()}</text>
+        </box>
+      </box>
+      <box flexDirection="row" height={contentHeight()} overflow="hidden" gap={1}>
       <Show when={props.showSidebar}>
         <SessionSidebar
           width={props.sidebarWidth}
-          height={props.height}
+          height={contentHeight()}
           sessions={props.sessions}
           currentSessionId={props.currentSessionId}
           activeSession={props.activeSession}
@@ -36,7 +55,7 @@ export function SessionScreen(props: {
         />
       </Show>
       <TranscriptViewport
-        height={props.height}
+        height={contentHeight()}
         lines={props.lines}
         totalLines={props.totalLines}
         scrollOffset={props.scrollOffset}
@@ -44,6 +63,7 @@ export function SessionScreen(props: {
         showScrollbar={props.showScrollbar}
         colors={props.colors}
       />
+      </box>
     </box>
   );
 }

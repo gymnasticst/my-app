@@ -531,6 +531,10 @@ function SolidTuiContent(props: SolidTuiAppProps) {
         onSelectSession={switchSession}
         homeComposer={PromptComposerSlot}
         modelConfigured={Boolean(model())}
+        model={model()}
+        agent={agentName()}
+        onSelectModel={openModelsDialog}
+        onSelectAgent={openAgentsDialog}
         showSidebar={showSidebar()}
         showScrollbar={showScrollbar()}
         lines={transcript()}

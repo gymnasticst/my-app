@@ -14,6 +14,10 @@ export function HomeScreen(props: {
   showRecent: boolean;
   composer: (props: { width: number }) => JSX.Element;
   modelConfigured: boolean;
+  model?: string;
+  agent: string;
+  onSelectModel: () => void;
+  onSelectAgent: () => void;
   onSelectSession: (id: string) => void;
 }) {
   const composerWidth = () => Math.max(1, Math.min(75, props.width - 2 - (props.showRecent && props.sessions.length > 0 ? 31 : 0)));
@@ -29,8 +33,16 @@ export function HomeScreen(props: {
         <text fg={props.colors.assistant} attributes={1} wrapMode="none">Start a task</text>
         <text fg={props.colors.text} wrapMode="none">Describe what you want to build, inspect, or change.</text>
         <text fg={props.colors.dim} wrapMode="none">Use @ for files · / for commands · Ctrl+P for the command palette</text>
+        <box flexDirection="row" gap={2} paddingTop={1}>
+          <text fg={props.modelConfigured ? props.colors.muted : props.colors.error} wrapMode="none" onMouseUp={props.onSelectModel}>
+            Model · {props.model ?? "Select model"}
+          </text>
+          <text fg={props.colors.muted} wrapMode="none" onMouseUp={props.onSelectAgent}>
+            Agent · {props.agent}
+          </text>
+        </box>
         <Show when={!props.modelConfigured}>
-          <text fg={props.colors.dim} wrapMode="none">Select a model or connect a provider to get started.</text>
+          <text fg={props.colors.dim} wrapMode="none">Connect a provider and choose a model before starting a task.</text>
         </Show>
         <box width="100%" maxWidth={75} paddingTop={1}>
           <Composer width={composerWidth()} />
