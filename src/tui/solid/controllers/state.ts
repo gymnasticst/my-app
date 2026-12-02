@@ -89,3 +89,5 @@ export function createTuiState(options: TuiStateOptions) {
     completion, setCompletion,
   };
 }
+
+export type TuiState = ReturnType<typeof createTuiState>;

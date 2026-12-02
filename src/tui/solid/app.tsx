@@ -1,5 +1,5 @@
 /** @jsxImportSource @opentui/solid */
-import { createMemo, Show, type JSX } from "solid-js";
+import { createMemo, type JSX } from "solid-js";
 import { createComponent } from "@opentui/solid";
 import { useRenderer, useTerminalDimensions } from "@opentui/solid";
 import type { AgentRuntime } from "../../core/agent/runtime.js";
@@ -18,7 +18,7 @@ import { useDialog } from "./context/dialog.js";
 import { useSession } from "./context/session.js";
 import { usePermission } from "./context/permission.js";
 import { PromptComposer } from "./components/composer.js";
-import { DialogHost } from "./components/dialog-host.js";
+import { TuiAppShell } from "./components/app-shell.js";
 import { createDialogSelectionHandler } from "./controllers/dialog-selection.js";
 import { createSessionTabController } from "./controllers/session-tabs.js";
 import { registerTuiKeyboard } from "./controllers/keyboard.js";
@@ -32,13 +32,6 @@ import { createTuiState } from "./controllers/state.js";
 import { createTuiSessionActions } from "./controllers/session-actions.js";
 import { createTuiPromptActions } from "./controllers/prompt-actions.js";
 import { registerTuiSessionLifecycle } from "./controllers/session-lifecycle.js";
-import { PermissionPrompt } from "./components/permission-prompt.js";
-import { TodoPanel } from "./components/todo-panel.js";
-import { CompletionList } from "./components/completion-list.js";
-import { QueueIndicator } from "./components/queue-indicator.js";
-import { StatusBar } from "./components/status-bar.js";
-import { SessionTabsBar } from "./components/session-tabs.js";
-import { RouteHost } from "./components/route-host.js";
 
 
 export interface SolidTuiAppProps extends TuiRuntime {
@@ -524,89 +517,40 @@ function SolidTuiContent(props: SolidTuiAppProps) {
   });
 
   return (
-    <box flexDirection="column" height={dimensions().height} backgroundColor={theme().colors.bg}>
-      <box height={1} flexDirection="row" justifyContent="space-between" paddingLeft={1} paddingRight={1}>
-        <text fg={theme().colors.accent} wrapMode="none">CodeAgent</text>
-        <text fg={theme().colors.muted} wrapMode="none">{props.directory}</text>
-      </box>
-      <SessionTabsBar
-        sessions={openTabs()}
-        activeSessionId={route.data.type === "session" ? session.activeSession?.id : undefined}
-        slots={Math.max(1, Math.floor((dimensions().width - 20) / 18))}
-        colors={theme().colors}
-        onSelect={switchSession}
-        onClose={closeSessionTab}
-        canReopen={closedSessionIds().length > 0}
-        onReopen={reopenSessionTab}
-        onNew={createNewSession}
-      />
-      <RouteHost
-        height={contentHeight()}
-        width={dimensions().width}
-        directory={props.directory}
-        colors={theme().colors}
-        sessions={sessions()}
-        currentSessionId={session.activeSession?.id}
-        activeSession={session.activeSession}
-        onSelectSession={switchSession}
-        homeComposer={PromptComposerSlot}
-        modelConfigured={Boolean(model())}
-        model={model()}
-        agent={agentName()}
-        onSelectModel={openModelsDialog}
-        onSelectAgent={openAgentsDialog}
-        showSidebar={showSidebar()}
-        showScrollbar={showScrollbar()}
-        lines={transcript()}
-        scrollOffset={scrollOffset()}
-        onScrollOffsetChange={setScrollOffset}
-      />
-      <TodoPanel items={todos()} colors={theme().colors} />
-      <Show when={error()}>
-        <box paddingLeft={1} paddingRight={1}>
-          <text fg={theme().colors.error} wrapMode="none" truncate>{error()}</text>
-        </box>
-      </Show>
-      <Show when={notice()}>
-        <box paddingLeft={1} paddingRight={1}>
-          <text fg={theme().colors.success} wrapMode="none" truncate>{notice()}</text>
-        </box>
-      </Show>
-      <PermissionPrompt request={() => permission.pending} colors={theme().colors} onAnswer={(answer) => permission.answer(answer)} />
-      <DialogHost
-        colors={theme().colors}
-        height={18}
-        authProvider={authProvider()}
-        secret={secretInput()}
-        providers={props.providers}
-        selectedModel={model()}
-        setSecret={setSecretInput}
-        setError={setError}
-        setNotice={setNotice}
-        onAuthCancel={() => {
-          setSecretInput("");
-          setAuthProvider(undefined);
-          dialogs.close();
-          setError(undefined);
-        }}
-        onSelect={handleDialogSelection}
-      />
-      <Show when={attachments().length > 0}>
-        <box paddingLeft={1} paddingRight={1}>
-          <text fg={theme().colors.dim} wrapMode="none" truncate>Attachments: {attachments().join(", ")}</text>
-        </box>
-      </Show>
-      <QueueIndicator count={queuedPrompts().length} colors={theme().colors} onClear={clearQueuedPrompts} />
-      <CompletionList
-        items={visibleCompletions()}
-        selectedIndex={completion()?.index ?? -1}
-        colors={theme().colors}
-        onSelect={(index) => acceptCompletion(1, index)}
-      />
-      <Show when={route.data.type === "session"}><PromptComposerSlot width={Math.max(1, dimensions().width - 2)} /></Show>
-      <box height={1} paddingLeft={1} paddingRight={1}>
-        <StatusBar busy={busy()} activity={activity()} agent={agentName()} model={model()} goal={goal()} colors={theme().colors} onCancel={cancelRun} onSelectAgent={openAgentsDialog} onSelectModel={openModelsDialog} />
-      </box>
-    </box>
-  );
+    <TuiAppShell
+      state={state}
+      width={dimensions().width}
+      height={dimensions().height}
+      routeType={route.data.type}
+      directory={props.directory}
+      activeSession={session.activeSession}
+      activeSessionId={session.activeSession?.id}
+      sessions={sessions}
+      openTabs={openTabs}
+      transcript={transcript}
+      visibleCompletions={visibleCompletions}
+      permissionRequest={() => permission.pending}
+      homeComposer={PromptComposerSlot}
+      composerWidth={Math.max(1, dimensions().width - 2)}
+      contentHeight={contentHeight()}
+      onSelectSession={switchSession}
+      onSelectModel={openModelsDialog}
+      onSelectAgent={openAgentsDialog}
+      onCancel={cancelRun}
+      onClearQueue={clearQueuedPrompts}
+      onPermissionAnswer={(answer) => permission.answer(answer)}
+      onCompletionSelect={(index) => acceptCompletion(1, index)}
+      onDialogSelect={handleDialogSelection}
+      onAuthCancel={() => {
+        setSecretInput("");
+        setAuthProvider(undefined);
+        dialogs.close();
+        setError(undefined);
+      }}
+      onNewSession={createNewSession}
+      onCloseSession={closeSessionTab}
+      onReopenSession={reopenSessionTab}
+      providers={props.providers}
+    />
+
 }
