@@ -40,6 +40,61 @@ test("explicit permission rules override defaults", () => {
   assert.equal(engine.resolve("mcp", "filesystem.write_file"), "ask");
 });
 
+test("permission rules use last-match-wins ordering", () => {
+  const engine = new PermissionEngine(
+    ConfigSchema.parse({
+      permission: {
+        bash: {
+          "*": "deny",
+          "npm *": "allow",
+        },
+      },
+    }),
+  );
+
+  assert.equal(engine.resolve("bash", "npm test"), "allow");
+  assert.equal(engine.resolve("bash", "git status"), "deny");
+});
+
+test("agent permission rules append to global rules instead of replacing them", () => {
+  const config = ConfigSchema.parse({
+    permission: {
+      bash: {
+        "*": "deny",
+        "npm *": "ask",
+      },
+    },
+  });
+  const engine = new PermissionEngine(config, {
+    permission: {
+      bash: {
+        "npm test": "allow",
+      },
+    },
+  });
+
+  assert.equal(engine.resolve("bash", "git status"), "deny");
+  assert.equal(engine.resolve("bash", "npm run build"), "ask");
+  assert.equal(engine.resolve("bash", "npm test"), "allow");
+});
+
+test("shell command patterns ending in space-star also match the command without arguments", () => {
+  const engine = new PermissionEngine(
+    ConfigSchema.parse({
+      permission: {
+        bash: {
+          "*": "deny",
+          "git status *": "allow",
+        },
+      },
+    }),
+  );
+
+  assert.equal(engine.resolve("bash", "git status"), "allow");
+  assert.equal(engine.resolve("bash", "git status --short"), "allow");
+  assert.equal(engine.resolve("bash", "git statusx"), "deny");
+});
+
 test("auto-approve is an explicit opt-in for ask rules", async () => {
   let asked = false;
   const engine = new PermissionEngine(ConfigSchema.parse({}), undefined, {
