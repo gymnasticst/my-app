@@ -129,8 +129,11 @@ export class ProviderRegistry {
       const custom = this.config.provider?.[id];
       const api = custom?.api ?? builtin?.api ?? "openai";
       const baseURL = custom?.options?.baseURL ?? builtin?.baseURL ?? "";
-      const env = [...(builtin?.env ?? []), ...(custom?.env ?? [])];
       const configured = hasCredential(id, custom, builtin?.env);
+      const models = new Set([
+        ...Object.keys(custom?.models ?? {}),
+        ...(this.cachedModels(id)?.models ?? []),
+      ]);
       return {
         id,
         name: custom?.name ?? builtin?.name ?? id,
@@ -138,7 +141,7 @@ export class ProviderRegistry {
         baseURL,
         configured,
         credentialSource: credentialSource({ provider: id, providerConfig: custom, builtinEnv: builtin?.env }),
-        models: Object.keys(custom?.models ?? {}),
+        models: [...models].sort(),
         builtin: Boolean(builtin),
         local: Boolean(builtin?.local),
       };
