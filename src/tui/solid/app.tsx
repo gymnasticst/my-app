@@ -552,5 +552,5 @@ function SolidTuiContent(props: SolidTuiAppProps) {
       onReopenSession={reopenSessionTab}
       providers={props.providers}
     />
-
+  );
 }
