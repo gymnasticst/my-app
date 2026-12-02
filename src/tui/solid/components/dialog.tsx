@@ -1,7 +1,7 @@
 /** @jsxImportSource @opentui/solid */
 import { RGBA } from "@opentui/core";
 import { useTerminalDimensions } from "@opentui/solid";
-import { Show, type JSX, type ParentProps } from "solid-js";
+import { Show, type ParentProps } from "solid-js";
 
 /** Shared modal backdrop and panel used by every Solid TUI dialog. */
 export function Dialog(props: ParentProps<{
@@ -31,7 +31,7 @@ export function Dialog(props: ParentProps<{
       <box
         width={width()}
         height={height()}
-        maxWidth={dimensions().width - 2}
+        maxWidth={Math.max(1, dimensions().width - 2)}
         borderStyle="rounded"
         borderColor={props.borderColor}
         backgroundColor={props.backgroundColor}
