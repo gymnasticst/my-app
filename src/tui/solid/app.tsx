@@ -134,7 +134,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
     route,
     busy,
     cancelRun,
-    setQueuedPrompts,
+    clearQueuedPrompts,
     setAttachments,
     setScrollOffset,
     setMessages,

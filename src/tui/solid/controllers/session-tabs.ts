@@ -3,7 +3,6 @@ import type { RouteContextValue } from "../context/route.js";
 import type { SessionContextValue } from "../context/session.js";
 import type { SessionStore } from "../../../core/session/db.js";
 import type { SessionMessage } from "../../../core/session/model.js";
-import type { QueuedPrompt } from "./types.js";
 
 export interface SessionTabItem {
   id: string;
@@ -18,7 +17,7 @@ export interface SessionTabControllerOptions {
   route: RouteContextValue;
   busy: Accessor<boolean>;
   cancelRun(): void;
-  setQueuedPrompts: Setter<QueuedPrompt[]>;
+  clearQueuedPrompts(): void;
   setAttachments: Setter<string[]>;
   setScrollOffset: Setter<number>;
   setMessages: Setter<SessionMessage[]>;
@@ -48,14 +47,18 @@ export function createSessionTabController(options: SessionTabControllerOptions)
     });
   });
 
+  const clearPendingRunState = () => {
+    if (options.busy()) options.cancelRun();
+    else options.clearQueuedPrompts();
+  };
+
   const switchSession = (id: string) => {
     if (id === options.session.activeSession?.id) {
       setOpenSessionIds((ids) => ids.includes(id) ? ids : [...ids, id].slice(-10));
       options.route.navigate({ type: "session", sessionId: id });
       return;
     }
-    if (options.busy()) options.cancelRun();
-    options.setQueuedPrompts([]);
+    clearPendingRunState();
     options.setAttachments([]);
     options.setScrollOffset(0);
     setOpenSessionIds((ids) => ids.includes(id) ? ids : [...ids, id].slice(-10));
@@ -63,10 +66,9 @@ export function createSessionTabController(options: SessionTabControllerOptions)
   };
 
   const createNewSession = () => {
-    options.setQueuedPrompts([]);
+    clearPendingRunState();
     options.setAttachments([]);
     options.setScrollOffset(0);
-    if (options.busy()) options.cancelRun();
     const created = options.session.create({ agent: options.agentName(), model: options.model() });
     setOpenSessionIds((ids) => [...ids.filter((id) => id !== created.id), created.id].slice(-10));
     options.route.navigate({ type: "session", sessionId: created.id });
@@ -84,9 +86,8 @@ export function createSessionTabController(options: SessionTabControllerOptions)
     options.setScrollOffset(0);
     setClosedSessionIds((ids) => [...ids.filter((value) => value !== id), id].slice(-10));
     if (options.session.activeSession?.id !== id) return;
-    options.setQueuedPrompts([]);
+    clearPendingRunState();
     options.setAttachments([]);
-    if (options.busy()) options.cancelRun();
     const fallback = next[Math.min(index, next.length - 1)];
     if (fallback) {
       options.session.select(fallback);

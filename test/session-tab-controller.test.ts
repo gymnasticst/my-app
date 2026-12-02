@@ -1,11 +1,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createRoot, createSignal } from "solid-js";
+import type { SessionMessage } from "../src/core/session/model.js";
 import { SessionStore } from "../src/core/session/db.js";
 import { createSessionController } from "../src/tui/controllers/session-controller.js";
 import { createSessionTabController } from "../src/tui/solid/controllers/session-tabs.js";
 import type { SessionContextValue } from "../src/tui/solid/context/session.js";
 import type { RouteContextValue } from "../src/tui/solid/context/route.js";
+import type { QueuedPrompt } from "../src/tui/solid/controllers/types.js";
 
 test("session tab controller switches, creates, closes and reopens project sessions", () => {
   const store = new SessionStore(":memory:");
@@ -34,15 +36,27 @@ test("session tab controller switches, creates, closes and reopens project sessi
       },
     };
     let cancellations = 0;
+    let queueClears = 0;
     const [busy, setBusy] = createSignal(false);
-    const [, setQueuedPrompts] = createSignal<Array<{ prompt: string; images: string[] }>>([]);
+    const [queuedPrompts, setQueuedPrompts] = createSignal<QueuedPrompt[]>([
+      { id: "queued-1", prompt: "queued prompt", images: [] },
+    ]);
+    const historyMessage = { id: "history" } as SessionMessage;
+    const queuedMessage = { id: "queued-1" } as SessionMessage;
+    const [messages, setMessages] = createSignal<SessionMessage[]>([historyMessage, queuedMessage]);
     const [, setAttachments] = createSignal<string[]>([]);
     const [, setScrollOffset] = createSignal(0);
-    const [, setMessages] = createSignal([...session.messages]);
     const [, setInput] = createSignal("");
     const [, setError] = createSignal<string>();
     const [agentName] = createSignal("build");
     const [model] = createSignal("openai/gpt-4o");
+
+    const clearQueuedPrompts = () => {
+      queueClears++;
+      const ids = new Set(queuedPrompts().map((item) => item.id));
+      setQueuedPrompts([]);
+      if (ids.size) setMessages((current) => current.filter((message) => !ids.has(message.id)));
+    };
 
     let tabs!: ReturnType<typeof createSessionTabController>;
     const dispose = createRoot((dispose) => {
@@ -53,8 +67,12 @@ test("session tab controller switches, creates, closes and reopens project sessi
         session,
         route,
         busy,
-        cancelRun: () => { cancellations++; },
-        setQueuedPrompts,
+        cancelRun: () => {
+          cancellations++;
+          setBusy(false);
+          clearQueuedPrompts();
+        },
+        clearQueuedPrompts,
         setAttachments,
         setScrollOffset,
         setMessages,
@@ -72,8 +90,16 @@ test("session tab controller switches, creates, closes and reopens project sessi
 
       tabs.switchSession(second.id);
       assert.equal(session.activeSession?.id, second.id);
+      assert.equal(queueClears, 1);
+      assert.deepEqual(queuedPrompts(), []);
+      assert.deepEqual(messages().map((message) => message.id), ["history"]);
 
+      setBusy(true);
+      setQueuedPrompts([{ id: "queued-2", prompt: "queued during run", images: [] }]);
+      setMessages((current) => [...current, { id: "queued-2" } as SessionMessage]);
       tabs.createNewSession();
+      assert.equal(cancellations, 1);
+      assert.deepEqual(queuedPrompts(), []);
       const created = session.activeSession;
       assert.ok(created);
       assert.equal(routeData.type, "session");
@@ -92,7 +118,7 @@ test("session tab controller switches, creates, closes and reopens project sessi
       tabs.reopenSessionTab();
       assert.equal(session.activeSession?.id, second.id);
       assert.ok(tabs.openSessionIds().includes(second.id));
-      assert.equal(cancellations, 0);
+      assert.equal(cancellations, 1);
     } finally {
       dispose();
     }
