@@ -8,7 +8,7 @@ import { readGlobalConfigFile, writeGlobalConfig } from "../../core/config/loade
 import { createCompletionController } from "./controllers/completion.js";
 import type { PermissionQueue } from "../controllers/permission-queue.js";
 import { buildTranscript } from "../viewport.js";
-import { routeContentHeight } from "../layout.js";
+import { routeContentHeight, sessionFrameLayout, sessionSidebarFits } from "../layout.js";
 import { createPromptHistoryController } from "../controllers/prompt-history.js";
 import type { TuiRuntime } from "../runtime.js";
 import { SolidTuiProvider } from "./provider.js";
@@ -439,7 +439,12 @@ function SolidTuiContent(props: SolidTuiAppProps) {
     route.data.type,
     Boolean(permission.pending),
   );
-  const transcriptWidth = () => Math.max(20, dimensions().width - (dimensions().width >= 100 ? 31 : 4));
+  const transcriptWidth = () => sessionFrameLayout(
+    dimensions().width,
+    showSidebar() && sessionSidebarFits(dimensions().width, sidebarWidth()),
+    showScrollbar(),
+    sidebarWidth(),
+  ).contentWidth;
   const transcript = createMemo(() => buildTranscript(messages(), {
     width: transcriptWidth(),
     theme: theme(),
