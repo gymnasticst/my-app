@@ -1,12 +1,14 @@
-import type { AgentRuntime, RunInput } from "../../core/agent/runtime.js";
-import type { AgentEvent } from "../../core/agent/runtime.js";
+import type { AgentEvent, AgentRuntime, RunInput, RunResult } from "../../core/agent/runtime.js";
 import { createAgentEventQueue } from "./agent-event-queue.js";
-import { executeAgentRun, type AgentRunHandlers } from "./agent-runner.js";
+import { executeAgentRun } from "./agent-runner.js";
 import { createAgentRunControl } from "./agent-run-control.js";
 
-export type AgentControllerHandlers = Omit<AgentRunHandlers, "isCurrent" | "onFinally"> & {
+export interface AgentControllerHandlers {
+  onSuccess: (result: RunResult) => void;
+  onError: (error: unknown) => void;
   onFinally: () => void;
-};
+  onEvent?: (event: AgentEvent) => void;
+}
 
 /**
  * Coordinates one active backend run and its ordered event buffer without
@@ -15,11 +17,25 @@ export type AgentControllerHandlers = Omit<AgentRunHandlers, "isCurrent" | "onFi
 export function createAgentController() {
   const control = createAgentRunControl();
   const events = createAgentEventQueue();
+  const listeners = new Set<(event: AgentEvent) => void>();
+
+  const publish = (event: AgentEvent) => {
+    events.push(event);
+    for (const listener of [...listeners]) listener(event);
+  };
 
   return {
     run(runtime: AgentRuntime, request: RunInput, handlers: AgentControllerHandlers): Promise<void> {
       const token = control.begin();
-      return executeAgentRun(runtime, { ...request, signal: token.controller.signal }, {
+      return executeAgentRun(runtime, {
+        ...request,
+        signal: token.controller.signal,
+        onEvent: (event) => {
+          if (!token.isCurrent()) return;
+          publish(event);
+          handlers.onEvent?.(event);
+        },
+      }, {
         isCurrent: token.isCurrent,
         onSuccess: handlers.onSuccess,
         onError: handlers.onError,
@@ -36,7 +52,11 @@ export function createAgentController() {
       control.abort();
     },
     enqueue(event: AgentEvent): void {
-      events.push(event);
+      publish(event);
+    },
+    subscribe(listener: (event: AgentEvent) => void): () => void {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
     },
     takeEvents(): AgentEvent[] {
       return events.take();
