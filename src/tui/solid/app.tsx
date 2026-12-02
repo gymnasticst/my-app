@@ -589,7 +589,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
         colors={theme().colors}
         onSelect={(index) => acceptCompletion(1, index)}
       />
-      <Show when={() => route.data.type === "session"}><PromptComposerSlot width={Math.max(1, dimensions().width - 2)} /></Show>
+      <Show when={route.data.type === "session"}><PromptComposerSlot width={Math.max(1, dimensions().width - 2)} /></Show>
       <box height={1} paddingLeft={1} paddingRight={1}>
         <StatusBar busy={busy()} activity={activity()} agent={agentName()} model={model()} colors={theme().colors} onCancel={cancelRun} onSelectAgent={openAgentsDialog} onSelectModel={openModelsDialog} />
       </box>
