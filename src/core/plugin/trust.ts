@@ -17,6 +17,12 @@ import { appPaths } from "../../util/paths.js";
 const EXTENSION = /\.(mjs|cjs|js)$/;
 const TRUST_FILE = () => join(appPaths().stateDir, "plugin-trust", "trust.json");
 
+export function safePluginText(value: string): string {
+  return value.replace(/[\\u0000-\\u001f\\u007f-\\u009f]/g, (character) =>
+    "\\u" + character.charCodeAt(0).toString(16).padStart(4, "0"),
+  );
+}
+
 export interface ProjectPluginInfo {
   name: string;
   path: string;
