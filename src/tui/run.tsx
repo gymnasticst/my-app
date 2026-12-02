@@ -120,7 +120,12 @@ export async function runTui(options: TuiOptions): Promise<number> {
     });
     await renderer.closed;
   } catch (error) {
-    process.stderr.write(`TUI failed: ${errorMessage(error)}\n`);
+    const diagnostics = process.env.CODEAGENT_DEBUG_TUI === "1" && error instanceof Error
+      ? "\\n" + error.stack + "\\n" + Object.getOwnPropertyNames(error)
+        .map((key) => key + ": " + String((error as Error & Record<string, unknown>)[key]))
+        .join("\\n")
+      : "";
+    process.stderr.write(`TUI failed: ${errorMessage(error)}${diagnostics}\n`);
     exitCode = 1;
   } finally {
     if (renderer && !renderer.isDestroyed) renderer.destroy();
