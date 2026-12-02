@@ -76,6 +76,7 @@ export function PromptComposer(props: {
 
   return (
     <box
+      width="100%"
       height={Math.max(3, props.height)}
       borderStyle="rounded"
       borderColor={props.borderColor}
