@@ -120,7 +120,7 @@ test("TUI receives typing, bracketed paste and shortcuts through a real PTY", { 
     child.stdin.write("typed input");
     await waitForTrace((value) => hasComposerContent(value, 11), "printable keyboard input", 5_000);
     await waitForTrace((value) => countEvents(value, "textarea-mounted") === 1 && countEvents(value, "textarea-unmounted") === 0, "composer remains mounted while typing", 5_000);
-    await waitForTrace((value) => value.split("\\n").some((line) => {
+    await waitForTrace((value) => value.split("\n").some((line) => {
       try {
         const event = JSON.parse(line) as { event?: string; valueLength?: number };
         return event.event === "composer-props" && event.valueLength === 11;
