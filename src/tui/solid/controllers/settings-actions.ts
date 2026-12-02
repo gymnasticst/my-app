@@ -7,8 +7,8 @@ import type { DialogContextValue } from "../context/dialog.js";
 import type { SessionContextValue } from "../context/session.js";
 import type { Theme } from "../../themes.js";
 import { getTheme, THEMES } from "../../themes.js";
-import { readSettings, writeSettings } from "../../../core/config/loader.js";
-import { settingLabel, settingValue, uiSettings } from "../../settings.js";
+import { readGlobalConfigFile, readSettings, writeGlobalConfig, writeSettings } from "../../../core/config/loader.js";
+import { settingLabel, settingValue, uiSettings, updateSetting } from "../../settings.js";
 
 export interface TuiSettingsActionsOptions {
   dialogs: DialogContextValue;
@@ -23,6 +23,16 @@ export interface TuiSettingsActionsOptions {
   agentName: Accessor<string>;
   setAgentName: Setter<string>;
   setError: Setter<string | undefined>;
+  setAppConfig: Setter<Config>;
+  setShowReasoning: Setter<boolean>;
+  setExpanded: Setter<boolean>;
+  setVerbosity: Setter<"low" | "medium" | "high">;
+  setShowSidebar: Setter<boolean>;
+  setShowScrollbar: Setter<boolean>;
+  setGrouping: Setter<"auto" | "none">;
+  setMarkdown: Setter<"source" | "rendered">;
+  setImagePreview: Setter<boolean>;
+  setTps: Setter<boolean>;
 }
 
 export function createTuiSettingsActions(options: TuiSettingsActionsOptions) {
@@ -83,6 +93,41 @@ export function createTuiSettingsActions(options: TuiSettingsActionsOptions) {
     options.dialogs.open({ kind: "settings", query: "", index: 0 }, items);
   };
 
+
+  const applySetting = (id: string) => {
+    const setting = uiSettings().find((entry) => entry.id === id);
+    if (!setting) return;
+    const current = setting.id === "theme"
+      ? options.theme().name
+      : settingValue(options.appConfig() as unknown as Record<string, unknown>, setting);
+    const index = setting.values.indexOf(current);
+    const next = setting.values[(index + 1 + setting.values.length) % setting.values.length] ?? setting.defaultValue;
+    try {
+      const nextConfig = updateSetting(options.appConfig() as unknown as Record<string, unknown>, setting, next) as Config;
+      if (setting.id === "theme") {
+        options.setTheme(getTheme(next));
+        writeSettings({ ...readSettings(), theme: next });
+      } else if (setting.id === "animations") {
+        writeSettings(updateSetting(readSettings(), setting, next));
+      } else {
+        writeGlobalConfig(updateSetting(readGlobalConfigFile(), setting, next));
+      }
+      options.setAppConfig(nextConfig);
+      if (setting.id === "session.thinking") options.setShowReasoning(next === "show");
+      if (setting.id === "session.tool_output") options.setExpanded(next === "full");
+      if (setting.id === "session.verbosity") options.setVerbosity(next as "low" | "medium" | "high");
+      if (setting.id === "session.sidebar") options.setShowSidebar(next !== "hide");
+      if (setting.id === "session.scrollbar") options.setShowScrollbar(next === "on");
+      if (setting.id === "session.grouping") options.setGrouping(next as "auto" | "none");
+      if (setting.id === "session.markdown") options.setMarkdown(next as "source" | "rendered");
+      if (setting.id === "session.image_preview") options.setImagePreview(next === "on");
+      if (setting.id === "session.tps") options.setTps(next === "on");
+      options.setError(undefined);
+    } catch (cause) {
+      options.setError(cause instanceof Error ? cause.message : String(cause));
+    }
+  };
+
   const applyModel = (value: string) => {
     try {
       options.providers.resolveModel(value);
@@ -141,6 +186,7 @@ export function createTuiSettingsActions(options: TuiSettingsActionsOptions) {
     openAgentsDialog,
     openThemesDialog,
     openSettingsDialog,
+    applySetting,
     applyModel,
     applyAgent,
     applyTheme,
