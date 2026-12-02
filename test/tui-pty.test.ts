@@ -44,6 +44,7 @@ test("TUI receives typing, bracketed paste and shortcuts through a real PTY", { 
       TMPDIR: tmpdir(),
       TERM: "xterm-256color",
       LANG: "C.UTF-8",
+      CODEAGENT_DEBUG_TUI: "1",
     },
     stdio: ["pipe", "pipe", "pipe"],
   });
