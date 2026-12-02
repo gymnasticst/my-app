@@ -299,7 +299,7 @@ export function registerTuiKeyboard(deps: TuiKeyboardDependencies): void {
       traceInput("keyboard-palette-open", { name: typed, ctrl: key.ctrl });
       consume("command.palette.show");
       openPaletteDialog();
-      traceInput("palette-open", { dialog: dialogs.dialog?.kind ?? null });
+      traceInput("palette-open", { shortcut: "ctrl+p" });
       return;
     }
     if (matches("provider.list")) {
