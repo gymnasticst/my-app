@@ -87,7 +87,8 @@ test("session tab controller switches, creates, closes and reopens project sessi
       assert.equal(routeData.type, "session");
       if (routeData.type !== "session") throw new Error("Expected a session route");
       assert.equal(routeData.sessionId, created.id);
-      assert.equal(tabs.openSessionIds().at(-1), created.id);
+      assert.equal(session.activeSession?.id, created.id);
+      assert.deepEqual(tabs.openSessionIds(), [first.id, second.id, created.id]);
 
       tabs.closeSessionTab(created.id);
       assert.equal(session.activeSession?.id, second.id);
