@@ -46,7 +46,7 @@ These are present in the source tree; individual test status is tracked in the
 parity ledger and CI:
 
 - [x] CLI and non-interactive runner.
-- [x] SolidJS + OpenTUI route-based Home/Session UI with centered Home composer,
+- [x] SolidJS + OpenTUI route-based Home/Session UI with a shared application shell, centered Home composer,
   Session footer composer, responsive transcript/sidebar, shared dialog stack with
   dedicated provider-auth, model-picker and searchable-selection components, permission prompts,
   command palette, model/agent/session pickers, themes, native scrolling and up to
