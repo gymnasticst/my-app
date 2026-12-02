@@ -56,9 +56,9 @@ export function routeContentHeight(
   _route: "home" | "session",
   permissionPending = false,
 ): number {
-  // The shared shell owns only its header, tabs and status row. Route-specific
+  // The shared shell owns the session tabs and status row. Route-specific
   // composers are rendered by their route and therefore are not reserved here.
-  const fixedHeight = 3;
+  const fixedHeight = 2;
   return Math.max(
     3,
     Math.floor(totalHeight) - fixedHeight -
