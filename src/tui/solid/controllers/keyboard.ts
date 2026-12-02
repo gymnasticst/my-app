@@ -12,7 +12,6 @@ import type { PermissionContextValue } from "../context/permission.js";
 import type { PromptComposerHandle } from "../components/composer.js";
 import type { CompletionState } from "./completion.js";
 import type { SessionTabItem } from "./session-tabs.js";
-import type { ViewLine } from "../../viewport.js";
 import { keybindBehavior, keybindLeaderMatches, keybindMatches, type KeybindConfig, type KeyModifiers } from "../../keybind.js";
 import { settingValue, uiSettings } from "../../settings.js";
 import { recordTuiTestState } from "../../test-state.js";
@@ -47,7 +46,7 @@ export interface TuiKeyboardDependencies {
   setQueuedPrompts: Setter<QueuedPrompt[]>;
   setMessages: Setter<SessionMessage[]>;
   setScrollOffset: Setter<number>;
-  transcript: Accessor<ViewLine[]>;
+  transcriptHeight: Accessor<number>;
   contentHeight: Accessor<number>;
   setExpanded: Setter<boolean>;
   setShowReasoning: Setter<boolean>;
@@ -205,7 +204,7 @@ export function registerTuiKeyboard(deps: TuiKeyboardDependencies): void {
     }
     if (!composer()?.isFocused() && matches("session.page.up")) {
       consume("session.page.up");
-      setScrollOffset((offset) => Math.min(Math.max(0, transcript().length - contentHeight()), offset + Math.max(1, contentHeight() - 2)));
+      setScrollOffset((offset) => Math.min(Math.max(0, transcriptHeight() - contentHeight()), offset + Math.max(1, contentHeight() - 2)));
       return;
     }
     if (!composer()?.isFocused() && matches("session.page.down")) {
