@@ -49,6 +49,11 @@ export function DialogHost(props: {
 }) {
   const dialog = useDialog();
   const dimensions = useTerminalDimensions();
+  const providerAuth = createMemo(() => dialog.dialog?.kind === "providerAuth");
+  const selectionDialog = createMemo(() => {
+    const state = dialog.dialog;
+    return state && state.kind !== "providerAuth" ? state : undefined;
+  });
   const panelHeight = () => Math.max(1, Math.min(props.height ?? 18, dimensions().height - 2));
   const filtered = createMemo(() => {
     const query = dialog.dialog?.query.trim().toLowerCase() ?? "";
