@@ -209,7 +209,7 @@ export function PromptComposer(props: {
         }}
         ref={(renderable: TextareaRenderable) => {
           input = renderable;
-          const value = getValue();
+          const value = props.value ?? "";
           if (renderable.plainText !== value) renderable.setText(value);
           recordTuiTestState("textarea-mounted", { id: String(renderable.id ?? ""), width: renderable.width, height: renderable.height });
           syncEditorViewport(renderable);
