@@ -11,7 +11,6 @@ import type { SessionListItem } from "./session-sidebar.js";
 import type { SessionTabItem } from "./session-tabs.js";
 import { DialogHost } from "./dialog-host.js";
 import { PermissionPrompt } from "./permission-prompt.js";
-import { TodoPanel } from "./todo-panel.js";
 import { CompletionList } from "./completion-list.js";
 import { QueueIndicator } from "./queue-indicator.js";
 import { StatusBar } from "./status-bar.js";
@@ -89,10 +88,10 @@ export function TuiAppShell(props: TuiAppShellProps) {
         showSidebar={state.showSidebar()}
         showScrollbar={state.showScrollbar()}
         lines={props.transcript()}
+        todos={state.todos()}
         scrollOffset={state.scrollOffset()}
         onScrollOffsetChange={state.setScrollOffset}
       />
-      <TodoPanel items={state.todos()} colors={colors()} />
       <Show when={state.error()}>
         <box paddingLeft={1} paddingRight={1}>
           <text fg={colors().error} wrapMode="none" truncate>{state.error()}</text>

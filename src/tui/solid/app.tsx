@@ -433,12 +433,10 @@ function SolidTuiContent(props: SolidTuiAppProps) {
     />
   );
 
-  const todoHeight = () => todos().length ? Math.min(todos().length, 4) + 1 : 0;
   const contentHeight = () => routeContentHeight(
     dimensions().height,
     route.data.type,
     Boolean(permission.pending),
-    todoHeight(),
   );
   const transcriptWidth = () => Math.max(20, dimensions().width - (dimensions().width >= 100 ? 31 : 4));
   const transcript = createMemo(() => buildTranscript(messages(), {

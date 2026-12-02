@@ -2,6 +2,7 @@
 import { createMemo, Match, Switch, type JSX } from "solid-js";
 import type { Session } from "../../../core/session/model.js";
 import type { ViewLine } from "../../viewport.js";
+import type { TodoItem } from "../../../core/session/model.js";
 import type { ThemeColors } from "../../themes.js";
 import { useRoute } from "../context/route.js";
 import { sessionFrameLayout, sessionSidebarFits } from "../../layout.js";
@@ -29,6 +30,7 @@ export function RouteHost(props: {
   showSidebar: boolean;
   showScrollbar: boolean;
   lines: readonly ViewLine[];
+  todos: TodoItem[];
   scrollOffset: number;
   onScrollOffsetChange: (offset: number) => void;
 }) {
@@ -71,6 +73,7 @@ export function RouteHost(props: {
           activeSession={props.activeSession}
           onSelectSession={props.onSelectSession}
           lines={props.lines}
+          todos={props.todos}
           totalLines={props.lines.length}
           scrollOffset={props.scrollOffset}
           onScrollOffsetChange={props.onScrollOffsetChange}

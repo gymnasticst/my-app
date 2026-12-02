@@ -5,6 +5,8 @@ import { TranscriptViewport } from "../components/transcript-viewport.js";
 import type { Session } from "../../../core/session/model.js";
 import type { ThemeColors } from "../../themes.js";
 import type { ViewLine } from "../../viewport.js";
+import type { TodoItem } from "../../../core/session/model.js";
+import { TodoPanel } from "../components/todo-panel.js";
 
 /** SolidJS port of the Session route composition. */
 export function SessionScreen(props: {
@@ -19,12 +21,14 @@ export function SessionScreen(props: {
   activeSession?: Session;
   onSelectSession: (id: string) => void;
   lines: readonly ViewLine[];
+  todos: TodoItem[];
   totalLines: number;
   scrollOffset: number;
   onScrollOffsetChange?: (offset: number) => void;
   colors: ThemeColors;
 }) {
-  const contentHeight = () => Math.max(1, props.height - 8);
+  const todoHeight = () => props.todos.length ? Math.min(props.todos.length, 4) + 1 : 0;
+  const contentHeight = () => Math.max(1, props.height - 6 - (props.todos.length ? 3 : 2) - todoHeight());
   const Composer = props.composer;
   const updated = () => props.activeSession?.updatedAt
     ? new Date(props.activeSession.updatedAt).toLocaleString()
@@ -67,6 +71,7 @@ export function SessionScreen(props: {
         colors={props.colors}
       />
       </box>
+      <TodoPanel items={props.todos} colors={props.colors} />
       <Composer width={Math.max(1, props.width - 2)} />
     </box>
   );
