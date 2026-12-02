@@ -381,6 +381,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
       agent.cancel();
       permission.denyAll();
       setBusy(false);
+      setActivity("");
       return;
     }
     if (matches("app.exit")) {
@@ -390,6 +391,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
         agent.cancel();
         permission.denyAll();
         setBusy(false);
+        setActivity("");
       } else if (typed !== "d" || !composer()?.getText()) {
         renderer.destroy();
       }
@@ -572,6 +574,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
       agent.cancel();
       permission.denyAll();
       setBusy(false);
+      setActivity("");
     }
     setOpenSessionIds((ids) => ids.includes(id) ? ids : [...ids, id].slice(-9));
     route.navigate({ type: "session", sessionId: id });
@@ -582,6 +585,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
       agent.cancel();
       permission.denyAll();
       setBusy(false);
+      setActivity("");
     }
     const created = session.create({ agent: agentName(), model: model() });
     setOpenSessionIds((ids) => [...ids.filter((id) => id !== created.id), created.id].slice(-9));
@@ -603,6 +607,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
       agent.cancel();
       permission.denyAll();
       setBusy(false);
+      setActivity("");
     }
     const fallback = next[Math.min(index, next.length - 1)];
     if (fallback) {
@@ -1034,6 +1039,12 @@ function SolidTuiContent(props: SolidTuiAppProps) {
             dialogs.close();
             if (item.value === "confirm" && sessionId) {
               const wasActive = session.activeSession?.id === sessionId;
+              if (wasActive && busy()) {
+                agent.cancel();
+                permission.denyAll();
+                setBusy(false);
+                setActivity("");
+              }
               if (session.delete(sessionId)) {
                 setOpenSessionIds((ids) => ids.filter((id) => id !== sessionId));
                 setClosedSessionIds((ids) => ids.filter((id) => id !== sessionId));
@@ -1224,6 +1235,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
           agent.cancel();
           permission.denyAll();
           setBusy(false);
+          setActivity("");
         }}
       />
       <box height={1} flexDirection="row" justifyContent="space-between" paddingLeft={1} paddingRight={1}>
