@@ -114,6 +114,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
     composer, setComposer,
     completion, setCompletion,
   } = state;
+  const [transcriptHeight, setTranscriptHeight] = createSignal(0);
   const fileCommands = loadCommands(props.directory);
   const completionController = createCompletionController(props.directory, fileCommands);
   const computeCompletion = completionController.compute;
@@ -309,7 +310,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
     routeIsSession: () => route.data.type === "session",
     activeSessionId: () => session.activeSession?.id,
     messages,
-    transcript,
+    transcriptHeight,
     contentHeight,
     todoCount: () => todos().length,
     dialogs,
@@ -585,6 +586,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
       homeComposer={PromptComposerSlot}
       sessionComposer={PromptComposerSlot}
       contentHeight={contentHeight()}
+      onScrollHeightChange={setTranscriptHeight}
       onSidebarWidthChange={(width) => {
         try {
           const current = readGlobalConfigFile();
