@@ -42,8 +42,7 @@ import { CompletionList } from "./components/completion-list.js";
 import { QueueIndicator } from "./components/queue-indicator.js";
 import { StatusBar } from "./components/status-bar.js";
 import { SessionTabsBar } from "./components/session-tabs.js";
-import { HomeScreen } from "./routes/home.js";
-import { SessionScreen } from "./routes/session.js";
+import { RouteHost } from "./components/route-host.js";
 
 interface QueuedPrompt { prompt: string; images: string[]; }
 
@@ -1275,42 +1274,21 @@ function SolidTuiContent(props: SolidTuiAppProps) {
         onReopen={reopenSessionTab}
         onNew={createNewSession}
       />
-      <Switch fallback={<HomeScreen
+      <RouteHost
         height={contentHeight()}
+        width={dimensions().width}
         directory={props.directory}
         colors={theme().colors}
         sessions={sessions()}
-        showRecent={dimensions().width >= 100}
+        currentSessionId={session.activeSession?.id}
+        activeSession={session.activeSession}
         onSelectSession={switchSession}
-      />}>
-        <Match when={route.data.type === "home"}>
-          <HomeScreen
-            height={contentHeight()}
-            directory={props.directory}
-            colors={theme().colors}
-            sessions={sessions()}
-            showRecent={dimensions().width >= 100}
-            onSelectSession={switchSession}
-          />
-        </Match>
-        <Match when={route.data.type === "session"}>
-          <SessionScreen
-            height={contentHeight()}
-            sidebarWidth={26}
-            showSidebar={showSidebar() && dimensions().width >= 100}
-            showScrollbar={showScrollbar()}
-            sessions={sessions()}
-            currentSessionId={session.activeSession?.id}
-            activeSession={session.activeSession}
-            onSelectSession={switchSession}
-            lines={transcript()}
-            totalLines={transcript().length}
-            scrollOffset={scrollOffset()}
-            colors={theme().colors}
-            onScrollOffsetChange={setScrollOffset}
-          />
-        </Match>
-      </Switch>
+        showSidebar={showSidebar()}
+        showScrollbar={showScrollbar()}
+        lines={transcript()}
+        scrollOffset={scrollOffset()}
+        onScrollOffsetChange={setScrollOffset}
+      />
       <TodoPanel items={todos()} colors={theme().colors} />
       <Show when={error()}>
         <box paddingLeft={1} paddingRight={1}>
