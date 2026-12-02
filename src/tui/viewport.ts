@@ -10,6 +10,8 @@ export interface ViewLine {
   kind?: TranscriptRowKind;
   messageId?: string;
   role?: "user" | "assistant";
+  markdown?: string;
+  markdownStreaming?: boolean;
   partId?: string;
   status?: ToolStatus;
   text: string;
@@ -128,117 +130,27 @@ export function buildTranscript(messages: SessionMessage[], options: TranscriptO
         bold: true,
         kind: "message-header",
       });
-      for (const part of message.parts) {
+      for (let partIndex = 0; partIndex < message.parts.length; partIndex++) {
+        const part = message.parts[partIndex]!;
         if (part.type === "text") {
-          pushWrapped(lines, part.text.trim(), width, { color: theme.text }, "  ");
-        } else if (part.type === "file") {
-          const label = part.error ? `@${part.path} — ${part.error}` : `@${part.path} attached`;
-          lines.push({ text: truncate(`  ${label}`, width), color: part.error ? theme.warning : theme.dim, kind: "file" });
-        } else if (part.type === "image" && options.imagePreview) {
-          const label = part.path ? `image · ${part.path}` : `image · ${part.mediaType}`;
-          lines.push({ text: truncate(`  ▧ ${label}`, width), color: theme.dim, kind: "image" });
-        }
-      }
-      for (let index = messageStart; index < lines.length; index++) {
-        lines[index]!.messageId = message.id;
-        lines[index]!.role = message.role;
-      }
-      continue;
-    }
-
-    lines.push({ text: "", color: theme.text });
-    const header = `◆ ${message.agent ?? "CodeAgent"}${message.model ? ` · ${message.model}` : ""}`;
-    lines.push({
-      text: truncate(header, width),
-      color: theme.assistant,
-      bold: true,
-      kind: "message-header",
-    });
-
-    for (let partIndex = 0; partIndex < message.parts.length; partIndex++) {
-      const part = message.parts[partIndex]!;
-      if (
-        options.grouping !== "none" &&
-        part.type === "tool" &&
-        ["read", "list", "glob", "grep"].includes(part.name) &&
-        part.status === "completed"
-      ) {
-        const group: Extract<SessionMessage["parts"][number], { type: "tool" }>[] = [part];
-        let cursor = partIndex + 1;
-        while (cursor < message.parts.length) {
-          const candidate = message.parts[cursor]!;
-          if (
-            candidate.type !== "tool" ||
-            !["read", "list", "glob", "grep"].includes(candidate.name) ||
-            candidate.status !== "completed"
-          ) break;
-          group.push(candidate);
-          cursor++;
-        }
-        if (group.length > 1) {
-          lines.push({
-            text: truncate(`  ◈ ${group.length} file and search operations`, width),
-            color: theme.secondary,
-            bold: true,
-            kind: "tool-group",
-          });
-          for (const operation of group) {
-            const summary = toolSummary(operation);
-            lines.push({
-              text: truncate(`    ✓ ${operation.name}${summary ? ` ${summary}` : ""}`, width),
-              color: theme.success,
-              kind: "tool",
-              partId: operation.callId,
-              status: operation.status,
-            });
-            if ((expanded || options.verbosity === "high") && operation.output) {
-              outputLines(lines, operation.output, width, theme, expanded ? 60 : 24, { kind: "tool-output", partId: operation.callId });
-            }
-          }
-          partIndex = cursor - 1;
-          continue;
-        }
-      }
-      if (part.type === "text") {
-        if (!part.text.trim()) continue;
+        const text = part.text.trim();
+        if (!text) continue;
         if (options.markdown === "source") {
-          pushWrapped(lines, part.text.trim(), width, { color: theme.text }, "  ");
-          continue;
-        }
-        let inCode = false;
-        for (const raw of sanitize(part.text).split("\n")) {
-          const line = raw.replace(/\s+$/, "");
-          if (line.trimStart().startsWith("```")) {
-            inCode = !inCode;
-            const language = line.trim().slice(3).trim();
-            lines.push({ text: truncate(`  ┌─ ${language || "code"}`, width), color: theme.dim });
-            continue;
-          }
-          if (inCode) {
-            const wrapped = wrapText(line, Math.max(10, width - 6));
-            for (const piece of wrapped) {
-              lines.push({ text: truncate(`  │ ${piece}`, width), color: theme.code });
-            }
-            continue;
-          }
-          if (!line) {
-            lines.push({ text: "" });
-            continue;
-          }
-          const heading = /^(#{1,6})\s+(.*)$/.exec(line);
-          if (heading) {
-            pushWrapped(lines, heading[2] ?? "", width, { color: theme.accent, bold: true }, "  ");
-            continue;
-          }
-          if (/^[-*]\s+/.test(line)) {
-            pushWrapped(lines, `• ${line.replace(/^[-*]\s+/, "")}`, width, { color: theme.text }, "  ");
-            continue;
-          }
-          if (/^\d+\.\s+/.test(line)) {
-            pushWrapped(lines, line, width, { color: theme.text }, "  ");
-            continue;
-          }
-          pushWrapped(lines, line, width, { color: theme.text }, "  ");
+          pushWrapped(lines, text, width, { color: theme.text }, "  ");
+        } else {
+          lines.push({
+            id: `${message.id}:part:${partIndex}`,
+            partId: `${message.id}:part:${partIndex}`,
+            text,
+            markdown: text,
+            markdownStreaming: Boolean(
+              options.streaming &&
+              message === messages[messages.length - 1] &&
+              partIndex === message.parts.length - 1,
+            ),
+            color: theme.text,
+            kind: "content",
+          });
         }
         continue;
       }
@@ -322,7 +234,12 @@ export function buildTranscript(messages: SessionMessage[], options: TranscriptO
 
   if (options.streaming && lines.length) {
     const last = lines[lines.length - 1]!;
-    last.text = truncate(`${last.text}▌`, width);
+    if (last.markdown !== undefined) {
+      last.markdown = `${last.markdown}▌`;
+      last.markdownStreaming = true;
+    } else {
+      last.text = truncate(`${last.text}▌`, width);
+    }
     last.color = last.color ?? theme.text;
   }
   return lines;
