@@ -86,10 +86,7 @@ export function DialogHost(props: {
       const focused = renderer.currentFocusedRenderable;
       dialog.pop();
       queueMicrotask(() => {
-        if (focused && !focused.isDestroyed) {
-          focused.blur();
-          focused.focus();
-        }
+        if (focused && !focused.isDestroyed) focused.requestRender();
         renderer.requestRender();
       });
       return;
