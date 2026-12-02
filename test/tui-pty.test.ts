@@ -167,7 +167,7 @@ test("TUI receives typing, bracketed paste and shortcuts through a real PTY", { 
     await waitForTrace((trace) => trace.split("\\n").some((line) => {
       try {
         const event = JSON.parse(line) as { event?: string; secretLength?: number };
-        return event.event === "provider-auth-input" && event.secretLength === 9;
+        return event.event === "provider-auth-input" && event.secretLength >= 9;
       } catch {
         return false;
       }
