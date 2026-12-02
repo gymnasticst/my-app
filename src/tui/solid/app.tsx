@@ -126,6 +126,15 @@ function SolidTuiContent(props: SolidTuiAppProps) {
       })));
       return;
     }
+    if (key.ctrl && key.name === "p") {
+      key.preventDefault();
+      dialogs.open({ kind: "providers", query: "", index: 0 }, props.providers.info().map((item) => ({
+        value: item.id,
+        label: item.name,
+        hint: item.local ? "local" : item.configured ? String(item.models.length) + " models · connected" : "API key not configured",
+      })));
+      return;
+    }
     if (key.ctrl && key.name === "k") {
       key.preventDefault();
       dialogs.open({ kind: "models", query: "", index: 0 }, props.providers.configuredModels().map((item) => ({
@@ -443,6 +452,25 @@ function SolidTuiContent(props: SolidTuiAppProps) {
         onSelect={(state: DialogState, item: DialogItem) => {
           if (state.kind === "sessions") {
             switchSession(item.value);
+          } else if (state.kind === "providers") {
+            const provider = props.providers.info().find((entry) => entry.id === item.value);
+            if (!provider) {
+              setError("Provider not found: " + item.value);
+            } else if (!provider.configured && !provider.local) {
+              setError("Provider " + provider.name + " is not connected. Run the auth login command for this provider, then reopen the provider list.");
+            } else {
+              setError("Loading models from " + provider.name + "…");
+              void props.providers.listModels(provider.id, { refresh: true }).then((models) => {
+                setError(models.length ? undefined : "No models returned by " + provider.name + ".");
+                dialogs.open({ kind: "models", query: "", index: 0 }, models.map((id) => ({
+                  value: provider.id + "/" + id,
+                  label: id,
+                  hint: provider.name,
+                })));
+              }).catch((cause) => {
+                setError(cause instanceof Error ? cause.message : String(cause));
+              });
+            }
           } else if (state.kind === "models") {
             try {
               props.providers.resolveModel(item.value);
