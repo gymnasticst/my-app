@@ -64,3 +64,15 @@ test("extracts file mentions with independent line ranges", (t) => {
   assert.deepEqual(mentions[1]?.lineRange, { startLine: 8, endLine: undefined });
   assert.equal(mentions[2]?.lineRange, undefined);
 });
+
+test("extracts file mentions with long trailing punctuation without regex backtracking", (t) => {
+  const root = mkdtempSync(join(tmpdir(), "codeagent-mentions-long-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  mkdirSync(join(root, "src"), { recursive: true });
+  writeFileSync(join(root, "src", "app.ts"), "export const app = true;\n");
+
+  const punctuation = "!".repeat(100_000);
+  const mentions = extractFileMentions(`Review @src/app.ts${punctuation}`, root);
+  assert.equal(mentions.length, 1);
+  assert.equal(mentions[0]?.token, "src/app.ts");
+});

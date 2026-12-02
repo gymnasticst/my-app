@@ -186,6 +186,21 @@ export function selectFileLines(
   };
 }
 
+function stripTrailingMentionPunctuation(token: string): string {
+  let end = token.length;
+  while (end > 0) {
+    const code = token.charCodeAt(end - 1);
+    if (
+      code !== 0x2e && code !== 0x2c && code !== 0x3a &&
+      code !== 0x3b && code !== 0x21 && code !== 0x3f
+    ) {
+      break;
+    }
+    end -= 1;
+  }
+  return token.slice(0, end);
+}
+
 /** Extract @path mentions that exist on disk, including optional #line or #start-end suffixes. */
 export function extractFileMentions(text: string, directory: string): FileMention[] {
   const results: FileMention[] = [];
@@ -193,7 +208,7 @@ export function extractFileMentions(text: string, directory: string): FileMentio
   const regex = /(^|[\s(])@([^\s()"'\x60,;]+)/g;
   let match: RegExpExecArray | null;
   while ((match = regex.exec(text))) {
-    const token = match[2]!.replace(/[.,:;!?]+$/, "");
+    const token = stripTrailingMentionPunctuation(match[2]!);
     if (!token || token.includes("://")) continue;
     const parsed = parseFileLineRange(token);
     if (!parsed.base) continue;
