@@ -34,7 +34,7 @@ export function createCompletionController(
 
   const compute = (value: string, cursor: number): CompletionState | undefined => {
     const before = value.slice(0, cursor);
-    const mention = /(^|\\s)(@[^\\s]*)$/.exec(before);
+    const mention = /(^|\s)(@[^\s]*)$/.exec(before);
     if (mention) {
       const token = mention[2] ?? "";
       const query = token.slice(1).toLowerCase();
@@ -45,13 +45,13 @@ export function createCompletionController(
       if (items.length) return { start: cursor - token.length, end: cursor, items, index: 0, kind: "file" };
     }
 
-    const imageArgument = /^\\/image\\s+([^\\s]*)$/.exec(before);
+    const imageArgument = /^\/image\s+([^\s]*)$/.exec(before);
     if (imageArgument) {
       const token = imageArgument[1] ?? "";
       const query = token.toLowerCase();
       const items = files()
         .map((file) => file.relative)
-        .filter((path) => /\\.(png|jpe?g|gif|webp|bmp)$/i.test(path) && path.toLowerCase().includes(query))
+        .filter((path) => /\.(png|jpe?g|gif|webp|bmp)$/i.test(path) && path.toLowerCase().includes(query))
         .slice(0, 60);
       if (items.length) return { start: cursor - token.length, end: cursor, items, index: 0, kind: "file" };
     }
