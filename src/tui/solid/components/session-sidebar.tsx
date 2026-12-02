@@ -1,6 +1,7 @@
 /** @jsxImportSource @opentui/solid */
 import { For, Show } from "solid-js";
 import { truncate } from "../../../util/text.js";
+import type { Session } from "../../../core/session/model.js";
 import type { ThemeColors } from "../../themes.js";
 
 export type SessionListItem = { id: string; title: string };
@@ -9,6 +10,7 @@ export function SessionSidebar(props: {
   width: number;
   height: number;
   sessions: readonly SessionListItem[];
+  activeSession?: Session;
   currentSessionId?: string;
   onSelectSession: (id: string) => void;
   colors: ThemeColors;
@@ -23,8 +25,20 @@ export function SessionSidebar(props: {
       paddingLeft={1}
       paddingRight={1}
       overflow="hidden"
+      gap={1}
     >
-      <text fg={props.colors.accent} attributes={1}>Sessions</text>
+      <Show when={props.activeSession}>
+        {(active) => (
+          <>
+            <text fg={props.colors.accent} attributes={1} wrapMode="none">Current session</text>
+            <text fg={props.colors.text} wrapMode="none" truncate>{truncate(active().title, props.width - 5)}</text>
+            <text fg={props.colors.muted} wrapMode="none" truncate>Agent · {active().agent ?? "build"}</text>
+            <text fg={props.colors.muted} wrapMode="none" truncate>Model · {active().model ?? "not selected"}</text>
+            <text fg={props.colors.dim} wrapMode="none">Updated · {new Date(active().updatedAt).toLocaleTimeString()}</text>
+          </>
+        )}
+      </Show>
+      <text fg={props.colors.accent} attributes={1} wrapMode="none">Recent sessions</text>
       <For each={props.sessions}>
         {(session) => (
           <text
@@ -42,7 +56,7 @@ export function SessionSidebar(props: {
       <Show when={props.sessions.length === 0}>
         <text fg={props.colors.dim}>No saved sessions</text>
       </Show>
-      <text fg={props.colors.dim}>ctrl+o · browse</text>
+      <text fg={props.colors.dim} wrapMode="none">ctrl+o · browse</text>
     </box>
   );
 }
