@@ -12,6 +12,8 @@ export interface SessionContextValue extends SessionControllerSnapshot {
   refresh(): void;
   select(sessionId: string): boolean;
   create(input?: { title?: string; agent?: string; model?: string }): Session;
+  rename(sessionId: string, title: string): boolean;
+  delete(sessionId: string): boolean;
 }
 
 const SessionContext = createContext<SessionContextValue>();
@@ -46,6 +48,8 @@ export function SessionProvider(
     refresh: controller.refresh,
     select: controller.select,
     create: controller.create,
+    rename: controller.rename,
+    delete: controller.delete,
   };
 
   return <SessionContext.Provider value={value}>{props.children}</SessionContext.Provider>;
