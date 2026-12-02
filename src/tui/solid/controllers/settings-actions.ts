@@ -42,7 +42,7 @@ export function createTuiSettingsActions(options: TuiSettingsActionsOptions) {
       value: item.id,
       label: item.name,
       hint: item.local ? "local" : item.configured ? String(item.models.length) + " models · connected" : "API key not configured",
-    })),
+    })).concat([{ value: "__add_custom_provider__", label: "Add custom provider", hint: "OpenAI-compatible · Base URL + API key" }]),
   );
 
   let modelCatalogRequest = 0;

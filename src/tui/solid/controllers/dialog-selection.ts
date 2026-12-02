@@ -208,6 +208,10 @@ export function createDialogSelectionHandler(deps: DialogSelectionDependencies) 
           if (state.kind === "sessions") {
             switchSession(item.value);
           } else if (state.kind === "providers") {
+            if (item.value === "__add_custom_provider__") {
+              dialogs.open({ kind: "providerAdd", query: "", index: 0 }, []);
+              return;
+            }
             const provider = props.providers.info().find((entry) => entry.id === item.value);
             if (!provider) {
               setError("Provider not found: " + item.value);

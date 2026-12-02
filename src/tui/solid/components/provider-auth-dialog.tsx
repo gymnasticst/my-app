@@ -2,6 +2,8 @@
 import type { ProviderRegistry } from "../../../core/providers/registry.js";
 import { saveCredential } from "../../../core/auth/store.js";
 import { decodePasteBytes, stripAnsiSequences } from "@opentui/core";
+import { createSignal } from "solid-js";
+import { registerCustomProvider } from "../../../core/providers/custom.js";
 import { useKeyboard, usePaste, useTerminalDimensions } from "@opentui/solid";
 import { Dialog, DialogLayout } from "./dialog.js";
 import type { ThemeColors } from "../../themes.js";
@@ -115,6 +117,99 @@ export function ProviderAuthDialog(props: {
         onClose={props.onCancel}
       >
         <text fg={props.colors.text}>{"•".repeat(props.secret.length)}▌</text>
+      </DialogLayout>
+    </Dialog>
+  );
+}
+
+
+/** Add an OpenAI-compatible endpoint and discover its models immediately. */
+export function CustomProviderDialog(props: {
+  providers: ProviderRegistry;
+  colors: ThemeColors;
+  setError: (next: string | undefined) => void;
+  setNotice: (next: string | undefined) => void;
+  onCancel: () => void;
+}) {
+  const dimensions = useTerminalDimensions();
+  const dialogs = useDialog();
+  const [name, setName] = createSignal("");
+  const [baseURL, setBaseURL] = createSignal("");
+  const [apiKey, setApiKey] = createSignal("");
+  const [field, setField] = createSignal(0);
+  const [saving, setSaving] = createSignal(false);
+  const values = [name, baseURL, apiKey];
+  const setters = [setName, setBaseURL, setApiKey];
+  const labels = ["Provider name", "Base URL (OpenAI-compatible /v1)", "API key"];
+  const append = (value: string) => {
+    if (!value) return;
+    setters[field()]!((current) => current + value);
+  };
+  const save = () => {
+    if (saving()) return;
+    setSaving(true);
+    try {
+      const provider = registerCustomProvider(props.providers, { name: name(), baseURL: baseURL(), apiKey: apiKey() });
+      props.setError(undefined);
+      props.setNotice("Provider " + provider.name + " saved. Discovering models…");
+      props.onCancel();
+      void props.providers.listModels(provider.id, { refresh: true }).then((models) => {
+        if (!models.length) {
+          props.setNotice(undefined);
+          props.setError("Provider saved, but " + provider.name + " returned no models from " + provider.baseURL + "/models.");
+          return;
+        }
+        props.setNotice(undefined);
+        props.setError(undefined);
+        dialogs.open({ kind: "models", query: "", index: 0 }, models.map((id) => ({
+          value: provider.id + "/" + id, label: id, hint: provider.name,
+        })));
+      }).catch((cause) => {
+        props.setNotice(undefined);
+        props.setError("Provider saved, but model discovery failed: " + (cause instanceof Error ? cause.message : String(cause)));
+      });
+    } catch (cause) {
+      setSaving(false);
+      props.setError(cause instanceof Error ? cause.message : String(cause));
+    }
+  };
+  usePaste((event) => {
+    const pasted = stripAnsiSequences(decodePasteBytes(event.bytes)).replace(/[\\r\\n]/g, "");
+    if (!pasted) return;
+    event.preventDefault();
+    event.stopPropagation();
+    append(pasted);
+  });
+  useKeyboard((key) => {
+    if (key.eventType === "release" || saving()) return;
+    key.preventDefault();
+    key.stopPropagation();
+    if (key.name === "escape") return props.onCancel();
+    if (key.name === "tab" || key.name === "down") {
+      setField((current) => (current + (key.shift ? 2 : 1)) % 3);
+      return;
+    }
+    if (key.name === "up") { setField((current) => (current + 2) % 3); return; }
+    if (key.name === "backspace") { setters[field()]!((current) => current.slice(0, -1)); return; }
+    if (key.ctrl && key.name === "u") { setters[field()]!(""); return; }
+    if (key.name === "return") { if (field() < 2) setField((current) => current + 1); else save(); return; }
+    if (!key.ctrl && !key.meta && !key.super && !key.hyper && !key.option) {
+      const character = key.sequence.length === 1 ? key.sequence : key.name === "space" ? " " : "";
+      if (character && character >= " ") append(character);
+    }
+  });
+  return (
+    <Dialog width={78} height={Math.max(1, Math.min(15, dimensions().height - 2))} backgroundColor={props.colors.bg} borderColor={props.colors.accent} onClose={props.onCancel}>
+      <DialogLayout title="Add custom provider" description="OpenAI-compatible endpoint. The API key is stored separately in the protected auth store." footer="Tab/↑↓: field · Enter: next/save · Ctrl+U: clear field · Esc: cancel · paste supported" accentColor={props.colors.accent} mutedColor={props.colors.dim} onClose={props.onCancel}>
+        <box flexDirection="column" gap={1}>
+          {labels.map((label, index) => (
+            <box flexDirection="column" gap={0}>
+              <text fg={field() === index ? props.colors.accent : props.colors.muted} wrapMode="none">{field() === index ? "› " : "  "}{label}</text>
+              <text fg={props.colors.text} wrapMode="none" truncate>{index === 2 ? "•".repeat(values[index]!().length) : values[index]!() || " "}{field() === index ? "▌" : ""}</text>
+            </box>
+          ))}
+          <text fg={props.colors.dim} wrapMode="none">Model discovery runs automatically after saving.</text>
+        </box>
       </DialogLayout>
     </Dialog>
   );

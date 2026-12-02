@@ -57,5 +57,6 @@ test("custom provider rejects invalid endpoints and reserved IDs", (t) => {
   const registry = new ProviderRegistry(ConfigSchema.parse({}));
   assert.throws(() => registerCustomProvider(registry, { name: "Custom", baseURL: "file:///etc/passwd", apiKey: "secret" }), /HTTP\(S\)/);
   assert.throws(() => registerCustomProvider(registry, { name: "OpenAI", baseURL: "https://example.com/v1", apiKey: "secret" }), /reserved/);
-  assert.throws(() => registerCustomProvider(registry, { name: "Провайдер", baseURL: "https://example.com/v1", apiKey: "secret" }), /Latin/);
+  const localized = registerCustomProvider(registry, { name: "Провайдер", baseURL: "https://api.example.com/v1", apiKey: "secret" });
+  assert.equal(localized.id, "api");
 });

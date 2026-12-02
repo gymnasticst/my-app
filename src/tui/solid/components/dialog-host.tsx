@@ -4,7 +4,7 @@ import type { ProviderRegistry } from "../../../core/providers/registry.js";
 import type { DialogItem, DialogState } from "../../controllers/dialog-store.js";
 import type { ThemeColors } from "../../themes.js";
 import { useDialog } from "../context/dialog.js";
-import { ProviderAuthDialog } from "./provider-auth-dialog.js";
+import { ProviderAuthDialog, CustomProviderDialog } from "./provider-auth-dialog.js";
 import { ModelDialog } from "./model-dialog.js";
 import { SelectionDialog } from "./selection-dialog.js";
 import { recordTuiTestState } from "../../test-state.js";
@@ -25,10 +25,11 @@ export function DialogHost(props: {
 }) {
   const dialog = useDialog();
   const providerAuth = createMemo(() => dialog.dialog?.kind === "providerAuth");
+  const providerAdd = createMemo(() => dialog.dialog?.kind === "providerAdd");
   const modelDialog = createMemo(() => dialog.dialog?.kind === "models" ? dialog.dialog : undefined);
   const selectionDialog = createMemo(() => {
     const state = dialog.dialog;
-    return state && state.kind !== "providerAuth" && state.kind !== "models" ? state : undefined;
+    return state && state.kind !== "providerAuth" && state.kind !== "providerAdd" && state.kind !== "models" ? state : undefined;
   });
 
   createEffect(() => {
@@ -48,6 +49,9 @@ export function DialogHost(props: {
           setNotice={props.setNotice}
           onCancel={props.onAuthCancel}
         />
+      </Match>
+      <Match when={providerAdd()}>
+        <CustomProviderDialog providers={props.providers} colors={props.colors} setError={props.setError} setNotice={props.setNotice} onCancel={() => dialog.close()} />
       </Match>
       <Match when={modelDialog()}>
         {(state) => (

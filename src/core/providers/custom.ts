@@ -37,21 +37,21 @@ export function registerCustomProvider(
     throw new CodeAgentError("USAGE", "Base URL must use HTTP(S) and must not contain credentials, query parameters or a fragment.");
   }
   const baseURL = endpoint.toString().replace(/\/+$/, "");
-  const id = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-  if (!id) throw new CodeAgentError("USAGE", "Provider name must contain at least one Latin letter or digit.");
+  const nameSlug = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  const hostSlug = endpoint.hostname.toLowerCase().split(".")[0]?.replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  const id = nameSlug || hostSlug || "custom-provider";
   if (BUILTIN_PROVIDERS[id]) {
     throw new CodeAgentError("CONFIG", `Provider ID "${id}" is reserved by a built-in provider.`);
   }
 
   const existing = registry.config.provider?.[id];
+  const safeOptions = { ...(existing?.options ?? {}) };
+  delete safeOptions.apiKey;
   const provider: ProviderConfig = {
     ...(existing ?? {}),
     name,
     api: "openai",
-    options: {
-      ...(existing?.options ?? {}),
-      baseURL,
-    },
+    options: { ...safeOptions, baseURL },
   };
   const global = readGlobalConfigFile();
   const globalProviders = global.provider && typeof global.provider === "object" && !Array.isArray(global.provider)
