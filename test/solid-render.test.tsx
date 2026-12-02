@@ -7,6 +7,7 @@ import { CompletionList } from "../src/tui/solid/components/completion-list.js";
 import { Dialog, DialogLayout } from "../src/tui/solid/components/dialog.js";
 import { StatusBar } from "../src/tui/solid/components/status-bar.js";
 import { TranscriptViewport } from "../src/tui/solid/components/transcript-viewport.js";
+import { SessionSidebar } from "../src/tui/solid/components/session-sidebar.js";
 
 test("Solid TUI presentation components mount in the OpenTUI renderer", async () => {
   const colors = getTheme("default").colors;
@@ -38,6 +39,14 @@ test("Solid TUI presentation components mount in the OpenTUI renderer", async ()
           selectedIndex: 0,
           colors,
           onSelect: () => undefined,
+        }),
+        jsx(SessionSidebar, {
+          width: 42,
+          height: 8,
+          sessions: Array.from({ length: 20 }, (_, index) => ({ id: "session-" + index, title: "Session " + index })),
+          currentSessionId: "session-0",
+          colors,
+          onSelectSession: () => undefined,
         }),
       ],
     }),
