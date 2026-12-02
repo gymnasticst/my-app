@@ -21,6 +21,10 @@ test coverage and production readiness are recorded separately.
   terminal CLI acceptance target. The HTTP API/SDK integration still has its
   own line below.
 
+## TUI architecture status
+
+The active CLI TUI is SolidJS + `@opentui/solid`; the previous React renderer and React TUI source have been removed. `src/tui/run.tsx` starts the Solid renderer and `src/tui/solid/provider.tsx` composes route, dialog, session, permission and agent contexts. Home and Session are separate route components. The remaining architectural gap is the application coordinator in `src/tui/solid/app.tsx`, which still owns keyboard dispatch, dialog actions, session-tab lifecycle, prompt submission and route composition in one file. The next refactor must move behavior into focused route/action/controller owners without creating a second runtime or replacing working backend services.
+
 ## Feature comparison
 
 | Area | OpenCode capability / requirement | CodeAgent today | Status | Gap / acceptance work |
@@ -30,7 +34,7 @@ test coverage and production readiness are recorded separately.
 | CLI | Non-interactive task execution | `ca run`, text and JSONL events | Implemented | Test stdin, exit codes, scripts and cancellation. |
 | CLI | Command help, config, auth, models, agents, sessions, MCP, worktrees, stats, doctor | Dedicated commands | Implemented | Audit command flags and exit-code contract. |
 | CLI | Global installation, upgrade, uninstall | Public curl installer builds from source into a user-local prefix; source upgrade/uninstall supported | Implemented | End-to-end CI verifies archive download, build, install, CLI start, upgrade dry-run and uninstall on Node 26.4.0. npm release is not yet published. |
-| TUI | Full-screen responsive terminal UI | OpenTUI/React layout with terminal-size calculations | Implemented | Add resize and narrow-terminal integration tests. |
+| TUI | Full-screen responsive terminal UI | SolidJS + `@opentui/solid`; Home/Session routes, shared providers, native scrollbox transcript, composer, dialogs, permission prompts and session tabs | Partial | Runtime is migrated and React renderer retired. Continue decomposing the 1,500-line app coordinator into route-scoped actions/controllers; verify resize, narrow terminals, paste, mouse and IME behavior in a real terminal. |
 | TUI | Streaming assistant output and tool events | Runtime events rendered in transcript | Implemented | Test long-running stream, errors and redraw on resize. |
 | TUI | Permission approval prompt and queue | Inline approval UI and permission queue | Implemented | Test multiple pending requests and cancellation. |
 | TUI | Command palette, slash commands, themes | Searchable palette includes session/tab navigation, model/agent/theme/settings, runtime tools, agent cycling and conditional stop-run; theme picker previews the highlighted theme and restores the original on Escape | Partial | Add custom theme discovery/import, theme metadata, command argument prompts and full keybind parity. |
