@@ -14,6 +14,8 @@ export function SessionTabsBar(props: {
   colors: ThemeColors;
   onSelect: (id: string) => void;
   onClose: (id: string) => void;
+  canReopen?: boolean;
+  onReopen?: () => void;
   onNew: () => void;
 }) {
   return (
@@ -36,6 +38,9 @@ export function SessionTabsBar(props: {
       </For>
       <Show when={props.sessions.length >= 8}>
         <text fg={props.colors.dim} wrapMode="none">+{props.sessions.length - 8}</text>
+      </Show>
+      <Show when={props.canReopen}>
+        <text fg={props.colors.accent} wrapMode="none" onMouseUp={props.onReopen}>[↶]</text>
       </Show>
       <text fg={props.colors.success} wrapMode="none" onMouseUp={props.onNew}>[+]</text>
     </box>
