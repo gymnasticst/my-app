@@ -1,5 +1,6 @@
 /** @jsxImportSource @opentui/solid */
-import { createContext, useContext, onCleanup, type ParentProps } from "solid-js";
+import { createContext, useContext, onCleanup, type JSX, type ParentProps } from "solid-js";
+import { createComponent } from "@opentui/solid";
 import { createSignal } from "solid-js";
 import {
   createDialogStore,
@@ -50,7 +51,7 @@ export function DialogProvider(props: ParentProps) {
     close: store.close,
   };
 
-  return <DialogContext.Provider value={value}>{props.children}</DialogContext.Provider>;
+  return createComponent(DialogContext.Provider, { value, get children() { return props.children; } }) as unknown as JSX.Element;
 }
 
 export function useDialog(): DialogContextValue {
