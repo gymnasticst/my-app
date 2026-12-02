@@ -1,6 +1,8 @@
 /** @jsxImportSource @opentui/solid */
 import { For, Match, Switch } from "solid-js";
-import { TextAttributes } from "@opentui/core";
+import { RGBA, SyntaxStyle, TextAttributes } from "@opentui/core";
+import { createMemo } from "solid-js";
+import { useRenderer } from "@opentui/solid";
 import type { ThemeColors } from "../../themes.js";
 import { stripToolStatusIcon, type ViewLine } from "../../viewport.js";
 import { highlightSegments } from "../controllers/session-find.js";
@@ -20,6 +22,16 @@ export function TranscriptMessage(props: {
   colors: ThemeColors;
   highlightQuery: string;
 }) {
+  const renderer = useRenderer();
+  const syntaxStyle = createMemo(() => SyntaxStyle.fromStyles({
+    "markup.heading.1": { fg: RGBA.fromHex(props.colors.accent), bold: true },
+    "markup.heading.2": { fg: RGBA.fromHex(props.colors.accent), bold: true },
+    "markup.list": { fg: RGBA.fromHex(props.colors.secondary) },
+    "markup.raw": { fg: RGBA.fromHex(props.colors.code) },
+    "markup.link": { fg: RGBA.fromHex(props.colors.accent), underline: true },
+    default: { fg: RGBA.fromHex(props.colors.text) },
+  }, renderer.nativeScene));
+
   const highlighted = (value: string) => (
     <For each={highlightSegments(value, props.highlightQuery)}>
       {(segment) => segment.matched
@@ -32,7 +44,6 @@ export function TranscriptMessage(props: {
     <box
       flexDirection="column"
       width="100%"
-      height={props.lines.length}
       backgroundColor={props.role === "user" ? props.colors.surface : undefined}
       overflow="hidden"
     >
@@ -50,6 +61,19 @@ export function TranscriptMessage(props: {
               {highlighted(line.text)}
             </text>
           }>
+            <Match when={line.markdown !== undefined}>
+              <box paddingLeft={3} flexShrink={0}>
+                <markdown
+                  syntaxStyle={syntaxStyle()}
+                  content={line.markdown!}
+                  streaming={line.markdownStreaming ?? false}
+                  tableOptions={{ style: "grid", cellPaddingX: 1, borderColor: props.colors.border }}
+                  conceal={true}
+                  fg={props.colors.text}
+                  bg={props.role === "user" ? props.colors.surface : undefined}
+                />
+              </box>
+            </Match>
             <Match when={line.kind === "message-header"}>
               <box height={1} flexDirection="row" paddingLeft={1}>
                 <text
