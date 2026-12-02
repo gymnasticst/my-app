@@ -97,6 +97,11 @@ export async function runTui(options: TuiOptions): Promise<number> {
       maxFps: 60,
     });
     if (process.env.CODEAGENT_DEBUG_TUI === "1") {
+      const requestRender = renderer.requestRender.bind(renderer);
+      renderer.requestRender = () => {
+        traceInput("renderer-request", { frameId: renderer?.frameId, scheduler: renderer?.getSchedulerState() });
+        requestRender();
+      };
       traceInput("startup", { stdinTTY: process.stdin.isTTY, stdoutTTY: process.stdout.isTTY, raw: process.stdin.isRaw, focused: renderer.currentFocusedRenderable?.constructor.name ?? "none" });
       let debugInputCount = 0;
       let debugFrameId = renderer.frameId;
