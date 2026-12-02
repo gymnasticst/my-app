@@ -45,12 +45,24 @@ export function PromptComposer(props: {
       if (input && cursorOffset !== undefined) input.cursorOffset = Math.max(0, Math.min(value.length, cursorOffset));
     },
     isFocused: () => input?.focused ?? false,
+  }
+  const syncEditorViewport = (renderable = input) => {
+    if (!renderable || renderable.isDestroyed) return;
+    const width = Math.max(1, Math.trunc(renderable.width));
+    const height = Math.max(1, Math.trunc(renderable.height));
+    const viewport = renderable.editorView.getViewport();
+    if (viewport.width !== width || viewport.height !== height) {
+      renderable.editorView.setViewportSize(width, height);
+      renderer.requestRender();
+    }
   };
+;
 
   createEffect(() => {
     const value = props.value;
     if (input && value !== undefined && input.plainText !== value) {
       input.setText(value);
+      syncEditorViewport(input);
     }
   });
 
@@ -106,6 +118,7 @@ export function PromptComposer(props: {
             rendererRunning: renderer.getSchedulerState().isRunning,
           });
           props.onChange?.(input?.plainText ?? "", input?.cursorOffset ?? 0);
+          syncEditorViewport(input);
           renderer.requestRender();
           queueMicrotask(() => {
             recordTuiTestState("composer-settled", {
@@ -138,6 +151,7 @@ export function PromptComposer(props: {
           if (props.value !== undefined && renderable.plainText !== props.value) {
             renderable.setText(props.value);
           }
+          syncEditorViewport(renderable);
           // OpenTUI registers focusable renderables when they enter the retained
           // tree. Focusing from the ref callback can run before that insertion.
           queueMicrotask(() => {
