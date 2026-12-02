@@ -5,6 +5,7 @@ import type { SessionContextValue } from "../context/session.js";
 import type { ProviderRegistry } from "../../../core/providers/registry.js";
 import type { SessionMessage } from "../../../core/session/model.js";
 import { newId } from "../../../util/ids.js";
+import { encodePromptHistoryEntry } from "../../controllers/prompt-history.js";
 import type { CompletionState } from "./completion.js";
 import type { QueuedPrompt } from "./types.js";
 export type { QueuedPrompt } from "./types.js";
@@ -75,7 +76,7 @@ export function createPromptSubmitHandler(deps: PromptSubmitDependencies) {
         : session.create({ agent: agentName(), model: model() });
       setOpenSessionIds((ids) => ids.includes(target.id) ? ids : [...ids, target.id].slice(-10));
       route.navigate({ type: "session", sessionId: target.id });
-      promptHistory.add(command);
+      promptHistory.add(encodePromptHistoryEntry(command, true));
       setScrollOffset(0);
       setInput("");
       setCompletion(undefined);

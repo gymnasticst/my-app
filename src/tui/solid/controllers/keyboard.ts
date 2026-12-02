@@ -5,6 +5,7 @@ import type { ProviderRegistry } from "../../../core/providers/registry.js";
 import type { SessionMessage } from "../../../core/session/model.js";
 import type { QueuedPrompt } from "./types.js";
 import { newId } from "../../../util/ids.js";
+import { decodePromptHistoryEntry, encodePromptHistoryEntry } from "../../controllers/prompt-history.js";
 import type { SessionContextValue } from "../context/session.js";
 import type { DialogContextValue } from "../context/dialog.js";
 import type { PermissionContextValue } from "../context/permission.js";
@@ -222,19 +223,23 @@ export function registerTuiKeyboard(deps: TuiKeyboardDependencies): void {
       }
     }
     if (composer()?.isFocused() && matches("prompt.history.previous")) {
-      const previous = promptHistory.step(-1, input());
+      const previous = promptHistory.step(-1, encodePromptHistoryEntry(input(), shellMode()));
       if (previous !== undefined) {
-        historyEcho.value = previous;
-        setInput(previous);
+        const restored = decodePromptHistoryEntry(previous);
+        historyEcho.value = restored.prompt;
+        setShellMode(restored.shellMode);
+        setInput(restored.prompt);
         consume("prompt.history.previous");
       }
       return;
     }
     if (composer()?.isFocused() && matches("prompt.history.next")) {
-      const next = promptHistory.step(1, input());
+      const next = promptHistory.step(1, encodePromptHistoryEntry(input(), shellMode()));
       if (next !== undefined) {
-        historyEcho.value = next;
-        setInput(next);
+        const restored = decodePromptHistoryEntry(next);
+        historyEcho.value = restored.prompt;
+        setShellMode(restored.shellMode);
+        setInput(restored.prompt);
         consume("prompt.history.next");
       }
       return;

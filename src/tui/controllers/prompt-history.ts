@@ -45,3 +45,19 @@ export function createPromptHistoryController(limit = 200): PromptHistoryControl
     isNavigating: () => index !== -1,
   };
 }
+
+export interface RestoredPromptHistoryEntry {
+  prompt: string;
+  shellMode: boolean;
+}
+
+/** Encode the shell-mode marker in history so recalled commands restore their input mode. */
+export function encodePromptHistoryEntry(prompt: string, shellMode: boolean): string {
+  return shellMode ? "!" + prompt : prompt;
+}
+
+export function decodePromptHistoryEntry(entry: string): RestoredPromptHistoryEntry {
+  return entry.startsWith("!")
+    ? { prompt: entry.slice(1), shellMode: true }
+    : { prompt: entry, shellMode: false };
+}
