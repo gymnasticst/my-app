@@ -99,7 +99,7 @@ test("Solid TUI root mounts against the real CodeAgent runtime services", async 
         { type: "reasoning", text: "I should inspect the implementation before reporting." },
         {
           type: "text",
-          text: "## Inspection\n\nI will inspect the source.\n\n| Check | Result |\n| --- | --- |\n| Build | Ready |\n\n```ts\nconst ready = true;\n```",,
+          text: "## Inspection\n\nI will inspect the source.\n\n| Check | Result |\n| --- | --- |\n| Build | Ready |\n\n```ts\nconst ready = true;\n```",
         },
         {
           type: "tool",
