@@ -1,6 +1,5 @@
 import { onCleanup, type Accessor, type Setter } from "solid-js";
-import { useKeyboard, usePaste } from "@opentui/solid";
-import { decodePasteBytes, stripAnsiSequences } from "@opentui/core";
+import { useKeyboard } from "@opentui/solid";
 import type { Config } from "../../../core/config/schema.js";
 import type { ProviderRegistry } from "../../../core/providers/registry.js";
 import type { SessionMessage } from "../../../core/session/model.js";
@@ -98,15 +97,6 @@ export function registerTuiKeyboard(deps: TuiKeyboardDependencies): void {
     leaderTimer = undefined;
   };
   onCleanup(clearLeader);
-
-  usePaste((event) => {
-    if (dialogs.dialog?.kind !== "providerAuth") return;
-    const pasted = stripAnsiSequences(decodePasteBytes(event.bytes)).replace(/[\r\n]/g, "");
-    if (!pasted) return;
-    event.preventDefault();
-    event.stopPropagation();
-    setSecretInput((value) => value + pasted);
-  });
 
   useKeyboard((key) => {
     const eventType = key.eventType === "release" ? "release" : "press";

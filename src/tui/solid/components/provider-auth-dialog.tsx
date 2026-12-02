@@ -9,6 +9,7 @@ import { Dialog, DialogLayout } from "./dialog.js";
 import type { ThemeColors } from "../../themes.js";
 import { useDialog } from "../context/dialog.js";
 import { recordTuiTestState } from "../../test-state.js";
+import { sanitizePastedSecret } from "../controllers/provider-input.js";
 
 /** Owns provider credential entry, secure persistence and model discovery. */
 export function ProviderAuthDialog(props: {
@@ -38,7 +39,7 @@ export function ProviderAuthDialog(props: {
 
   usePaste((event) => {
     if (saving()) return;
-    const pasted = stripAnsiSequences(decodePasteBytes(event.bytes)).replace(/[\\r\\n]/g, "");
+    const pasted = sanitizePastedSecret(stripAnsiSequences(decodePasteBytes(event.bytes)));
     if (!pasted) return;
     event.preventDefault();
     event.stopPropagation();
@@ -198,7 +199,7 @@ export function CustomProviderDialog(props: {
   };
   usePaste((event) => {
     if (saving()) return;
-    const pasted = stripAnsiSequences(decodePasteBytes(event.bytes)).replace(/[\\r\\n]/g, "");
+    const pasted = sanitizePastedSecret(stripAnsiSequences(decodePasteBytes(event.bytes)));
     if (!pasted) return;
     event.preventDefault();
     event.stopPropagation();
