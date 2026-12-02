@@ -9,6 +9,7 @@ import { authCommand } from "./commands/auth.js";
 import { configCommand } from "./commands/config.js";
 import { doctorCommand } from "./commands/doctor.js";
 import { mcpCommand } from "./commands/mcp.js";
+import { pluginsCommand, pluginsHelp } from "./commands/plugins.js";
 import { agentsCommand } from "./commands/agents.js";
 import { worktreeCommand } from "./commands/worktree.js";
 import { pathsCommand, upgradeCommand, uninstallCommand } from "./commands/maintenance.js";
@@ -32,6 +33,7 @@ const COMMANDS = new Set([
   "config",
   "doctor",
   "mcp",
+  "plugins",
   "agents",
   "agent",
   "worktree",
@@ -250,6 +252,8 @@ export async function runCli(argv: string[]): Promise<number> {
       return doctorCommand(args);
     case "mcp":
       return mcpCommand(args);
+    case "plugins":
+      return pluginsCommand(args);
     case "agents":
     case "agent":
       return agentsCommand(args);
