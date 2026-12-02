@@ -1,6 +1,6 @@
 /** @jsxImportSource @opentui/solid */
 import { createEffect, createMemo, createSignal, onCleanup, Show, Switch, Match, untrack } from "solid-js";
-import { useKeyboard, useTerminalDimensions } from "@opentui/solid";
+import { useKeyboard, useRenderer, useTerminalDimensions } from "@opentui/solid";
 import type { AgentRuntime } from "../../core/agent/runtime.js";
 import { readGlobalConfigFile, readSettings, writeGlobalConfig, writeSettings } from "../../core/config/loader.js";
 import type { PermissionQueue } from "../controllers/permission-queue.js";
@@ -49,6 +49,7 @@ export function SolidTuiApp(props: SolidTuiAppProps) {
 
 function SolidTuiContent(props: SolidTuiAppProps) {
   const dimensions = useTerminalDimensions();
+  const renderer = useRenderer();
   const route = useRoute();
   const session = useSession();
   const agent = useAgent();
@@ -211,6 +212,18 @@ function SolidTuiContent(props: SolidTuiAppProps) {
       agent.cancel();
       permission.denyAll();
       setBusy(false);
+      return;
+    }
+    if (matches("app.exit")) {
+      key.preventDefault();
+      key.stopPropagation();
+      if (busy()) {
+        agent.cancel();
+        permission.denyAll();
+        setBusy(false);
+      } else if (typed !== "d" || !composer()?.getText()) {
+        renderer.destroy();
+      }
       return;
     }
     if (matches("command.palette.show")) {
