@@ -2,9 +2,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Box, Text, useApp, useInput, usePaste, useTerminalSize } from "./opentui-compat.js";
 import { applyAgentEvent } from "./events.js";
-import { createAgentEventQueue } from "./controllers/agent-event-queue.js";
 import { createAgentEventHandler } from "./controllers/agent-event-handler.js";
-import { createAgentRunControl } from "./controllers/agent-run-control.js";
 import { createAgentRuntimeController } from "./controllers/agent-runtime-controller.js";
 import { openExternalEditor } from "./editor.js";
 import { createTuiClipboard } from "./clipboard.js";
@@ -41,7 +39,7 @@ import {
   reopenLastClosedTab,
   type TabState,
 } from "./tab-state.js";
-import { executeAgentRun } from "./controllers/agent-runner.js";
+import { createAgentController } from "./controllers/agent-controller.js";
 import { useSessionTabs } from "./controllers/use-session-tabs.js";
 import { usePromptHistory } from "./controllers/use-prompt-history.js";
 import { useSessionWorkspace } from "./controllers/use-session-workspace.js";
@@ -213,10 +211,9 @@ function AppContent(props: AppProps): React.ReactNode {
   const filesRef = useRef<Array<{ relative: string }> | undefined>(undefined);
   const runtimeRef = useRef<AgentRuntime | undefined>(undefined);
   const runtimeControllerRef = useRef(createAgentRuntimeController());
-  const runControlRef = useRef(createAgentRunControl());
+  const agentControllerRef = useRef(createAgentController());
   const eventRef = useRef<(event: AgentEvent) => void>(() => undefined);
   const flushRef = useRef<() => void>(() => undefined);
-  const eventQueueRef = useRef(createAgentEventQueue());
   const permissionQueueRef = useRef<PermissionQueueEntry[]>([]);
 
   const modelFetchRef = useRef(0);
@@ -301,7 +298,7 @@ function AppContent(props: AppProps): React.ReactNode {
   const cancelRun = (text?: string) => {
     queuedPromptsRef.current = [];
     setQueuedCount(0);
-    runControlRef.current.cancel();
+    agentControllerRef.current.cancel();
     busyRef.current = false;
     setBusy(false);
     denyAllPermissions();
@@ -567,9 +564,7 @@ function AppContent(props: AppProps): React.ReactNode {
 
     promptHistory.add(prompt);
 
-    const runToken = runControlRef.current.begin();
-
-    await executeAgentRun(runtimeRef.current!, {
+    await agentControllerRef.current.run(runtimeRef.current!, {
       prompt,
       sessionId: sessionIdRef.current,
       agent: agentRef.current,
@@ -577,7 +572,6 @@ function AppContent(props: AppProps): React.ReactNode {
       images: pendingImages,
       signal: runToken.controller.signal,
     }, {
-      isCurrent: runToken.isCurrent,
       onSuccess: (result) => {
         if (!sessionIdRef.current) bindSession(result.sessionId, result.session.title);
         refreshSession(result.sessionId);
@@ -590,7 +584,6 @@ function AppContent(props: AppProps): React.ReactNode {
       onFinally: () => {
         setBusy(false);
         busyRef.current = false;
-        runControlRef.current.finish(runToken);
         if (appConfig.attention?.sound) process.stdout.write("\x07");
         if (appConfig.attention?.notifications) {
           process.stdout.write(`\x1b]9;CodeAgent: ${errorText ? "Run needs attention" : "Task completed"}\x07`);
@@ -1750,7 +1743,7 @@ function AppContent(props: AppProps): React.ReactNode {
       disposed = true;
       for (const entry of permissionQueueRef.current.splice(0)) entry.resolve("deny");
       setPermission(undefined);
-      runControlRef.current.abort();
+      agentControllerRef.current.abort();
       runtimeRef.current = undefined;
       void runtimeControllerRef.current.stop({ store: false });
       if (notifyTimerRef.current) clearTimeout(notifyTimerRef.current);
@@ -1778,13 +1771,13 @@ function AppContent(props: AppProps): React.ReactNode {
       setBusy(false);
       busyRef.current = false;
     },
-    onTranscriptEvent: (event) => eventQueueRef.current.push(event),
+    onTranscriptEvent: (event) => agentControllerRef.current.enqueue(event),
     onMessageCompleted: () => setReloadTick((tick) => tick + 1),
   });
   eventRef.current = handleEvent;
 
   const flush = () => {
-    const events = eventQueueRef.current.take();
+    const events = agentControllerRef.current.takeEvents();
     if (!events.length) return;
     setMessages((prev) => events.reduce((next, event) => applyAgentEvent(next, event), prev));
   };
