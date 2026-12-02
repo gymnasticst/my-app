@@ -29,6 +29,7 @@ export function PromptComposer(props: {
 }) {
   let input: TextareaRenderable | undefined;
   let disposed = false;
+  let submitTimer: ReturnType<typeof setTimeout> | undefined;
 
   const handle: PromptComposerHandle = {
     focus: () => input?.focus(),
@@ -65,6 +66,7 @@ export function PromptComposer(props: {
 
   onCleanup(() => {
     disposed = true;
+    if (submitTimer !== undefined) clearTimeout(submitTimer);
     props.onReady?.(undefined);
   });
 
@@ -113,10 +115,14 @@ export function PromptComposer(props: {
         }}
         onSubmit={() => {
           if (props.disabled) return;
-          // Defer twice so terminal IME composition is committed before reading.
-          setTimeout(() => setTimeout(() => {
-            if (!props.disabled) props.onSubmit?.(input?.plainText ?? "");
-          }, 0), 0);
+          // OpenTUI may clear the textarea as part of submit. Capture the
+          // committed value before deferring application-level submission.
+          const value = input?.plainText ?? "";
+          if (submitTimer !== undefined) clearTimeout(submitTimer);
+          submitTimer = setTimeout(() => {
+            submitTimer = undefined;
+            if (!disposed && !props.disabled) props.onSubmit?.(value);
+          }, 0);
         }}
         ref={(renderable: TextareaRenderable) => {
           input = renderable;
