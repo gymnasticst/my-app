@@ -7,8 +7,7 @@ import { loadCommands } from "../../core/commands/loader.js";
 import { readGlobalConfigFile, writeGlobalConfig } from "../../core/config/loader.js";
 import { createCompletionController } from "./controllers/completion.js";
 import type { PermissionQueue } from "../controllers/permission-queue.js";
-import { buildTranscript } from "../viewport.js";
-import { routeContentHeight, sessionFrameLayout, sessionSidebarFits } from "../layout.js";
+import { createSessionViewModel } from "./controllers/session-view.js";
 import { createPromptHistoryController } from "../controllers/prompt-history.js";
 import type { TuiRuntime } from "../runtime.js";
 import { SolidTuiProvider } from "./provider.js";
@@ -434,29 +433,26 @@ function SolidTuiContent(props: SolidTuiAppProps) {
     />
   );
 
-  const contentHeight = () => routeContentHeight(
-    dimensions().height,
-    route.data.type,
-    Boolean(permission.pending),
-  );
-  const transcriptWidth = () => sessionFrameLayout(
-    dimensions().width,
-    showSidebar() && sessionSidebarFits(dimensions().width, sidebarWidth()),
-    showScrollbar(),
-    sidebarWidth(),
-  ).contentWidth;
-  const transcript = createMemo(() => buildTranscript(messages(), {
-    width: transcriptWidth(),
-    theme: theme(),
-    expanded: expanded(),
-    showReasoning: showReasoning(),
-    streaming: busy(),
-    verbosity: verbosity(),
-    grouping: grouping(),
-    markdown: markdown(),
-    imagePreview: imagePreview(),
-    tps: tps(),
-  }));
+  const sessionView = createSessionViewModel({
+    dimensions,
+    routeType: () => route.data.type,
+    permissionPending: () => Boolean(permission.pending),
+    showSidebar,
+    sidebarWidth,
+    showScrollbar,
+    messages,
+    theme,
+    expanded,
+    showReasoning,
+    streaming: busy,
+    verbosity,
+    grouping,
+    markdown,
+    imagePreview,
+    tps,
+  });
+  const contentHeight = sessionView.contentHeight;
+  const transcript = sessionView.transcript;
   const visibleCompletions = createMemo(() => {
     const state = completion();
     if (!state) return [];
