@@ -217,27 +217,27 @@ function SolidTuiContent(props: SolidTuiAppProps) {
   const sessions = createMemo(() => session.sessions.map((item) => ({ id: item.id, title: item.title })));
   const homeLines = createMemo(() => [
     { text: "CODEAGENT", color: theme().colors.accent, bold: true },
-    { text: "AI coding agent for your terminal", color: theme.colors.text },
+    { text: "AI coding agent for your terminal", color: theme().colors.text },
     { text: "" },
-    { text: props.directory, color: theme.colors.muted },
+    { text: props.directory, color: theme().colors.muted },
     { text: "" },
-    { text: "Start a task", color: theme.colors.assistant, bold: true },
-    { text: "Describe what you want to build, inspect, or change.", color: theme.colors.text },
-    { text: "Your existing providers, tools, permissions, and session store are used.", color: theme.colors.dim },
+    { text: "Start a task", color: theme().colors.assistant, bold: true },
+    { text: "Describe what you want to build, inspect, or change.", color: theme().colors.text },
+    { text: "Your existing providers, tools, permissions, and session store are used.", color: theme().colors.dim },
   ]);
 
   return (
-    <box flexDirection="column" height={dimensions().height} backgroundColor={theme.colors.bg}>
+    <box flexDirection="column" height={dimensions().height} backgroundColor={theme().colors.bg}>
       <box height={1} flexDirection="row" justifyContent="space-between" paddingLeft={1} paddingRight={1}>
-        <text fg={theme.colors.accent} wrapMode="none">CodeAgent</text>
-        <text fg={theme.colors.muted} wrapMode="none">{props.directory}</text>
+        <text fg={theme().colors.accent} wrapMode="none">CodeAgent</text>
+        <text fg={theme().colors.muted} wrapMode="none">{props.directory}</text>
       </box>
       <Switch fallback={<HomeScreen
         height={contentHeight()}
         lines={homeLines()}
         totalLines={homeLines().length}
         scrollOffset={0}
-        colors={theme.colors}
+        colors={theme().colors}
       />}>
         <Match when={route.data.type === "home"}>
           <HomeScreen
@@ -245,7 +245,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
             lines={homeLines()}
             totalLines={homeLines().length}
             scrollOffset={0}
-            colors={theme.colors}
+            colors={theme().colors}
           />
         </Match>
         <Match when={route.data.type === "session"}>
@@ -261,39 +261,39 @@ function SolidTuiContent(props: SolidTuiAppProps) {
             totalLines={transcript().length}
             scrollOffset={scrollOffset()}
             aboveLine={visible().above > 0 ? `↑ ${visible().above} earlier lines` : undefined}
-            colors={theme.colors}
+            colors={theme().colors}
           />
         </Match>
       </Switch>
       <Show when={error()}>
         <box paddingLeft={1} paddingRight={1}>
-          <text fg={theme.colors.error} wrapMode="none" truncate>{error()}</text>
+          <text fg={theme().colors.error} wrapMode="none" truncate>{error()}</text>
         </box>
       </Show>
       <Show when={permission.pending}>
         {(request) => (
           <box
             borderStyle="rounded"
-            borderColor={theme.colors.warning}
+            borderColor={theme().colors.warning}
             paddingLeft={1}
             paddingRight={1}
             flexDirection="column"
           >
-            <text fg={theme.colors.warning} wrapMode="none" truncate>Permission required · {request().title}</text>
-            <text fg={theme.colors.muted} wrapMode="none" truncate>{request().action} · {request().resource}</text>
+            <text fg={theme().colors.warning} wrapMode="none" truncate>Permission required · {request().title}</text>
+            <text fg={theme().colors.muted} wrapMode="none" truncate>{request().action} · {request().resource}</text>
             <Show when={request().details}>
-              <text fg={theme.colors.text}>{request().details}</text>
+              <text fg={theme().colors.text}>{request().details}</text>
             </Show>
             <box flexDirection="row" gap={2}>
-              <text fg={theme.colors.success} onMouseUp={() => permission.answer("allow")}>[A] Allow once</text>
-              <text fg={theme.colors.accent} onMouseUp={() => permission.answer("always")}>[Y] Always</text>
-              <text fg={theme.colors.error} onMouseUp={() => permission.answer("deny")}>[D] Deny</text>
+              <text fg={theme().colors.success} onMouseUp={() => permission.answer("allow")}>[A] Allow once</text>
+              <text fg={theme().colors.accent} onMouseUp={() => permission.answer("always")}>[Y] Always</text>
+              <text fg={theme().colors.error} onMouseUp={() => permission.answer("deny")}>[D] Deny</text>
             </box>
           </box>
         )}
       </Show>
       <DialogHost
-        colors={theme.colors}
+        colors={theme().colors}
         height={10}
         onSelect={(state: DialogState, item: DialogItem) => {
           if (state.kind === "sessions") {
@@ -331,8 +331,8 @@ function SolidTuiContent(props: SolidTuiAppProps) {
       />
       <PromptComposer
         height={4}
-        borderColor={busy() ? theme.colors.accent : theme.colors.border}
-        colors={theme.colors}
+        borderColor={busy() ? theme().colors.accent : theme().colors.border}
+        colors={theme().colors}
         value={input()}
         disabled={busy() || Boolean(dialogs.dialog)}
         onChange={setInput}
@@ -344,8 +344,8 @@ function SolidTuiContent(props: SolidTuiAppProps) {
         }}
       />
       <box height={1} flexDirection="row" justifyContent="space-between" paddingLeft={1} paddingRight={1}>
-        <text fg={theme.colors.dim} wrapMode="none">{busy() ? "Agent is working…" : `${agentName()} · ${model() ?? "no model"}`}</text>
-        <text fg={theme.colors.dim} wrapMode="none">{busy() ? "Esc: interrupt" : "Enter: send"}</text>
+        <text fg={theme().colors.dim} wrapMode="none">{busy() ? "Agent is working…" : `${agentName()} · ${model() ?? "no model"}`}</text>
+        <text fg={theme().colors.dim} wrapMode="none">{busy() ? "Esc: interrupt" : "Enter: send"}</text>
       </box>
     </box>
   );
