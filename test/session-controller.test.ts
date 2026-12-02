@@ -19,6 +19,19 @@ function fixture() {
       sessions.filter((session) => !directory || session.directory === directory),
     getSession: (id: string) => sessions.find((session) => session.id === id),
     listMessages: (id: string) => messages.get(id) ?? [],
+    updateSession: (id: string, patch: Partial<Session>) => {
+      const session = sessions.find((item) => item.id === id);
+      if (!session) throw new Error("missing session");
+      Object.assign(session, patch);
+      return session;
+    },
+    deleteSession: (id: string) => {
+      const index = sessions.findIndex((item) => item.id === id);
+      if (index < 0) return false;
+      sessions.splice(index, 1);
+      messages.delete(id);
+      return true;
+    },
     createSession: (input: { directory: string; title?: string; agent?: string; model?: string }) => {
       const session: Session = {
         id: `created-${++nextId}`,
@@ -73,4 +86,27 @@ test("refresh reloads sessions and active session messages", () => {
   ]);
   controller.refresh();
   assert.equal(controller.getSnapshot().messages[0]?.id, "m-2");
+});
+
+test("rename updates a project session and rejects empty or foreign titles", () => {
+  const { store } = fixture();
+  const controller = createSessionController(store, "/project", "s-1");
+  let notifications = 0;
+  controller.subscribe(() => notifications++);
+
+  assert.equal(controller.rename("s-1", "Renamed session"), true);
+  assert.equal(controller.getSnapshot().activeSession?.title, "Renamed session");
+  assert.equal(controller.rename("s-1", "   "), false);
+  assert.equal(controller.rename("other", "Wrong project"), false);
+  assert.equal(notifications, 1);
+});
+
+test("delete removes a project session and selects a replacement when active", () => {
+  const { store } = fixture();
+  const controller = createSessionController(store, "/project", "s-1");
+
+  assert.equal(controller.delete("other"), false);
+  assert.equal(controller.delete("s-1"), true);
+  assert.equal(controller.getSnapshot().activeSession?.id, "s-2");
+  assert.deepEqual(controller.getSnapshot().sessions.map((session) => session.id), ["s-2"]);
 });
