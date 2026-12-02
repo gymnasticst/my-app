@@ -45,20 +45,66 @@ export function createTuiSettingsActions(options: TuiSettingsActionsOptions) {
     })),
   );
 
+  let modelCatalogRequest = 0;
+
   const openModelsDialog = () => {
     const models = options.providers.configuredModels();
-    if (!models.length) {
+    const availableProviders = options.providers.info().filter((provider) => provider.configured || provider.local);
+    if (!models.length && !availableProviders.length) {
       openProvidersDialog();
       return;
     }
-    options.dialogs.open(
-      { kind: "models", query: "", index: 0 },
-      models.map((item) => ({
+
+    const toItems = (entries: Array<{ ref: string; name: string; provider: string }>) =>
+      entries.map((item) => ({
         value: item.ref,
         label: item.name,
         hint: item.provider,
-      })),
+      }));
+
+    options.dialogs.open(
+      { kind: "models", query: "", index: 0 },
+      models.length ? toItems(models) : [{ value: "__loading__", label: "Loading available models…" }],
     );
+
+    if (!availableProviders.length) return;
+    const request = ++modelCatalogRequest;
+    void Promise.allSettled(availableProviders.map(async (provider) => ({
+      provider,
+      ids: await options.providers.listModels(provider.id),
+    }))).then((results) => {
+      if (request !== modelCatalogRequest || options.dialogs.dialog?.kind !== "models") return;
+
+      const discovered = new Map<string, { ref: string; name: string; provider: string }>();
+      for (const model of models) discovered.set(model.ref, model);
+      const failures: string[] = [];
+      for (const result of results) {
+        if (result.status === "rejected") {
+          failures.push(result.reason instanceof Error ? result.reason.message : String(result.reason));
+          continue;
+        }
+        for (const id of result.value.ids) {
+          const ref = result.value.provider.id + "/" + id;
+          if (!discovered.has(ref)) {
+            discovered.set(ref, {
+              ref,
+              name: id,
+              provider: result.value.provider.name,
+            });
+          }
+        }
+      }
+
+      const items = toItems([...discovered.values()].sort((a, b) => a.ref.localeCompare(b.ref)));
+      options.dialogs.setDialogItems(items);
+      if (failures.length) {
+        options.setError(failures.join(" · "));
+      } else if (!items.length) {
+        options.setError("No models were returned by the configured providers.");
+      } else {
+        options.setError(undefined);
+      }
+    });
   };
 
   const openAgentsDialog = () => options.dialogs.open(
