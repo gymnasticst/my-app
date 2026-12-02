@@ -44,19 +44,18 @@ export function registerCustomProvider(
     throw new CodeAgentError("CONFIG", `Provider ID "${id}" is reserved by a built-in provider.`);
   }
 
-  const existing = registry.config.provider?.[id];
-  const safeOptions = { ...(existing?.options ?? {}) };
-  delete safeOptions.apiKey;
-  const provider: ProviderConfig = {
-    ...(existing ?? {}),
-    name,
-    api: "openai",
-    options: { baseURL },
-  };
   const global = readGlobalConfigFile();
   const globalProviders = global.provider && typeof global.provider === "object" && !Array.isArray(global.provider)
     ? global.provider as Record<string, unknown>
     : {};
+  if (registry.config.provider?.[id] || globalProviders[id]) {
+    throw new CodeAgentError("CONFIG", `Provider ID "${id}" already exists. Choose a different provider name or configure the existing provider.`);
+  }
+  const provider: ProviderConfig = {
+    name,
+    api: "openai",
+    options: { baseURL },
+  };
   writeGlobalConfig({ ...global, provider: { ...globalProviders, [id]: provider } });
 
   // Credentials stay in the permission-restricted auth store, never in the config file.
