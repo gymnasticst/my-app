@@ -31,7 +31,7 @@ export function PromptComposer(props: {
   const traceInput = (label: string, value: unknown) => {
     const path = process.env.CODEAGENT_DEBUG_TUI_LOG;
     if (process.env.CODEAGENT_DEBUG_TUI === "1" && path) {
-      appendFileSync(path, label + " " + JSON.stringify(value) + "\\n", { mode: 0o600 });
+      appendFileSync(path, label + " " + JSON.stringify(value) + "\n", { mode: 0o600 });
     }
   };
 
