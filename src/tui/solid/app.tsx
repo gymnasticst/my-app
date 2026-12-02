@@ -4,9 +4,6 @@ import { createComponent } from "@opentui/solid";
 import { useRenderer, useTerminalDimensions } from "@opentui/solid";
 import type { AgentRuntime } from "../../core/agent/runtime.js";
 import { loadCommands } from "../../core/commands/loader.js";
-import { mkdirSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
-import { sessionToJson, sessionToMarkdown } from "../../core/session/export.js";
 import { openExternalEditor } from "../editor.js";
 import { createCompletionController } from "./controllers/completion.js";
 import type { PermissionQueue } from "../controllers/permission-queue.js";
@@ -31,6 +28,7 @@ import { registerAgentRuntimeEvents } from "./controllers/runtime-events.js";
 import { createTuiSettingsActions } from "./controllers/settings-actions.js";
 import { createTuiDialogActions } from "./controllers/dialog-actions.js";
 import { createTuiState } from "./controllers/state.js";
+import { createTuiSessionActions } from "./controllers/session-actions.js";
 import { PermissionPrompt } from "./components/permission-prompt.js";
 import { ProviderAuthPrompt } from "./components/provider-auth-prompt.js";
 import { TodoPanel } from "./components/todo-panel.js";
@@ -278,29 +276,13 @@ function SolidTuiContent(props: SolidTuiAppProps) {
     composer()?.setText(next, position);
   };
 
-  const exportSession = (format: "markdown" | "json") => {
-    const active = session.activeSession;
-    if (!active) {
-      setError("Open a session before exporting it.");
-      return;
-    }
-    try {
-      const directory = join(props.directory, ".codeagent", "exports");
-      mkdirSync(directory, { recursive: true });
-      const safeId = active.id.replace(/[^a-zA-Z0-9_-]/g, "").slice(-24) || "session";
-      const stamp = new Date().toISOString().replace(/[:.]/g, "-");
-      const extension = format === "json" ? "json" : "md";
-      const path = join(directory, "session-" + safeId + "-" + stamp + "." + extension);
-      const content = format === "json"
-        ? sessionToJson(active, [...session.messages])
-        : sessionToMarkdown(active, [...session.messages]);
-      writeFileSync(path, content, { encoding: "utf8", flag: "wx" });
-      setNotice("Session exported: " + path);
-      setError(undefined);
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : String(cause));
-    }
-  };
+  const sessionActions = createTuiSessionActions({
+    session,
+    directory: props.directory,
+    setError,
+    setNotice,
+  });
+  const { exportSession } = sessionActions;
 
   const openPromptEditor = async () => {
     try {
