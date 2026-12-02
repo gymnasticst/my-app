@@ -110,6 +110,8 @@ export async function runTui(options: TuiOptions): Promise<number> {
       ),
       renderer,
     );
+    // Keep native Textarea edits flushing to the PTY after the Solid tree updates.
+    renderer.start();
 
     await new Promise<void>((resolveExit) => {
       if (renderer!.isDestroyed) {
