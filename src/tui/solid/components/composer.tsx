@@ -20,7 +20,7 @@ export function PromptComposer(props: {
   height: number;
   borderColor: string;
   colors: ThemeColors;
-  value?: string | (() => string | undefined);
+  value?: string;
   disabled?: boolean;
   placeholder?: string;
   onChange?: (value: string, cursorOffset?: number) => void;
@@ -32,10 +32,6 @@ export function PromptComposer(props: {
   let input: TextareaRenderable | undefined;
   let disposed = false;
   let timerProbeScheduled = false;
-  const getValue = () => {
-    const value = typeof props.value === "function" ? props.value() : props.value;
-    return value ?? "";
-  };
 
   const handle: PromptComposerHandle = {
     focus: () => input?.focus(),
@@ -44,7 +40,7 @@ export function PromptComposer(props: {
       input?.setText("");
       props.onChange?.("");
     },
-    getText: () => input?.plainText ?? getValue(),
+    getText: () => input?.plainText ?? props.value ?? "",
     getCursorOffset: () => input?.cursorOffset ?? 0,
     setText: (value, cursorOffset) => {
       input?.setText(value);
