@@ -17,6 +17,9 @@ test("matches OpenCode leader defaults for core TUI navigation", () => {
   assert.equal(keybindMatches(undefined, "editor.open", "e", {}, true), true);
   assert.equal(keybindMatches(undefined, "session.timeline", "g", {}, true), true);
   assert.equal(keybindMatches(undefined, "session.tab.close", "w", {}, true), true);
+  assert.equal(keybindMatches(undefined, "session.tab.select.1", "1", {}, true), true);
+  assert.equal(keybindMatches(undefined, "session.tab.select.1", "1", { ctrl: true }), true);
+  assert.equal(keybindMatches(undefined, "session.tab.select.10", "0", {}, true), true);
   assert.equal(keybindMatches(undefined, "app.exit", "q", {}, true), true);
 });
 
