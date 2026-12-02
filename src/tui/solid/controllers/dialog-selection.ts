@@ -72,6 +72,7 @@ export interface DialogSelectionDependencies {
   requestSnapshotAction(action: "undo" | "redo"): void;
   exportSession(format: "markdown" | "json"): void;
   applySetting(id: string): void;
+  persistModel(value: string): void;
   switchSession(id: string): void;
 }
 
@@ -83,6 +84,7 @@ export function createDialogSelectionHandler(deps: DialogSelectionDependencies) 
     setOpenSessionIds, setClosedSessionIds, setMessages,
     setNotice, setError, setPendingDeleteSessionId, setPendingSnapshotId,
     setPendingSnapshotAction, setAuthProvider, setSecretInput, setModel,
+    persistModel,
     setAgentName, setTheme, theme, appConfig, applySetting,
     openSessionsDialog, openModelsDialog, openProvidersDialog, openAgentsDialog,
     openThemesDialog, openSettingsDialog, openGitStatusDialog, openToolsDialog,
@@ -231,12 +233,15 @@ export function createDialogSelectionHandler(deps: DialogSelectionDependencies) 
             }
           } else if (state.kind === "models") {
             try {
-              props.providers.resolveModel(item.value);
+              props.providers.splitModelRef(item.value);
+              persistModel(item.value);
               setModel(item.value);
               const id = session.activeSession?.id;
               if (id) props.store.updateSession(id, { model: item.value });
+              setError(undefined);
             } catch (cause) {
               setError(cause instanceof Error ? cause.message : String(cause));
+              return;
             }
           } else if (state.kind === "settings") {
             applySetting(item.value);

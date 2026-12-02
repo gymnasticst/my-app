@@ -7,6 +7,7 @@ import type { ThemeColors } from "../../themes.js";
 export function DialogSelect(props: {
   items: readonly { item: DialogItem; index: number }[];
   selectedIndex: number;
+  selectedValue?: string;
   empty: boolean;
   colors: ThemeColors;
   onSelect: (item: DialogItem) => void;
@@ -20,7 +21,7 @@ export function DialogSelect(props: {
               fg: entry.index === props.selectedIndex ? props.colors.selectionText : props.colors.text,
               bg: entry.index === props.selectedIndex ? props.colors.accent : undefined,
             }}>
-              {entry.index === props.selectedIndex ? "› " : "  "}{entry.item.label}{entry.item.hint ? `  · ${entry.item.hint}` : ""}
+              {entry.index === props.selectedIndex ? "› " : "  "}{entry.item.value === props.selectedValue ? "✓ " : "  "}{entry.item.label}{entry.item.hint ? `  · ${entry.item.hint}` : ""}
             </span>
           </text>
         )}

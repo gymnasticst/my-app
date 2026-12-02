@@ -15,6 +15,7 @@ export function ModelDialog(props: {
   state: DialogState;
   colors: ThemeColors;
   height?: number;
+  selectedModel?: string;
   onSelect: (item: DialogItem) => void;
 }) {
   const dialog = useDialog();
@@ -98,7 +99,7 @@ export function ModelDialog(props: {
     >
       <DialogLayout
         title="Select model"
-        description={state().query ? `Filter: ${state().query}` : "Search models by name, ID or provider · ↑↓ select · enter confirm"}
+        description={state().query ? `Filter: ${state().query}` : `Current: ${props.selectedModel ?? "not set"} · Search by model ID or provider`}
         footer="↑↓ navigate · enter select · esc close"
         accentColor={props.colors.accent}
         mutedColor={props.colors.dim}
@@ -110,6 +111,7 @@ export function ModelDialog(props: {
           <DialogSelect
             items={visibleItems()}
             selectedIndex={state().index}
+            selectedValue={props.selectedModel}
             empty={filtered().length === 0}
             colors={props.colors}
             onSelect={(item) => { if (item.value !== LOADING_VALUE) props.onSelect(item); }}

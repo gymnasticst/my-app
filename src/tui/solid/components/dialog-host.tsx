@@ -16,6 +16,7 @@ export function DialogHost(props: {
   authProvider?: string;
   secret: string;
   providers: ProviderRegistry;
+  selectedModel?: string;
   setSecret: (next: string | ((current: string) => string)) => void;
   setError: (next: string | undefined) => void;
   setNotice: (next: string | undefined) => void;
@@ -54,6 +55,7 @@ export function DialogHost(props: {
             state={state()}
             colors={props.colors}
             height={props.height}
+            selectedModel={props.selectedModel}
             onSelect={(item) => props.onSelect(state(), item)}
           />
         )}

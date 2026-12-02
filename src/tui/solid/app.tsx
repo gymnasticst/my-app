@@ -4,6 +4,7 @@ import { createComponent } from "@opentui/solid";
 import { useRenderer, useTerminalDimensions } from "@opentui/solid";
 import type { AgentRuntime } from "../../core/agent/runtime.js";
 import { loadCommands } from "../../core/commands/loader.js";
+import { readGlobalConfigFile, writeGlobalConfig } from "../../core/config/loader.js";
 import { createCompletionController } from "./controllers/completion.js";
 import type { PermissionQueue } from "../controllers/permission-queue.js";
 import { buildTranscript } from "../viewport.js";
@@ -309,6 +310,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
     setAgentName,
     setTheme,
     applySetting,
+    persistModel: (value) => writeGlobalConfig({ ...readGlobalConfigFile(), model: value }),
     openSessionsDialog,
     openModelsDialog,
     openProvidersDialog,
@@ -553,6 +555,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
         authProvider={authProvider()}
         secret={secretInput()}
         providers={props.providers}
+        selectedModel={model()}
         setSecret={setSecretInput}
         setError={setError}
         setNotice={setNotice}
