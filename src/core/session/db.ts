@@ -263,7 +263,7 @@ export class SessionStore {
       try {
         const parsed: unknown = JSON.parse(value);
         if (!Array.isArray(parsed)) return [];
-        return [...new Set(parsed.filter((item): item is string => typeof item === "string" && valid.has(item)))].slice(-9);
+        return [...new Set(parsed.filter((item): item is string => typeof item === "string" && valid.has(item)))].slice(-10);
       } catch {
         return [];
       }
@@ -280,7 +280,7 @@ export class SessionStore {
     );
     const normalize = (values: unknown): string[] => {
       if (!Array.isArray(values)) return [];
-      return [...new Set(values.filter((item): item is string => typeof item === "string" && valid.has(item)))].slice(-9);
+      return [...new Set(values.filter((item): item is string => typeof item === "string" && valid.has(item)))].slice(-10);
     };
     const openIds = normalize(state.openIds);
     const open = new Set(openIds);
