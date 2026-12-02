@@ -1,6 +1,6 @@
 /**
- * Responsive session-pane geometry aligned with OpenCode's terminal layout.
- * Kept independent of React/OpenTUI so sizing behavior can be unit tested.
+ * Responsive terminal geometry aligned with OpenCode's layout.
+ * Kept framework-neutral so sizing behavior can be unit tested.
  */
 export const SESSION_SIDEBAR_WIDTH = 42;
 export const SESSION_TABS_COMPACT_WIDTH = 5;
@@ -47,4 +47,19 @@ export function sessionFrameLayout(
     safeWidth - sidebarWidth - (sidebarWidth ? 3 : 0) - (showScrollbar ? 3 : 0) - 2,
   );
   return { sidebarWidth, contentWidth };
+}
+
+export function routeContentHeight(
+  totalHeight: number,
+  route: "home" | "session",
+  permissionPending = false,
+  dialogOpen = false,
+  todoHeight = 0,
+): number {
+  const fixedHeight = route === "home" ? 3 : 7;
+  return Math.max(
+    3,
+    Math.floor(totalHeight) - fixedHeight -
+      (permissionPending ? 4 : 0) - (dialogOpen ? 11 : 0) - Math.max(0, Math.floor(todoHeight)),
+  );
 }
