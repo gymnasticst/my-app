@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { ConfigSchema } from "../src/core/config/schema.js";
+import { credentialSource, envKeyName, resolveApiKey, saveCredential } from "../src/core/auth/store.js";
 import { ProviderRegistry } from "../src/core/providers/registry.js";
 import { resetPathsCache } from "../src/util/paths.js";
 
@@ -98,4 +99,24 @@ test("model listing has a bounded timeout", async (t) => {
 test("local providers do not require API keys", () => {
   const registry = new ProviderRegistry(ConfigSchema.parse({}));
   assert.equal(registry.info().find((provider) => provider.id === "ollama")?.local, true);
+});
+
+
+test("provider credentials saved by the TUI are immediately resolvable and environment keys take precedence", (t) => {
+  useTemporaryHome(t);
+  const variable = envKeyName("mock");
+  const previous = process.env[variable];
+  delete process.env[variable];
+  t.after(() => {
+    if (previous === undefined) delete process.env[variable];
+    else process.env[variable] = previous;
+  });
+
+  saveCredential("mock", "stored-secret");
+  assert.equal(resolveApiKey({ provider: "mock" }), "stored-secret");
+  assert.equal(credentialSource({ provider: "mock" }), "auth.json");
+
+  process.env[variable] = "environment-secret";
+  assert.equal(resolveApiKey({ provider: "mock" }), "environment-secret");
+  assert.equal(credentialSource({ provider: "mock" }), "env:" + variable);
 });
