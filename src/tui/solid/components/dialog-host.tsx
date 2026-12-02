@@ -5,6 +5,7 @@ import type { DialogItem, DialogState } from "../../controllers/dialog-store.js"
 import type { ThemeColors } from "../../themes.js";
 import { useDialog } from "../context/dialog.js";
 import { ProviderAuthDialog } from "./provider-auth-dialog.js";
+import { ModelDialog } from "./model-dialog.js";
 import { SelectionDialog } from "./selection-dialog.js";
 import { recordTuiTestState } from "../../test-state.js";
 
@@ -23,14 +24,14 @@ export function DialogHost(props: {
 }) {
   const dialog = useDialog();
   const providerAuth = createMemo(() => dialog.dialog?.kind === "providerAuth");
+  const modelDialog = createMemo(() => dialog.dialog?.kind === "models" ? dialog.dialog : undefined);
   const selectionDialog = createMemo(() => {
     const state = dialog.dialog;
-    return state && state.kind !== "providerAuth" ? state : undefined;
+    return state && state.kind !== "providerAuth" && state.kind !== "models" ? state : undefined;
   });
 
   createEffect(() => {
-    const state = dialog.dialog;
-    recordTuiTestState("dialog-host-state", { kind: state?.kind ?? "closed" });
+    recordTuiTestState("dialog-host-state", { kind: dialog.dialog?.kind ?? "closed" });
   });
 
   return (
@@ -46,6 +47,16 @@ export function DialogHost(props: {
           setNotice={props.setNotice}
           onCancel={props.onAuthCancel}
         />
+      </Match>
+      <Match when={modelDialog()}>
+        {(state) => (
+          <ModelDialog
+            state={state()}
+            colors={props.colors}
+            height={props.height}
+            onSelect={(item) => props.onSelect(state(), item)}
+          />
+        )}
       </Match>
       <Match when={selectionDialog()}>
         {(state) => (
