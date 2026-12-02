@@ -71,3 +71,42 @@ test("model picker remains open when the provider model controller rejects selec
   assert.equal(closed, false);
   assert.equal(selected, "openai/gpt-4o");
 });
+
+test("deleting the active session delegates cancellation and clears queued projections", () => {
+  let cancelled = 0;
+  let cleared = 0;
+  let attachmentsCleared = false;
+  let deleted = false;
+  const active = { id: "active" };
+  const handler = createDialogSelectionHandler({
+    services: {},
+    dialogs: { close() {} },
+    session: {
+      activeSession: active,
+      delete: (id: string) => { deleted = id === "active"; return true; },
+      get messages() { return []; },
+    },
+    route: { navigate() {} },
+    busy: () => true,
+    pendingDeleteSessionId: () => "active",
+    clearQueuedPrompts: () => { cleared++; },
+    cancelRun: () => { cancelled++; },
+    setAttachments: (value: string[]) => { attachmentsCleared = value.length === 0; },
+    setOpenSessionIds: () => {},
+    setClosedSessionIds: () => {},
+    setMessages: () => {},
+    setNotice: () => {},
+    setError: () => {},
+    setPendingDeleteSessionId: () => {},
+  } as unknown as DialogSelectionDependencies);
+
+  handler(
+    { kind: "sessionDeleteConfirm", query: "", index: 0 },
+    { value: "confirm", label: "Delete session" },
+  );
+
+  assert.equal(cancelled, 1);
+  assert.equal(cleared, 0);
+  assert.equal(attachmentsCleared, true);
+  assert.equal(deleted, true);
+});

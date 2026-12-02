@@ -2,14 +2,11 @@ import type { Accessor, Setter } from "solid-js";
 import type { Config } from "../../../core/config/schema.js";
 import type { AgentDefinition } from "../../../core/agent/agents.js";
 import type { SessionMessage } from "../../../core/session/model.js";
-import type { QueuedPrompt } from "./types.js";
 import type { ProviderRegistry } from "../../../core/providers/registry.js";
 import type { SessionStore } from "../../../core/session/db.js";
 import type { SnapshotStore } from "../../../core/session/snapshots.js";
 import type { DialogItem, DialogState } from "../../controllers/dialog-store.js";
-import type { AgentContextValue } from "../context/agent.js";
 import type { DialogContextValue } from "../context/dialog.js";
-import type { PermissionContextValue } from "../context/permission.js";
 import type { RouteContextValue } from "../context/route.js";
 import type { SessionContextValue } from "../context/session.js";
 import type { Theme } from "../../themes.js";
@@ -28,8 +25,6 @@ export interface DialogSelectionDependencies {
   services: DialogSelectionServices;
   dialogs: DialogContextValue;
   session: SessionContextValue;
-  agent: AgentContextValue;
-  permission: PermissionContextValue;
   route: RouteContextValue;
   busy: Accessor<boolean>;
   pendingDeleteSessionId: Accessor<string | undefined>;
@@ -37,10 +32,9 @@ export interface DialogSelectionDependencies {
   pendingSnapshotAction: Accessor<"undo" | "redo" | undefined>;
   theme: Accessor<Theme>;
   appConfig: Accessor<Config>;
-  setQueuedPrompts: Setter<QueuedPrompt[]>;
   setAttachments: Setter<string[]>;
-  setBusy: Setter<boolean>;
-  setActivity: Setter<string>;
+  clearQueuedPrompts(): void;
+  cancelRun(): void;
   setOpenSessionIds: Setter<string[]>;
   setClosedSessionIds: Setter<string[]>;
   setMessages: Setter<SessionMessage[]>;
@@ -76,9 +70,9 @@ export interface DialogSelectionDependencies {
 
 export function createDialogSelectionHandler(deps: DialogSelectionDependencies) {
   const {
-    dialogs, session, agent, permission, route, busy,
+    dialogs, session, route, busy,
     pendingDeleteSessionId, pendingSnapshotId, pendingSnapshotAction,
-    setQueuedPrompts, setAttachments, setBusy, setActivity,
+    setAttachments, clearQueuedPrompts, cancelRun,
     setOpenSessionIds, setClosedSessionIds, setMessages,
     setNotice, setError, setPendingDeleteSessionId, setPendingSnapshotId,
     setPendingSnapshotAction, selectModel, selectProvider,
@@ -120,14 +114,9 @@ export function createDialogSelectionHandler(deps: DialogSelectionDependencies) 
             if (item.value === "confirm" && sessionId) {
               const wasActive = session.activeSession?.id === sessionId;
               if (wasActive) {
-                setQueuedPrompts([]);
+                if (busy()) cancelRun();
+                else clearQueuedPrompts();
                 setAttachments([]);
-              }
-              if (wasActive && busy()) {
-                agent.cancel();
-                permission.denyAll();
-                setBusy(false);
-                setActivity("");
               }
               if (session.delete(sessionId)) {
                 setOpenSessionIds((ids) => ids.filter((id) => id !== sessionId));
