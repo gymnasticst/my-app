@@ -1,6 +1,6 @@
 /** @jsxImportSource @opentui/solid */
-import { TextareaRenderable } from "@opentui/core";
-import { createEffect } from "solid-js";
+import { TextareaRenderable, type KeyEvent } from "@opentui/core";
+import { createEffect, onCleanup } from "solid-js";
 import type { ThemeColors } from "../../themes.js";
 
 export interface PromptComposerHandle {
@@ -19,6 +19,7 @@ export function PromptComposer(props: {
   placeholder?: string;
   onChange?: (value: string) => void;
   onSubmit?: (value: string) => void;
+  onInterrupt?: () => void;
   onReady?: (handle: PromptComposerHandle | undefined) => void;
 }) {
   let input: TextareaRenderable | undefined;
@@ -40,6 +41,8 @@ export function PromptComposer(props: {
     }
   });
 
+  onCleanup(() => props.onReady?.(undefined));
+
   return (
     <box
       height={Math.max(3, props.height)}
@@ -58,7 +61,12 @@ export function PromptComposer(props: {
         textColor={props.colors.text}
         focusedTextColor={props.colors.text}
         onContentChange={() => props.onChange?.(input?.plainText ?? "")}
-        onKeyDown={(event: { preventDefault(): void }) => {
+        onKeyDown={(event: KeyEvent) => {
+          if (event.name === "escape" && props.onInterrupt) {
+            event.preventDefault();
+            props.onInterrupt();
+            return;
+          }
           if (props.disabled) event.preventDefault();
         }}
         onSubmit={() => {
