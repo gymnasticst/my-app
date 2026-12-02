@@ -47,6 +47,7 @@ export function RouteHost(props: {
           sessions={props.sessions}
           showRecent={props.width >= 100}
           onSelectSession={props.onSelectSession}
+          composer={props.homeComposer}
         />
       </Match>
       <Match when={route.data.type === "session"}>
