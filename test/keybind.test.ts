@@ -117,3 +117,12 @@ test("matches OpenCode queued-prompt shortcut", () => {
   assert.equal(keybindMatches(undefined, "prompt.queue", "", { return: true }, true), true);
   assert.equal(keybindMatches(undefined, "prompt.queue", "", { ctrl: true, return: true }), false);
 });
+
+test("provides direct provider, model and agent chooser shortcuts", () => {
+  assert.equal(KEYBIND_DEFAULTS["provider.list"], "ctrl+shift+p");
+  assert.equal(KEYBIND_DEFAULTS["model.list"], "ctrl+k,<leader>m");
+  assert.equal(KEYBIND_DEFAULTS["agent.list"], "ctrl+g,<leader>a");
+  assert.equal(keybindMatches(undefined, "provider.list", "p", { ctrl: true, shift: true }), true);
+  assert.equal(keybindMatches(undefined, "model.list", "k", { ctrl: true }), true);
+  assert.equal(keybindMatches(undefined, "agent.list", "g", { ctrl: true }), true);
+});
