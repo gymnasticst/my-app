@@ -128,34 +128,54 @@ export function DialogHost(props: {
   return (
     <Show when={visibleDialog()}>
       {(state) => (
-        <Dialog
-          width={88}
-          height={state().kind === "providerAuth" ? Math.max(1, Math.min(10, dimensions().height - 2)) : panelHeight()}
-          backgroundColor={props.colors.bg}
-          borderColor={state().kind === "providerAuth" ? props.colors.accent : props.colors.border}
-          onClose={() => state().kind === "providerAuth" ? props.onAuthCancel() : dialog.pop()}
+        <Show
+          when={state().kind === "providerAuth"}
+          fallback={
+            <Dialog
+              width={88}
+              height={panelHeight()}
+              backgroundColor={props.colors.bg}
+              borderColor={props.colors.border}
+              onClose={() => dialog.pop()}
+            >
+              <DialogLayout
+                title={DIALOG_TITLES[state().kind]}
+                description={state().query ? `Filter: ${state().query}` : "Type to filter · ↑↓ select · enter confirm · esc back"}
+                footer="↑↓ navigate · enter select · esc close"
+                accentColor={props.colors.accent}
+                mutedColor={props.colors.dim}
+                onClose={() => dialog.pop()}
+              >
+                <DialogSelect
+                  items={visibleItems()}
+                  selectedIndex={state().index}
+                  empty={filtered().length === 0}
+                  colors={props.colors}
+                  onSelect={(item) => props.onSelect(state(), item)}
+                />
+              </DialogLayout>
+            </Dialog>
+          }
         >
-          <DialogLayout
-            title={state().kind === "providerAuth" ? `API key · ${props.authProvider ?? "provider"}` : DIALOG_TITLES[state().kind]}
-            description={state().kind === "providerAuth" ? "Credentials are stored in the local auth store." : state().query ? `Filter: ${state().query}` : "Type to filter · ↑↓ select · enter confirm · esc back"}
-            footer={state().kind === "providerAuth" ? "Enter: save securely · Esc: cancel" : "↑↓ navigate · enter select · esc close"}
-            accentColor={props.colors.accent}
-            mutedColor={props.colors.dim}
-            onClose={() => state().kind === "providerAuth" ? props.onAuthCancel() : dialog.pop()}
+          <Dialog
+            width={72}
+            height={Math.max(1, Math.min(10, dimensions().height - 2))}
+            backgroundColor={props.colors.bg}
+            borderColor={props.colors.accent}
+            onClose={props.onAuthCancel}
           >
-            <Show when={state().kind === "providerAuth"} fallback={
-              <DialogSelect
-                items={visibleItems()}
-                selectedIndex={state().index}
-                empty={filtered().length === 0}
-                colors={props.colors}
-                onSelect={(item) => props.onSelect(state(), item)}
-              />
-            }>
+            <DialogLayout
+              title={`API key · ${props.authProvider ?? "provider"}`}
+              description="Credentials are stored in the local auth store."
+              footer="Enter: save securely · Esc: cancel"
+              accentColor={props.colors.accent}
+              mutedColor={props.colors.dim}
+              onClose={props.onAuthCancel}
+            >
               <text fg={props.colors.text}>{"•".repeat(props.secretLength)}▌</text>
-            </Show>
-          </DialogLayout>
-        </Dialog>
+            </DialogLayout>
+          </Dialog>
+        </Show>
       )}
     </Show>
   );
