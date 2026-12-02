@@ -2,12 +2,13 @@
 import { createEffect, createMemo, createSignal, onCleanup, Show, Switch, Match } from "solid-js";
 import { useKeyboard, useTerminalDimensions } from "@opentui/solid";
 import type { AgentRuntime } from "../../core/agent/runtime.js";
-import { readSettings, writeSettings } from "../../core/config/loader.js";
+import { readGlobalConfigFile, readSettings, writeGlobalConfig, writeSettings } from "../../core/config/loader.js";
 import type { PermissionQueue } from "../controllers/permission-queue.js";
 import type { DialogItem, DialogState } from "../controllers/dialog-store.js";
 import { applyAgentEvent } from "../events.js";
 import { buildTranscript, sliceTranscript } from "../viewport.js";
 import { getTheme, THEMES } from "../themes.js";
+import { settingLabel, settingValue, uiSettings, updateSetting } from "../settings.js";
 import type { TuiRuntime } from "../runtime.js";
 import { SolidTuiProvider } from "./provider.js";
 import { useAgent } from "./context/agent.js";
@@ -53,6 +54,16 @@ function SolidTuiContent(props: SolidTuiAppProps) {
   const dialogs = useDialog();
   const [theme, setTheme] = createSignal(getTheme(props.initialTheme));
   const [input, setInput] = createSignal("");
+  const [appConfig, setAppConfig] = createSignal(props.config);
+  const [showReasoning, setShowReasoning] = createSignal(true);
+  const [expanded, setExpanded] = createSignal(false);
+  const [verbosity, setVerbosity] = createSignal<"low" | "medium" | "high">("medium");
+  const [showSidebar, setShowSidebar] = createSignal(true);
+  const [showScrollbar, setShowScrollbar] = createSignal(true);
+  const [grouping, setGrouping] = createSignal<"auto" | "none">("auto");
+  const [markdown, setMarkdown] = createSignal<"source" | "rendered">("rendered");
+  const [imagePreview, setImagePreview] = createSignal(false);
+  const [tps, setTps] = createSignal(true);
   const [model, setModel] = createSignal(props.initialModel);
   const [agentName, setAgentName] = createSignal(props.initialAgent);
   const [busy, setBusy] = createSignal(false);
@@ -96,6 +107,21 @@ function SolidTuiContent(props: SolidTuiAppProps) {
         label: item.name,
         hint: item.provider,
       })));
+      return;
+    }
+    if (key.ctrl && key.sequence === ",") {
+      key.preventDefault();
+      const supported = new Set([
+        "session.thinking", "session.tool_output", "session.verbosity", "session.sidebar",
+        "session.scrollbar", "session.grouping", "session.image_preview", "session.tps", "session.markdown",
+      ]);
+      const items = uiSettings()
+        .filter((setting) => setting.id === "theme" || supported.has(setting.id))
+        .map((setting) => {
+          const value = setting.id === "theme" ? theme().name : settingValue(appConfig() as unknown as Record<string, unknown>, setting);
+          return { value: setting.id, label: setting.title, hint: `${setting.category} · ${settingLabel(setting, value)}` };
+        });
+      dialogs.open({ kind: "settings", query: "", index: 0 }, items);
       return;
     }
     if (key.ctrl && key.name === "t") {
@@ -208,10 +234,14 @@ function SolidTuiContent(props: SolidTuiAppProps) {
   const transcript = createMemo(() => buildTranscript(messages(), {
     width: transcriptWidth(),
     theme: theme(),
-    expanded: false,
-    showReasoning: true,
+    expanded: expanded(),
+    showReasoning: showReasoning(),
     streaming: busy(),
-    verbosity: "medium",
+    verbosity: verbosity(),
+    grouping: grouping(),
+    markdown: markdown(),
+    imagePreview: imagePreview(),
+    tps: tps(),
   }));
   const visible = createMemo(() => sliceTranscript(transcript(), contentHeight(), scrollOffset()));
   const sessions = createMemo(() => session.sessions.map((item) => ({ id: item.id, title: item.title })));
@@ -252,8 +282,8 @@ function SolidTuiContent(props: SolidTuiAppProps) {
           <SessionScreen
             height={contentHeight()}
             sidebarWidth={26}
-            showSidebar={dimensions().width >= 100}
-            showScrollbar={true}
+            showSidebar={showSidebar() && dimensions().width >= 100}
+            showScrollbar={showScrollbar()}
             sessions={sessions()}
             currentSessionId={session.activeSession?.id}
             onSelectSession={(id) => route.navigate({ type: "session", sessionId: id })}
@@ -309,6 +339,36 @@ function SolidTuiContent(props: SolidTuiAppProps) {
               if (id) props.store.updateSession(id, { model: item.value });
             } catch (cause) {
               setError(cause instanceof Error ? cause.message : String(cause));
+            }
+          } else if (state.kind === "settings") {
+            const setting = uiSettings().find((entry) => entry.id === item.value);
+            if (setting) {
+              const current = setting.id === "theme" ? theme().name : settingValue(appConfig() as unknown as Record<string, unknown>, setting);
+              const index = setting.values.indexOf(current);
+              const next = setting.values[(index + 1 + setting.values.length) % setting.values.length] ?? setting.defaultValue;
+              try {
+                const nextConfig = updateSetting(appConfig() as unknown as Record<string, unknown>, setting, next) as typeof props.config;
+                if (setting.id === "theme") {
+                  setTheme(getTheme(next));
+                  writeSettings({ ...readSettings(), theme: next });
+                } else if (setting.id === "animations") {
+                  writeSettings(updateSetting(readSettings(), setting, next));
+                } else {
+                  writeGlobalConfig(updateSetting(readGlobalConfigFile(), setting, next));
+                }
+                setAppConfig(nextConfig);
+                if (setting.id === "session.thinking") setShowReasoning(next === "show");
+                if (setting.id === "session.tool_output") setExpanded(next === "full");
+                if (setting.id === "session.verbosity") setVerbosity(next as "low" | "medium" | "high");
+                if (setting.id === "session.sidebar") setShowSidebar(next !== "hide");
+                if (setting.id === "session.scrollbar") setShowScrollbar(next === "on");
+                if (setting.id === "session.grouping") setGrouping(next as "auto" | "none");
+                if (setting.id === "session.markdown") setMarkdown(next as "source" | "rendered");
+                if (setting.id === "session.image_preview") setImagePreview(next === "on");
+                if (setting.id === "session.tps") setTps(next === "on");
+              } catch (cause) {
+                setError(cause instanceof Error ? cause.message : String(cause));
+              }
             }
           } else if (state.kind === "theme") {
             const selected = getTheme(item.value);
