@@ -688,11 +688,13 @@ function SolidTuiContent(props: SolidTuiAppProps) {
       setBusy(false);
       setActivity("");
     }
+    setQueuedPrompts([]);
     setOpenSessionIds((ids) => ids.includes(id) ? ids : [...ids, id].slice(-9));
     route.navigate({ type: "session", sessionId: id });
   };
 
   const createNewSession = () => {
+    setQueuedPrompts([]);
     if (busy()) {
       agent.cancel();
       permission.denyAll();
@@ -715,6 +717,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
     setOpenSessionIds(next);
     setClosedSessionIds((ids) => [...ids.filter((value) => value !== id), id].slice(-9));
     if (session.activeSession?.id !== id) return;
+    setQueuedPrompts([]);
     if (busy()) {
       agent.cancel();
       permission.denyAll();
@@ -1225,6 +1228,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
             dialogs.close();
             if (item.value === "confirm" && sessionId) {
               const wasActive = session.activeSession?.id === sessionId;
+              if (wasActive) setQueuedPrompts([]);
               if (wasActive && busy()) {
                 agent.cancel();
                 permission.denyAll();
