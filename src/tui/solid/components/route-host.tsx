@@ -13,12 +13,9 @@ import { SessionScreen } from "../routes/session.js";
 export function RouteHost(props: {
   height: number;
   width: number;
-  directory: string;
   colors: ThemeColors;
   homeComposer: (props: { width: number }) => JSX.Element;
   sessionComposer: (props: { width: number }) => JSX.Element;
-  onSelectModel: () => void;
-  onSelectAgent: () => void;
   onSidebarWidthChange: (width: number) => void;
   transcript: Accessor<readonly ViewLine[]>;
   findQuery: string;
@@ -41,14 +38,8 @@ export function RouteHost(props: {
         <HomeScreen
           height={props.height}
           width={props.width}
-          directory={props.directory}
           colors={props.colors}
           composer={props.homeComposer}
-          modelConfigured={Boolean(state.model())}
-          model={state.model()}
-          agent={state.agentName()}
-          onSelectModel={props.onSelectModel}
-          onSelectAgent={props.onSelectAgent}
         />
       </Match>
       <Match when={route.data.type === "session"}>
