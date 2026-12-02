@@ -61,6 +61,24 @@ function SolidTuiContent(props: SolidTuiAppProps) {
 
   useKeyboard((key) => {
     if (dialogs.dialog) return;
+    if (permission.pending) {
+      const typed = key.sequence.toLowerCase();
+      const answer = typed === "a" ? "allow" : typed === "y" ? "always" : typed === "d" ? "deny" : undefined;
+      if (answer) {
+        key.preventDefault();
+        key.stopPropagation();
+        permission.answer(answer);
+        return;
+      }
+    }
+    if (busy() && key.name === "escape") {
+      key.preventDefault();
+      key.stopPropagation();
+      agent.cancel();
+      permission.denyAll();
+      setBusy(false);
+      return;
+    }
     if (key.ctrl && key.name === "o") {
       key.preventDefault();
       dialogs.open({ kind: "sessions", query: "", index: 0 }, session.sessions.map((item) => ({
@@ -97,6 +115,13 @@ function SolidTuiContent(props: SolidTuiAppProps) {
     if (current.type === "session" && session.activeSession?.id !== current.sessionId) {
       session.select(current.sessionId);
     }
+  });
+
+  createEffect(() => {
+    const active = session.activeSession;
+    if (!active) return;
+    if (active.model) setModel(active.model);
+    if (active.agent) setAgentName(active.agent);
   });
 
   const unsubscribe = agent.subscribe((event) => {
