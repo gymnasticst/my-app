@@ -11,6 +11,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { sessionToJson, sessionToMarkdown } from "../../core/session/export.js";
 import { INIT_PROMPT } from "../../cli/commands/init.js";
+import { openExternalEditor } from "../editor.js";
 import { walkFiles } from "../../core/tools/path-utils.js";
 import { readGlobalConfigFile, readSettings, writeGlobalConfig, writeSettings } from "../../core/config/loader.js";
 import type { PermissionQueue } from "../controllers/permission-queue.js";
@@ -48,7 +49,7 @@ const SLASH_COMMANDS = [
   "/new", "/clear", "/sessions", "/resume", "/model", "/models", "/agent",
   "/theme", "/themes", "/settings", "/providers", "/connect", "/status",
   "/init", "/reasoning", "/thinking", "/expand", "/details", "/image",
-  "/timeline", "/undo", "/redo", "/rename", "/delete", "/export", "/disconnect", "/commands", "/help", "/quit", "/exit",
+  "/timeline", "/undo", "/redo", "/editor", "/rename", "/delete", "/export", "/disconnect", "/commands", "/help", "/quit", "/exit",
 ];
 
 export interface SolidTuiAppProps extends TuiRuntime {
@@ -222,6 +223,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
       ["New session", "session.new"],
       ["Choose model", "model.list"],
       ["Choose agent", "agent.list"],
+      ["Open external editor", "editor.open"],
       ["Switch theme", "theme.switch"],
       ["Open settings", "settings.open"],
       ["Export session", "session.export"],
@@ -248,6 +250,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
     { value: "models", label: "Models", hint: "Choose a model" },
     { value: "providers", label: "Providers", hint: "Browse providers and discover models" },
     { value: "agents", label: "Agents", hint: "Choose an agent" },
+    { value: "editor", label: "External editor", hint: "Edit the current prompt in $EDITOR" },
     { value: "themes", label: "Themes", hint: "Change appearance" },
     { value: "settings", label: "Settings", hint: "Configure the TUI" },
     { value: "timeline", label: "Timeline", hint: "Undo and redo file checkpoints" },
@@ -396,7 +399,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
     if (wasLeaderPending) clearLeader();
     const matches = (id: string) => keybindMatches(bindings, id, typed, modifiers, wasLeaderPending);
     const leaderActions = [
-      "command.palette.show", "provider.list", "open.menu", "session.new", "session.list", "prompt.queue",
+      "command.palette.show", "provider.list", "editor.open", "open.menu", "session.new", "session.list", "prompt.queue",
       "model.list", "agent.list", "theme.switch", "settings.open", "session.timeline", "session.export", "session.undo", "session.redo", "session.tab.close",
       "session.tab.next", "session.tab.previous", "session.tab.reopen", "session.page.up",
       "session.page.down", "session.interrupt",
@@ -486,6 +489,12 @@ function SolidTuiContent(props: SolidTuiAppProps) {
       key.preventDefault();
       key.stopPropagation();
       openProvidersDialog();
+      return;
+    }
+    if (matches("editor.open")) {
+      key.preventDefault();
+      key.stopPropagation();
+      void openPromptEditor();
       return;
     }
     if (matches("open.menu") || matches("session.list")) {
@@ -872,6 +881,23 @@ function SolidTuiContent(props: SolidTuiAppProps) {
     }
   };
 
+  const openPromptEditor = async () => {
+    try {
+      const value = await openExternalEditor({
+        value: input(),
+        cwd: props.directory,
+        suspend: () => renderer.suspend(),
+        resume: () => renderer.resume(),
+      });
+      setInput(value);
+      composer()?.setText(value, value.length);
+      setCompletion(computeCompletion(value, value.length));
+      setError(undefined);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause));
+    }
+  };
+
   const runSlashCommand = (command: string) => {
     const [name, ...rest] = command.slice(1).trim().split(/\\s+/);
     const arg = rest.join(" ").trim();
@@ -937,6 +963,9 @@ function SolidTuiContent(props: SolidTuiAppProps) {
       case "expand":
       case "details":
         setExpanded((value) => !value);
+        return;
+      case "editor":
+        void openPromptEditor();
         return;
       case "image":
         if (!arg) {
@@ -1255,6 +1284,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
             else if (item.value === "models") openModelsDialog();
             else if (item.value === "providers") openProvidersDialog();
             else if (item.value === "agents") openAgentsDialog();
+            else if (item.value === "editor") void openPromptEditor();
             else if (item.value === "themes") openThemesDialog();
             else if (item.value === "settings") openSettingsDialog();
             else if (item.value === "timeline") openTimelineDialog();
