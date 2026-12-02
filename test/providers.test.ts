@@ -139,3 +139,23 @@ test("provider status includes models discovered and cached from the provider AP
   await registry.listModels("mock", { refresh: true });
   assert.deepEqual(registry.info().find((provider) => provider.id === "mock")?.models, ["model-a", "model-b"]);
 });
+
+
+test("model discovery reports network failures with the provider endpoint", async (t) => {
+  useTemporaryHome(t);
+  const registry = new ProviderRegistry(ConfigSchema.parse({
+    provider: {
+      mock: {
+        api: "openai",
+        options: { baseURL: "https://provider.example/v1", apiKey: "test-secret" },
+      },
+    },
+  }), {
+    fetchImpl: async () => { throw new TypeError("fetch failed"); },
+  });
+
+  await assert.rejects(
+    registry.listModels("mock", { refresh: true }),
+    /could not reach https:\/\/provider\.example\/v1 while listing models: fetch failed/i,
+  );
+});
