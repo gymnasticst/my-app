@@ -53,13 +53,12 @@ export function routeContentHeight(
   totalHeight: number,
   route: "home" | "session",
   permissionPending = false,
-  dialogOpen = false,
   todoHeight = 0,
 ): number {
   const fixedHeight = route === "home" ? 3 : 7;
   return Math.max(
     3,
     Math.floor(totalHeight) - fixedHeight -
-      (permissionPending ? 4 : 0) - (dialogOpen ? 11 : 0) - Math.max(0, Math.floor(todoHeight)),
+      (permissionPending ? 4 : 0) - Math.max(0, Math.floor(todoHeight)),
   );
 }

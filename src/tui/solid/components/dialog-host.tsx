@@ -2,6 +2,7 @@
 import { For, Show, createMemo } from "solid-js";
 import { useKeyboard, usePaste } from "@opentui/solid";
 import { decodePasteBytes, stripAnsiSequences } from "@opentui/core";
+import { Dialog, DialogLayout } from "./dialog.js";
 import type { DialogItem, DialogKind, DialogState } from "../../controllers/dialog-store.js";
 import type { ThemeColors } from "../../themes.js";
 import { useDialog } from "../context/dialog.js";
@@ -57,7 +58,7 @@ export function DialogHost(props: {
   const visibleItems = createMemo(() => {
     const items = filtered();
     const state = dialog.dialog;
-    const limit = Math.max(1, (props.height ?? 12) - 3);
+    const limit = Math.max(1, (props.height ?? 14) - 3);
     const start = Math.min(
       Math.max(0, (state?.index ?? 0) - limit + 1),
       Math.max(0, items.length - limit),
@@ -121,35 +122,38 @@ export function DialogHost(props: {
   return (
     <Show when={visibleDialog()}>
       {(state) => (
-        <box
-          borderStyle="rounded"
+        <Dialog
+          width={88}
+          height={props.height ?? 14}
+          backgroundColor={props.colors.bg}
           borderColor={props.colors.border}
-          paddingLeft={1}
-          paddingRight={1}
-          flexDirection="column"
-          height={props.height ?? 12}
-          overflow="hidden"
+          onClose={() => dialog.pop()}
         >
-          <text fg={props.colors.accent} wrapMode="none" truncate>{DIALOG_TITLES[state().kind]}</text>
-          <text fg={props.colors.dim} wrapMode="none" truncate>
-            {state().query ? `Filter: ${state().query}` : "Type to filter · ↑↓ select · enter confirm · esc back"}
-          </text>
-          <For each={visibleItems()}>
-            {(entry) => (
-              <text wrapMode="none" truncate onMouseUp={() => props.onSelect(state(), entry.item)}>
-                <span style={{
-                  fg: entry.index === state().index ? props.colors.selectionText : props.colors.text,
-                  bg: entry.index === state().index ? props.colors.accent : undefined,
-                }}>
-                  {entry.index === state().index ? "› " : "  "}{entry.item.label}{entry.item.hint ? `  · ${entry.item.hint}` : ""}
-                </span>
-              </text>
-            )}
-          </For>
-          <Show when={filtered().length === 0}>
-            <text fg={props.colors.dim}>No matching items</text>
-          </Show>
-        </box>
+          <DialogLayout
+            title={DIALOG_TITLES[state().kind]}
+            description={state().query ? `Filter: ${state().query}` : "Type to filter · ↑↓ select · enter confirm · esc back"}
+            footer="↑↓ navigate · enter select · esc close"
+            accentColor={props.colors.accent}
+            mutedColor={props.colors.dim}
+            onClose={() => dialog.pop()}
+          >
+            <For each={visibleItems()}>
+              {(entry) => (
+                <text wrapMode="none" truncate onMouseUp={() => props.onSelect(state(), entry.item)}>
+                  <span style={{
+                    fg: entry.index === state().index ? props.colors.selectionText : props.colors.text,
+                    bg: entry.index === state().index ? props.colors.accent : undefined,
+                  }}>
+                    {entry.index === state().index ? "› " : "  "}{entry.item.label}{entry.item.hint ? `  · ${entry.item.hint}` : ""}
+                  </span>
+                </text>
+              )}
+            </For>
+            <Show when={filtered().length === 0}>
+              <text fg={props.colors.dim}>No matching items</text>
+            </Show>
+          </DialogLayout>
+        </Dialog>
       )}
     </Show>
   );

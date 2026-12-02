@@ -425,7 +425,6 @@ function SolidTuiContent(props: SolidTuiAppProps) {
     dimensions().height,
     route.data.type,
     Boolean(permission.pending),
-    Boolean(dialogs.dialog),
     todoHeight(),
   );
   const transcriptWidth = () => Math.max(20, dimensions().width - (dimensions().width >= 100 ? 31 : 4));

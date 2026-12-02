@@ -42,7 +42,7 @@ test("reserves the Home composer in the centered route and the Session composer 
   assert.equal(routeContentHeight(40, "session"), 33);
 });
 
-test("route height reserves permission, dialog and todo panels without collapsing", () => {
-  assert.equal(routeContentHeight(40, "session", true, true, 3), 15);
-  assert.equal(routeContentHeight(12, "session", true, true, 20), 3);
+test("route height reserves permission and todo panels while dialogs remain overlays", () => {
+  assert.equal(routeContentHeight(40, "session", true, 3), 26);
+  assert.equal(routeContentHeight(12, "session", true, 20), 3);
 });
