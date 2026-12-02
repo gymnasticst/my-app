@@ -18,9 +18,12 @@ const EXTENSION = /\.(mjs|cjs|js)$/;
 const TRUST_FILE = () => join(appPaths().stateDir, "plugin-trust", "trust.json");
 
 export function safePluginText(value: string): string {
-  return value.replace(/[\\u0000-\\u001f\\u007f-\\u009f]/g, (character) =>
-    "\\u" + character.charCodeAt(0).toString(16).padStart(4, "0"),
-  );
+  return Array.from(value, (character) => {
+    const code = character.codePointAt(0)!;
+    return code < 0x20 || (code >= 0x7f && code <= 0x9f)
+      ? "\\u" + code.toString(16).padStart(4, "0")
+      : character;
+  }).join("");
 }
 
 export interface ProjectPluginInfo {
