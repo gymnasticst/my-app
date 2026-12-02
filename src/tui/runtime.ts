@@ -8,8 +8,8 @@ import type { GitInfo } from "../util/git.js";
 
 /**
  * Framework-neutral boundary between the TUI presentation and CodeAgent's
- * existing application services. React and SolidJS shells consume this same
- * contract; neither shell owns or recreates the agent backend.
+ * existing application services. The SolidJS TUI consumes this contract and
+ * never owns or recreates the agent backend.
  */
 export interface TuiRuntime {
   directory: string;
