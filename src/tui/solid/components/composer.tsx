@@ -20,7 +20,7 @@ export function PromptComposer(props: {
   value?: string;
   disabled?: boolean;
   placeholder?: string;
-  onChange?: (value: string, cursorOffset: number) => void;
+  onChange?: (value: string, cursorOffset?: number) => void;
   onSubmit?: (value: string) => void;
   onInterrupt?: () => void;
   onReady?: (handle: PromptComposerHandle | undefined) => void;
