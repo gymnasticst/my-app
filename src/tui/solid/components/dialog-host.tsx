@@ -32,7 +32,7 @@ export function DialogHost(props: {
 
   useKeyboard((key) => {
     const state = dialog.dialog;
-    if (!state) return;
+    if (!state || state.kind === "providerAuth") return;
 
     if (key.name === "escape") {
       key.preventDefault();
@@ -74,7 +74,7 @@ export function DialogHost(props: {
   });
 
   return (
-    <Show when={dialog.dialog}>
+    <Show when={dialog.dialog && dialog.dialog.kind !== "providerAuth"}>
       {(state) => (
         <box
           borderStyle="rounded"
