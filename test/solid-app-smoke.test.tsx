@@ -53,6 +53,25 @@ test("Solid TUI root mounts against the real CodeAgent runtime services", async 
       setup.renderer.currentRenderBuffer.withBuffers((cells) => {
         assert.ok(Array.from(cells.char).some((value) => value > 0));
       });
+
+      if (!initialSessionId) {
+        await setup.mockInput.typeText("typed input");
+        await setup.flush();
+        assert.match(setup.captureCharFrame(), /typed input/);
+
+        await setup.mockInput.pasteBracketedText(" pasted text");
+        await setup.flush();
+        assert.match(setup.captureCharFrame(), /typed input pasted text/);
+
+        setup.mockInput.pressKey("p", { ctrl: true });
+        await setup.flush();
+        assert.match(setup.captureCharFrame(), /Command palette/);
+
+        setup.mockInput.pressKey("ESCAPE");
+        await setup.flush();
+        assert.doesNotMatch(setup.captureCharFrame(), /Command palette/);
+        assert.match(setup.captureCharFrame(), /typed input pasted text/);
+      }
     } finally {
       setup.renderer.destroy();
     }
