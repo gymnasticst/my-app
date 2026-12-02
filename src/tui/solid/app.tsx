@@ -189,7 +189,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
     }
     setPendingSnapshotId(snapshot.id);
     setPendingSnapshotAction(action);
-    dialogs.open({ kind: "snapshotConfirm", query: "", index: 0 }, [
+    dialogs.open({ kind: "timelineActions", query: "", index: 0 }, [
       { value: "confirm", label: action === "undo" ? "Confirm undo" : "Confirm redo", hint: snapshot.files.length + " file(s) will be restored" },
       { value: "cancel", label: "Cancel" },
     ]);
@@ -1011,13 +1011,13 @@ function SolidTuiContent(props: SolidTuiAppProps) {
             setPendingSnapshotId(snapshot.id);
             setPendingSnapshotAction(snapshot.state === "active" ? "undo" : "redo");
             dialogs.close();
-            dialogs.open({ kind: "snapshotConfirm", query: "", index: 0 }, [
+            dialogs.open({ kind: "timelineActions", query: "", index: 0 }, [
               { value: "confirm", label: snapshot.state === "active" ? "Confirm undo" : "Confirm redo", hint: snapshot.files.length + " file(s) will be restored" },
               { value: "cancel", label: "Cancel" },
             ]);
             return;
           }
-          if (state.kind === "snapshotConfirm") {
+          if (state.kind === "timelineActions") {
             const snapshotId = pendingSnapshotId();
             const action = pendingSnapshotAction();
             dialogs.close();
