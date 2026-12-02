@@ -76,7 +76,9 @@ export function TuiAppShell(props: TuiAppShellProps) {
         sessionComposer={props.sessionComposer}
                 onSelectModel={props.onSelectModel}
         onSelectAgent={props.onSelectAgent}
-              />
+        onSidebarWidthChange={props.onSidebarWidthChange}
+        transcript={props.transcript}
+      />
       <Show when={state.error()}>
         <box paddingLeft={1} paddingRight={1}>
           <text fg={colors().error} wrapMode="none" truncate>{state.error()}</text>

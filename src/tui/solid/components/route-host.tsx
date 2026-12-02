@@ -1,5 +1,5 @@
 /** @jsxImportSource @opentui/solid */
-import { createMemo, Match, Switch, type JSX } from "solid-js";
+import { createMemo, Match, Switch, type JSX, type Accessor } from "solid-js";
 import type { ViewLine } from "../../viewport.js";
 import type { ThemeColors } from "../../themes.js";
 import { useRoute } from "../context/route.js";
@@ -22,6 +22,7 @@ export function RouteHost(props: {
   onSelectModel: () => void;
   onSelectAgent: () => void;
   onSidebarWidthChange: (width: number) => void;
+  transcript: Accessor<readonly ViewLine[]>;
 }) {
   const route = useRoute();
   const session = useSession();

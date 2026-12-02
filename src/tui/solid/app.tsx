@@ -461,7 +461,6 @@ function SolidTuiContent(props: SolidTuiAppProps) {
     const start = Math.min(Math.max(0, state.index - limit + 1), Math.max(0, state.items.length - limit));
     return state.items.slice(start, start + limit).map((item, offset) => ({ item, index: start + offset }));
   });
-  const sessions = createMemo(() => session.sessions.map((item) => ({ id: item.id, title: item.title })));
   const openTabs = createMemo(() => sessionTabs.openTabs());
 
   registerTuiKeyboard({
