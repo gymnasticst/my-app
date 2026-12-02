@@ -491,7 +491,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
     destroyRenderer: () => renderer.destroy(),
   });
 
-  const PromptComposerSlot = (props: { width: number }) => (
+  const PromptComposerSlot = (props: { width: number; placeholder?: string }) => (
     <PromptComposer
       width={props.width}
       height={4}
@@ -499,7 +499,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
       colors={theme().colors}
       value={input()}
       disabled={Boolean(dialogs.dialog)}
-      placeholder={shellMode() ? "Run a shell command… (Esc to leave)" : undefined}
+      placeholder={props.placeholder ?? (shellMode() ? "Run a shell command… (Esc to leave)" : undefined)}
       onChange={(value, cursorOffset) => {
         setInput(value);
         if (historyEcho.value === value) historyEcho.value = undefined;
@@ -584,6 +584,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
       visibleCompletions={visibleCompletions}
       permissionRequest={() => permission.pending}
       homeComposer={PromptComposerSlot}
+      homeShellMode={shellMode()}
       sessionComposer={PromptComposerSlot}
       contentHeight={contentHeight()}
       onScrollHeightChange={setTranscriptHeight}
