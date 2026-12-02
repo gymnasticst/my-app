@@ -180,6 +180,7 @@ export function createTuiDialogActions(options: TuiDialogActionsOptions) {
       ["Open settings", "settings.open"],
       ["Export session", "session.export"],
       ["Timeline", "session.timeline"],
+      ["Shell mode", "prompt.shell.toggle"],
       ["Fork from message", "session.fork"],
       ["Undo checkpoint", "session.undo"],
       ["Redo checkpoint", "session.redo"],

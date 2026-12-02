@@ -157,5 +157,5 @@ test("matches prompt history shortcuts", () => {
 
 test("matches OpenCode shell mode toggle", () => {
   assert.equal(KEYBIND_DEFAULTS["prompt.shell.toggle"], "!");
-  assert.equal(keybindMatches(undefined, "prompt.shell.toggle", "!"), true);
+  assert.equal(keybindMatches(undefined, "prompt.shell.toggle", "!", {}), true);
 });

@@ -17,8 +17,8 @@ interface PromptHistory {
 
 export interface PromptSubmitDependencies {
   setInput: Setter<string>;
-  shellMode: Accessor<boolean>;
-  setShellMode: Setter<boolean>;
+  shellMode?: Accessor<boolean>;
+  setShellMode?: Setter<boolean>;
   setCompletion: Setter<CompletionState | undefined>;
   promptHistory: PromptHistory;
   runSlashCommand(prompt: string): void;
@@ -47,12 +47,15 @@ export interface PromptSubmitDependencies {
 /** Owns prompt validation, session creation, queueing and the AgentRuntime round trip. */
 export function createPromptSubmitHandler(deps: PromptSubmitDependencies) {
   const {
-    setInput, setCompletion, promptHistory, runSlashCommand, busy, shellMode, setShellMode,
+    setInput, setCompletion, promptHistory, runSlashCommand, busy,
     attachments, setAttachments, queuedPrompts, setQueuedPrompts, setNotice,
     model, setError, session, route, openSessionIds, setOpenSessionIds,
     agentName, setScrollOffset, completionController, setBusy, setActivity,
     agent, setMessages,
   } = deps;
+  const shellMode = deps.shellMode ?? (() => false);
+  const setShellMode = deps.setShellMode ?? (() => false);
+
   const submit = async (value: string, queuedImages?: string[], queuedMessageId?: string): Promise<void> => {
     const prompt = value.trim();
     if (!prompt) return;
