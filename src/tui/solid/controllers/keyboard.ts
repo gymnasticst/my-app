@@ -13,6 +13,7 @@ import type { ViewLine } from "../../viewport.js";
 import { saveCredential } from "../../../core/auth/store.js";
 import { keybindBehavior, keybindLeaderMatches, keybindMatches, type KeybindConfig, type KeyModifiers } from "../../keybind.js";
 import { settingValue, uiSettings } from "../../settings.js";
+import { appendFileSync } from "node:fs";
 
 interface PromptHistory {
   step(direction: number, current: string): string | undefined;
@@ -84,6 +85,10 @@ export function registerTuiKeyboard(deps: TuiKeyboardDependencies): void {
     exportSession, requestSnapshotAction, createNewSession, reopenSessionTab,
     openTabs, switchSession, closeSessionTab, cycleSessionTab, cycleAgent,
   } = deps;
+  const traceInput = (label: string, value: unknown) => {
+    const path = process.env.CODEAGENT_DEBUG_TUI_LOG;
+    if (process.env.CODEAGENT_DEBUG_TUI === "1" && path) appendFileSync(path, label + " " + JSON.stringify(value) + "\\n", { mode: 0o600 });
+  };
   let leaderPending = false;
   let leaderTimer: ReturnType<typeof setTimeout> | undefined;
   const clearLeader = () => {
@@ -290,6 +295,7 @@ export function registerTuiKeyboard(deps: TuiKeyboardDependencies): void {
     if (matches("command.palette.show")) {
       consume("command.palette.show");
       openPaletteDialog();
+      traceInput("palette-open", { dialog: dialogs.dialog?.kind ?? null });
       return;
     }
     if (matches("provider.list")) {
