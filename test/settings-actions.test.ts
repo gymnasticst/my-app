@@ -33,3 +33,37 @@ test("agent cycling follows the current selection and persists it to the active 
   assert.equal(selected, "plan");
   assert.deepEqual(updated, { id: "session-1", patch: { agent: "plan" } });
 });
+
+
+test("empty model picker opens provider discovery instead of an empty model list", () => {
+  const opened: Array<{ kind: string; items: Array<{ value: string; label: string }> }> = [];
+  const actions = createTuiSettingsActions({
+    dialogs: { open: (state, items) => opened.push({ kind: state.kind, items }) },
+    providers: {
+      configuredModels: () => [],
+      info: () => [{
+        id: "openrouter",
+        name: "OpenRouter",
+        local: false,
+        configured: false,
+        models: [],
+      }],
+      resolveModel: () => undefined,
+    },
+    agents: new Map(),
+    store: { updateSession: () => undefined },
+    session: { activeSession: undefined },
+    theme: () => getTheme("codeagent"),
+    appConfig: () => ({}),
+    agentName: () => "build",
+    setTheme: () => undefined,
+    setModel: () => undefined,
+    setAgentName: () => undefined,
+    setError: () => undefined,
+  } as unknown as TuiSettingsActionsOptions);
+
+  actions.openModelsDialog();
+
+  assert.equal(opened[0]?.kind, "providers");
+  assert.deepEqual(opened[0]?.items, [{ value: "openrouter", label: "OpenRouter", hint: "API key not configured" }]);
+});
