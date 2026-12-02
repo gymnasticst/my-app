@@ -593,6 +593,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
         activeSession={session.activeSession}
         onSelectSession={switchSession}
         homeComposer={promptComposer}
+        modelConfigured={Boolean(model())}
         showSidebar={showSidebar()}
         showScrollbar={showScrollbar()}
         lines={transcript()}
