@@ -1,7 +1,6 @@
 import type { Accessor, Setter } from "solid-js";
 import type { Config } from "../../../core/config/schema.js";
 import type { AgentDefinition } from "../../../core/agent/agents.js";
-import type { ProviderRegistry } from "../../../core/providers/registry.js";
 import type { SessionStore } from "../../../core/session/db.js";
 import type { DialogContextValue } from "../context/dialog.js";
 import type { SessionContextValue } from "../context/session.js";
@@ -12,14 +11,12 @@ import { settingLabel, settingValue, uiSettings, updateSetting } from "../../set
 
 export interface TuiSettingsActionsOptions {
   dialogs: DialogContextValue;
-  providers: ProviderRegistry;
   agents: Map<string, AgentDefinition>;
   store: SessionStore;
   session: SessionContextValue;
   theme: Accessor<Theme>;
   appConfig: Accessor<Config>;
   setTheme: Setter<Theme>;
-  setModel: Setter<string | undefined>;
   agentName: Accessor<string>;
   setAgentName: Setter<string>;
   setError: Setter<string | undefined>;
@@ -36,77 +33,6 @@ export interface TuiSettingsActionsOptions {
 }
 
 export function createTuiSettingsActions(options: TuiSettingsActionsOptions) {
-  const openProvidersDialog = () => options.dialogs.open(
-    { kind: "providers", query: "", index: 0 },
-    options.providers.info().map((item) => ({
-      value: item.id,
-      label: item.name,
-      hint: item.local ? "local" : item.configured ? String(item.models.length) + " models · connected" : "API key not configured",
-    })).concat([{ value: "__add_custom_provider__", label: "Add custom provider", hint: "OpenAI-compatible · Base URL + API key" }]),
-  );
-
-  let modelCatalogRequest = 0;
-
-  const openModelsDialog = () => {
-    const models = options.providers.configuredModels();
-    const availableProviders = options.providers.info().filter((provider) => provider.configured || provider.local);
-    if (!models.length && !availableProviders.length) {
-      openProvidersDialog();
-      return;
-    }
-
-    const toItems = (entries: Array<{ ref: string; name: string; provider: string }>) =>
-      entries.map((item) => ({
-        value: item.ref,
-        label: item.name,
-        hint: item.provider,
-      }));
-
-    options.dialogs.open(
-      { kind: "models", query: "", index: 0 },
-      models.length ? toItems(models) : [{ value: "__loading__", label: "Loading available models…" }],
-    );
-
-    if (!availableProviders.length) return;
-    const request = ++modelCatalogRequest;
-    void Promise.allSettled(availableProviders.map(async (provider) => ({
-      provider,
-      ids: await options.providers.listModels(provider.id),
-    }))).then((results) => {
-      if (request !== modelCatalogRequest || options.dialogs.dialog?.kind !== "models") return;
-
-      const discovered = new Map<string, { ref: string; name: string; provider: string }>();
-      for (const model of models) discovered.set(model.ref, model);
-      const failures: string[] = [];
-      for (const result of results) {
-        if (result.status === "rejected") {
-          failures.push(result.reason instanceof Error ? result.reason.message : String(result.reason));
-          continue;
-        }
-        for (const id of result.value.ids) {
-          const ref = result.value.provider.id + "/" + id;
-          if (!discovered.has(ref)) {
-            discovered.set(ref, {
-              ref,
-              name: id,
-              provider: result.value.provider.name,
-            });
-          }
-        }
-      }
-
-      const items = toItems([...discovered.values()].sort((a, b) => a.ref.localeCompare(b.ref)));
-      options.dialogs.setDialogItems(items);
-      if (failures.length) {
-        options.setError(failures.join(" · "));
-      } else if (!items.length) {
-        options.setError("No models were returned by the configured providers.");
-      } else {
-        options.setError(undefined);
-      }
-    });
-  };
-
   const openAgentsDialog = () => options.dialogs.open(
     { kind: "agents", query: "", index: 0 },
     [...options.agents.values()]
@@ -174,18 +100,6 @@ export function createTuiSettingsActions(options: TuiSettingsActionsOptions) {
     }
   };
 
-  const applyModel = (value: string) => {
-    try {
-      options.providers.resolveModel(value);
-      options.setModel(value);
-      const sessionId = options.session.activeSession?.id;
-      if (sessionId) options.store.updateSession(sessionId, { model: value });
-      options.setError(undefined);
-    } catch (cause) {
-      options.setError(cause instanceof Error ? cause.message : String(cause));
-    }
-  };
-
   const applyAgent = (value: string) => {
     const selected = options.agents.get(value);
     if (!selected || selected.mode === "subagent") {
@@ -227,13 +141,10 @@ export function createTuiSettingsActions(options: TuiSettingsActionsOptions) {
   };
 
   return {
-    openProvidersDialog,
-    openModelsDialog,
     openAgentsDialog,
     openThemesDialog,
     openSettingsDialog,
     applySetting,
-    applyModel,
     applyAgent,
     applyTheme,
     cycleAgent,

@@ -26,6 +26,7 @@ import { createPromptSubmitHandler } from "./controllers/prompt-submit.js";
 import { createSlashCommandHandler } from "./controllers/slash-commands.js";
 import { registerAgentRuntimeEvents } from "./controllers/runtime-events.js";
 import { createTuiSettingsActions } from "./controllers/settings-actions.js";
+import { createTuiProviderModelActions } from "./controllers/provider-model-actions.js";
 import { createTuiDialogActions } from "./controllers/dialog-actions.js";
 import { createTuiState } from "./controllers/state.js";
 import { createTuiSessionActions } from "./controllers/session-actions.js";
@@ -165,16 +166,24 @@ function SolidTuiContent(props: SolidTuiAppProps) {
     reopenSessionTab,
   } = sessionTabs;
 
-  const settingsActions = createTuiSettingsActions({
+  const providerModelActions = createTuiProviderModelActions({
     dialogs,
     providers: props.providers,
+    store: props.store,
+    session,
+    setModel,
+    setError,
+  });
+  const { openProvidersDialog, openModelsDialog, applyModel } = providerModelActions;
+
+  const settingsActions = createTuiSettingsActions({
+    dialogs,
     agents: props.agents,
     store: props.store,
     session,
     theme,
     appConfig,
     setTheme,
-    setModel,
     agentName,
     setAgentName,
     setError,
@@ -190,13 +199,10 @@ function SolidTuiContent(props: SolidTuiAppProps) {
     setTps,
   });
   const {
-    openProvidersDialog,
-    openModelsDialog,
     openAgentsDialog,
     openThemesDialog,
     openSettingsDialog,
     applySetting,
-    applyModel,
     applyAgent,
     applyTheme,
     cycleAgent,
