@@ -21,7 +21,7 @@
     "types": [
       "node"
     ],
-    "jsxImportSource": "@opentui/react"
+    "jsxImportSource": "@opentui/solid"
   },
   "include": [
     "src/**/*.ts",
