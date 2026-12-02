@@ -1,5 +1,6 @@
 /** @jsxImportSource @opentui/solid */
 import { For, Match, Switch } from "solid-js";
+import { TextAttributes } from "@opentui/core";
 import type { ThemeColors } from "../../themes.js";
 import { stripToolStatusIcon, type ViewLine } from "../../viewport.js";
 import { highlightSegments } from "../controllers/session-find.js";
@@ -42,7 +43,7 @@ export function TranscriptMessage(props: {
               height={1}
               fg={line.dim ? props.colors.dim : (line.color ?? props.colors.text)}
               bg={line.background}
-              attributes={(line.bold ? 1 : 0) | (line.italic ? 2 : 0)}
+              attributes={(line.bold ? TextAttributes.BOLD : 0) | (line.italic ? TextAttributes.ITALIC : 0)}
               wrapMode="none"
               truncate
             >
@@ -54,7 +55,7 @@ export function TranscriptMessage(props: {
                 <text
                   height={1}
                   fg={line.color ?? props.colors.text}
-                  attributes={1}
+                  attributes={TextAttributes.BOLD}
                   wrapMode="none"
                   truncate
                 >
@@ -101,7 +102,7 @@ export function TranscriptMessage(props: {
               </box>
             </Match>
             <Match when={line.kind === "reasoning"}>
-              <text height={1} fg={line.color ?? props.colors.dim} attributes={2} wrapMode="none" truncate>
+              <text height={1} fg={line.color ?? props.colors.dim} attributes={TextAttributes.ITALIC} wrapMode="none" truncate>
                 {highlighted(line.text)}
               </text>
             </Match>
