@@ -5,6 +5,7 @@ import { applyAgentEvent } from "./events.js";
 import { createAgentEventQueue } from "./controllers/agent-event-queue.js";
 import { createAgentEventHandler } from "./controllers/agent-event-handler.js";
 import { createAgentRunControl } from "./controllers/agent-run-control.js";
+import { createAgentRuntimeController } from "./controllers/agent-runtime-controller.js";
 import { openExternalEditor } from "./editor.js";
 import { createTuiClipboard } from "./clipboard.js";
 import { writeFileSync } from "node:fs";
@@ -211,6 +212,7 @@ function AppContent(props: AppProps): React.ReactNode {
   const dialogRef = useRef(dialog);
   const filesRef = useRef<Array<{ relative: string }> | undefined>(undefined);
   const runtimeRef = useRef<AgentRuntime | undefined>(undefined);
+  const runtimeControllerRef = useRef(createAgentRuntimeController());
   const runControlRef = useRef(createAgentRunControl());
   const eventRef = useRef<(event: AgentEvent) => void>(() => undefined);
   const flushRef = useRef<() => void>(() => undefined);
@@ -1712,7 +1714,6 @@ function AppContent(props: AppProps): React.ReactNode {
 
   useEffect(() => {
     let disposed = false;
-    let runtime: AgentRuntime | undefined;
     const ask: AskHandler = (request) =>
       new Promise<PermissionAnswer>((resolve) => {
         permissionQueueRef.current.push({ request, resolve });
@@ -1724,7 +1725,7 @@ function AppContent(props: AppProps): React.ReactNode {
       });
 
     setRuntimeReady(false);
-    AgentRuntime.create({
+    void runtimeControllerRef.current.start({
       config: appConfig,
       directory,
       store,
@@ -1735,11 +1736,7 @@ function AppContent(props: AppProps): React.ReactNode {
       onEvent: (event) => eventRef.current(event),
     })
       .then((instance) => {
-        if (disposed) {
-          void instance.close({ store: false });
-          return;
-        }
-        runtime = instance;
+        if (disposed || !instance) return;
         runtimeRef.current = instance;
         setRuntimeReady(true);
       })
@@ -1754,8 +1751,8 @@ function AppContent(props: AppProps): React.ReactNode {
       for (const entry of permissionQueueRef.current.splice(0)) entry.resolve("deny");
       setPermission(undefined);
       runControlRef.current.abort();
-      if (runtime) void runtime.close({ store: false });
       runtimeRef.current = undefined;
+      void runtimeControllerRef.current.stop({ store: false });
       if (notifyTimerRef.current) clearTimeout(notifyTimerRef.current);
     };
   }, [appConfig, directory, store, snapshots, providers]);
