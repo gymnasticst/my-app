@@ -14,6 +14,8 @@ export interface SessionController {
   refresh(): void;
   select(sessionId: string): boolean;
   create(input?: { title?: string; agent?: string; model?: string }): Session;
+  rename(sessionId: string, title: string): boolean;
+  delete(sessionId: string): boolean;
 }
 
 export function createSessionController(
@@ -74,6 +76,31 @@ export function createSessionController(
       messages = [];
       publish();
       return created;
+    },
+    rename(sessionId, title) {
+      const selected = store.getSession(sessionId);
+      const normalized = title.trim();
+      if (!selected || selected.directory !== directory || !normalized) return false;
+      store.updateSession(sessionId, { title: normalized });
+      sessions = store.listSessions({ directory, limit: 100 });
+      activeSession = sessions.find((session) => session.id === activeSession?.id);
+      if (activeSession) messages = store.listMessages(activeSession.id);
+      publish();
+      return true;
+    },
+    delete(sessionId) {
+      const selected = store.getSession(sessionId);
+      if (!selected || selected.directory !== directory) return false;
+      const wasActive = activeSession?.id === sessionId;
+      const deleted = store.deleteSession(sessionId);
+      if (!deleted) return false;
+      sessions = store.listSessions({ directory, limit: 100 });
+      if (wasActive) {
+        activeSession = sessions[0];
+        messages = activeSession ? store.listMessages(activeSession.id) : [];
+      }
+      publish();
+      return true;
     },
   };
 }
