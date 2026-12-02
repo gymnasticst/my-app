@@ -98,6 +98,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
   const [model, setModel] = createSignal(props.initialModel);
   const [agentName, setAgentName] = createSignal(props.initialAgent);
   const [busy, setBusy] = createSignal(false);
+  const [activity, setActivity] = createSignal("");
   const [error, setError] = createSignal<string>();
   const [messages, setMessages] = createSignal([...session.messages]);
   const [todos, setTodos] = createSignal<TodoItem[]>(session.activeSession?.todo ?? []);
@@ -465,12 +466,30 @@ function SolidTuiContent(props: SolidTuiAppProps) {
       if (event.sessionId === session.activeSession?.id) setTodos(event.todo);
       return;
     }
+    if (event.type === "message.started") {
+      if (event.sessionId === session.activeSession?.id) setActivity("Thinking…");
+      return;
+    }
+    if (event.type === "tool.started") {
+      if (event.sessionId === session.activeSession?.id) setActivity("Running " + (event.part.title ?? event.part.name) + "…");
+    } else if (event.type === "tool.updated") {
+      if (event.sessionId === session.activeSession?.id) {
+        setActivity(event.part.status === "completed" ? "Processing results…" : "Running " + (event.part.title ?? event.part.name) + "…");
+      }
+    } else if (event.type === "text.delta") {
+      if (event.sessionId === session.activeSession?.id) setActivity("Generating response…");
+    } else if (event.type === "message.completed") {
+      if (event.sessionId === session.activeSession?.id) setActivity("Finalizing…");
+    }
     if (event.type === "error") {
       if (event.sessionId === session.activeSession?.id) setError(event.error);
       return;
     }
     if (event.type === "idle") {
-      if (event.sessionId === session.activeSession?.id) setBusy(false);
+      if (event.sessionId === session.activeSession?.id) {
+        setBusy(false);
+        setActivity("");
+      }
       return;
     }
     if (!("sessionId" in event) || event.sessionId !== session.activeSession?.id) return;
@@ -735,6 +754,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
     setCompletion(undefined);
     setError(undefined);
     setBusy(true);
+    setActivity("Starting agent…");
     const images = attachments();
     setAttachments([]);
 
@@ -751,7 +771,10 @@ function SolidTuiContent(props: SolidTuiAppProps) {
         if (result.error) setError(result.error);
       },
       onError: (cause) => setError(cause instanceof Error ? cause.message : String(cause)),
-      onFinally: () => setBusy(false),
+      onFinally: () => {
+        setBusy(false);
+        setActivity("");
+      },
     });
   };
 
@@ -1036,7 +1059,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
         }}
       />
       <box height={1} flexDirection="row" justifyContent="space-between" paddingLeft={1} paddingRight={1}>
-        <text fg={theme().colors.dim} wrapMode="none">{busy() ? "Agent is working…" : `${agentName()} · ${model() ?? "no model"}`}</text>
+        <text fg={theme().colors.dim} wrapMode="none">{busy() ? activity() || "Agent is working…" : `${agentName()} · ${model() ?? "no model"}`}</text>
         <text fg={theme().colors.dim} wrapMode="none">{busy() ? "Esc: interrupt" : "Enter: send"}</text>
       </box>
     </box>
