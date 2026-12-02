@@ -153,6 +153,30 @@ function SolidTuiContent(props: SolidTuiAppProps) {
     reopenSessionTab,
   } = sessionTabs;
 
+  const settingsActions = createTuiSettingsActions({
+    dialogs,
+    providers: props.providers,
+    agents: props.agents,
+    store: props.store,
+    session,
+    theme,
+    appConfig,
+    setTheme,
+    setModel,
+    setAgentName,
+    setError,
+  });
+  const {
+    openProvidersDialog,
+    openModelsDialog,
+    openAgentsDialog,
+    openThemesDialog,
+    openSettingsDialog,
+    applyModel,
+    applyAgent,
+    applyTheme,
+  } = settingsActions;
+
   const dialogActions = createTuiDialogActions({
     dialogs,
     session,
