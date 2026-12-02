@@ -103,6 +103,14 @@ export function PromptComposer(props: {
           });
           props.onChange?.(input?.plainText ?? "", input?.cursorOffset ?? 0);
           renderer.requestRender();
+          queueMicrotask(() => {
+            recordTuiTestState("composer-settled", {
+              length: input?.plainText.length ?? 0,
+              cursor: input?.cursorOffset ?? 0,
+              width: input?.width ?? 0,
+              height: input?.height ?? 0,
+            });
+          });
         }}
         onKeyDown={(event: KeyEvent) => {
           if (event.name === "escape" && props.onInterrupt) {
