@@ -34,13 +34,23 @@ test("transcript uses the CodeAgent brand when an assistant agent is missing", (
   assert.match(rendered, /◆ CodeAgent/);
 });
 
-test("transcript markdown preference renders raw markdown source", () => {
-  const message = assistant([{ type: "text", text: "## Heading\n- first item\n- second item" }]);
-  const rendered = render(message, { markdown: "rendered" });
+test("native Markdown mode preserves complete blocks and streaming state", () => {
+  const content = "## Heading\n\n- first item\n- second item\n\n| Check | Result |\n| --- | --- |\n| Build | Ready |\n\n```ts\nconst ready = true;\n```";
+  const message = assistant([{ type: "text", text: content }]);
+  const rendered = buildTranscript([message], {
+    width: 80,
+    theme,
+    expanded: false,
+    showReasoning: true,
+    markdown: "rendered",
+    streaming: true,
+  });
+  const markdown = rendered.find((row) => row.markdown);
   const source = render(message, { markdown: "source" });
 
-  assert.match(rendered, /Heading/);
-  assert.doesNotMatch(rendered, /## Heading/);
+  assert.equal(markdown?.kind, "content");
+  assert.equal(markdown?.markdown, content + "▌");
+  assert.equal(markdown?.markdownStreaming, true);
   assert.match(source, /## Heading/);
   assert.match(source, /- first item/);
 });
