@@ -316,7 +316,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
       if (!content) return [];
       return [{
         value: message.id,
-        label: content.replace(/\s+/g, " ").slice(0, 100),
+        label: content.replace(/\s+/g, " "),
         hint: message.role + " · " + new Date(message.createdAt).toLocaleTimeString(),
       }];
     });
@@ -550,6 +550,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
       directory={props.directory}
       openTabs={openTabs}
       transcript={transcript}
+      findQuery={findQuery()}
       visibleCompletions={visibleCompletions}
       permissionRequest={() => permission.pending}
       homeComposer={PromptComposerSlot}
