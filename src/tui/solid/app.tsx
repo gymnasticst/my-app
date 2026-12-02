@@ -358,6 +358,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
     setMessages,
   });
   runSlashCommand = createSlashCommandHandler({
+    agentRuntime: props.agentRuntime,
     directory: props.directory,
     git: props.git,
     providers: props.providers,

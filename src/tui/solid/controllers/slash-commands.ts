@@ -1,5 +1,6 @@
 import type { Accessor, Setter } from "solid-js";
 import type { ProviderRegistry } from "../../../core/providers/registry.js";
+import type { AgentRuntime } from "../../../core/agent/runtime.js";
 import type { CommandDefinition } from "../../../core/commands/loader.js";
 import type { GitInfo } from "../../../util/git.js";
 import type { SessionContextValue } from "../context/session.js";
@@ -13,6 +14,7 @@ export interface SlashCommandDependencies {
   directory: string;
   git: GitInfo;
   providers: ProviderRegistry;
+  agentRuntime: AgentRuntime;
   session: SessionContextValue;
   dialogs: DialogContextValue;
   fileCommands: readonly CommandDefinition[];
@@ -56,6 +58,30 @@ export function createSlashCommandHandler(deps: SlashCommandDependencies) {
     const [name, ...rest] = command.slice(1).trim().split(/\s+/);
     const arg = rest.join(" ").trim();
     switch (name) {
+      case "btw": {
+        const active = deps.session.activeSession;
+        if (!active) {
+          deps.setError("Open a session before asking /btw.");
+          return;
+        }
+        if (!arg) {
+          deps.setError("Usage: /btw <side question>");
+          return;
+        }
+        deps.setError(undefined);
+        deps.setNotice("Answering side question…");
+        void deps.agentRuntime.ask({ sessionId: active.id, prompt: arg }).then((answer) => {
+          deps.setNotice(undefined);
+          deps.dialogs.open(
+            { kind: "btwAnswer", query: "", index: 0, category: arg },
+            [{ value: "answer", label: answer }],
+          );
+        }).catch((cause) => {
+          deps.setNotice(undefined);
+          deps.setError(cause instanceof Error ? cause.message : String(cause));
+        });
+        return;
+      }
       case "new":
       case "clear":
         deps.createNewSession();

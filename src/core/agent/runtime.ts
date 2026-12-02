@@ -235,6 +235,38 @@ export class AgentRuntime {
     return this.projectInstructions;
   }
 
+  /** Generate a one-shot side answer from session history without saving a message or invoking tools. */
+  async ask(input: { sessionId: string; prompt: string; signal?: AbortSignal }): Promise<string> {
+    const prompt = input.prompt.trim();
+    if (!prompt) throw new CodeAgentError("USAGE", "A side question is required.");
+    const session = this.store.requireSession(input.sessionId);
+    const modelRef = session.model ?? this.config.model;
+    if (!modelRef) throw new CodeAgentError("CONFIG", "No model configured for this session.");
+    const model = this.providers.resolveModel(modelRef);
+    const messages = toProviderMessages(this.store.listMessages(session.id));
+    messages.push({ role: "user", content: [{ type: "text", text: prompt }] });
+    const budget = Math.max(1_024, model.contextLimit - model.outputLimit);
+    const context = trimToBudget(messages, budget);
+    const answer: string[] = [];
+    for await (const event of model.providerInstance.stream({
+      model,
+      system: [
+        "The user is asking a quick side question about the current session.",
+        "Answer directly and concisely in markdown using only the supplied conversation context.",
+        "Do not call tools, make changes, or take actions.",
+      ].join(" "),
+      messages: context,
+      tools: [],
+      maxTokens: model.outputLimit,
+      signal: input.signal,
+    })) {
+      if (event.type === "text" && event.text) answer.push(event.text);
+    }
+    const result = answer.join("").trim();
+    if (!result) throw new Error("The model returned an empty side answer.");
+    return result;
+  }
+
   async run(input: RunInput): Promise<RunResult> {
     const prompt = input.prompt ?? "";
     const sink = input.onEvent;

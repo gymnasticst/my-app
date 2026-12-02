@@ -7,6 +7,7 @@ import { useDialog } from "../context/dialog.js";
 import { ProviderAuthDialog, CustomProviderDialog } from "./provider-auth-dialog.js";
 import { ModelDialog } from "./model-dialog.js";
 import { SelectionDialog } from "./selection-dialog.js";
+import { BtwAnswerDialog } from "./btw-answer-dialog.js";
 import { recordTuiTestState } from "../../test-state.js";
 
 /** Routes dialog state to focused dialog components while preserving one shared dialog stack. */
@@ -26,10 +27,11 @@ export function DialogHost(props: {
   const dialog = useDialog();
   const providerAuth = createMemo(() => dialog.dialog?.kind === "providerAuth");
   const providerAdd = createMemo(() => dialog.dialog?.kind === "providerAdd");
+  const btwAnswer = createMemo(() => dialog.dialog?.kind === "btwAnswer");
   const modelDialog = createMemo(() => dialog.dialog?.kind === "models" ? dialog.dialog : undefined);
   const selectionDialog = createMemo(() => {
     const state = dialog.dialog;
-    return state && state.kind !== "providerAuth" && state.kind !== "providerAdd" && state.kind !== "models" ? state : undefined;
+    return state && state.kind !== "providerAuth" && state.kind !== "providerAdd" && state.kind !== "btwAnswer" && state.kind !== "models" ? state : undefined;
   });
 
   createEffect(() => {
@@ -52,6 +54,9 @@ export function DialogHost(props: {
       </Match>
       <Match when={providerAdd()}>
         <CustomProviderDialog providers={props.providers} colors={props.colors} setError={props.setError} setNotice={props.setNotice} onCancel={() => dialog.close()} />
+      </Match>
+      <Match when={btwAnswer()}>
+        <BtwAnswerDialog colors={props.colors} />
       </Match>
       <Match when={modelDialog()}>
         {(state) => (

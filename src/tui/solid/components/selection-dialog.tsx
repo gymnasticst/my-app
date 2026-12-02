@@ -27,6 +27,7 @@ const DIALOG_TITLES: Record<DialogKind, string> = {
   providers: "Providers",
   providerAuth: "Connect provider",
   providerAdd: "Add custom provider",
+  btwAnswer: "Side question",
   status: "Status",
   usage: "Usage",
   timeline: "Session timeline",
