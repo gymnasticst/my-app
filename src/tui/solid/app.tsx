@@ -34,6 +34,8 @@ import { SessionTabsBar } from "./components/session-tabs.js";
 import { HomeScreen } from "./routes/home.js";
 import { SessionScreen } from "./routes/session.js";
 
+interface QueuedPrompt { prompt: string; images: string[]; }
+
 interface CompletionState {
   start: number;
   end: number;
@@ -88,7 +90,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
   };
   const [input, setInput] = createSignal("");
   const [attachments, setAttachments] = createSignal<string[]>([]);
-  const [queuedPrompts, setQueuedPrompts] = createSignal<string[]>([]);
+  const [queuedPrompts, setQueuedPrompts] = createSignal<QueuedPrompt[]>([]);
   const [openSessionIds, setOpenSessionIds] = createSignal<string[]>(props.initialSessionId ? [props.initialSessionId] : []);
   const [closedSessionIds, setClosedSessionIds] = createSignal<string[]>([]);
   const [appConfig, setAppConfig] = createSignal(props.config);
@@ -382,7 +384,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
     if (wasLeaderPending) clearLeader();
     const matches = (id: string) => keybindMatches(bindings, id, typed, modifiers, wasLeaderPending);
     const leaderActions = [
-      "command.palette.show", "provider.list", "open.menu", "session.new", "session.list",
+      "command.palette.show", "provider.list", "open.menu", "session.new", "session.list", "prompt.queue",
       "model.list", "agent.list", "theme.switch", "settings.open", "session.timeline", "session.undo", "session.redo", "session.tab.close",
       "session.tab.next", "session.tab.previous", "session.tab.reopen", "session.page.up",
       "session.page.down", "session.interrupt",
@@ -509,7 +511,9 @@ function SolidTuiContent(props: SolidTuiAppProps) {
       key.stopPropagation();
       const queued = input().trim();
       if (queued) {
-        setQueuedPrompts((items) => [...items, queued]);
+        const images = attachments();
+        setAttachments([]);
+        setQueuedPrompts((items) => [...items, { prompt: queued, images }]);
         promptHistory.add(queued);
         setInput("");
         setCompletion(undefined);
@@ -974,7 +978,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
     }
   };
 
-  const submit = async (value: string) => {
+  const submit = async (value: string, queuedImages?: string[]) => {
     const prompt = value.trim();
     if (!prompt) return;
     if (prompt.startsWith("/")) {
@@ -985,7 +989,9 @@ function SolidTuiContent(props: SolidTuiAppProps) {
       return;
     }
     if (busy()) {
-      setQueuedPrompts((items) => [...items, prompt]);
+      const images = queuedImages ?? attachments();
+      setAttachments([]);
+      setQueuedPrompts((items) => [...items, { prompt, images }]);
       promptHistory.add(prompt);
       setInput("");
       setCompletion(undefined);
@@ -1017,7 +1023,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
     setError(undefined);
     setBusy(true);
     setActivity("Starting agent…");
-    const images = attachments();
+    const images = queuedImages ?? attachments();
     setAttachments([]);
 
     await agent.run({
@@ -1039,7 +1045,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
         const next = queuedPrompts()[0];
         if (next) {
           setQueuedPrompts((items) => items.slice(1));
-          void submit(next);
+          void submit(next.prompt, next.images);
         }
       },
     });
