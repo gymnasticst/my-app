@@ -7,7 +7,7 @@ import { appPaths } from "../../util/paths.js";
 import { createLogger } from "../../util/log.js";
 import type { ToolResult } from "../tools/types.js";
 import type { Session, SessionMessage } from "../session/model.js";
-import { listProjectPlugins } from "./trust.js";
+import { listProjectPlugins, safePluginText } from "./trust.js";
 
 const log = createLogger("plugin");
 
@@ -72,14 +72,14 @@ export class PluginHost {
         const error = "blocked: " + plugin.blockedReason;
         host.errors.push({ name: plugin.name, error });
         log.warn("project plugin blocked", { name: plugin.name, path: plugin.path, reason: plugin.blockedReason });
-        process.stderr.write("CodeAgent: blocked project plugin " + plugin.name + " at " + plugin.path + ": " + plugin.blockedReason + "\n");
+        process.stderr.write("CodeAgent: blocked project plugin " + safePluginText(plugin.name) + " at " + safePluginText(plugin.path) + ": " + safePluginText(plugin.blockedReason) + "\n");
         continue;
       }
       if (!plugin.trusted) {
         const error = "not trusted; review and approve with: ca plugins trust " + plugin.name;
         host.errors.push({ name: plugin.name, error });
         log.warn("untrusted project plugin skipped", { name: plugin.name, path: plugin.path, hint: error });
-        process.stderr.write("CodeAgent: skipped untrusted project plugin " + plugin.name + " at " + plugin.path + ". Review it, then run: ca plugins trust " + plugin.name + "\n");
+        process.stderr.write("CodeAgent: skipped untrusted project plugin " + safePluginText(plugin.name) + " at " + safePluginText(plugin.path) + ". Review it, then run: ca plugins trust " + safePluginText(plugin.name) + "\n");
         continue;
       }
       // Re-discover and re-hash immediately before import. Trust is bound to the
@@ -89,7 +89,7 @@ export class PluginHost {
         const error = "plugin changed after trust was recorded; review and trust it again";
         host.errors.push({ name: plugin.name, error });
         log.warn("project plugin changed after approval", { name: plugin.name, path: plugin.path });
-        process.stderr.write("CodeAgent: project plugin " + plugin.name + " changed after approval; review and trust it again.\n");
+        process.stderr.write("CodeAgent: project plugin " + safePluginText(plugin.name) + " changed after approval; review and trust it again.\n");
         continue;
       }
       await host.loadFile(plugin.name, plugin.path, directory, config, "project");
