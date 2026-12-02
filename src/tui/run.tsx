@@ -1,7 +1,7 @@
+/** @jsxImportSource @opentui/solid */
 import { resolve } from "node:path";
-import React from "react";
 import { CliRenderEvents, createCliRenderer } from "@opentui/core";
-import { createRoot } from "@opentui/react";
+import { render } from "@opentui/solid";
 import { loadConfig, readSettings } from "../core/config/loader.js";
 import { SessionStore } from "../core/session/db.js";
 import { SnapshotStore } from "../core/session/snapshots.js";
@@ -9,10 +9,11 @@ import { ProviderRegistry } from "../core/providers/registry.js";
 import { loadAgents } from "../core/agent/agents.js";
 import { getGitInfo } from "../util/git.js";
 import { errorMessage } from "../util/errors.js";
-import { App } from "./app.js";
 import { getTheme } from "./themes.js";
 import { VERSION } from "../brand.js";
 import { checkForUpdates } from "../util/update-check.js";
+import { createSolidTuiServices } from "./solid/bootstrap.js";
+import { SolidTuiApp } from "./solid/app.js";
 
 export interface TuiOptions {
   directory: string;
@@ -64,50 +65,64 @@ export async function runTui(options: TuiOptions): Promise<number> {
   const initialAgent = options.agent ?? session?.agent ?? config.default_agent ?? "build";
 
   let exitCode = 0;
+  let renderer: Awaited<ReturnType<typeof createCliRenderer>> | undefined;
+  let services: Awaited<ReturnType<typeof createSolidTuiServices>> | undefined;
+
   try {
-    const renderer = await createCliRenderer({
+    services = await createSolidTuiServices({
+      config,
+      loaded,
+      directory,
+      store,
+      snapshots,
+      providers,
+    });
+    renderer = await createCliRenderer({
       exitOnCtrlC: false,
       useMouse: true,
       targetFps: 30,
       maxFps: 60,
     });
-    const root = createRoot(renderer);
-    root.render(
-      React.createElement(App, {
-        directory,
-        config,
-        store,
-        snapshots,
-        providers,
-        agents,
-        initialSessionId: session?.id,
-        initialModel,
-        initialAgent,
-        initialTheme: getTheme(themeName).name,
-        git,
-        updateCheck,
-      }),
+
+    await render(
+      () => (
+        <SolidTuiApp
+          directory={directory}
+          config={config}
+          store={store}
+          snapshots={snapshots}
+          providers={providers}
+          agents={agents}
+          initialSessionId={session?.id}
+          initialModel={initialModel}
+          initialAgent={initialAgent}
+          initialTheme={getTheme(themeName).name}
+          git={git}
+          updateCheck={updateCheck}
+          agentRuntime={services!.runtime}
+          permissionQueue={services!.permissionQueue}
+        />
+      ),
+      renderer,
     );
 
-    try {
-      await new Promise<void>((resolveExit) => {
-        if (renderer.isDestroyed) {
-          resolveExit();
-          return;
-        }
-        renderer.once(CliRenderEvents.DESTROY, resolveExit);
-      });
-      await renderer.closed;
-    } finally {
-      root.unmount();
-      if (!renderer.isDestroyed) renderer.destroy();
-      await renderer.closed;
-    }
+    await new Promise<void>((resolveExit) => {
+      if (renderer!.isDestroyed) {
+        resolveExit();
+        return;
+      }
+      renderer!.once(CliRenderEvents.DESTROY, resolveExit);
+    });
+    await renderer.closed;
   } catch (error) {
     process.stderr.write(`TUI failed: ${errorMessage(error)}\n`);
     exitCode = 1;
   } finally {
+    if (renderer && !renderer.isDestroyed) renderer.destroy();
+    if (renderer) await renderer.closed.catch(() => undefined);
+    await services?.dispose();
     store.close();
   }
+
   return exitCode;
 }
