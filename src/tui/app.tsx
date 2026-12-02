@@ -12,10 +12,6 @@ import { join } from "node:path";
 import { homedir } from "node:os";
 import type { Config } from "../core/config/schema.js";
 import { readSettings, writeSettings } from "../core/config/loader.js";
-import type { SessionStore } from "../core/session/db.js";
-import type { SnapshotStore } from "../core/session/snapshots.js";
-import type { ProviderRegistry } from "../core/providers/registry.js";
-import type { AgentDefinition } from "../core/agent/agents.js";
 import { AgentRuntime, type AgentEvent } from "../core/agent/runtime.js";
 import type { AskHandler, PermissionAnswer, PermissionRequest } from "../core/permission/engine.js";
 import type { Part, Session, SessionMessage, TodoItem } from "../core/session/model.js";
@@ -24,7 +20,6 @@ import { buildTranscript, sliceTranscript, wrappedInputLines, type ViewLine } fr
 import { getTheme, THEMES, type Theme } from "./themes.js";
 import { settingCategory } from "./settings.js";
 import { BRAND, VERSION } from "../brand.js";
-import type { UpdateCheckResult } from "../util/update-check.js";
 import { walkFiles } from "../core/tools/path-utils.js";
 import { truncate } from "../util/text.js";
 import { errorMessage } from "../util/errors.js";
