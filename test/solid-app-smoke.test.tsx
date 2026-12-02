@@ -58,7 +58,7 @@ test("Solid TUI root mounts against the real CodeAgent runtime services", async 
         setup.renderer.currentRenderBuffer.withBuffers((cells) => {
           homeText = Array.from(cells.char, (value) => value > 0 ? String.fromCharCode(value & 0xffff) : " ").join("");
         });
-        assert.match(homeText, /CodeAgent/, "Home must render the product mark");
+        assert.match(homeText, /█▀▀▀/, "Home must render the responsive CodeAgent wordmark");
         assert.doesNotMatch(
           homeText,
           /AI coding agent for your terminal|Start a task/,
