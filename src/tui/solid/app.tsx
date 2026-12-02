@@ -17,8 +17,8 @@ import { readGlobalConfigFile, readSettings, writeGlobalConfig, writeSettings } 
 import type { PermissionQueue } from "../controllers/permission-queue.js";
 import type { DialogItem, DialogState } from "../controllers/dialog-store.js";
 import { buildTranscript } from "../viewport.js";
-import { getTheme, THEMES } from "../themes.js";
-import { settingLabel, settingValue, uiSettings, updateSetting } from "../settings.js";
+import { getTheme } from "../themes.js";
+import { settingValue, uiSettings, updateSetting } from "../settings.js";
 import { keybindLabel, type KeybindConfig } from "../keybind.js";
 import { createPromptHistoryController } from "../controllers/prompt-history.js";
 import type { TuiRuntime } from "../runtime.js";
@@ -36,6 +36,7 @@ import { registerTuiKeyboard } from "./controllers/keyboard.js";
 import { createPromptSubmitHandler, type QueuedPrompt } from "./controllers/prompt-submit.js";
 import { createSlashCommandHandler } from "./controllers/slash-commands.js";
 import { registerAgentRuntimeEvents } from "./controllers/runtime-events.js";
+import { createTuiSettingsActions } from "./controllers/settings-actions.js";
 import { PermissionPrompt } from "./components/permission-prompt.js";
 import { ProviderAuthPrompt } from "./components/provider-auth-prompt.js";
 import { TodoPanel } from "./components/todo-panel.js";
@@ -162,37 +163,30 @@ function SolidTuiContent(props: SolidTuiAppProps) {
     label: item.title,
     hint: item.model ?? "no model",
   })));
-  const openProvidersDialog = () => dialogs.open({ kind: "providers", query: "", index: 0 }, props.providers.info().map((item) => ({
-    value: item.id,
-    label: item.name,
-    hint: item.local ? "local" : item.configured ? String(item.models.length) + " models · connected" : "API key not configured",
-  })));
-  const openModelsDialog = () => dialogs.open({ kind: "models", query: "", index: 0 }, props.providers.configuredModels().map((item) => ({
-    value: item.ref,
-    label: item.name,
-    hint: item.provider,
-  })));
-  const openAgentsDialog = () => dialogs.open({ kind: "agents", query: "", index: 0 }, [...props.agents.values()]
-    .filter((item) => item.mode !== "subagent" && !item.hidden)
-    .map((item) => ({ value: item.name, label: item.name, hint: item.description })));
-  const openThemesDialog = () => dialogs.open({ kind: "theme", query: "", index: 0 }, THEMES.map((item) => ({
-    value: item.name,
-    label: item.label,
-    hint: item.name,
-  })));
-  const openSettingsDialog = () => {
-    const supported = new Set([
-      "session.thinking", "session.tool_output", "session.verbosity", "session.sidebar",
-      "session.scrollbar", "session.grouping", "session.image_preview", "session.tps", "session.markdown",
-    ]);
-    const items = uiSettings()
-      .filter((setting) => setting.id === "theme" || supported.has(setting.id))
-      .map((setting) => {
-        const value = setting.id === "theme" ? theme().name : settingValue(appConfig() as unknown as Record<string, unknown>, setting);
-        return { value: setting.id, label: setting.title, hint: setting.category + " · " + settingLabel(setting, value) };
-      });
-    dialogs.open({ kind: "settings", query: "", index: 0 }, items);
-  };
+  const settingsActions = createTuiSettingsActions({
+    dialogs,
+    providers: props.providers,
+    agents: props.agents,
+    store: props.store,
+    session,
+    theme,
+    appConfig,
+    setTheme,
+    setModel,
+    setAgentName,
+    setError,
+  });
+  const {
+    openProvidersDialog,
+    openModelsDialog,
+    openAgentsDialog,
+    openThemesDialog,
+    openSettingsDialog,
+    applyModel,
+    applyAgent,
+    applyTheme,
+  } = settingsActions;
+
   const openGitStatusDialog = () => {
     if (!props.git.isRepo) {
       setNotice("This directory is not a Git repository.");
@@ -452,45 +446,6 @@ function SolidTuiContent(props: SolidTuiAppProps) {
     setCompletion({ ...state, index, end: position });
     setInput(next);
     composer()?.setText(next, position);
-  };
-
-  const applyModel = (value: string) => {
-    try {
-      props.providers.resolveModel(value);
-      setModel(value);
-      const id = session.activeSession?.id;
-      if (id) props.store.updateSession(id, { model: value });
-      setError(undefined);
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : String(cause));
-    }
-  };
-
-  const applyAgent = (value: string) => {
-    const selected = props.agents.get(value);
-    if (!selected || selected.mode === "subagent") {
-      setError("Unknown agent: " + value);
-      return;
-    }
-    setAgentName(selected.name);
-    const id = session.activeSession?.id;
-    if (id) props.store.updateSession(id, { agent: selected.name });
-    setError(undefined);
-  };
-
-  const applyTheme = (value: string) => {
-    const selected = THEMES.find((item) => item.name === value || item.label.toLowerCase() === value.toLowerCase());
-    if (!selected) {
-      setError("Unknown theme: " + value);
-      return;
-    }
-    try {
-      setTheme(getTheme(selected.name));
-      writeSettings({ ...readSettings(), theme: selected.name });
-      setError(undefined);
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : String(cause));
-    }
   };
 
   const exportSession = (format: "markdown" | "json") => {
