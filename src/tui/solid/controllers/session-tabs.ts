@@ -1,6 +1,4 @@
 import { createEffect, createSignal, type Accessor, type Setter } from "solid-js";
-import type { AgentContextValue } from "../context/agent.js";
-import type { PermissionContextValue } from "../context/permission.js";
 import type { RouteContextValue } from "../context/route.js";
 import type { SessionContextValue } from "../context/session.js";
 import type { SessionStore } from "../../../core/session/db.js";
@@ -18,12 +16,8 @@ export interface SessionTabControllerOptions {
   initialSessionId?: string;
   session: SessionContextValue;
   route: RouteContextValue;
-  agent: AgentContextValue;
-  permission: PermissionContextValue;
   busy: Accessor<boolean>;
   cancelRun(): void;
-  setBusy: Setter<boolean>;
-  setActivity: Setter<string>;
   setQueuedPrompts: Setter<QueuedPrompt[]>;
   setAttachments: Setter<string[]>;
   setScrollOffset: Setter<number>;
@@ -72,12 +66,7 @@ export function createSessionTabController(options: SessionTabControllerOptions)
     options.setQueuedPrompts([]);
     options.setAttachments([]);
     options.setScrollOffset(0);
-    if (options.busy()) {
-      options.agent.cancel();
-      options.permission.denyAll();
-      options.setBusy(false);
-      options.setActivity("");
-    }
+    if (options.busy()) options.cancelRun();
     const created = options.session.create({ agent: options.agentName(), model: options.model() });
     setOpenSessionIds((ids) => [...ids.filter((id) => id !== created.id), created.id].slice(-10));
     options.route.navigate({ type: "session", sessionId: created.id });
@@ -97,12 +86,7 @@ export function createSessionTabController(options: SessionTabControllerOptions)
     if (options.session.activeSession?.id !== id) return;
     options.setQueuedPrompts([]);
     options.setAttachments([]);
-    if (options.busy()) {
-      options.agent.cancel();
-      options.permission.denyAll();
-      options.setBusy(false);
-      options.setActivity("");
-    }
+    if (options.busy()) options.cancelRun();
     const fallback = next[Math.min(index, next.length - 1)];
     if (fallback) {
       options.session.select(fallback);
