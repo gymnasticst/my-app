@@ -4,6 +4,7 @@ import { Box, Text, useApp, useInput, usePaste, useTerminalSize } from "./opentu
 import { applyAgentEvent } from "./events.js";
 import { createAgentEventQueue } from "./controllers/agent-event-queue.js";
 import { createAgentEventHandler } from "./controllers/agent-event-handler.js";
+import { createAgentRunControl } from "./controllers/agent-run-control.js";
 import { openExternalEditor } from "./editor.js";
 import { createTuiClipboard } from "./clipboard.js";
 import { writeFileSync } from "node:fs";
@@ -227,8 +228,7 @@ function AppContent(props: AppProps): React.ReactNode {
   const dialogRef = useRef(dialog);
   const filesRef = useRef<Array<{ relative: string }> | undefined>(undefined);
   const runtimeRef = useRef<AgentRuntime | undefined>(undefined);
-  const controllerRef = useRef<AbortController | undefined>(undefined);
-  const runSeqRef = useRef(0);
+  const runControlRef = useRef(createAgentRunControl());
   const eventRef = useRef<(event: AgentEvent) => void>(() => undefined);
   const flushRef = useRef<() => void>(() => undefined);
   const eventQueueRef = useRef(createAgentEventQueue());
@@ -316,9 +316,7 @@ function AppContent(props: AppProps): React.ReactNode {
   const cancelRun = (text?: string) => {
     queuedPromptsRef.current = [];
     setQueuedCount(0);
-    runSeqRef.current += 1;
-    controllerRef.current?.abort();
-    controllerRef.current = undefined;
+    runControlRef.current.cancel();
     busyRef.current = false;
     setBusy(false);
     denyAllPermissions();
@@ -584,9 +582,7 @@ function AppContent(props: AppProps): React.ReactNode {
 
     promptHistory.add(prompt);
 
-    const controller = new AbortController();
-    controllerRef.current = controller;
-    const seq = ++runSeqRef.current;
+    const runToken = runControlRef.current.begin();
 
     await executeAgentRun(runtimeRef.current!, {
       prompt,
@@ -594,9 +590,9 @@ function AppContent(props: AppProps): React.ReactNode {
       agent: agentRef.current,
       model: modelRef.current,
       images: pendingImages,
-      signal: controller.signal,
+      signal: runToken.controller.signal,
     }, {
-      isCurrent: () => seq === runSeqRef.current,
+      isCurrent: runToken.isCurrent,
       onSuccess: (result) => {
         if (!sessionIdRef.current) bindSession(result.sessionId, result.session.title);
         refreshSession(result.sessionId);
@@ -609,7 +605,7 @@ function AppContent(props: AppProps): React.ReactNode {
       onFinally: () => {
         setBusy(false);
         busyRef.current = false;
-        controllerRef.current = undefined;
+        runControlRef.current.finish(runToken);
         if (appConfig.attention?.sound) process.stdout.write("\x07");
         if (appConfig.attention?.notifications) {
           process.stdout.write(`\x1b]9;CodeAgent: ${errorText ? "Run needs attention" : "Task completed"}\x07`);
@@ -1774,7 +1770,7 @@ function AppContent(props: AppProps): React.ReactNode {
       disposed = true;
       for (const entry of permissionQueueRef.current.splice(0)) entry.resolve("deny");
       setPermission(undefined);
-      controllerRef.current?.abort();
+      runControlRef.current.abort();
       if (runtime) void runtime.close({ store: false });
       runtimeRef.current = undefined;
       if (notifyTimerRef.current) clearTimeout(notifyTimerRef.current);
