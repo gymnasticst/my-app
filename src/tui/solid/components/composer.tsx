@@ -20,7 +20,8 @@ export function PromptComposer(props: {
   height: number;
   borderColor: string;
   colors: ThemeColors;
-  value?: string;
+  value: () => string;
+  cursor: () => number;
   disabled?: boolean;
   placeholder?: string;
   onChange?: (value: string, cursorOffset?: number) => void;
@@ -38,8 +39,8 @@ export function PromptComposer(props: {
       input?.setText("");
       props.onChange?.("");
     },
-    getText: () => input?.plainText ?? "",
-    getCursorOffset: () => input?.cursorOffset ?? 0,
+    getText: () => input?.plainText ?? props.value(),
+    getCursorOffset: () => input?.cursorOffset ?? props.cursor(),
     setText: (value, cursorOffset) => {
       input?.setText(value);
       if (input && cursorOffset !== undefined) input.cursorOffset = Math.max(0, Math.min(value.length, cursorOffset));
@@ -56,14 +57,14 @@ export function PromptComposer(props: {
       renderer.requestRender();
     }
   };
-;
 
   createEffect(() => {
-    const value = props.value;
-    if (input && value !== undefined && input.plainText !== value) {
-      input.setText(value);
-      syncEditorViewport(input);
-    }
+    const value = props.value();
+    const cursor = props.cursor();
+    recordTuiTestState("composer-props", { valueLength: value.length, cursor });
+    if (input && input.plainText !== value) input.setText(value);
+    if (input && input.cursorOffset !== cursor) input.cursorOffset = cursor;
+    syncEditorViewport(input);
   });
 
   createEffect(() => {
@@ -79,6 +80,7 @@ export function PromptComposer(props: {
 
   onCleanup(() => {
     disposed = true;
+    recordTuiTestState("textarea-unmounted", {});
     props.onReady?.(undefined);
   });
 
@@ -187,9 +189,11 @@ export function PromptComposer(props: {
         }}
         ref={(renderable: TextareaRenderable) => {
           input = renderable;
-          if (props.value !== undefined && renderable.plainText !== props.value) {
-            renderable.setText(props.value);
-          }
+          const value = props.value();
+          const cursor = props.cursor();
+          if (renderable.plainText !== value) renderable.setText(value);
+          if (renderable.cursorOffset !== cursor) renderable.cursorOffset = cursor;
+          recordTuiTestState("textarea-mounted", { width: renderable.width, height: renderable.height });
           syncEditorViewport(renderable);
           // OpenTUI registers focusable renderables when they enter the retained
           // tree. Focusing from the ref callback can run before that insertion.
