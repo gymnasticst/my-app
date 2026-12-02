@@ -1,0 +1,222 @@
+import type { Accessor, Setter } from "solid-js";
+import type { ProviderRegistry } from "../../../core/providers/registry.js";
+import type { CommandDefinition } from "../../../core/commands/loader.js";
+import type { GitInfo } from "../../../util/git.js";
+import type { SessionContextValue } from "../context/session.js";
+import type { DialogContextValue } from "../context/dialog.js";
+import { loadImage } from "../../../core/attachments.js";
+import { removeCredential } from "../../../core/auth/store.js";
+import { renderCommand } from "../../../core/commands/loader.js";
+import { INIT_PROMPT } from "../../../cli/commands/init.js";
+
+export interface SlashCommandDependencies {
+  directory: string;
+  git: GitInfo;
+  providers: ProviderRegistry;
+  session: SessionContextValue;
+  dialogs: DialogContextValue;
+  fileCommands: readonly CommandDefinition[];
+  agentName: Accessor<string>;
+  model: Accessor<string | undefined>;
+  attachments: Accessor<string[]>;
+  setAttachments: Setter<string[]>;
+  setNotice: Setter<string | undefined>;
+  setError: Setter<string | undefined>;
+  setShowReasoning: Setter<boolean>;
+  setExpanded: Setter<boolean>;
+  setPendingDeleteSessionId: Setter<string | undefined>;
+  createNewSession(): void;
+  openSessionsDialog(): void;
+  applyModel(value: string): void;
+  openModelsDialog(): void;
+  applyAgent(value: string): void;
+  openAgentsDialog(): void;
+  applyTheme(value: string): void;
+  openThemesDialog(): void;
+  openSettingsDialog(): void;
+  openProvidersDialog(): void;
+  openGitStatusDialog(): void;
+  openDiffsDialog(): Promise<void> | void;
+  openWorktreesDialog(): Promise<void> | void;
+  openMcpDialog(): void;
+  openToolsDialog(): void;
+  openUsageDialog(): void;
+  openPromptEditor(): Promise<void> | void;
+  openTimelineDialog(): void;
+  requestSnapshotAction(action: "undo" | "redo"): void;
+  exportSession(format: "markdown" | "json"): void;
+  openHelpDialog(): void;
+  submit(prompt: string): void;
+  destroyRenderer(): void;
+}
+
+/** Routes slash commands to the existing CodeAgent services and TUI actions. */
+export function createSlashCommandHandler(deps: SlashCommandDependencies) {
+  return (command: string): void => {
+    const [name, ...rest] = command.slice(1).trim().split(/\s+/);
+    const arg = rest.join(" ").trim();
+    switch (name) {
+      case "new":
+      case "clear":
+        deps.createNewSession();
+        return;
+      case "sessions":
+      case "resume":
+      case "continue":
+        deps.openSessionsDialog();
+        return;
+      case "model":
+      case "models":
+        if (arg) deps.applyModel(arg);
+        else deps.openModelsDialog();
+        return;
+      case "agent":
+        if (arg) deps.applyAgent(arg);
+        else deps.openAgentsDialog();
+        return;
+      case "theme":
+      case "themes":
+        if (arg) deps.applyTheme(arg);
+        else deps.openThemesDialog();
+        return;
+      case "settings":
+        deps.openSettingsDialog();
+        return;
+      case "providers":
+      case "connect":
+        deps.openProvidersDialog();
+        return;
+      case "git":
+        deps.openGitStatusDialog();
+        return;
+      case "diffs":
+        void deps.openDiffsDialog();
+        return;
+      case "worktrees":
+        void deps.openWorktreesDialog();
+        return;
+      case "mcp":
+        deps.openMcpDialog();
+        return;
+      case "tools":
+        deps.openToolsDialog();
+        return;
+      case "usage":
+      case "stats":
+        deps.openUsageDialog();
+        return;
+      case "status": {
+        const active = deps.session.activeSession;
+        deps.setNotice([
+          "Project: " + deps.directory,
+          "Session: " + (active?.title ?? "none"),
+          "Agent: " + deps.agentName(),
+          "Model: " + (deps.model() ?? "not selected"),
+          "Git: " + (deps.git.isRepo ? (deps.git.branch ?? "detached") + " · " + (deps.git.status ?? "unknown") : "not a repository"),
+        ].join(" · "));
+        deps.setError(undefined);
+        return;
+      }
+      case "disconnect":
+        if (!arg) {
+          deps.setError("Usage: /disconnect <provider>");
+          return;
+        }
+        if (removeCredential(arg)) {
+          deps.providers.refresh(arg);
+          deps.setNotice("Disconnected provider " + arg + ".");
+          deps.setError(undefined);
+        } else {
+          deps.setError("No stored API key found for " + arg + ".");
+        }
+        return;
+      case "reasoning":
+      case "thinking":
+        deps.setShowReasoning((value) => !value);
+        return;
+      case "expand":
+      case "details":
+        deps.setExpanded((value) => !value);
+        return;
+      case "editor":
+        void deps.openPromptEditor();
+        return;
+      case "image":
+        if (!arg) {
+          deps.setError(deps.attachments().length ? "Attached: " + deps.attachments().join(", ") : "Usage: /image <path>");
+          return;
+        }
+        try {
+          const image = loadImage(arg, deps.directory);
+          deps.setAttachments((items) => [...items, image.path ?? arg]);
+          deps.setError(undefined);
+        } catch (cause) {
+          deps.setError(cause instanceof Error ? cause.message : String(cause));
+        }
+        return;
+      case "init":
+        deps.submit(INIT_PROMPT);
+        return;
+      case "rename": {
+        const activeId = deps.session.activeSession?.id;
+        if (!activeId || !arg) {
+          deps.setError("Usage: /rename <new session title>");
+          return;
+        }
+        if (deps.session.rename(activeId, arg)) {
+          deps.setNotice("Session renamed to " + arg);
+          deps.setError(undefined);
+        } else {
+          deps.setError("Could not rename this session.");
+        }
+        return;
+      }
+      case "delete": {
+        const activeId = deps.session.activeSession?.id;
+        if (!activeId) {
+          deps.setError("No active session to delete.");
+          return;
+        }
+        deps.setPendingDeleteSessionId(activeId);
+        deps.dialogs.open({ kind: "sessionDeleteConfirm", query: "", index: 0 }, [
+          { value: "confirm", label: "Delete session", hint: "This permanently deletes the session and its messages" },
+          { value: "cancel", label: "Cancel" },
+        ]);
+        return;
+      }
+      case "timeline":
+        deps.openTimelineDialog();
+        return;
+      case "undo":
+        deps.requestSnapshotAction("undo");
+        return;
+      case "redo":
+        deps.requestSnapshotAction("redo");
+        return;
+      case "export":
+        deps.exportSession(arg.toLowerCase() === "json" ? "json" : "markdown");
+        return;
+      case "commands":
+        deps.setError(deps.fileCommands.length
+          ? "Commands: " + deps.fileCommands.map((item) => "/" + item.name).join(", ")
+          : "No file commands found.");
+        return;
+      case "help":
+        deps.openHelpDialog();
+        return;
+      case "quit":
+      case "exit":
+      case "q":
+        deps.destroyRenderer();
+        return;
+      default: {
+        const fileCommand = deps.fileCommands.find((item) => item.name === name);
+        if (fileCommand) {
+          deps.submit(renderCommand(fileCommand, arg));
+          return;
+        }
+        deps.setError("Unknown command /" + name + " — press Ctrl+P for the command palette.");
+      }
+    }
+  };
+}
