@@ -89,6 +89,8 @@ export function PromptComposer(props: {
           recordTuiTestState("composer-change", {
             length: input?.plainText.length ?? 0,
             cursor: input?.cursorOffset ?? 0,
+            width: input?.width ?? 0,
+            height: input?.height ?? 0,
           });
           props.onChange?.(input?.plainText ?? "", input?.cursorOffset ?? 0);
         }}
