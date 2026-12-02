@@ -170,7 +170,7 @@ export class SnapshotStore {
   /**
    * Find active checkpoints whose assistant message was never completed.
    * They may indicate a process crash, but can also belong to another live
-   * Ferro process. Callers must warn and require explicit user confirmation.
+   * CodeAgent process. Callers must warn and require explicit user confirmation.
    */
   interrupted(sessionId?: string): { snapshot: Snapshot; message: SessionMessage }[] {
     const rows = sessionId
