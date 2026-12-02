@@ -155,7 +155,7 @@ test("TUI receives typing, bracketed paste and shortcuts through a real PTY", { 
 
     child.stdin.write("\x10");
     await waitForTrace((trace) => countEvents(trace, "palette-open") >= 2, "reopen command palette", 5_000);
-    child.stdin.write("\x1b[B\x1b[B");
+    child.stdin.write("Providers");
     await delay(200);
     child.stdin.write("\r");
     await delay(250);
