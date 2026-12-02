@@ -11,7 +11,16 @@ export function createSkillTool(skills: SkillDefinition[]): Tool {
     schema: z.object({
       name: z.string().min(1).describe("Skill name, exactly as listed in the system prompt"),
     }),
-    async execute(input): Promise<{ title: string; output: string }> {
+    async execute(input, context): Promise<{ title: string; output: string; isError?: boolean; denied?: boolean }> {
+      const approval = await context.permissions.ensure({
+        sessionId: context.sessionId,
+        action: "skill",
+        resource: input.name,
+        title: `Load skill: ${input.name}`,
+      });
+      if (!approval.allowed) {
+        return { title: `skill ${input.name}`, output: `Permission denied: loading skill "${input.name}" is not allowed.`, isError: true, denied: true };
+      }
       const skill = skills.find((entry) => entry.name === input.name);
       if (!skill) {
         const available = skills.map((entry) => entry.name).join(", ") || "none";

@@ -46,15 +46,32 @@ function backup(context: ToolContext, absolute: string): void {
   }
 }
 
-async function ensureReadable(context: ToolContext, absolute: string): Promise<string | null> {
-  if (isWithinDirectory(context.directory, absolute)) return null;
+async function ensureReadable(
+  context: ToolContext,
+  absolute: string,
+  action: "read" | "glob" | "grep",
+  resource: string,
+): Promise<string | null> {
+  const outside = !isWithinDirectory(context.directory, absolute);
+  if (outside) {
+    const external = await context.permissions.ensure({
+      sessionId: context.sessionId,
+      action: "external_directory",
+      resource: absolute,
+      title: `Access outside the project: ${absolute}`,
+    });
+    if (!external.allowed) {
+      return `Permission denied: accessing outside ${context.directory} is not allowed.`;
+    }
+  }
+
   const result = await context.permissions.ensure({
     sessionId: context.sessionId,
-    action: "external_directory",
-    resource: absolute,
-    title: `Read outside the project: ${absolute}`,
+    action,
+    resource: outside && action === "read" ? absolute : resource,
+    title: action === "read" ? `Read ${resource}` : `${action} ${resource}`,
   });
-  return result.allowed ? null : `Permission denied: reading outside ${context.directory} is not allowed.`;
+  return result.allowed ? null : `Permission denied: ${action} ${resource} is not allowed by the current permission policy.`;
 }
 
 export const readTool: Tool = defineTool({
@@ -69,7 +86,7 @@ export const readTool: Tool = defineTool({
   async execute(input, context): Promise<ToolResult> {
     const absolute = resolveInDirectory(context.directory, input.filePath);
     const rel = relativeTo(context.directory, absolute);
-    const denied = await ensureReadable(context, absolute);
+    const denied = await ensureReadable(context, absolute, "read", isWithinDirectory(context.directory, absolute) ? rel : absolute);
     if (denied) return { title: rel, output: denied, isError: true, denied: true };
     if (!existsSync(absolute)) throw new ToolError(`File not found: ${rel}`);
     if (statSync(absolute).isDirectory()) throw new ToolError(`${rel} is a directory. Use the list tool.`);
@@ -286,7 +303,7 @@ export const listTool: Tool = defineTool({
   }),
   async execute(input, context): Promise<ToolResult> {
     const root = resolveInDirectory(context.directory, input.path ?? ".");
-    const denied = await ensureReadable(context, root);
+    const denied = await ensureReadable(context, root, "read", relativeTo(context.directory, root) || ".");
     if (denied) return { title: input.path ?? ".", output: denied, isError: true, denied: true };
     if (!existsSync(root)) throw new ToolError(`Directory not found: ${input.path ?? "."}`);
     if (!statSync(root).isDirectory()) throw new ToolError(`${input.path ?? "."} is a file, not a directory.`);
@@ -327,7 +344,7 @@ export const globTool: Tool = defineTool({
   }),
   async execute(input, context): Promise<ToolResult> {
     const root = resolveInDirectory(context.directory, input.path ?? ".");
-    const denied = await ensureReadable(context, root);
+    const denied = await ensureReadable(context, root, "glob", input.pattern);
     if (denied) return { title: `glob ${input.pattern}`, output: denied, isError: true, denied: true };
     if (!existsSync(root)) throw new ToolError(`Directory not found: ${input.path ?? "."}`);
     const files = walkFiles(root, { maxFiles: 5000, signal: context.signal });
@@ -361,7 +378,7 @@ export const grepTool: Tool = defineTool({
   }),
   async execute(input, context): Promise<ToolResult> {
     const target = resolveInDirectory(context.directory, input.path ?? ".");
-    const denied = await ensureReadable(context, target);
+    const denied = await ensureReadable(context, target, "grep", input.pattern);
     if (denied) return { title: `grep ${input.pattern}`, output: denied, isError: true, denied: true };
     if (!existsSync(target)) throw new ToolError(`Path not found: ${input.path ?? "."}`);
     const rg = await which("rg");

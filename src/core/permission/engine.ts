@@ -4,7 +4,7 @@ import { createLogger } from "../../util/log.js";
 
 const log = createLogger("permission");
 
-export type PermissionAction = "edit" | "write" | "read" | "bash" | "webfetch" | "websearch" | "external_directory" | "mcp" | "task";
+export type PermissionAction = "edit" | "write" | "read" | "glob" | "grep" | "skill" | "bash" | "webfetch" | "websearch" | "external_directory" | "mcp" | "task";
 
 export interface PermissionRequest {
   sessionId?: string;
@@ -21,6 +21,9 @@ const DEFAULTS: Record<PermissionAction, Effect> = {
   edit: "allow",
   write: "allow",
   read: "allow",
+  glob: "allow",
+  grep: "allow",
+  skill: "allow",
   // Commands, network requests and external MCP tools can execute arbitrary
   // code or access data outside the project. Require an explicit approval.
   bash: "ask",
@@ -35,7 +38,7 @@ type PermissionRule = { pattern: string; effect: Effect };
 type PermissionRules = Record<PermissionAction, PermissionRule[]>;
 
 const ACTIONS: PermissionAction[] = [
-  "edit", "write", "read", "bash", "webfetch", "websearch", "external_directory", "mcp", "task",
+  "edit", "write", "read", "glob", "grep", "skill", "bash", "webfetch", "websearch", "external_directory", "mcp", "task",
 ];
 
 function entries(value: PermissionValue | undefined): PermissionRule[] {
