@@ -3,7 +3,6 @@ import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 import test from "node:test";
 
 function shellQuote(value: string): string {
@@ -24,15 +23,14 @@ test("TUI receives typing, bracketed paste and shortcuts through a real PTY", { 
   const home = mkdtempSync(join(tmpdir(), "codeagent-tui-pty-home-"));
   const project = mkdtempSync(join(tmpdir(), "codeagent-tui-pty-project-"));
   const debugLogPath = join(home, "debug.log");
+  const entry = join(process.cwd(), "dist/index.js");
   const command = [
     "stty cols 120 rows 40",
     "exec " + [
       shellQuote(process.execPath),
       "--experimental-ffi",
       "--conditions=browser",
-      "--import",
-      shellQuote(fileURLToPath(import.meta.resolve("tsx"))),
-      shellQuote(join(process.cwd(), "src/index.ts")),
+      shellQuote(entry),
     ].join(" "),
   ].join("; ");
   const child = spawn("script", ["-qefc", command, "/dev/null"], {
@@ -46,7 +44,6 @@ test("TUI receives typing, bracketed paste and shortcuts through a real PTY", { 
       TERM: "xterm-256color",
       LANG: "C.UTF-8",
       CODEAGENT_TUI_TEST_STATE: debugLogPath,
-      TSX_TSCONFIG_PATH: join(process.cwd(), "tsconfig.json"),
     },
     stdio: ["pipe", "pipe", "pipe"],
   });
