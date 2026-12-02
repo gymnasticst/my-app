@@ -4,6 +4,7 @@ import {
   SESSION_CONTENT_MIN_WIDTH,
   SESSION_CONTENT_PREFERRED_WIDTH,
   SESSION_SIDEBAR_WIDTH,
+  SESSION_TABS_COMPACT_WIDTH,
   clampSessionPaneWidth,
   clampSessionTabsWidth,
   sessionFrameLayout,
