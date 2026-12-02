@@ -1,5 +1,5 @@
 /** @jsxImportSource @opentui/solid */
-import { createEffect, For, Show } from "solid-js";
+import { createEffect, For } from "solid-js";
 import { TextAttributes, type ScrollBoxRenderable } from "@opentui/core";
 import type { ThemeColors } from "../../themes.js";
 import type { ViewLine } from "../../viewport.js";
@@ -9,14 +9,12 @@ export function TranscriptViewport(props: {
   lines: readonly ViewLine[];
   totalLines: number;
   scrollOffset: number;
-  aboveLine?: string;
   showScrollbar?: boolean;
   colors: ThemeColors;
   onScrollOffsetChange?: (offset: number) => void;
 }) {
   let viewport: ScrollBoxRenderable | undefined;
-  const viewportHeight = () => Math.max(1, props.height - (props.aboveLine ? 1 : 0));
-  const maxOffset = () => Math.max(0, props.totalLines - viewportHeight());
+  const maxOffset = () => Math.max(0, props.totalLines - props.height);
 
   createEffect(() => {
     const target = Math.max(0, maxOffset() - props.scrollOffset);
@@ -25,9 +23,6 @@ export function TranscriptViewport(props: {
 
   return (
     <box flexDirection="column" flexGrow={1} height={props.height} overflow="hidden">
-      <Show when={props.aboveLine}>
-        <text fg={props.colors.dim} wrapMode="none" truncate>{props.aboveLine}</text>
-      </Show>
       <scrollbox
         ref={(value: ScrollBoxRenderable) => { viewport = value; }}
         flexGrow={1}
