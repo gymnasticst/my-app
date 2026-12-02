@@ -11,6 +11,7 @@ import { useDialog } from "../context/dialog.js";
 const DIALOG_TITLES: Record<DialogKind, string> = {
   palette: "Command palette",
   sessions: "Sessions",
+  sessionFind: "Find in session",
   sessionActions: "Session actions",
   sessionRename: "Rename session",
   sessionDeleteConfirm: "Delete session?",
