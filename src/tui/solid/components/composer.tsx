@@ -1,60 +1,81 @@
 /** @jsxImportSource @opentui/solid */
-import { For, Show } from "solid-js";
-import { TextAttributes } from "@opentui/core";
+import { TextareaRenderable } from "@opentui/core";
+import { createEffect } from "solid-js";
 import type { ThemeColors } from "../../themes.js";
+
+export interface PromptComposerHandle {
+  focus(): void;
+  blur(): void;
+  clear(): void;
+  getText(): string;
+}
 
 export function PromptComposer(props: {
   height: number;
   borderColor: string;
-  input: string;
-  lines: readonly string[];
-  cursorLine: number;
-  cursorColumn: number;
   colors: ThemeColors;
+  value?: string;
+  disabled?: boolean;
   placeholder?: string;
+  onChange?: (value: string) => void;
+  onSubmit?: (value: string) => void;
+  onReady?: (handle: PromptComposerHandle | undefined) => void;
 }) {
+  let input: TextareaRenderable | undefined;
+
+  const handle: PromptComposerHandle = {
+    focus: () => input?.focus(),
+    blur: () => input?.blur(),
+    clear: () => {
+      input?.setText("");
+      props.onChange?.("");
+    },
+    getText: () => input?.plainText ?? "",
+  };
+
+  createEffect(() => {
+    const value = props.value;
+    if (input && value !== undefined && input.plainText !== value) {
+      input.setText(value);
+    }
+  });
+
   return (
     <box
-      height={props.height}
+      height={Math.max(3, props.height)}
       borderStyle="rounded"
       borderColor={props.borderColor}
       paddingLeft={1}
       paddingRight={1}
       flexDirection="column"
     >
-      <For each={props.lines}>
-        {(line, index) => (
-          <text wrapMode="none" truncate>
-            <Show
-              when={props.input.length > 0 || index() !== 0}
-              fallback={<>
-                <span style={{ fg: props.colors.bg, bg: props.colors.text, attributes: TextAttributes.BOLD }}> </span>
-                <span style={{ fg: props.colors.dim }}>
-                  {props.placeholder ?? "Ask CodeAgent to build, fix or explain… (@ files, / commands, /image)"}
-                </span>
-              </>}
-            >
-              <Show when={index() === props.cursorLine} fallback={line || " "}>
-                <CursorLine line={line} column={props.cursorColumn} colors={props.colors} />
-              </Show>
-            </Show>
-          </text>
-        )}
-      </For>
+      <textarea
+        width="100%"
+        minHeight={1}
+        maxHeight={Math.max(1, props.height - 2)}
+        placeholder={props.placeholder ?? "Ask CodeAgent to build, fix or explain… (@ files, / commands, /image)"}
+        placeholderColor={props.colors.dim}
+        textColor={props.colors.text}
+        focusedTextColor={props.colors.text}
+        onContentChange={() => props.onChange?.(input?.plainText ?? "")}
+        onKeyDown={(event: { preventDefault(): void }) => {
+          if (props.disabled) event.preventDefault();
+        }}
+        onSubmit={() => {
+          if (props.disabled) return;
+          // Defer twice so terminal IME composition is committed before reading.
+          setTimeout(() => setTimeout(() => {
+            if (!props.disabled) props.onSubmit?.(input?.plainText ?? "");
+          }, 0), 0);
+        }}
+        ref={(renderable: TextareaRenderable) => {
+          input = renderable;
+          if (props.value !== undefined && renderable.plainText !== props.value) {
+            renderable.setText(props.value);
+          }
+          props.onReady?.(handle);
+        }}
+      />
     </box>
-  );
-}
-
-function CursorLine(props: { line: string; column: number; colors: ThemeColors }) {
-  if (props.column >= props.line.length) {
-    return <>{props.line}<span style={{ fg: props.colors.bg, bg: props.colors.text, attributes: TextAttributes.BOLD }}> </span></>;
-  }
-  const char = props.line[props.column] ?? " ";
-  return (
-    <>
-      {props.line.slice(0, props.column)}
-      <span style={{ fg: props.colors.bg, bg: props.colors.text, attributes: TextAttributes.BOLD }}>{char}</span>
-      {props.line.slice(props.column + 1)}
-    </>
   );
 }
