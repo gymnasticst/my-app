@@ -54,6 +54,7 @@ import { RouteProvider, useRoute } from "./context/route.js";
 import { DialogProvider, useDialog, type DialogKind, type DialogState, type DialogItem } from "./context/dialog.js";
 import { HomeScreen } from "./routes/home.js";
 import { SessionScreen } from "./routes/session.js";
+import type { TuiRuntime } from "./runtime.js";
 
 interface CompletionState {
   start: number;
@@ -135,7 +136,7 @@ function filterItems(items: DialogItem[], query: string): DialogItem[] {
   );
 }
 
-export type AppProps = import("./runtime.js").TuiRuntime;
+export type AppProps = TuiRuntime;
 
 export function App(props: AppProps): React.ReactNode {
   const initialRoute = props.initialSessionId
