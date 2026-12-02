@@ -91,7 +91,12 @@ export function createSessionFindController(options: SessionFindControllerOption
       .filter((message) => searchableMessageText(message).toLocaleLowerCase().includes(current.query))
       .map((message) => message.id);
     const index = nextFindMatchIndex(current.index, messageIds.length, direction);
-    const messageId = index === undefined ? undefined : messageIds[index];
+    if (index === undefined) {
+      setMatches(undefined);
+      openFindDialog();
+      return;
+    }
+    const messageId = messageIds[index];
     if (!messageId) {
       setMatches(undefined);
       openFindDialog();
