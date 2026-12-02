@@ -6,8 +6,6 @@ import { createSessionController } from "../src/tui/controllers/session-controll
 import { createSessionTabController } from "../src/tui/solid/controllers/session-tabs.js";
 import type { SessionContextValue } from "../src/tui/solid/context/session.js";
 import type { RouteContextValue } from "../src/tui/solid/context/route.js";
-import type { AgentContextValue } from "../src/tui/solid/context/agent.js";
-import type { PermissionContextValue } from "../src/tui/solid/context/permission.js";
 
 test("session tab controller switches, creates, closes and reopens project sessions", () => {
   const store = new SessionStore(":memory:");
@@ -36,10 +34,7 @@ test("session tab controller switches, creates, closes and reopens project sessi
       },
     };
     let cancellations = 0;
-    const agent = { cancel: () => { cancellations++; } } as unknown as AgentContextValue;
-    const permission = { denyAll: () => 0 } as unknown as PermissionContextValue;
     const [busy, setBusy] = createSignal(false);
-    const [, setActivity] = createSignal("");
     const [, setQueuedPrompts] = createSignal<Array<{ prompt: string; images: string[] }>>([]);
     const [, setAttachments] = createSignal<string[]>([]);
     const [, setScrollOffset] = createSignal(0);
@@ -57,11 +52,8 @@ test("session tab controller switches, creates, closes and reopens project sessi
         initialSessionId: first.id,
         session,
         route,
-        agent,
-        permission,
         busy,
-        setBusy,
-        setActivity,
+        cancelRun: () => { cancellations++; },
         setQueuedPrompts,
         setAttachments,
         setScrollOffset,
