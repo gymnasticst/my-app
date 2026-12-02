@@ -67,6 +67,7 @@ export async function runTui(options: TuiOptions): Promise<number> {
   let exitCode = 0;
   let renderer: Awaited<ReturnType<typeof createCliRenderer>> | undefined;
   let services: Awaited<ReturnType<typeof createSolidTuiServices>> | undefined;
+  let debugInputTimer: ReturnType<typeof setInterval> | undefined;
 
   try {
     // Start the backend before creating the Solid root. OpenTUI's Solid renderer
@@ -89,6 +90,15 @@ export async function runTui(options: TuiOptions): Promise<number> {
       maxFps: 60,
     });
     if (process.env.CODEAGENT_DEBUG_TUI === "1") {
+      process.stderr.write("[CodeAgent TUI startup] " + JSON.stringify({ stdinTTY: process.stdin.isTTY, stdoutTTY: process.stdout.isTTY, raw: process.stdin.isRaw, focused: renderer.currentFocusedRenderable?.constructor.name ?? "none" }) + "\\n");
+      let debugInputCount = 0;
+      debugInputTimer = setInterval(() => {
+        const events = renderer?.getDebugInputs() ?? [];
+        if (events.length > debugInputCount) {
+          process.stderr.write("[CodeAgent TUI parsed] " + JSON.stringify(events.slice(debugInputCount)) + "\\n");
+          debugInputCount = events.length;
+        }
+      }, 50);
       renderer.keyInput.prependListener("keypress", (event) => {
         const focused = renderer?.currentFocusedRenderable?.constructor.name ?? "none";
         process.stderr.write("[CodeAgent TUI key] " + JSON.stringify({ name: event.name, sequence: event.sequence, focused }) + "\n");
@@ -134,6 +144,7 @@ export async function runTui(options: TuiOptions): Promise<number> {
     process.stderr.write(`TUI failed: ${errorMessage(error)}${diagnostics}\n`);
     exitCode = 1;
   } finally {
+    if (debugInputTimer) clearInterval(debugInputTimer);
     if (renderer && !renderer.isDestroyed) renderer.destroy();
     if (renderer) await renderer.closed.catch(() => undefined);
     await services?.dispose();
