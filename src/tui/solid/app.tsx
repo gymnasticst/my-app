@@ -706,6 +706,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
       setActivity("");
     }
     setQueuedPrompts([]);
+    setAttachments([]);
     setScrollOffset(0);
     setOpenSessionIds((ids) => ids.includes(id) ? ids : [...ids, id].slice(-9));
     route.navigate({ type: "session", sessionId: id });
@@ -713,6 +714,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
 
   const createNewSession = () => {
     setQueuedPrompts([]);
+    setAttachments([]);
     setScrollOffset(0);
     if (busy()) {
       agent.cancel();
@@ -738,6 +740,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
     setClosedSessionIds((ids) => [...ids.filter((value) => value !== id), id].slice(-9));
     if (session.activeSession?.id !== id) return;
     setQueuedPrompts([]);
+    setAttachments([]);
     if (busy()) {
       agent.cancel();
       permission.denyAll();
@@ -1249,7 +1252,10 @@ function SolidTuiContent(props: SolidTuiAppProps) {
             dialogs.close();
             if (item.value === "confirm" && sessionId) {
               const wasActive = session.activeSession?.id === sessionId;
-              if (wasActive) setQueuedPrompts([]);
+              if (wasActive) {
+                setQueuedPrompts([]);
+                setAttachments([]);
+              }
               if (wasActive && busy()) {
                 agent.cancel();
                 permission.denyAll();
