@@ -99,7 +99,9 @@ export function PromptComposer(props: {
             y: input?.y ?? 0,
             width: input?.width ?? 0,
             height: input?.height ?? 0,
-            focused: input?.focused ?? false,
+            focused: input?.isFocused() ?? false,
+            viewportWidth: input?.editorView.getViewport().width ?? 0,
+            viewportHeight: input?.editorView.getViewport().height ?? 0,
           });
           props.onChange?.(input?.plainText ?? "", input?.cursorOffset ?? 0);
           renderer.requestRender();
