@@ -1,5 +1,6 @@
 /** @jsxImportSource @opentui/solid */
-import { createComponent, createEffect, createMemo, createSignal, onCleanup, Show, Switch, Match, untrack } from "solid-js";
+import { createEffect, createMemo, createSignal, onCleanup, Show, Switch, Match, untrack } from "solid-js";
+import { createComponent } from "@opentui/solid";
 import { useKeyboard, usePaste, useRenderer, useTerminalDimensions } from "@opentui/solid";
 import { decodePasteBytes, stripAnsiSequences } from "@opentui/core";
 import type { AgentRuntime } from "../../core/agent/runtime.js";
