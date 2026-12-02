@@ -29,6 +29,7 @@ export function SessionScreen(props: {
   totalLines: number;
   scrollOffset: number;
   onScrollOffsetChange?: (offset: number) => void;
+  onScrollHeightChange?: (height: number) => void;
   colors: ThemeColors;
 }) {
   const todoHeight = () => props.todos.length ? Math.min(props.todos.length, 4) + 1 : 0;
@@ -59,6 +60,7 @@ export function SessionScreen(props: {
         totalLines={props.totalLines}
         scrollOffset={props.scrollOffset}
         onScrollOffsetChange={props.onScrollOffsetChange}
+        onScrollHeightChange={props.onScrollHeightChange}
         showScrollbar={props.showScrollbar}
         colors={props.colors}
         highlightQuery={props.highlightQuery}
