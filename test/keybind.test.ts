@@ -61,7 +61,13 @@ test("supports OpenCode binding descriptors and release filtering", () => {
     { preventDefault: false, fallthrough: false },
   );
   assert.equal(keybindMatches({ paste: { key: "ctrl+v", event: "release" } }, "paste", "v", { ctrl: true }), false);
+  assert.equal(keybindMatches({ paste: { key: "ctrl+v", event: "release" } }, "paste", "v", { ctrl: true }, false, "release"), true);
   assert.equal(keybindBehavior({ paste: { key: "ctrl+v", event: "release" } }, "paste", "v", { ctrl: true }), undefined);
+  assert.deepEqual(
+    keybindBehavior({ paste: { key: "ctrl+v", event: "release" } }, "paste", "v", { ctrl: true }, false, "release"),
+    { preventDefault: true, fallthrough: false },
+  );
+  assert.equal(keybindMatches({ paste: { key: "ctrl+v" } }, "paste", "v", { ctrl: true }, false, "release"), false);
   assert.equal(keybindMatches({ paste: [{ key: { name: "v", ctrl: true }, fallthrough: true }] }, "paste", "v", { ctrl: true }), true);
   assert.deepEqual(
     keybindBehavior({ paste: [{ key: { name: "v", ctrl: true }, fallthrough: true }] }, "paste", "v", { ctrl: true }),
