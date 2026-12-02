@@ -127,7 +127,7 @@ export function buildTranscript(messages: SessionMessage[], options: TranscriptO
     }
 
     lines.push({ text: "", color: theme.text });
-    const header = `◆ ${message.agent ?? "ferro"}${message.model ? ` · ${message.model}` : ""}`;
+    const header = `◆ ${message.agent ?? "CodeAgent"}${message.model ? ` · ${message.model}` : ""}`;
     lines.push({
       text: truncate(header, width),
       color: theme.assistant,
