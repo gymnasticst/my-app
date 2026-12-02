@@ -1593,9 +1593,8 @@ function SolidTuiContent(props: SolidTuiAppProps) {
         onSubmit={(value) => void submit(value)}
         onInterrupt={cancelRun}
       />
-      <box height={1} flexDirection="row" justifyContent="space-between" paddingLeft={1} paddingRight={1}>
-        <text fg={theme().colors.dim} wrapMode="none">{busy() ? activity() || "Agent is working…" : `${agentName()} · ${model() ?? "no model"}`}</text>
-        <text fg={busy() ? theme().colors.error : theme().colors.dim} wrapMode="none" onMouseUp={busy() ? cancelRun : undefined}>{busy() ? "[Stop · Esc]" : "Enter: send"}</text>
+      <box height={1} paddingLeft={1} paddingRight={1}>
+        <StatusBar busy={busy()} activity={activity()} agent={agentName()} model={model()} colors={theme().colors} onCancel={cancelRun} />
       </box>
     </box>
   );
