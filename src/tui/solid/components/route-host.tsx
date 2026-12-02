@@ -19,6 +19,7 @@ export function RouteHost(props: {
   onSidebarWidthChange: (width: number) => void;
   transcript: Accessor<readonly ViewLine[]>;
   findQuery: string;
+  onScrollHeightChange: (height: number) => void;
 }) {
   const route = useRoute();
   const session = useSession();
@@ -61,6 +62,7 @@ export function RouteHost(props: {
           totalLines={props.transcript().length}
           scrollOffset={state.scrollOffset()}
           onScrollOffsetChange={state.setScrollOffset}
+          onScrollHeightChange={props.onScrollHeightChange}
           colors={props.colors}
         />
       </Match>
