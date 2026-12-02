@@ -6,7 +6,6 @@ import { useRoute } from "../context/route.js";
 import { useSession } from "../context/session.js";
 import { useTuiState } from "../context/tui-state.js";
 import { sessionFrameLayout, sessionSidebarFits } from "../../layout.js";
-import type { SessionListItem } from "./session-sidebar.js";
 import { HomeScreen } from "../routes/home.js";
 import { SessionScreen } from "../routes/session.js";
 
@@ -16,7 +15,6 @@ export function RouteHost(props: {
   width: number;
   directory: string;
   colors: ThemeColors;
-  onSelectSession: (id: string) => void;
   homeComposer: (props: { width: number }) => JSX.Element;
   sessionComposer: (props: { width: number }) => JSX.Element;
   onSelectModel: () => void;
@@ -27,7 +25,6 @@ export function RouteHost(props: {
   const route = useRoute();
   const session = useSession();
   const state = useTuiState();
-  const sessions = createMemo<SessionListItem[]>(() => session.sessions.map((item) => ({ id: item.id, title: item.title })));
   const activeSession = () => session.activeSession;
   const sidebarWidth = () => state.sidebarWidth();
   const frame = createMemo(() => sessionFrameLayout(
@@ -45,9 +42,6 @@ export function RouteHost(props: {
           width={props.width}
           directory={props.directory}
           colors={props.colors}
-          sessions={sessions()}
-          showRecent={props.width >= 100}
-          onSelectSession={props.onSelectSession}
           composer={props.homeComposer}
           modelConfigured={Boolean(state.model())}
           model={state.model()}
@@ -65,12 +59,12 @@ export function RouteHost(props: {
           onSidebarWidthChange={props.onSidebarWidthChange}
           showSidebar={frame().sidebarWidth > 0}
           showScrollbar={state.showScrollbar()}
-          sessions={sessions()}
-          currentSessionId={activeSession()?.id}
           activeSession={activeSession()}
-          onSelectSession={props.onSelectSession}
           lines={props.transcript()}
           todos={state.todos()}
+          messages={state.messages()}
+          goal={state.goal()}
+          busy={state.busy()}
           totalLines={props.transcript().length}
           scrollOffset={state.scrollOffset()}
           onScrollOffsetChange={state.setScrollOffset}

@@ -71,7 +71,6 @@ export function TuiAppShell(props: TuiAppShellProps) {
         width={props.width}
         directory={props.directory}
         colors={colors()}
-                onSelectSession={props.onSelectSession}
         homeComposer={props.homeComposer}
         sessionComposer={props.sessionComposer}
                 onSelectModel={props.onSelectModel}

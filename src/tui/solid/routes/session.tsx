@@ -2,9 +2,9 @@
 import { Show, type JSX } from "solid-js";
 import { createPaneResize } from "../../controllers/pane-resize.js";
 import { clampSessionTabsWidth, SESSION_SIDEBAR_WIDTH } from "../../layout.js";
-import { SessionSidebar, type SessionListItem } from "../components/session-sidebar.js";
+import { SessionInfoSidebar } from "../components/session-info-sidebar.js";
 import { TranscriptViewport } from "../components/transcript-viewport.js";
-import type { Session } from "../../../core/session/model.js";
+import type { GoalState, Session, SessionMessage } from "../../../core/session/model.js";
 import type { ThemeColors } from "../../themes.js";
 import type { ViewLine } from "../../viewport.js";
 import type { TodoItem } from "../../../core/session/model.js";
@@ -19,12 +19,12 @@ export function SessionScreen(props: {
   onSidebarWidthChange: (width: number) => void;
   showSidebar: boolean;
   showScrollbar: boolean;
-  sessions: readonly SessionListItem[];
-  currentSessionId?: string;
   activeSession?: Session;
-  onSelectSession: (id: string) => void;
   lines: readonly ViewLine[];
   todos: TodoItem[];
+  messages: readonly SessionMessage[];
+  goal?: GoalState;
+  busy: boolean;
   totalLines: number;
   scrollOffset: number;
   onScrollOffsetChange?: (offset: number) => void;
@@ -92,13 +92,14 @@ export function SessionScreen(props: {
             backgroundColor={paneResize.hovered() || paneResize.resizing() ? props.colors.border : undefined}
           />
         </box>
-        <SessionSidebar
+        <SessionInfoSidebar
           width={paneResize.size()}
           height={contentHeight()}
-          sessions={props.sessions}
-          currentSessionId={props.currentSessionId}
           activeSession={props.activeSession}
-          onSelectSession={props.onSelectSession}
+          messages={props.messages}
+          todos={props.todos}
+          goal={props.goal}
+          busy={props.busy}
           colors={props.colors}
         />
       </Show>
