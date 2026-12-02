@@ -61,7 +61,7 @@ test("TUI receives typing, bracketed paste and shortcuts through a real PTY", { 
   child.on("error", (error) => { spawnError = error; });
 
   const readTrace = () => existsSync(debugLogPath) ? readFileSync(debugLogPath, "utf8") : "";
-  const hasComposerContent = (trace: string, expected: string) => trace.split("\\n").some((line) => {
+  const hasComposerContent = (trace: string, expected: string) => trace.split("\n").some((line) => {
     try {
       const event = JSON.parse(line) as { event?: string; length?: number; cursor?: number; width?: number; height?: number };
       return event.event === "composer-change" &&
@@ -73,7 +73,7 @@ test("TUI receives typing, bracketed paste and shortcuts through a real PTY", { 
       return false;
     }
   });
-  const hasEvent = (trace: string, name: string) => trace.split("\\n").some((line) => {
+  const hasEvent = (trace: string, name: string) => trace.split("\n").some((line) => {
     try {
       return (JSON.parse(line) as { event?: string }).event === name;
     } catch {
@@ -91,14 +91,6 @@ test("TUI receives typing, bracketed paste and shortcuts through a real PTY", { 
     }
     throw new Error("Timed out waiting for " + label + "\ntrace:\n" + readTrace() + "\nstdout:\n" + output.slice(-4000) + "\nstderr:\n" + errors);
   };
-  const frameContains = (trace: string, expected: string) => trace.split("\n").some((line) => {
-    if (!line.startsWith("frame ")) return false;
-    try {
-      return String((JSON.parse(line.slice(6)) as { renderedText?: string }).renderedText ?? "").includes(expected);
-    } catch {
-      return false;
-    }
-  });
   const waitForOutput = async (predicate: () => boolean, label: string, timeoutMs: number) => {
     const deadline = Date.now() + timeoutMs;
     while (Date.now() < deadline) {
