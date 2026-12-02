@@ -4,7 +4,6 @@ import { createComponent } from "@opentui/solid";
 import { useRenderer, useTerminalDimensions } from "@opentui/solid";
 import type { AgentRuntime } from "../../core/agent/runtime.js";
 import { loadCommands } from "../../core/commands/loader.js";
-import { openExternalEditor } from "../editor.js";
 import { createCompletionController } from "./controllers/completion.js";
 import type { PermissionQueue } from "../controllers/permission-queue.js";
 import { buildTranscript } from "../viewport.js";
@@ -29,6 +28,7 @@ import { createTuiSettingsActions } from "./controllers/settings-actions.js";
 import { createTuiDialogActions } from "./controllers/dialog-actions.js";
 import { createTuiState } from "./controllers/state.js";
 import { createTuiSessionActions } from "./controllers/session-actions.js";
+import { createTuiPromptActions } from "./controllers/prompt-actions.js";
 import { PermissionPrompt } from "./components/permission-prompt.js";
 import { ProviderAuthPrompt } from "./components/provider-auth-prompt.js";
 import { TodoPanel } from "./components/todo-panel.js";
@@ -261,20 +261,18 @@ function SolidTuiContent(props: SolidTuiAppProps) {
     setMessages,
   });
 
-  const acceptCompletion = (direction = 1, forcedIndex?: number) => {
-    const current = completion();
-    const state = current ?? computeCompletion(input(), composer()?.getCursorOffset() ?? input().length);
-    if (!state || !state.items.length) return;
-    const index = forcedIndex ?? (current ? (state.index + direction + state.items.length) % state.items.length : 0);
-    const item = state.items[index];
-    if (!item) return;
-    const value = input();
-    const next = value.slice(0, state.start) + item + value.slice(state.end);
-    const position = state.start + item.length;
-    setCompletion({ ...state, index, end: position });
-    setInput(next);
-    composer()?.setText(next, position);
-  };
+  const promptActions = createTuiPromptActions({
+    input,
+    setInput,
+    completion,
+    setCompletion,
+    composer,
+    computeCompletion,
+    setError,
+    directory: props.directory,
+    renderer,
+  });
+  const { acceptCompletion, openPromptEditor } = promptActions;
 
   const sessionActions = createTuiSessionActions({
     session,
@@ -283,23 +281,6 @@ function SolidTuiContent(props: SolidTuiAppProps) {
     setNotice,
   });
   const { exportSession } = sessionActions;
-
-  const openPromptEditor = async () => {
-    try {
-      const value = await openExternalEditor({
-        value: input(),
-        cwd: props.directory,
-        suspend: () => renderer.suspend(),
-        resume: () => renderer.resume(),
-      });
-      setInput(value);
-      composer()?.setText(value, value.length);
-      setCompletion(computeCompletion(value, value.length));
-      setError(undefined);
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : String(cause));
-    }
-  };
 
   let runSlashCommand: (command: string) => void = () => undefined;
 
