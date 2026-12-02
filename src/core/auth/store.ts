@@ -94,7 +94,7 @@ export function resolveApiKey(options: ResolveKeyOptions): string | undefined {
 }
 
 export function credentialSource(options: ResolveKeyOptions): string | undefined {
-  for (const name of [envKeyName(options.provider), legacyEnvKeyName(options.provider), ...(options.builtinEnv ?? []), ...(options.providerConfig?.env ?? [])]) {
+  for (const name of [envKeyName(options.provider), ...(options.builtinEnv ?? []), ...(options.providerConfig?.env ?? [])]) {
     if (process.env[name]) return `env:${name}`;
   }
   if (options.providerConfig?.options?.apiKey) return "config";
