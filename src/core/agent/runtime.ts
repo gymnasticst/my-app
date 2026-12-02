@@ -205,6 +205,10 @@ export class AgentRuntime {
     });
   }
 
+  mcpServerStatuses() {
+    return this.mcpManager?.serverStatuses() ?? [];
+  }
+
   async close(options: { store?: boolean } = {}): Promise<void> {
     await this.mcpManager?.close().catch(() => undefined);
     await this.lsp?.close().catch(() => undefined);
