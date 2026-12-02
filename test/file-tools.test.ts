@@ -11,9 +11,14 @@ import { fileTools } from "../src/core/tools/file-tools.js";
 import { createLogger } from "../src/util/log.js";
 import { tempProject } from "./helpers.js";
 
-function createContext(directory: string, home: string, options: { denyEdit?: boolean } = {}) {
+function createContext(directory: string, home: string, options: { denyEdit?: boolean; denyRead?: boolean; denyGlob?: boolean; denyGrep?: boolean } = {}) {
   const config = ConfigSchema.parse({
-    permission: options.denyEdit ? { edit: "deny" } : undefined,
+    permission: {
+      ...(options.denyEdit ? { edit: "deny" as const } : {}),
+      ...(options.denyRead ? { read: "deny" as const } : {}),
+      ...(options.denyGlob ? { glob: "deny" as const } : {}),
+      ...(options.denyGrep ? { grep: "deny" as const } : {}),
+    },
   });
   const store = new SessionStore(":memory:");
   const session = store.createSession({ directory });
@@ -122,6 +127,39 @@ test("delete: refuses symbolic links and leaves their targets untouched", async 
 
   await assert.rejects(() => tool("delete").execute({ filePath: "alias.txt" }, context), /symbolic link/);
   assert.equal(readFileSync(join(project.directory, "target.txt"), "utf8"), "do not delete\n");
+});
+
+test("read: obeys an in-project read deny rule", async (t) => {
+  const project = tempProject({ "private.txt": "secret\n" });
+  t.after(() => project.cleanup());
+  const { context, store } = createContext(project.directory, project.home, { denyRead: true });
+  t.after(() => store.close());
+
+  const result = await tool("read").execute({ filePath: "private.txt" }, context);
+  assert.equal(result.denied, true);
+  assert.match(result.output, /Permission denied/);
+});
+
+test("glob: obeys its own permission action", async (t) => {
+  const project = tempProject({ "src/index.ts": "export {}\n" });
+  t.after(() => project.cleanup());
+  const { context, store } = createContext(project.directory, project.home, { denyGlob: true });
+  t.after(() => store.close());
+
+  const result = await tool("glob").execute({ pattern: "**/*.ts" }, context);
+  assert.equal(result.denied, true);
+  assert.match(result.output, /Permission denied/);
+});
+
+test("grep: obeys its own permission action", async (t) => {
+  const project = tempProject({ "src/index.ts": "needle\n" });
+  t.after(() => project.cleanup());
+  const { context, store } = createContext(project.directory, project.home, { denyGrep: true });
+  t.after(() => store.close());
+
+  const result = await tool("grep").execute({ pattern: "needle" }, context);
+  assert.equal(result.denied, true);
+  assert.match(result.output, /Permission denied/);
 });
 
 test("delete: obeys edit deny rules", async (t) => {
