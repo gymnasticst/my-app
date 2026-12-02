@@ -46,7 +46,7 @@ interface CompletionState {
 
 const SLASH_COMMANDS = [
   "/new", "/clear", "/sessions", "/resume", "/model", "/models", "/agent",
-  "/theme", "/themes", "/settings", "/providers", "/connect",
+  "/theme", "/themes", "/settings", "/providers", "/connect", "/status",
   "/init", "/reasoning", "/thinking", "/expand", "/details", "/image",
   "/timeline", "/undo", "/redo", "/rename", "/delete", "/export", "/disconnect", "/commands", "/help", "/quit", "/exit",
 ];
@@ -906,6 +906,17 @@ function SolidTuiContent(props: SolidTuiAppProps) {
       case "connect":
         openProvidersDialog();
         return;
+      case "status": {
+        const active = session.activeSession;
+        setNotice([
+          "Project: " + props.directory,
+          "Session: " + (active?.title ?? "none"),
+          "Agent: " + agentName(),
+          "Model: " + (model() ?? "not selected"),
+        ].join(" · "));
+        setError(undefined);
+        return;
+      }
       case "disconnect":
         if (!arg) {
           setError("Usage: /disconnect <provider>");
