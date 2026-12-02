@@ -25,7 +25,6 @@ test("TUI receives typing, bracketed paste and shortcuts through a real PTY", { 
   const project = mkdtempSync(join(tmpdir(), "codeagent-tui-pty-project-"));
   const stdinLogPath = join(home, "stdin.log");
   const debugLogPath = join(home, "debug.log");
-  const debugLogPath = join(home, "debug.log");
   const command = [
     "stty cols 120 rows 40",
     "exec " + [
@@ -48,7 +47,6 @@ test("TUI receives typing, bracketed paste and shortcuts through a real PTY", { 
       TERM: "xterm-256color",
       LANG: "C.UTF-8",
       CODEAGENT_DEBUG_TUI: "1",
-      CODEAGENT_DEBUG_TUI_LOG: debugLogPath,
       CODEAGENT_DEBUG_TUI_LOG: debugLogPath,
       TSX_TSCONFIG_PATH: join(process.cwd(), "tsconfig.json"),
       OTUI_STDIN_LOG: stdinLogPath,
