@@ -21,7 +21,6 @@ export function PromptComposer(props: {
   borderColor: string;
   colors: ThemeColors;
   value: () => string;
-  cursor: () => number;
   disabled?: boolean;
   placeholder?: string;
   onChange?: (value: string, cursorOffset?: number) => void;
@@ -40,7 +39,7 @@ export function PromptComposer(props: {
       props.onChange?.("");
     },
     getText: () => input?.plainText ?? props.value(),
-    getCursorOffset: () => input?.cursorOffset ?? props.cursor(),
+    getCursorOffset: () => input?.cursorOffset ?? 0,
     setText: (value, cursorOffset) => {
       input?.setText(value);
       if (input && cursorOffset !== undefined) input.cursorOffset = Math.max(0, Math.min(value.length, cursorOffset));
@@ -60,10 +59,8 @@ export function PromptComposer(props: {
 
   createEffect(() => {
     const value = props.value();
-    const cursor = props.cursor();
-    recordTuiTestState("composer-props", { valueLength: value.length, cursor });
+    recordTuiTestState("composer-props", { valueLength: value.length, cursor: input?.cursorOffset ?? 0 });
     if (input && input.plainText !== value) input.setText(value);
-    if (input && input.cursorOffset !== cursor) input.cursorOffset = cursor;
     syncEditorViewport(input);
   });
 
@@ -190,9 +187,7 @@ export function PromptComposer(props: {
         ref={(renderable: TextareaRenderable) => {
           input = renderable;
           const value = props.value();
-          const cursor = props.cursor();
           if (renderable.plainText !== value) renderable.setText(value);
-          if (renderable.cursorOffset !== cursor) renderable.cursorOffset = cursor;
           recordTuiTestState("textarea-mounted", { width: renderable.width, height: renderable.height });
           syncEditorViewport(renderable);
           // OpenTUI registers focusable renderables when they enter the retained
