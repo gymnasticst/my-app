@@ -1150,6 +1150,9 @@ function SolidTuiContent(props: SolidTuiAppProps) {
         totalLines={homeLines().length}
         scrollOffset={0}
         colors={theme().colors}
+        sessions={sessions()}
+        showRecent={dimensions().width >= 100}
+        onSelectSession={switchSession}
       />}>
         <Match when={route.data.type === "home"}>
           <HomeScreen
@@ -1158,6 +1161,9 @@ function SolidTuiContent(props: SolidTuiAppProps) {
             totalLines={homeLines().length}
             scrollOffset={0}
             colors={theme().colors}
+            sessions={sessions()}
+            showRecent={dimensions().width >= 100}
+            onSelectSession={switchSession}
           />
         </Match>
         <Match when={route.data.type === "session"}>
