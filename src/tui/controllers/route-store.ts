@@ -9,7 +9,7 @@ export interface RouteStore {
 }
 
 /**
- * Framework-neutral route state shared by the React and future SolidJS shells.
+ * Framework-neutral route state consumed by the SolidJS RouteProvider.
  * The store owns navigation only; session data remains in CodeAgent's backend.
  */
 export function createRouteStore(initialRoute: Route = { type: "home" }): RouteStore {
