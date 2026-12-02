@@ -1073,6 +1073,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
           "Session: " + (active?.title ?? "none"),
           "Agent: " + agentName(),
           "Model: " + (model() ?? "not selected"),
+          "Git: " + (props.git.isRepo ? (props.git.branch ?? "detached") + " · " + (props.git.status ?? "unknown") : "not a repository"),
         ].join(" · "));
         setError(undefined);
         return;
