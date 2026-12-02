@@ -1,5 +1,6 @@
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import {
+  chmodSync,
   existsSync,
   lstatSync,
   mkdirSync,
@@ -14,7 +15,7 @@ import { dirname, isAbsolute, join, relative, sep } from "node:path";
 import { appPaths } from "../../util/paths.js";
 
 const EXTENSION = /\.(mjs|cjs|js)$/;
-const TRUST_FILE = () => join(appPaths().stateDir, "plugin-trust.json");
+const TRUST_FILE = () => join(appPaths().stateDir, "plugin-trust", "trust.json");
 
 export interface ProjectPluginInfo {
   name: string;
@@ -66,8 +67,10 @@ function readRecords(): TrustRecord[] {
 function writeRecords(records: TrustRecord[]): void {
   const path = TRUST_FILE();
   mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
-  const temporary = path + "." + process.pid + ".tmp";
-  writeFileSync(temporary, JSON.stringify(records, null, 2) + "\n", { mode: 0o600 });
+  chmodSync(dirname(path), 0o700);
+  const temporary = path + "." + process.pid + "." + randomUUID() + ".tmp";
+  writeFileSync(temporary, JSON.stringify(records, null, 2) + "\n", { mode: 0o600, flag: "wx" });
+  chmodSync(temporary, 0o600);
   renameSync(temporary, path);
 }
 
