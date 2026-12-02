@@ -224,6 +224,10 @@ function SolidTuiContent(props: SolidTuiAppProps) {
       ["Choose agent", "agent.list"],
       ["Switch theme", "theme.switch"],
       ["Open settings", "settings.open"],
+      ["Export session", "session.export"],
+      ["Timeline", "session.timeline"],
+      ["Undo checkpoint", "session.undo"],
+      ["Redo checkpoint", "session.redo"],
       ["Next tab", "session.tab.next"],
       ["Previous tab", "session.tab.previous"],
       ["Close tab", "session.tab.close"],
@@ -393,7 +397,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
     const matches = (id: string) => keybindMatches(bindings, id, typed, modifiers, wasLeaderPending);
     const leaderActions = [
       "command.palette.show", "provider.list", "open.menu", "session.new", "session.list", "prompt.queue",
-      "model.list", "agent.list", "theme.switch", "settings.open", "session.timeline", "session.undo", "session.redo", "session.tab.close",
+      "model.list", "agent.list", "theme.switch", "settings.open", "session.timeline", "session.export", "session.undo", "session.redo", "session.tab.close",
       "session.tab.next", "session.tab.previous", "session.tab.reopen", "session.page.up",
       "session.page.down", "session.interrupt",
     ];
@@ -545,6 +549,12 @@ function SolidTuiContent(props: SolidTuiAppProps) {
       key.preventDefault();
       key.stopPropagation();
       openTimelineDialog();
+      return;
+    }
+    if (matches("session.export")) {
+      key.preventDefault();
+      key.stopPropagation();
+      exportSession("markdown");
       return;
     }
     if (matches("session.undo")) {
