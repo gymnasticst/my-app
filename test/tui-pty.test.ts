@@ -1,0 +1,99 @@
+import assert from "node:assert/strict";
+import { spawn, spawnSync } from "node:child_process";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import test from "node:test";
+
+function shellQuote(value: string): string {
+  return "'" + value.replace(/'/g, "'\\''") + "'";
+}
+
+function delay(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+test("TUI receives typing, bracketed paste and shortcuts through a real PTY", { timeout: 30_000 }, async (t) => {
+  const probe = spawnSync("script", ["--version"], { encoding: "utf8" });
+  if (probe.status !== 0 || !/util-linux/i.test((probe.stdout ?? "") + (probe.stderr ?? ""))) {
+    t.skip("requires util-linux script(1) for a real pseudo-terminal");
+    return;
+  }
+
+  const home = mkdtempSync(join(tmpdir(), "codeagent-tui-pty-home-"));
+  const project = mkdtempSync(join(tmpdir(), "codeagent-tui-pty-project-"));
+  const command = [
+    "stty cols 120 rows 40",
+    "exec " + [
+      shellQuote(process.execPath),
+      "--experimental-ffi",
+      "--conditions=browser",
+      "--import",
+      "tsx",
+      shellQuote(join(process.cwd(), "src/index.ts")),
+    ].join(" "),
+  ].join("; ");
+  const child = spawn("script", ["-qefc", command, "/dev/null"], {
+    cwd: project,
+    env: {
+      PATH: process.env.PATH ?? "/usr/bin:/bin",
+      HOME: home,
+      XDG_CONFIG_HOME: join(home, ".config"),
+      XDG_DATA_HOME: join(home, ".local", "share"),
+      TMPDIR: tmpdir(),
+      TERM: "xterm-256color",
+      LANG: "C.UTF-8",
+    },
+    stdio: ["pipe", "pipe", "pipe"],
+  });
+
+  let output = "";
+  let errors = "";
+  let spawnError: Error | undefined;
+  child.stdout.setEncoding("utf8");
+  child.stderr.setEncoding("utf8");
+  child.stdout.on("data", (chunk: string) => { output += chunk; });
+  child.stderr.on("data", (chunk: string) => { errors += chunk; });
+  child.on("error", (error) => { spawnError = error; });
+
+  const waitForOutput = async (predicate: () => boolean, label: string, timeoutMs: number) => {
+    const deadline = Date.now() + timeoutMs;
+    while (Date.now() < deadline) {
+      if (spawnError) throw spawnError;
+      if (predicate()) return;
+      if (child.exitCode !== null || child.signalCode !== null) {
+        throw new Error("TUI exited before " + label + "\nstdout:\n" + output.slice(-6000) + "\nstderr:\n" + errors);
+      }
+      await delay(25);
+    }
+    throw new Error("Timed out waiting for " + label + "\nstdout:\n" + output.slice(-6000) + "\nstderr:\n" + errors);
+  };
+
+  try {
+    await waitForOutput(() => output.includes("Ask CodeAgent to build"), "the Home composer", 12_000);
+
+    child.stdin.write("typed input");
+    await waitForOutput(() => output.includes("typed input"), "printable keyboard input", 5_000);
+
+    child.stdin.write("\x1b[200~ pasted text\x1b[201~");
+    await waitForOutput(() => output.includes("typed input pasted text"), "bracketed paste", 5_000);
+
+    child.stdin.write("\x10");
+    await waitForOutput(() => output.includes("Command palette"), "Ctrl+P command palette", 5_000);
+
+    child.stdin.write("\x1b");
+    child.stdin.write("!");
+    await waitForOutput(() => output.includes("typed input pasted text!"), "composer input after closing the palette", 5_000);
+
+    child.stdin.write("\x03");
+    await waitForOutput(() => child.exitCode !== null || child.signalCode !== null, "clean TUI exit", 5_000);
+    assert.equal(child.exitCode, 0, "TUI should exit cleanly after Ctrl+C");
+  } finally {
+    if (child.exitCode === null && child.signalCode === null) {
+      child.kill("SIGTERM");
+      await Promise.race([new Promise<void>((resolve) => child.once("exit", () => resolve())), delay(2_000)]);
+    }
+    rmSync(project, { recursive: true, force: true });
+    rmSync(home, { recursive: true, force: true });
+  }
+});
