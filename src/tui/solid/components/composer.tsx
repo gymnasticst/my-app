@@ -16,7 +16,7 @@ export function PromptComposer(props: {
   return (
     <box
       height={props.height}
-      borderStyle="round"
+      borderStyle="rounded"
       borderColor={props.borderColor}
       paddingLeft={1}
       paddingRight={1}
