@@ -1,5 +1,6 @@
 /** @jsxImportSource @opentui/solid */
-import { createContext, useContext, onCleanup, type ParentProps } from "solid-js";
+import { createContext, useContext, onCleanup, type JSX, type ParentProps } from "solid-js";
+import { createComponent } from "@opentui/solid";
 import { createSignal } from "solid-js";
 import { createRouteStore, type Route, type RouteStore } from "../../controllers/route-store.js";
 
@@ -24,7 +25,7 @@ export function RouteProvider(props: ParentProps<{ initialRoute?: Route }>) {
     navigate: store.navigate,
   };
 
-  return <RouteContext.Provider value={value}>{props.children}</RouteContext.Provider>;
+  return createComponent(RouteContext.Provider, { value, get children() { return props.children; } }) as unknown as JSX.Element;
 }
 
 export function useRoute(): RouteContextValue {
