@@ -48,6 +48,7 @@ test("TUI receives typing, bracketed paste and shortcuts through a real PTY", { 
       CODEAGENT_DEBUG_TUI: "1",
       TSX_TSCONFIG_PATH: join(process.cwd(), "tsconfig.json"),
       OTUI_STDIN_LOG: stdinLogPath,
+      OTUI_DEBUG: "1",
     },
     stdio: ["pipe", "pipe", "pipe"],
   });
