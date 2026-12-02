@@ -150,6 +150,8 @@ export async function runTui(options: TuiOptions): Promise<number> {
       ),
       renderer,
     );
+    // Keep the OpenTUI frame scheduler live while the Solid tree handles bursty input updates.
+    renderer.start();
     if (process.env.CODEAGENT_DEBUG_TUI === "1") {
       renderer.keyInput.on("keypress", (event) => {
         traceInput("global-after", { name: event.name, sequence: event.sequence, raw: event.raw, ctrl: event.ctrl, shift: event.shift, option: event.option, defaultPrevented: event.defaultPrevented, propagationStopped: event.propagationStopped, focused: renderer?.currentFocusedRenderable?.constructor.name ?? "none" });
