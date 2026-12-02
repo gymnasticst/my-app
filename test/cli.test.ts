@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 import test from "node:test";
 import { parseArgs, bool, flag } from "../src/cli/args.js";
 import { parseJsonc, stripJsonc } from "../src/util/jsonc.js";
@@ -19,13 +18,12 @@ import {
   toolCallChunks,
 } from "./helpers.js";
 
-const repoRoot = fileURLToPath(new URL("..", import.meta.url));
-const tsxCli = join(repoRoot, "node_modules", "tsx", "dist", "cli.mjs");
-const entry = join(repoRoot, "src", "index.ts");
+const repoRoot = process.cwd();
+const entry = join(repoRoot, "dist", "index.js");
 
 function runCli(args: string[], options: { cwd: string; env: NodeJS.ProcessEnv; timeout?: number }) {
   return new Promise<{ code: number | null; stdout: string; stderr: string }>((resolve, reject) => {
-    const child = spawn(process.execPath, [tsxCli, entry, ...args], {
+    const child = spawn(process.execPath, ["--experimental-ffi", "--conditions=browser", entry, ...args], {
       cwd: options.cwd,
       env: { ...process.env, ...options.env },
       stdio: ["ignore", "pipe", "pipe"],
