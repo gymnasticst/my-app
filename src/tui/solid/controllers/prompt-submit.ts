@@ -5,11 +5,9 @@ import type { SessionContextValue } from "../context/session.js";
 import type { ProviderRegistry } from "../../../core/providers/registry.js";
 import type { SessionMessage } from "../../../core/session/model.js";
 import type { CompletionState } from "./completion.js";
+import type { QueuedPrompt } from "./types.js";
+export type { QueuedPrompt } from "./types.js";
 
-export interface QueuedPrompt {
-  prompt: string;
-  images: string[];
-}
 
 interface PromptHistory {
   add(prompt: string): void;
