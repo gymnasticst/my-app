@@ -56,3 +56,21 @@ jobs:
         run: |
           "$CODEAGENT_BIN_DIR/ca" uninstall --yes
           test ! -e "$CODEAGENT_BIN_DIR/ca"
+
+  sandbox-macos:
+    name: macOS Seatbelt integration
+    runs-on: macos-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "26.4.0"
+          cache: npm
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Build test bundle
+        run: npm run build:test
+      - name: Verify macOS Seatbelt isolation
+        run: node --test dist/test/sandbox.test.js

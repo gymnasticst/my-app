@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { ConfigSchema } from "../src/core/config/schema.js";
-import { buildLinuxSandboxCommand, buildSeatbeltSandboxCommand, isWithinSandboxRoot } from "../src/util/sandbox.js";
+import { buildLinuxSandboxCommand, buildSeatbeltSandboxCommand, isWithinSandboxRoot, sandboxCommand } from "../src/util/sandbox.js";
 import { runCommand, which } from "../src/util/process.js";
 
 function projectDirectory(): string {
@@ -107,4 +107,45 @@ test("Linux sandbox runtime permits project writes but denies host filesystem wr
   assert.equal(result.stdout.trim(), "sandbox-ok");
   assert.equal(readFileSync(join(directory, "sandbox-result.txt"), "utf8"), "sandbox-ok");
   assert.equal(existsSync(outsidePath), false, "the host /etc directory must remain unchanged");
+});
+
+
+test("macOS Seatbelt runtime permits project writes but denies host filesystem access", async (t) => {
+  if (process.platform !== "darwin") {
+    t.skip("macOS Seatbelt integration test");
+    return;
+  }
+  const binary = await which("sandbox-exec");
+  assert.ok(binary, "macOS runner must provide sandbox-exec");
+
+  const directory = projectDirectory();
+  const outsideDirectory = mkdtempSync(join(tmpdir(), "codeagent-sandbox-outside-"));
+  const outsideFile = join(outsideDirectory, "private.txt");
+  const systemProbe = "/private/etc/codeagent-sandbox-test-" + process.pid;
+  writeFileSync(outsideFile, "must-remain-hidden");
+  t.after(() => {
+    rmSync(directory, { recursive: true, force: true });
+    rmSync(outsideDirectory, { recursive: true, force: true });
+    rmSync(systemProbe, { force: true });
+  });
+
+  const quote = (value: string) => "'" + value.replace(/'/g, "'\\''") + "'";
+  const command =
+    "printf sandbox-ok > sandbox-result.txt && " +
+    "if cat " + quote(outsideFile) + " >/dev/null 2>&1; then exit 45; fi && " +
+    "if touch " + quote(systemProbe) + " 2>/dev/null; then exit 46; fi && " +
+    "cat sandbox-result.txt";
+  const execution = await sandboxCommand(command, directory, false);
+  const result = await runCommand({
+    command: execution.command,
+    cwd: execution.cwd,
+    env: execution.env,
+    inheritEnv: execution.inheritEnv,
+    timeoutMs: 15_000,
+  });
+
+  assert.equal(result.exitCode, 0, result.stderr);
+  assert.equal(result.stdout.trim(), "sandbox-ok");
+  assert.equal(readFileSync(join(directory, "sandbox-result.txt"), "utf8"), "sandbox-ok");
+  assert.equal(existsSync(systemProbe), false, "the host /private/etc directory must remain unchanged");
 });
