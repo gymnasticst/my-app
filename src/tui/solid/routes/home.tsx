@@ -7,6 +7,7 @@ import type { ThemeColors } from "../../themes.js";
 /** Home route: centered project entry point with quick access to recent sessions. */
 export function HomeScreen(props: {
   height: number;
+  width: number;
   directory: string;
   colors: ThemeColors;
   sessions: readonly SessionListItem[];
@@ -15,6 +16,8 @@ export function HomeScreen(props: {
   modelConfigured: boolean;
   onSelectSession: (id: string) => void;
 }) {
+  const composerWidth = Math.max(1, Math.min(75, props.width - 2 - (props.showRecent ? 31 : 0)));
+
   return (
     <box flexDirection="row" height={props.height} paddingLeft={1} paddingRight={1} overflow="hidden" gap={1}>
       <box flexGrow={1} height={props.height} flexDirection="column" justifyContent="center" alignItems="center" gap={1} overflow="hidden">
@@ -29,7 +32,7 @@ export function HomeScreen(props: {
           <text fg={props.colors.dim} wrapMode="none">Select a model or connect a provider to get started.</text>
         </Show>
         <box width="100%" maxWidth={75} paddingTop={1}>
-          {props.composer()}
+          {props.composer(composerWidth)}
         </box>
       </box>
       <Show when={props.showRecent && props.sessions.length > 0}>
