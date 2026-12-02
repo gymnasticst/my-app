@@ -1,5 +1,6 @@
 /** @jsxImportSource @opentui/solid */
-import { createContext, createSignal, onCleanup, useContext, type ParentProps } from "solid-js";
+import { createContext, createSignal, onCleanup, useContext, type JSX, type ParentProps } from "solid-js";
+import { createComponent } from "@opentui/solid";
 import type { PermissionAnswer, PermissionRequest } from "../../../core/permission/engine.js";
 import type { PermissionQueue } from "../../controllers/permission-queue.js";
 
@@ -28,7 +29,7 @@ export function PermissionProvider(props: ParentProps<{ queue: PermissionQueue }
     denyAll: props.queue.denyAll,
   };
 
-  return <PermissionContext.Provider value={value}>{props.children}</PermissionContext.Provider>;
+  return createComponent(PermissionContext.Provider, { value, get children() { return props.children; } }) as unknown as JSX.Element;
 }
 
 export function usePermission(): PermissionContextValue {
