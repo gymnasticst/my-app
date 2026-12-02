@@ -61,7 +61,7 @@ export function PromptComposer(props: {
 
   createEffect(() => {
     const value = getValue();
-    recordTuiTestState("composer-props", { textareaId: input?.id ?? null, valueLength: value.length, cursor: input?.cursorOffset ?? 0 });
+    recordTuiTestState("composer-props", { textareaId: input?.id ?? "", valueLength: value.length, cursor: input?.cursorOffset ?? 0 });
     if (input && input.plainText !== value) input.setText(value);
     syncEditorViewport(input);
   });
@@ -79,7 +79,7 @@ export function PromptComposer(props: {
 
   onCleanup(() => {
     disposed = true;
-    recordTuiTestState("textarea-unmounted", { id: input?.id ?? null });
+    recordTuiTestState("textarea-unmounted", { id: input?.id ?? "" });
     props.onReady?.(undefined);
   });
 
