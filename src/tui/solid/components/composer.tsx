@@ -90,6 +90,7 @@ export function PromptComposer(props: {
           if (props.value !== undefined && renderable.plainText !== props.value) {
             renderable.setText(props.value);
           }
+          renderable.focus();
           props.onReady?.(handle);
         }}
       />
