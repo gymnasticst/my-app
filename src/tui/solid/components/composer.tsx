@@ -143,6 +143,18 @@ export function PromptComposer(props: {
           syncEditorViewport(input);
           renderer.requestRender();
           const scheduler = renderer.getSchedulerState();
+          const rendererInternals = renderer as any;
+          const clock = rendererInternals.clock;
+          recordTuiTestState("renderer-clock", {
+            nodeEnv: process.env.NODE_ENV ?? "undefined",
+            clockType: clock?.constructor?.name ?? "unknown",
+            clockNow: clock?.now?.() ?? -1,
+            lastFrameTime: rendererInternals.lastTime ?? -1,
+            nextFrameDelay: rendererInternals.nextFrameDelay?.() ?? -1,
+            timeoutDelay: rendererInternals.renderTimeout?._idleTimeout ?? -1,
+            canRender: rendererInternals.canRender ?? false,
+            controlState: renderer.currentControlState,
+          });
           recordTuiTestState("renderer-scheduler", {
             frameId: renderer.frameId,
             isRunning: scheduler.isRunning,
