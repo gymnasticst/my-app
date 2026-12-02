@@ -6,7 +6,7 @@ import type { PermissionAnswer, PermissionRequest } from "../../../core/permissi
 import type { ProviderRegistry } from "../../../core/providers/registry.js";
 import type { DialogItem, DialogState } from "../../controllers/dialog-store.js";
 import type { ViewLine } from "../../viewport.js";
-import type { TuiState } from "../controllers/state.js";
+import { useTuiState } from "../context/tui-state.js";
 import type { SessionListItem } from "./session-sidebar.js";
 import type { SessionTabItem } from "./session-tabs.js";
 import { DialogHost } from "./dialog-host.js";
@@ -18,7 +18,6 @@ import { SessionTabsBar } from "./session-tabs.js";
 import { RouteHost } from "./route-host.js";
 
 export interface TuiAppShellProps {
-  state: TuiState;
   width: number;
   height: number;
   directory: string;
@@ -51,7 +50,7 @@ export interface TuiAppShellProps {
 }
 
 export function TuiAppShell(props: TuiAppShellProps) {
-  const state = props.state;
+  const state = useTuiState();
   const colors = () => state.theme().colors;
 
   return (

@@ -16,6 +16,7 @@ import { useRoute } from "./context/route.js";
 import { useDialog } from "./context/dialog.js";
 import { useSession } from "./context/session.js";
 import { usePermission } from "./context/permission.js";
+import { TuiStateProvider } from "./context/tui-state.js";
 import { PromptComposer } from "./components/composer.js";
 import { TuiAppShell } from "./components/app-shell.js";
 import { createDialogSelectionHandler } from "./controllers/dialog-selection.js";
@@ -517,8 +518,8 @@ function SolidTuiContent(props: SolidTuiAppProps) {
   });
 
   return (
-    <TuiAppShell
-      state={state}
+    <TuiStateProvider value={state}>
+      <TuiAppShell
       width={dimensions().width}
       height={dimensions().height}
       directory={props.directory}
@@ -567,6 +568,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
       onCloseSession={closeSessionTab}
       onReopenSession={reopenSessionTab}
       providers={props.providers}
-    />
+      />
+    </TuiStateProvider>
   );
 }
