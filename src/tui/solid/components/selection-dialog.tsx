@@ -12,6 +12,7 @@ const DIALOG_TITLES: Record<DialogKind, string> = {
   palette: "Command palette",
   sessions: "Sessions",
   sessionFind: "Find in session",
+  sessionFork: "Fork from message",
   sessionActions: "Session actions",
   sessionRename: "Rename session",
   sessionDeleteConfirm: "Delete session?",

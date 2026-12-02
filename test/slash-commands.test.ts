@@ -109,3 +109,17 @@ test("slash /goal sets, pauses, resumes, completes and clears a persisted sessio
   assert.equal(notice, "Goal cleared.");
   assert.equal(error, undefined);
 });
+
+test("slash /fork opens the message picker without running a new prompt", () => {
+  let opened = 0;
+  let submitted = 0;
+  const handler = createSlashCommandHandler({
+    openForkDialog: () => { opened++; },
+    submit: () => { submitted++; },
+  } as unknown as SlashCommandDependencies);
+
+  handler("/fork");
+
+  assert.equal(opened, 1);
+  assert.equal(submitted, 0);
+});

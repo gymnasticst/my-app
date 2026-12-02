@@ -47,6 +47,7 @@ export interface SlashCommandDependencies {
   openUsageDialog(): void;
   openPromptEditor(): Promise<void> | void;
   openTimelineDialog(): void;
+  openForkDialog(): void;
   requestSnapshotAction(action: "undo" | "redo"): void;
   exportSession(format: "markdown" | "json"): void;
   openHelpDialog(): void;
@@ -247,6 +248,9 @@ export function createSlashCommandHandler(deps: SlashCommandDependencies) {
         ]);
         return;
       }
+      case "fork":
+        deps.openForkDialog();
+        return;
       case "timeline":
         deps.openTimelineDialog();
         return;

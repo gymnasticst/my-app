@@ -12,6 +12,7 @@ test("completion offers built-in slash commands and project commands", () => {
     const result = controller.compute("/mo", 3);
     assert.ok(result?.items.includes("/model"));
     assert.ok(result?.items.includes("/models"));
+    assert.ok(controller.compute("/fo", 3)?.items.includes("/fork"));
     assert.ok(controller.compute("/rev", 4)?.items.includes("/review"));
   } finally {
     rmSync(directory, { recursive: true, force: true });

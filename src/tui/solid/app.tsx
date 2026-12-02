@@ -34,6 +34,8 @@ import { rememberRecentModel } from "./controllers/model-preferences.js";
 import { createTuiDialogActions } from "./controllers/dialog-actions.js";
 import { createTuiState } from "./controllers/state.js";
 import { createTuiSessionActions } from "./controllers/session-actions.js";
+import { forkSessionAtMessage as createSessionFork } from "./controllers/session-fork.js";
+import { searchableMessageText } from "./controllers/session-find.js";
 import { createTuiPromptActions } from "./controllers/prompt-actions.js";
 import { registerTuiSessionLifecycle } from "./controllers/session-lifecycle.js";
 
@@ -226,6 +228,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
     openMcpDialog,
     openUsageDialog,
     openTimelineDialog,
+    openForkDialog,
     requestSnapshotAction,
     openHelpDialog,
     openPaletteDialog,
@@ -317,6 +320,46 @@ function SolidTuiContent(props: SolidTuiAppProps) {
   });
   const { findQuery, openFindDialog, selectFindResult, navigateFindResult } = sessionFind;
 
+  const openForkDialog = () => {
+    const active = session.activeSession;
+    if (!active) {
+      setError("Open a session before forking it.");
+      return;
+    }
+    const items = messages().map((message) => ({
+      value: message.id,
+      label: searchableMessageText(message).replace(/\s+/g, " ") || (message.role + " message"),
+      hint: message.role + " · " + new Date(message.createdAt).toLocaleTimeString(),
+    }));
+    if (!items.length) {
+      setError("There are no messages to fork from yet.");
+      return;
+    }
+    dialogs.open({ kind: "sessionFork", query: "", index: 0, category: active.id }, items);
+    setError(undefined);
+  };
+
+  const forkFromMessage = (messageId: string, sourceSessionId?: string) => {
+    const active = session.activeSession;
+    if (!active || (sourceSessionId && active.id !== sourceSessionId)) {
+      setError("The active session changed. Reopen the fork dialog and try again.");
+      return;
+    }
+    if (busy()) {
+      setError("Wait for the current agent run to finish before forking this session.");
+      return;
+    }
+    try {
+      const result = createSessionFork(props.store, active.id, messageId);
+      switchSession(result.session.id);
+      setNotice("Forked " + result.copiedMessages + " message(s): " + result.session.title);
+      setError(undefined);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause));
+    }
+  };
+
+
   let runSlashCommand: (command: string) => void = () => undefined;
 
   const handleDialogSelection = createDialogSelectionHandler({
@@ -371,6 +414,8 @@ function SolidTuiContent(props: SolidTuiAppProps) {
     exportSession,
     switchSession,
     selectFindResult,
+    openForkDialog,
+    forkFromMessage,
   });
 
   const submit = createPromptSubmitHandler({
@@ -507,6 +552,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
     openSettingsDialog,
     openTimelineDialog,
     openFindDialog,
+    openForkDialog,
     navigateFindResult,
     exportSession,
     requestSnapshotAction,

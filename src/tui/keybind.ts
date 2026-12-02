@@ -45,6 +45,7 @@ export const KEYBIND_DEFAULTS: Record<string, string> = {
   "editor.open": "<leader>e",
   "session.timeline": "<leader>g",
   "session.find": "ctrl+f",
+  "session.fork": "<leader>f",
   "session.find.next": "ctrl+g",
   "session.find.previous": "ctrl+shift+g",
   "session.export": "<leader>x",

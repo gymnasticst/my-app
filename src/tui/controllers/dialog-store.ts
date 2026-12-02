@@ -2,7 +2,7 @@ export type DialogKind =
   | "palette" | "sessions" | "sessionActions" | "sessionRename" | "sessionDeleteConfirm"
   | "models" | "theme" | "agents" | "settings" | "keybindEdit" | "mcp" | "mcpAddName"
   | "mcpAddCommand" | "mcpAddRemoteName" | "mcpAddRemoteUrl" | "providers" | "providerAuth" | "providerAdd" | "btwAnswer"
-  | "sessionFind" | "status" | "usage" | "timeline" | "timelineActions" | "worktrees" | "diffs" | "diffView" | "git" | "tools" | "help";
+  | "sessionFind" | "sessionFork" | "status" | "usage" | "timeline" | "timelineActions" | "worktrees" | "diffs" | "diffView" | "git" | "tools" | "help";
 
 export interface DialogState {
   kind: DialogKind;

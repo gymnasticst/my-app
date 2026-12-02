@@ -14,7 +14,7 @@ export const SLASH_COMMANDS = [
   "/status", "/git", "/diffs", "/worktrees", "/usage", "/stats", "/timeline",
   "/undo", "/redo", "/editor", "/rename", "/delete", "/export", "/disconnect",
   "/init", "/reasoning", "/thinking", "/expand", "/details", "/image",
-  "/commands", "/btw", "/goal", "/help", "/quit", "/exit",
+  "/commands", "/btw", "/goal", "/fork", "/help", "/quit", "/exit",
 ];
 
 export function createCompletionController(

@@ -60,6 +60,7 @@ export interface TuiKeyboardDependencies {
   openSettingsDialog(): void;
   openTimelineDialog(): void;
   openFindDialog(): void;
+  openForkDialog(): void;
   navigateFindResult(direction: number): void;
   exportSession(format: "markdown" | "json"): void;
   requestSnapshotAction(action: "undo" | "redo"): void;
@@ -80,7 +81,7 @@ export function registerTuiKeyboard(deps: TuiKeyboardDependencies): void {
     setQueuedPrompts, setMessages, setScrollOffset, transcript, contentHeight, setExpanded,
     setShowReasoning, destroyRenderer, historyEcho, openPaletteDialog,
     openProvidersDialog, openPromptEditor, openSessionsDialog, openModelsDialog,
-    openAgentsDialog, openThemesDialog, openSettingsDialog, openTimelineDialog, openFindDialog, navigateFindResult,
+    openAgentsDialog, openThemesDialog, openSettingsDialog, openTimelineDialog, openFindDialog, openForkDialog, navigateFindResult,
     exportSession, requestSnapshotAction, createNewSession, reopenSessionTab,
     openTabs, switchSession, closeSessionTab, cycleSessionTab, cycleAgent,
   } = deps;
@@ -150,7 +151,7 @@ export function registerTuiKeyboard(deps: TuiKeyboardDependencies): void {
     const leaderActions = [
       "command.palette.show", "provider.list", "editor.open", "open.menu", "session.new", "session.list", "prompt.queue",
       "model.list", "agent.list", "theme.switch", "settings.open", "session.timeline", "session.export", "session.undo", "session.redo", "session.tab.close",
-      "session.tab.next", "session.tab.previous", "session.tab.reopen", "session.find", "session.find.next", "session.find.previous",
+      "session.tab.next", "session.tab.previous", "session.tab.reopen", "session.find", "session.find.next", "session.find.previous", "session.fork",
       ...Array.from({ length: 10 }, (_, index) => "session.tab.select." + (index + 1)),
       "session.page.up", "session.page.down", "session.interrupt",
     ];
@@ -301,6 +302,11 @@ export function registerTuiKeyboard(deps: TuiKeyboardDependencies): void {
     if (matches("session.find")) {
       consume("session.find");
       openFindDialog();
+      return;
+    }
+    if (matches("session.fork")) {
+      consume("session.fork");
+      openForkDialog();
       return;
     }
     if (matches("session.find.next")) {

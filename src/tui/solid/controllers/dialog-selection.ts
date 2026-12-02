@@ -67,6 +67,8 @@ export interface DialogSelectionDependencies {
   selectModel(value: string): boolean;
   switchSession(id: string): void;
   selectFindResult(messageId: string, query: string): void;
+  openForkDialog(): void;
+  forkFromMessage(messageId: string, sourceSessionId?: string): void;
 }
 
 export function createDialogSelectionHandler(deps: DialogSelectionDependencies) {
@@ -82,7 +84,7 @@ export function createDialogSelectionHandler(deps: DialogSelectionDependencies) 
     openThemesDialog, openSettingsDialog, openGitStatusDialog, openToolsDialog,
     openMcpDialog, openUsageDialog, openTimelineDialog, openHelpDialog,
     openDiffsDialog, openWorktreesDialog, openPromptEditor, requestSnapshotAction,
-    exportSession, switchSession, selectFindResult,
+    exportSession, switchSession, selectFindResult, openForkDialog, forkFromMessage,
   } = deps;
   const props = deps.services;
 
@@ -102,6 +104,7 @@ export function createDialogSelectionHandler(deps: DialogSelectionDependencies) 
             else if (item.value === "themes") openThemesDialog();
             else if (item.value === "settings") openSettingsDialog();
             else if (item.value === "timeline") openTimelineDialog();
+            else if (item.value === "fork") openForkDialog();
             else if (item.value === "usage") openUsageDialog();
             else if (item.value === "undo") requestSnapshotAction("undo");
             else if (item.value === "redo") requestSnapshotAction("redo");
@@ -190,6 +193,11 @@ export function createDialogSelectionHandler(deps: DialogSelectionDependencies) 
             }
             setPendingSnapshotId(undefined);
             setPendingSnapshotAction(undefined);
+            return;
+          }
+          if (state.kind === "sessionFork") {
+            forkFromMessage(item.value, state.category);
+            dialogs.close();
             return;
           }
           if (state.kind === "sessionFind") {

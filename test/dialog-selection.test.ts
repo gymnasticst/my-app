@@ -128,3 +128,21 @@ test("session find selection navigates to the selected transcript message", () =
   assert.equal(selected, "message-42:database");
   assert.equal(closed, true);
 });
+
+test("session fork selection uses the captured source session and closes the dialog", () => {
+  let closed = false;
+  let forkRequest: string | undefined;
+  const handler = createDialogSelectionHandler({
+    services: {},
+    dialogs: { close: () => { closed = true; } },
+    forkFromMessage: (messageId: string, sourceSessionId?: string) => { forkRequest = messageId + ":" + sourceSessionId; },
+  } as unknown as DialogSelectionDependencies);
+
+  handler(
+    { kind: "sessionFork", query: "initial", index: 0, category: "source-session" },
+    { value: "message-9", label: "Initial implementation" },
+  );
+
+  assert.equal(forkRequest, "message-9:source-session");
+  assert.equal(closed, true);
+});
