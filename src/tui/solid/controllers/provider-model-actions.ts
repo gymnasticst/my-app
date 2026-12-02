@@ -3,6 +3,7 @@ import type { SessionStore } from "../../../core/session/db.js";
 import type { SessionContextValue } from "../context/session.js";
 import type { DialogContextValue } from "../context/dialog.js";
 import type { Setter } from "solid-js";
+import { recordTuiTestState } from "../../test-state.js";
 
 export interface TuiProviderModelActionsOptions {
   dialogs: DialogContextValue;
@@ -12,6 +13,8 @@ export interface TuiProviderModelActionsOptions {
   setModel: Setter<string | undefined>;
   setError: Setter<string | undefined>;
   persistModel(value: string): void;
+  setAuthProvider: Setter<string | undefined>;
+  setSecretInput: Setter<string>;
 }
 
 /** Owns provider entry points and asynchronous model-catalog discovery. */
@@ -70,6 +73,23 @@ export function createTuiProviderModelActions(options: TuiProviderModelActionsOp
     });
   };
 
+  const selectProvider = (providerId: string) => {
+    const provider = options.providers.info().find((entry) => entry.id === providerId);
+    if (!provider) {
+      options.setError("Provider not found: " + providerId);
+      return;
+    }
+    if (!provider.configured && !provider.local) {
+      recordTuiTestState("provider-auth-open", { provider: provider.id });
+      options.setAuthProvider(provider.id);
+      options.setSecretInput("");
+      options.dialogs.close();
+      options.dialogs.open({ kind: "providerAuth", query: "", index: 0 }, []);
+      return;
+    }
+    openProviderModels(provider.id);
+  };
+
   const openProviderModels = (providerId: string) => {
     const provider = options.providers.info().find((entry) => entry.id === providerId);
     if (!provider) {
@@ -123,5 +143,5 @@ export function createTuiProviderModelActions(options: TuiProviderModelActionsOp
       options.setError(cause instanceof Error ? cause.message : String(cause));
     }
   };
-  return { openProvidersDialog, openModelsDialog, openProviderModels, selectModel, applyModel };
+  return { openProvidersDialog, openModelsDialog, selectProvider, openProviderModels, selectModel, applyModel };
 }

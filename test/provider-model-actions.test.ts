@@ -160,3 +160,50 @@ test("failed model persistence does not update the active model", () => {
   assert.equal(selected, undefined);
   assert.equal(error, "read-only config");
 });
+
+test("selecting an unconfigured provider opens shared authentication dialog", () => {
+  let closed = false;
+  let opened: { kind: string } | undefined;
+  let authProvider: string | undefined;
+  let secret = "stale-secret";
+  const actions = createTuiProviderModelActions({
+    dialogs: {
+      close: () => { closed = true; },
+      open: (state) => { opened = state; },
+    },
+    providers: {
+      info: () => [{ id: "openrouter", name: "OpenRouter", local: false, configured: false, models: [] }],
+    },
+    store: { updateSession: () => undefined },
+    session: { activeSession: undefined },
+    setModel: () => undefined,
+    setError: () => undefined,
+    persistModel: () => undefined,
+    setAuthProvider: (value) => { authProvider = value; },
+    setSecretInput: (value) => { secret = typeof value === "function" ? value(secret) : value; },
+  } as unknown as TuiProviderModelActionsOptions);
+  actions.selectProvider("openrouter");
+  assert.equal(authProvider, "openrouter");
+  assert.equal(secret, "");
+  assert.equal(closed, true);
+  assert.equal(opened?.kind, "providerAuth");
+});
+
+test("unknown provider selection reports a clear error without opening authentication", () => {
+  let error: string | undefined;
+  let opened = false;
+  const actions = createTuiProviderModelActions({
+    dialogs: { open: () => { opened = true; } },
+    providers: { info: () => [] },
+    store: { updateSession: () => undefined },
+    session: { activeSession: undefined },
+    setModel: () => undefined,
+    setError: (value) => { error = typeof value === "function" ? value(error) : value; },
+    persistModel: () => undefined,
+    setAuthProvider: () => undefined,
+    setSecretInput: () => undefined,
+  } as unknown as TuiProviderModelActionsOptions);
+  actions.selectProvider("missing");
+  assert.equal(error, "Provider not found: missing");
+  assert.equal(opened, false);
+});

@@ -15,7 +15,6 @@ import type { SessionContextValue } from "../context/session.js";
 import type { Theme } from "../../themes.js";
 import { readSettings, writeSettings } from "../../../core/config/loader.js";
 import { getTheme } from "../../themes.js";
-import { recordTuiTestState } from "../../test-state.js";
 
 export interface DialogSelectionServices {
   snapshots: SnapshotStore;
@@ -50,14 +49,12 @@ export interface DialogSelectionDependencies {
   setPendingDeleteSessionId: Setter<string | undefined>;
   setPendingSnapshotId: Setter<string | undefined>;
   setPendingSnapshotAction: Setter<"undo" | "redo" | undefined>;
-  setAuthProvider: Setter<string | undefined>;
-  setSecretInput: Setter<string>;
   setAgentName: Setter<string>;
   setTheme: Setter<Theme>;
   openSessionsDialog(): void;
   openModelsDialog(): void;
   openProvidersDialog(): void;
-  openProviderModels(providerId: string): void;
+  selectProvider(providerId: string): void;
   openAgentsDialog(): void;
   openThemesDialog(): void;
   openSettingsDialog(): void;
@@ -84,10 +81,9 @@ export function createDialogSelectionHandler(deps: DialogSelectionDependencies) 
     setQueuedPrompts, setAttachments, setBusy, setActivity,
     setOpenSessionIds, setClosedSessionIds, setMessages,
     setNotice, setError, setPendingDeleteSessionId, setPendingSnapshotId,
-    setPendingSnapshotAction, setAuthProvider, setSecretInput,
-    selectModel,
+    setPendingSnapshotAction, selectModel, selectProvider,
     setAgentName, setTheme, theme, appConfig, applySetting,
-    openSessionsDialog, openModelsDialog, openProvidersDialog, openProviderModels, openAgentsDialog,
+    openSessionsDialog, openModelsDialog, openProvidersDialog, selectProvider, openAgentsDialog,
     openThemesDialog, openSettingsDialog, openGitStatusDialog, openToolsDialog,
     openMcpDialog, openUsageDialog, openTimelineDialog, openHelpDialog,
     openDiffsDialog, openWorktreesDialog, openPromptEditor, requestSnapshotAction,
@@ -213,19 +209,8 @@ export function createDialogSelectionHandler(deps: DialogSelectionDependencies) 
               dialogs.open({ kind: "providerAdd", query: "", index: 0 }, []);
               return;
             }
-            const provider = props.providers.info().find((entry) => entry.id === item.value);
-            if (!provider) {
-              setError("Provider not found: " + item.value);
-            } else if (!provider.configured && !provider.local) {
-              recordTuiTestState("provider-auth-open", { provider: provider.id });
-              setAuthProvider(provider.id);
-              setSecretInput("");
-              dialogs.close();
-              dialogs.open({ kind: "providerAuth", query: "", index: 0 }, []);
-              return;
-            } else {
-              openProviderModels(provider.id);
-            }
+            selectProvider(item.value);
+            return;
           } else if (state.kind === "models") {
             if (!selectModel(item.value)) return;
           } else if (state.kind === "settings") {
