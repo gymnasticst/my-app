@@ -120,7 +120,7 @@ export async function runTui(options: TuiOptions): Promise<number> {
     });
     await renderer.closed;
   } catch (error) {
-    process.stderr.write(`TUI failed: ${errorMessage(error)}${diagnostics}\n`);
+    process.stderr.write(`TUI failed: ${errorMessage(error)}\n`);
     exitCode = 1;
   } finally {
     if (renderer && !renderer.isDestroyed) renderer.destroy();
