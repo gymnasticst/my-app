@@ -1,8 +1,7 @@
 import assert from "node:assert/strict";
 import type { SessionMessage } from "../src/core/session/model.js";
-import { searchableMessageText } from "../src/tui/solid/controllers/session-find.js";
 import test from "node:test";
-import { scrollOffsetForMessage, transcriptLineMatchesQuery } from "../src/tui/solid/controllers/session-find.js";
+import { nextFindMatchIndex, scrollOffsetForMessage, searchableMessageText, transcriptLineMatchesQuery } from "../src/tui/solid/controllers/session-find.js";
 
 test("centers a found message in the transcript viewport", () => {
   const lines = Array.from({ length: 100 }, (_, index) => ({
