@@ -35,19 +35,7 @@ export function RouteHost(props: {
   ));
 
   return (
-    <Switch fallback={
-      <HomeScreen
-        height={props.height}
-        width={props.width}
-        directory={props.directory}
-        colors={props.colors}
-        sessions={props.sessions}
-        showRecent={props.width >= 100}
-        onSelectSession={props.onSelectSession}
-        composer={props.homeComposer}
-        modelConfigured={props.modelConfigured}
-      />
-    }>
+    <Switch fallback={null}>
       <Match when={route.data.type === "home"}>
         <HomeScreen
           height={props.height}
