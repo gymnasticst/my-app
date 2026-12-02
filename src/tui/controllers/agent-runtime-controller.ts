@@ -1,7 +1,5 @@
 import { AgentRuntime } from "../../core/agent/runtime.js";
-import type { AgentRuntimeOptions } from "../../core/agent/runtime.js";
-
-export type AgentRuntimeFactory = (options: AgentRuntimeOptions) => Promise<AgentRuntime>;
+export type AgentRuntimeFactory = (options: Parameters<typeof AgentRuntime.create>[0]) => Promise<AgentRuntime>;
 
 export type AgentRuntimeStatus =
   | { state: "idle" }
@@ -13,7 +11,7 @@ export type AgentRuntimeStatus =
 export interface AgentRuntimeController {
   getSnapshot(): AgentRuntimeStatus;
   subscribe(listener: () => void): () => void;
-  start(options: AgentRuntimeOptions): Promise<AgentRuntime | undefined>;
+  start(options: Parameters<typeof AgentRuntime.create>[0]): Promise<AgentRuntime | undefined>;
   getRuntime(): AgentRuntime | undefined;
   stop(options?: { store?: boolean }): Promise<void>;
 }
