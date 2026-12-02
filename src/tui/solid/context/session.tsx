@@ -1,0 +1,58 @@
+/** @jsxImportSource @opentui/solid */
+import { createContext, createSignal, onCleanup, useContext, type ParentProps } from "solid-js";
+import type { SessionStore } from "../../../core/session/db.js";
+import type { Session } from "../../../core/session/model.js";
+import {
+  createSessionController,
+  type SessionController,
+  type SessionControllerSnapshot,
+} from "../../controllers/session-controller.js";
+
+export interface SessionContextValue extends SessionControllerSnapshot {
+  refresh(): void;
+  select(sessionId: string): boolean;
+  create(input?: { title?: string; agent?: string; model?: string }): Session;
+}
+
+const SessionContext = createContext<SessionContextValue>();
+
+/** Solid adapter over the existing CodeAgent SQLite-backed session controller. */
+export function SessionProvider(
+  props: ParentProps<{
+    store: SessionStore;
+    directory: string;
+    initialSessionId?: string;
+  }>,
+) {
+  const controller: SessionController = createSessionController(
+    props.store,
+    props.directory,
+    props.initialSessionId,
+  );
+  const [snapshot, setSnapshot] = createSignal<SessionControllerSnapshot>(controller.getSnapshot());
+  const unsubscribe = controller.subscribe(() => setSnapshot(controller.getSnapshot()));
+  onCleanup(unsubscribe);
+
+  const value: SessionContextValue = {
+    get sessions() {
+      return snapshot().sessions;
+    },
+    get activeSession() {
+      return snapshot().activeSession;
+    },
+    get messages() {
+      return snapshot().messages;
+    },
+    refresh: controller.refresh,
+    select: controller.select,
+    create: controller.create,
+  };
+
+  return <SessionContext.Provider value={value}>{props.children}</SessionContext.Provider>;
+}
+
+export function useSession(): SessionContextValue {
+  const value = useContext(SessionContext);
+  if (!value) throw new Error("useSession must be used inside SessionProvider");
+  return value;
+}
