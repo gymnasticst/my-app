@@ -16,7 +16,7 @@ import { useRoute } from "./context/route.js";
 import { useDialog } from "./context/dialog.js";
 import { useSession } from "./context/session.js";
 import { usePermission } from "./context/permission.js";
-import { PromptComposer } from "./components/composer.js";
+import { PromptComposer, type PromptComposerHandle } from "./components/composer.js";
 import { DialogHost } from "./components/dialog-host.js";
 import { SessionTabsBar } from "./components/session-tabs.js";
 import { HomeScreen } from "./routes/home.js";
@@ -70,10 +70,33 @@ function SolidTuiContent(props: SolidTuiAppProps) {
   const [busy, setBusy] = createSignal(false);
   const [error, setError] = createSignal<string>();
   const [messages, setMessages] = createSignal([...session.messages]);
-  const [scrollOffset] = createSignal(0);
+  const [scrollOffset, setScrollOffset] = createSignal(0);
+  const [composer, setComposer] = createSignal<PromptComposerHandle>();
 
   useKeyboard((key) => {
     if (dialogs.dialog) return;
+    if (!composer()?.isFocused()) {
+      if (key.name === "pageup") {
+        key.preventDefault();
+        setScrollOffset((offset) => Math.min(Math.max(0, transcript().length - contentHeight()), offset + Math.max(1, contentHeight() - 2)));
+        return;
+      }
+      if (key.name === "pagedown") {
+        key.preventDefault();
+        setScrollOffset((offset) => Math.max(0, offset - Math.max(1, contentHeight() - 2)));
+        return;
+      }
+      if (key.ctrl && key.name === "home") {
+        key.preventDefault();
+        setScrollOffset(Math.max(0, transcript().length - contentHeight()));
+        return;
+      }
+      if (key.ctrl && key.name === "end") {
+        key.preventDefault();
+        setScrollOffset(0);
+        return;
+      }
+    }
     if (permission.pending) {
       const typed = key.sequence.toLowerCase();
       const answer = typed === "a" ? "allow" : typed === "y" ? "always" : typed === "d" ? "deny" : undefined;
@@ -424,6 +447,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
         value={input()}
         disabled={busy() || Boolean(dialogs.dialog)}
         onChange={setInput}
+        onReady={setComposer}
         onSubmit={(value) => void submit(value)}
         onInterrupt={() => {
           agent.cancel();
