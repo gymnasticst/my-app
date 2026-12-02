@@ -51,6 +51,7 @@ export function RouteHost(props: {
       <Match when={route.data.type === "home"}>
         <HomeScreen
           height={props.height}
+          width={props.width}
           directory={props.directory}
           colors={props.colors}
           sessions={props.sessions}
