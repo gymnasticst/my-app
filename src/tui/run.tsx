@@ -111,7 +111,7 @@ export async function runTui(options: TuiOptions): Promise<number> {
         if (focused && focused !== tracedRenderable) {
           tracedRenderable = focused;
           const context = focused._ctx;
-          traceInput("focus-context", { renderable: focused.constructor.name, sameRenderer: context === renderer, context: context?.constructor?.name, requestRender: String(context?.requestRender).slice(0, 240) });
+          traceInput("focus-context", { renderable: focused.constructor.name, id: focused.id, x: focused.x, y: focused.y, width: focused.width, height: focused.height, focused: focused.focused, sameRenderer: context === renderer, context: context?.constructor?.name, requestRender: String(context?.requestRender).slice(0, 240) });
           const original = focused.requestRender.bind(focused);
           focused.requestRender = () => {
             traceInput("renderable-request", { frameId: renderer?.frameId, context: context?.constructor?.name });
