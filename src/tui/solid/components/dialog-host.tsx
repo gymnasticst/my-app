@@ -11,6 +11,10 @@ export function DialogHost(props: {
   onSelect: (state: DialogState, item: DialogItem) => void;
 }) {
   const dialog = useDialog();
+  const visibleDialog = createMemo(() => {
+    const state = dialog.dialog;
+    return state?.kind === "providerAuth" ? undefined : state;
+  });
   const filtered = createMemo(() => {
     const query = dialog.dialog?.query.trim().toLowerCase() ?? "";
     if (!query) return dialog.dialogItems;
@@ -74,7 +78,7 @@ export function DialogHost(props: {
   });
 
   return (
-    <Show when={dialog.dialog && dialog.dialog.kind !== "providerAuth"}>
+    <Show when={visibleDialog()}>
       {(state) => (
         <box
           borderStyle="rounded"
