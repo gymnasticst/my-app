@@ -50,6 +50,15 @@ export function SessionScreen(props: {
         </box>
       </box>
       <box flexDirection="row" height={contentHeight()} overflow="hidden" gap={1}>
+      <TranscriptViewport
+        height={contentHeight()}
+        lines={props.lines}
+        totalLines={props.totalLines}
+        scrollOffset={props.scrollOffset}
+        onScrollOffsetChange={props.onScrollOffsetChange}
+        showScrollbar={props.showScrollbar}
+        colors={props.colors}
+      />
       <Show when={props.showSidebar}>
         <SessionSidebar
           width={props.sidebarWidth}
@@ -61,15 +70,6 @@ export function SessionScreen(props: {
           colors={props.colors}
         />
       </Show>
-      <TranscriptViewport
-        height={contentHeight()}
-        lines={props.lines}
-        totalLines={props.totalLines}
-        scrollOffset={props.scrollOffset}
-        onScrollOffsetChange={props.onScrollOffsetChange}
-        showScrollbar={props.showScrollbar}
-        colors={props.colors}
-      />
       </box>
       <TodoPanel items={props.todos} colors={props.colors} />
       <Composer width={Math.max(1, props.width - 2)} />
