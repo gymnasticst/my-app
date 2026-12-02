@@ -12,9 +12,8 @@ import type { PermissionContextValue } from "../context/permission.js";
 import type { RouteContextValue } from "../context/route.js";
 import type { SessionContextValue } from "../context/session.js";
 import type { Theme } from "../../themes.js";
-import { readGlobalConfigFile, readSettings, writeGlobalConfig, writeSettings } from "../../../core/config/loader.js";
+import { readSettings, writeSettings } from "../../../core/config/loader.js";
 import { getTheme } from "../../themes.js";
-import { settingValue, uiSettings, updateSetting } from "../../settings.js";
 
 export interface DialogSelectionServices {
   snapshots: SnapshotStore;
@@ -53,17 +52,7 @@ export interface DialogSelectionDependencies {
   setSecretInput: Setter<string>;
   setModel: Setter<string | undefined>;
   setAgentName: Setter<string>;
-  setAppConfig: Setter<Config>;
   setTheme: Setter<Theme>;
-  setShowReasoning: Setter<boolean>;
-  setExpanded: Setter<boolean>;
-  setVerbosity: Setter<"low" | "medium" | "high">;
-  setShowSidebar: Setter<boolean>;
-  setShowScrollbar: Setter<boolean>;
-  setGrouping: Setter<"auto" | "none">;
-  setMarkdown: Setter<"source" | "rendered">;
-  setImagePreview: Setter<boolean>;
-  setTps: Setter<boolean>;
   openSessionsDialog(): void;
   openModelsDialog(): void;
   openProvidersDialog(): void;
@@ -81,6 +70,7 @@ export interface DialogSelectionDependencies {
   openPromptEditor(): Promise<void> | void;
   requestSnapshotAction(action: "undo" | "redo"): void;
   exportSession(format: "markdown" | "json"): void;
+  applySetting(id: string): void;
   switchSession(id: string): void;
 }
 
@@ -92,9 +82,7 @@ export function createDialogSelectionHandler(deps: DialogSelectionDependencies) 
     setOpenSessionIds, setClosedSessionIds, setMessages,
     setNotice, setError, setPendingDeleteSessionId, setPendingSnapshotId,
     setPendingSnapshotAction, setAuthProvider, setSecretInput, setModel,
-    setAgentName, setAppConfig, setTheme, setShowReasoning, setExpanded,
-    setVerbosity, setShowSidebar, setShowScrollbar, setGrouping,
-    setMarkdown, setImagePreview, setTps, theme, appConfig,
+    setAgentName, setTheme, theme, appConfig, applySetting,
     openSessionsDialog, openModelsDialog, openProvidersDialog, openAgentsDialog,
     openThemesDialog, openSettingsDialog, openGitStatusDialog, openToolsDialog,
     openMcpDialog, openUsageDialog, openTimelineDialog, openHelpDialog,
@@ -248,35 +236,7 @@ export function createDialogSelectionHandler(deps: DialogSelectionDependencies) 
               setError(cause instanceof Error ? cause.message : String(cause));
             }
           } else if (state.kind === "settings") {
-            const setting = uiSettings().find((entry) => entry.id === item.value);
-            if (setting) {
-              const current = setting.id === "theme" ? theme().name : settingValue(appConfig() as unknown as Record<string, unknown>, setting);
-              const index = setting.values.indexOf(current);
-              const next = setting.values[(index + 1 + setting.values.length) % setting.values.length] ?? setting.defaultValue;
-              try {
-                const nextConfig = updateSetting(appConfig() as unknown as Record<string, unknown>, setting, next) as typeof props.config;
-                if (setting.id === "theme") {
-                  setTheme(getTheme(next));
-                  writeSettings({ ...readSettings(), theme: next });
-                } else if (setting.id === "animations") {
-                  writeSettings(updateSetting(readSettings(), setting, next));
-                } else {
-                  writeGlobalConfig(updateSetting(readGlobalConfigFile(), setting, next));
-                }
-                setAppConfig(nextConfig);
-                if (setting.id === "session.thinking") setShowReasoning(next === "show");
-                if (setting.id === "session.tool_output") setExpanded(next === "full");
-                if (setting.id === "session.verbosity") setVerbosity(next as "low" | "medium" | "high");
-                if (setting.id === "session.sidebar") setShowSidebar(next !== "hide");
-                if (setting.id === "session.scrollbar") setShowScrollbar(next === "on");
-                if (setting.id === "session.grouping") setGrouping(next as "auto" | "none");
-                if (setting.id === "session.markdown") setMarkdown(next as "source" | "rendered");
-                if (setting.id === "session.image_preview") setImagePreview(next === "on");
-                if (setting.id === "session.tps") setTps(next === "on");
-              } catch (cause) {
-                setError(cause instanceof Error ? cause.message : String(cause));
-              }
-            }
+            applySetting(item.value);
           } else if (state.kind === "theme") {
             const selected = getTheme(item.value);
             setTheme(selected);
