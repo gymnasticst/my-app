@@ -8,6 +8,7 @@ import { readGlobalConfigFile, writeGlobalConfig } from "../../core/config/loade
 import { createCompletionController } from "./controllers/completion.js";
 import type { PermissionQueue } from "../controllers/permission-queue.js";
 import { createSessionViewModel } from "./controllers/session-view.js";
+import { getVisibleCompletions } from "./controllers/completion-view.js";
 import { createPromptHistoryController } from "../controllers/prompt-history.js";
 import type { TuiRuntime } from "../runtime.js";
 import { SolidTuiProvider } from "./provider.js";
@@ -454,13 +455,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
   });
   const contentHeight = sessionView.contentHeight;
   const transcript = sessionView.transcript;
-  const visibleCompletions = createMemo(() => {
-    const state = completion();
-    if (!state) return [];
-    const limit = 5;
-    const start = Math.min(Math.max(0, state.index - limit + 1), Math.max(0, state.items.length - limit));
-    return state.items.slice(start, start + limit).map((item, offset) => ({ item, index: start + offset }));
-  });
+  const visibleCompletions = createMemo(() => getVisibleCompletions(completion()));
   const openTabs = createMemo(() => sessionTabs.openTabs());
 
   registerTuiKeyboard({
