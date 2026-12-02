@@ -77,6 +77,14 @@ test("TUI receives typing, bracketed paste and shortcuts through a real PTY", { 
     throw new Error("Timed out waiting for " + label + "\ntrace:\n" + readTrace() + "\nstdout:\n" + output.slice(-4000) + "\nstderr:\n" + errors);
   };
   const frameId = (trace: string) => Math.max(0, ...Array.from(trace.matchAll(/"frameId":(\d+)/g), (match) => Number(match[1])));
+  const frameContains = (trace: string, expected: string) => trace.split("\n").some((line) => {
+    if (!line.startsWith("frame ")) return false;
+    try {
+      return String((JSON.parse(line.slice(6)) as { renderedText?: string }).renderedText ?? "").includes(expected);
+    } catch {
+      return false;
+    }
+  });
   const waitForOutput = async (predicate: () => boolean, label: string, timeoutMs: number) => {
     const deadline = Date.now() + timeoutMs;
     while (Date.now() < deadline) {
@@ -98,12 +106,12 @@ test("TUI receives typing, bracketed paste and shortcuts through a real PTY", { 
     let previousFrame = frameId(readTrace());
     child.stdin.write("typed input");
     let trace = await waitForTrace((value) => value.includes("textarea-content " + JSON.stringify({ text: "typed input", cursor: 11 })), "printable keyboard input", 5_000);
-    trace = await waitForTrace((value) => frameId(value) > previousFrame, "composer redraw after typing", 5_000);
+    trace = await waitForTrace((value) => frameId(value) > previousFrame && frameContains(value, "typed input"), "visible composer text after typing", 5_000);
     previousFrame = frameId(trace);
 
     child.stdin.write("\x1b[200~ pasted text\x1b[201~");
     trace = await waitForTrace((value) => value.includes("textarea-content " + JSON.stringify({ text: "typed input pasted text", cursor: 23 })), "bracketed paste", 5_000);
-    trace = await waitForTrace((value) => frameId(value) > previousFrame, "composer redraw after paste", 5_000);
+    trace = await waitForTrace((value) => frameId(value) > previousFrame && frameContains(value, "typed input pasted text"), "visible composer text after paste", 5_000);
     previousFrame = frameId(trace);
 
     child.stdin.write("\x10");
@@ -113,6 +121,7 @@ test("TUI receives typing, bracketed paste and shortcuts through a real PTY", { 
     await delay(500);
     child.stdin.write("!");
     await waitForTrace((value) => value.includes("textarea-content " + JSON.stringify({ text: "typed input pasted text!", cursor: 24 })), "composer input after closing the palette", 5_000);
+    await waitForTrace((value) => frameContains(value, "typed input pasted text!"), "visible composer input after closing the palette", 5_000);
 
     child.stdin.write("\x03");
     await waitForOutput(() => child.exitCode !== null || child.signalCode !== null, "clean TUI exit", 5_000);
