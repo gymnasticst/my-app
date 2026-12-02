@@ -1,6 +1,5 @@
 /** @jsxImportSource @opentui/solid */
 import { resolve } from "node:path";
-import { appendFileSync } from "node:fs";
 import { CliRenderEvents, createCliRenderer } from "@opentui/core";
 import { render } from "@opentui/solid";
 import { loadConfig, readSettings } from "../core/config/loader.js";
@@ -26,12 +25,6 @@ export interface TuiOptions {
 }
 
 export async function runTui(options: TuiOptions): Promise<number> {
-  const debugInputLog = process.env.CODEAGENT_DEBUG_TUI_LOG;
-  const traceInput = (label: string, value: unknown) => {
-    if (process.env.CODEAGENT_DEBUG_TUI === "1" && debugInputLog) {
-      appendFileSync(debugInputLog, label + " " + JSON.stringify(value) + "\n", { mode: 0o600 });
-    }
-  };
   if (!process.stdin.isTTY || !process.stdout.isTTY) {
     process.stderr.write(
       "CodeAgent TUI needs an interactive terminal.\nRun `ca run \"<prompt>\"` for non-interactive use.\n",
@@ -74,7 +67,6 @@ export async function runTui(options: TuiOptions): Promise<number> {
   let exitCode = 0;
   let renderer: Awaited<ReturnType<typeof createCliRenderer>> | undefined;
   let services: Awaited<ReturnType<typeof createSolidTuiServices>> | undefined;
-  let debugInputTimer: ReturnType<typeof setInterval> | undefined;
 
   try {
     // Start the backend before creating the Solid root. OpenTUI's Solid renderer
@@ -96,58 +88,6 @@ export async function runTui(options: TuiOptions): Promise<number> {
       targetFps: 30,
       maxFps: 60,
     });
-    if (process.env.CODEAGENT_DEBUG_TUI === "1") {
-      const requestRender = renderer.requestRender.bind(renderer);
-      renderer.requestRender = () => {
-        traceInput("renderer-request", { frameId: renderer?.frameId, scheduler: renderer?.getSchedulerState() });
-        requestRender();
-      };
-      traceInput("startup", { stdinTTY: process.stdin.isTTY, stdoutTTY: process.stdout.isTTY, raw: process.stdin.isRaw, focused: renderer.currentFocusedRenderable?.constructor.name ?? "none" });
-      let debugInputCount = 0;
-      let debugFrameId = renderer.frameId;
-      let tracedRenderable: any;
-      debugInputTimer = setInterval(() => {
-        const focused = renderer?.currentFocusedRenderable as any;
-        if (focused && focused !== tracedRenderable) {
-          tracedRenderable = focused;
-          const context = focused._ctx;
-          traceInput("focus-context", { renderable: focused.constructor.name, id: focused.id, x: focused.x, y: focused.y, width: focused.width, height: focused.height, focused: focused.focused, sameRenderer: context === renderer, context: context?.constructor?.name, requestRender: String(context?.requestRender).slice(0, 240) });
-          const original = focused.requestRender.bind(focused);
-          focused.requestRender = () => {
-            traceInput("renderable-request", { frameId: renderer?.frameId, context: context?.constructor?.name });
-            original();
-          };
-          if (context && typeof context.requestRender === "function") {
-            const contextRequest = context.requestRender.bind(context);
-            context.requestRender = () => {
-              traceInput("context-request", { frameId: renderer?.frameId, sameRenderer: context === renderer });
-              contextRequest();
-            };
-          }
-        }
-        if (renderer && renderer.frameId !== debugFrameId) {
-          debugFrameId = renderer.frameId;
-          let renderedText = "";
-          renderer.currentRenderBuffer.withBuffers((cells) => {
-            renderedText = Array.from(cells.char, (value) => value > 0 ? String.fromCodePoint(value & 0xffff) : " ").join("");
-          });
-          traceInput("frame", { frameId: debugFrameId, scheduler: renderer.getSchedulerState(), renderedText });
-        }
-        const events = renderer?.getDebugInputs() ?? [];
-        if (events.length > debugInputCount) {
-          traceInput("parsed", events.slice(debugInputCount));
-          debugInputCount = events.length;
-        }
-      }, 50);
-      renderer._internalKeyInput.onInternal("keypress", (event) => {
-        traceInput("internal-dispatch", { name: event.name, sequence: event.sequence, focused: renderer?.currentFocusedRenderable?.constructor.name ?? "none" });
-      });
-      renderer.keyInput.prependListener("keypress", (event) => {
-        const focused = renderer?.currentFocusedRenderable?.constructor.name ?? "none";
-        traceInput("global-before", { name: event.name, sequence: event.sequence, raw: event.raw, ctrl: event.ctrl, shift: event.shift, option: event.option, defaultPrevented: event.defaultPrevented, propagationStopped: event.propagationStopped, focused });
-      });
-    }
-
     await render(
       () => (
         <SolidTuiApp
@@ -171,12 +111,6 @@ export async function runTui(options: TuiOptions): Promise<number> {
     );
     // Keep the OpenTUI frame scheduler live while the Solid tree handles bursty input updates.
     renderer.start();
-    if (process.env.CODEAGENT_DEBUG_TUI === "1") {
-      renderer.keyInput.on("keypress", (event) => {
-        traceInput("global-after", { name: event.name, sequence: event.sequence, raw: event.raw, ctrl: event.ctrl, shift: event.shift, option: event.option, defaultPrevented: event.defaultPrevented, propagationStopped: event.propagationStopped, focused: renderer?.currentFocusedRenderable?.constructor.name ?? "none" });
-      });
-    }
-
     await new Promise<void>((resolveExit) => {
       if (renderer!.isDestroyed) {
         resolveExit();
@@ -186,15 +120,9 @@ export async function runTui(options: TuiOptions): Promise<number> {
     });
     await renderer.closed;
   } catch (error) {
-    const diagnostics = process.env.CODEAGENT_DEBUG_TUI === "1" && error instanceof Error
-      ? "\n" + error.stack + "\n" + Object.getOwnPropertyNames(error)
-        .map((key) => key + ": " + String((error as Error & Record<string, unknown>)[key]))
-        .join("\n")
-      : "";
     process.stderr.write(`TUI failed: ${errorMessage(error)}${diagnostics}\n`);
     exitCode = 1;
   } finally {
-    if (debugInputTimer) clearInterval(debugInputTimer);
     if (renderer && !renderer.isDestroyed) renderer.destroy();
     if (renderer) await renderer.closed.catch(() => undefined);
     await services?.dispose();
