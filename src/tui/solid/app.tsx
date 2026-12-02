@@ -14,6 +14,7 @@ import { summarizeMessages } from "../../core/usage/stats.js";
 import { formatUsd } from "../../core/usage/pricing.js";
 import { INIT_PROMPT } from "../../cli/commands/init.js";
 import { openExternalEditor } from "../editor.js";
+import { gitDiffStat, listWorktrees } from "../../util/git.js";
 import { walkFiles } from "../../core/tools/path-utils.js";
 import { readGlobalConfigFile, readSettings, writeGlobalConfig, writeSettings } from "../../core/config/loader.js";
 import type { PermissionQueue } from "../controllers/permission-queue.js";
@@ -49,7 +50,7 @@ interface CompletionState {
 
 const SLASH_COMMANDS = [
   "/new", "/clear", "/sessions", "/resume", "/model", "/models", "/agent",
-  "/theme", "/themes", "/settings", "/providers", "/connect", "/mcp", "/tools", "/status",
+  "/theme", "/themes", "/settings", "/providers", "/connect", "/mcp", "/tools", "/status", "/git", "/diffs", "/worktrees",
   "/init", "/reasoning", "/thinking", "/expand", "/details", "/image",
   "/timeline", "/undo", "/redo", "/usage", "/stats", "/editor", "/rename", "/delete", "/export", "/disconnect", "/commands", "/help", "/quit", "/exit",
 ];
@@ -180,6 +181,52 @@ function SolidTuiContent(props: SolidTuiAppProps) {
       });
     dialogs.open({ kind: "settings", query: "", index: 0 }, items);
   };
+  const openGitStatusDialog = () => {
+    if (!props.git.isRepo) {
+      setNotice("This directory is not a Git repository.");
+      return;
+    }
+    dialogs.open({ kind: "git", query: "", index: 0 }, [
+      { value: "branch", label: "Branch: " + (props.git.branch ?? "detached"), hint: props.git.status ?? "clean" },
+      ...(props.git.changedFiles ?? []).map((file) => ({ value: file, label: file, hint: "Changed file" })),
+      ...(props.git.recentCommits ?? []).map((commit, index) => ({ value: "commit-" + index, label: commit, hint: "Recent commit" })),
+    ]);
+  };
+
+  const openWorktreesDialog = async () => {
+    if (!props.git.isRepo) {
+      setError("This directory is not a Git repository.");
+      return;
+    }
+    const worktrees = await listWorktrees(props.git.root ?? props.directory);
+    if (!worktrees.length) {
+      setNotice("No Git worktrees found.");
+      return;
+    }
+    dialogs.open({ kind: "worktrees", query: "", index: 0 }, worktrees.map((worktree) => ({
+      value: worktree.path,
+      label: worktree.branch ?? "detached",
+      hint: worktree.path + (worktree.head ? " · " + worktree.head.slice(0, 8) : ""),
+    })));
+  };
+
+  const openDiffsDialog = async () => {
+    if (!props.git.isRepo) {
+      setError("This directory is not a Git repository.");
+      return;
+    }
+    const diff = await gitDiffStat(props.directory);
+    if (!diff) {
+      setNotice("No unstaged changes.");
+      return;
+    }
+    dialogs.open({ kind: "diffs", query: "", index: 0 }, diff.split(/\\r?\\n/).map((line, index) => ({
+      value: String(index),
+      label: line,
+      hint: "Working tree diff",
+    })));
+  };
+
   const openToolsDialog = () => {
     const tools = props.agentRuntime.listToolDescriptions();
     dialogs.open({ kind: "tools", query: "", index: 0 }, tools.map((tool) => ({
@@ -298,6 +345,9 @@ function SolidTuiContent(props: SolidTuiAppProps) {
     { value: "providers", label: "Providers", hint: "Browse providers and discover models" },
     { value: "mcp", label: "MCP servers", hint: "Connection status and exposed tools" },
     { value: "tools", label: "Tools", hint: "Browse built-in and MCP tools" },
+    { value: "git", label: "Git status", hint: "Branch, changes and recent commits" },
+    { value: "diffs", label: "Diff summary", hint: "Inspect unstaged change summary" },
+    { value: "worktrees", label: "Worktrees", hint: "Browse linked Git worktrees" },
     { value: "agents", label: "Agents", hint: "Choose an agent" },
     { value: "editor", label: "External editor", hint: "Edit the current prompt in $EDITOR" },
     { value: "themes", label: "Themes", hint: "Change appearance" },
@@ -982,6 +1032,15 @@ function SolidTuiContent(props: SolidTuiAppProps) {
       case "connect":
         openProvidersDialog();
         return;
+      case "git":
+        openGitStatusDialog();
+        return;
+      case "diffs":
+        void openDiffsDialog();
+        return;
+      case "worktrees":
+        void openWorktreesDialog();
+        return;
       case "mcp":
         openMcpDialog();
         return;
@@ -1345,6 +1404,9 @@ function SolidTuiContent(props: SolidTuiAppProps) {
             else if (item.value === "providers") openProvidersDialog();
             else if (item.value === "mcp") openMcpDialog();
             else if (item.value === "tools") openToolsDialog();
+            else if (item.value === "git") openGitStatusDialog();
+            else if (item.value === "diffs") void openDiffsDialog();
+            else if (item.value === "worktrees") void openWorktreesDialog();
             else if (item.value === "agents") openAgentsDialog();
             else if (item.value === "editor") void openPromptEditor();
             else if (item.value === "themes") openThemesDialog();
@@ -1400,6 +1462,11 @@ function SolidTuiContent(props: SolidTuiAppProps) {
           }
           if (state.kind === "tools") {
             setNotice(item.label + ": " + (item.hint ?? ""));
+            dialogs.close();
+            return;
+          }
+          if (state.kind === "git" || state.kind === "diffs" || state.kind === "worktrees") {
+            setNotice(item.label + (item.hint ? " · " + item.hint : ""));
             dialogs.close();
             return;
           }
