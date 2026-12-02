@@ -153,8 +153,9 @@ test("TUI receives typing, bracketed paste and shortcuts through a real PTY", { 
     await waitForTrace((value) => hasComposerContent(value, 24), "composer input after closing the palette", 5_000);
     await waitForOutput(() => output.slice(output.lastIndexOf("Command palette")).includes("!"), "composer accepts visible input after closing the palette", 5_000);
 
+    const reopenOffset = output.length;
     child.stdin.write("\x10");
-    await waitForOutput(() => output.slice(output.lastIndexOf("Command palette")).includes("Command palette"), "reopen command palette", 5_000);
+    await waitForOutput(() => output.slice(reopenOffset).includes("Command palette"), "reopen command palette", 5_000);
     child.stdin.write("\x1b[B\x1b[B");
     await delay(200);
     child.stdin.write("\r");
