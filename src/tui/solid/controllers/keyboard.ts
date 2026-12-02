@@ -141,9 +141,11 @@ export function registerTuiKeyboard(deps: TuiKeyboardDependencies): void {
                 hint: provider,
               })));
             } else {
-              setError("No models returned by " + provider + ".");
+              setNotice(undefined);
+              setError("Credential saved, but no models were returned by " + provider + ".");
             }
           }).catch((cause) => {
+            setNotice(undefined);
             setError(cause instanceof Error ? cause.message : String(cause));
           });
         } catch (cause) {
