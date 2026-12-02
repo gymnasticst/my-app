@@ -37,10 +37,11 @@ export function sessionFrameLayout(
   totalWidth: number,
   showSidebar: boolean,
   showScrollbar: boolean,
+  preferredSidebarWidth = SESSION_SIDEBAR_WIDTH,
 ): SessionFrameLayout {
   const safeWidth = Math.max(1, Math.floor(totalWidth));
   const sidebarWidth = showSidebar && safeWidth >= SESSION_CONTENT_MIN_WIDTH + SESSION_TABS_COMPACT_WIDTH
-    ? clampSessionTabsWidth(SESSION_SIDEBAR_WIDTH, safeWidth)
+    ? clampSessionTabsWidth(preferredSidebarWidth, safeWidth)
     : 0;
   const contentWidth = Math.max(
     1,

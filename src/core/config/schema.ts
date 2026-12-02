@@ -111,6 +111,7 @@ export const TuiConfigSchema = z.looseObject({
 
 export const SessionConfigSchema = z.looseObject({
   sidebar: z.enum(["auto", "hide"]).optional(),
+  sidebar_width: z.number().int().min(24).max(72).optional(),
   scrollbar: z.boolean().optional(),
   submit_scroll: z.enum(["bottom", "keep"]).optional(),
   thinking: z.enum(["show", "hide"]).optional(),

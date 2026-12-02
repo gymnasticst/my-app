@@ -28,6 +28,8 @@ export function RouteHost(props: {
   onSelectModel: () => void;
   onSelectAgent: () => void;
   showSidebar: boolean;
+  sidebarWidth: number;
+  onSidebarWidthChange: (width: number) => void;
   showScrollbar: boolean;
   lines: readonly ViewLine[];
   todos: TodoItem[];
@@ -37,8 +39,9 @@ export function RouteHost(props: {
   const route = useRoute();
   const frame = createMemo(() => sessionFrameLayout(
     props.width,
-    props.showSidebar && sessionSidebarFits(props.width),
+    props.showSidebar && sessionSidebarFits(props.width, props.sidebarWidth),
     props.showScrollbar,
+    props.sidebarWidth,
   ));
 
   return (
@@ -66,6 +69,7 @@ export function RouteHost(props: {
           width={props.width}
           composer={props.sessionComposer}
           sidebarWidth={frame().sidebarWidth}
+          onSidebarWidthChange={props.onSidebarWidthChange}
           showSidebar={frame().sidebarWidth > 0}
           showScrollbar={props.showScrollbar}
           sessions={props.sessions}

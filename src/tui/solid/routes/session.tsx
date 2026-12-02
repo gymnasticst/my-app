@@ -1,5 +1,7 @@
 /** @jsxImportSource @opentui/solid */
 import { Show, type JSX } from "solid-js";
+import { createPaneResize } from "../../controllers/pane-resize.js";
+import { clampSessionTabsWidth, SESSION_SIDEBAR_WIDTH } from "../../layout.js";
 import { SessionSidebar, type SessionListItem } from "../components/session-sidebar.js";
 import { TranscriptViewport } from "../components/transcript-viewport.js";
 import type { Session } from "../../../core/session/model.js";
@@ -14,6 +16,7 @@ export function SessionScreen(props: {
   width: number;
   composer: (props: { width: number }) => JSX.Element;
   sidebarWidth: number;
+  onSidebarWidthChange: (width: number) => void;
   showSidebar: boolean;
   showScrollbar: boolean;
   sessions: readonly SessionListItem[];
@@ -30,6 +33,14 @@ export function SessionScreen(props: {
   const todoHeight = () => props.todos.length ? Math.min(props.todos.length, 4) + 1 : 0;
   const contentHeight = () => Math.max(1, props.height - 6 - (props.todos.length ? 3 : 2) - todoHeight());
   const Composer = props.composer;
+  const paneResize = createPaneResize({
+    value: () => props.sidebarWidth,
+    defaultValue: () => Math.min(SESSION_SIDEBAR_WIDTH, Math.floor(props.width / 2)),
+    clamp: (width) => clampSessionTabsWidth(width, props.width),
+    fromMouse: (event) => props.width - event.x - 1,
+    contains: (event, width) => event.x >= props.width - width - 1 && event.x <= props.width - width,
+    onCommit: props.onSidebarWidthChange,
+  });
   const updated = () => props.activeSession?.updatedAt
     ? new Date(props.activeSession.updatedAt).toLocaleString()
     : "New session";
@@ -49,7 +60,15 @@ export function SessionScreen(props: {
           <text fg={props.colors.dim} wrapMode="none" truncate>{updated()}</text>
         </box>
       </box>
-      <box flexDirection="row" height={contentHeight()} overflow="hidden" gap={1}>
+      <box
+        flexDirection="row"
+        height={contentHeight()}
+        overflow="hidden"
+        gap={1}
+        onMouseDrag={paneResize.onMouseDrag}
+        onMouseDragEnd={paneResize.onMouseUp}
+        onMouseUp={paneResize.onMouseUp}
+      >
       <TranscriptViewport
         height={contentHeight()}
         lines={props.lines}
@@ -60,8 +79,21 @@ export function SessionScreen(props: {
         colors={props.colors}
       />
       <Show when={props.showSidebar}>
+        <box
+          width={1}
+          height="100%"
+          onMouseOver={paneResize.onMouseOver}
+          onMouseOut={paneResize.onMouseOut}
+          onMouseDown={paneResize.onMouseDown}
+        >
+          <box
+            width={1}
+            height="100%"
+            backgroundColor={paneResize.hovered() || paneResize.resizing() ? props.colors.border : undefined}
+          />
+        </box>
         <SessionSidebar
-          width={props.sidebarWidth}
+          width={paneResize.size()}
           height={contentHeight()}
           sessions={props.sessions}
           currentSessionId={props.currentSessionId}

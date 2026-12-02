@@ -84,6 +84,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
     expanded, setExpanded,
     verbosity, setVerbosity,
     showSidebar, setShowSidebar,
+    sidebarWidth, setSidebarWidth,
     showScrollbar, setShowScrollbar,
     grouping, setGrouping,
     markdown, setMarkdown,
@@ -530,6 +531,19 @@ function SolidTuiContent(props: SolidTuiAppProps) {
       homeComposer={PromptComposerSlot}
       sessionComposer={PromptComposerSlot}
       contentHeight={contentHeight()}
+      sidebarWidth={sidebarWidth()}
+      onSidebarWidthChange={(width) => {
+        try {
+          const current = readGlobalConfigFile();
+          const next = { ...current, session: { ...current.session, sidebar_width: width } };
+          writeGlobalConfig(next);
+          setAppConfig(next);
+          setSidebarWidth(width);
+          setError(undefined);
+        } catch (cause) {
+          setError(cause instanceof Error ? cause.message : String(cause));
+        }
+      }}
       canReopen={closedSessionIds().length > 0}
       onSelectSession={switchSession}
       onSelectModel={openModelsDialog}

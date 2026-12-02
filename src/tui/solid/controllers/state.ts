@@ -5,6 +5,7 @@ import type { PromptComposerHandle } from "../components/composer.js";
 import type { CompletionState, QueuedPrompt } from "./types.js";
 import { getTheme, type Theme } from "../../themes.js";
 import { settingValue, uiSettings } from "../../settings.js";
+import { SESSION_SIDEBAR_WIDTH } from "../../layout.js";
 
 export interface TuiStateOptions {
   config: Config;
@@ -32,6 +33,7 @@ export function createTuiState(options: TuiStateOptions) {
   const [expanded, setExpanded] = createSignal(readSetting("session.tool_output") === "full");
   const [verbosity, setVerbosity] = createSignal<"low" | "medium" | "high">((readSetting("session.verbosity") || "medium") as "low" | "medium" | "high");
   const [showSidebar, setShowSidebar] = createSignal(readSetting("session.sidebar") !== "hide");
+  const [sidebarWidth, setSidebarWidth] = createSignal(options.config.session?.sidebar_width ?? SESSION_SIDEBAR_WIDTH);
   const [showScrollbar, setShowScrollbar] = createSignal(readSetting("session.scrollbar") === "on");
   const [grouping, setGrouping] = createSignal<"auto" | "none">((readSetting("session.grouping") || "auto") as "auto" | "none");
   const [markdown, setMarkdown] = createSignal<"source" | "rendered">((readSetting("session.markdown") || "rendered") as "source" | "rendered");
@@ -65,6 +67,7 @@ export function createTuiState(options: TuiStateOptions) {
     expanded, setExpanded,
     verbosity, setVerbosity,
     showSidebar, setShowSidebar,
+    sidebarWidth, setSidebarWidth,
     showScrollbar, setShowScrollbar,
     grouping, setGrouping,
     markdown, setMarkdown,

@@ -46,3 +46,10 @@ test("route height reserves permission and todo panels while dialogs remain over
   assert.equal(routeContentHeight(40, "session", true), 33);
   assert.equal(routeContentHeight(12, "session", true), 5);
 });
+
+
+test("uses and clamps a preferred session sidebar width", () => {
+  const layout = sessionFrameLayout(140, true, false, 56);
+  assert.equal(layout.sidebarWidth, 56);
+  assert.ok(layout.contentWidth >= SESSION_CONTENT_MIN_WIDTH);
+});

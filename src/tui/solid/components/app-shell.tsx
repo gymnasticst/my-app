@@ -32,6 +32,7 @@ export interface TuiAppShellProps {
   homeComposer: (props: { width: number }) => JSX.Element;
   sessionComposer: (props: { width: number }) => JSX.Element;
   contentHeight: number;
+  sidebarWidth: number;
   canReopen: boolean;
   providers: ProviderRegistry;
   onSelectSession(id: string): void;
@@ -46,6 +47,7 @@ export interface TuiAppShellProps {
   onNewSession(): void;
   onCloseSession(id: string): void;
   onReopenSession(): void;
+  onSidebarWidthChange(width: number): void;
 }
 
 export function TuiAppShell(props: TuiAppShellProps) {
@@ -86,6 +88,8 @@ export function TuiAppShell(props: TuiAppShellProps) {
         onSelectModel={props.onSelectModel}
         onSelectAgent={props.onSelectAgent}
         showSidebar={state.showSidebar()}
+        sidebarWidth={props.sidebarWidth}
+        onSidebarWidthChange={props.onSidebarWidthChange}
         showScrollbar={state.showScrollbar()}
         lines={props.transcript()}
         todos={state.todos()}
