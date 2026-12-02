@@ -181,7 +181,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
     dialogs.open({ kind: "settings", query: "", index: 0 }, items);
   };
   const openToolsDialog = () => {
-    const tools = props.agentRuntime.availableTools();
+    const tools = props.agentRuntime.listToolDescriptions();
     dialogs.open({ kind: "tools", query: "", index: 0 }, tools.map((tool) => ({
       value: tool.name,
       label: tool.name,
