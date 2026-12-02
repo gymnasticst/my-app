@@ -204,10 +204,14 @@ function SolidTuiContent(props: SolidTuiAppProps) {
         disabled={busy()}
         onChange={setInput}
         onSubmit={(value) => void submit(value)}
+        onInterrupt={() => {
+          agent.cancel();
+          setBusy(false);
+        }}
       />
       <box height={1} flexDirection="row" justifyContent="space-between" paddingLeft={1} paddingRight={1}>
         <text fg={theme.colors.dim} wrapMode="none">{busy() ? "Agent is working…" : `${props.initialAgent} · ${props.initialModel ?? "no model"}`}</text>
-        <text fg={theme.colors.dim} wrapMode="none">{busy() ? "Esc: interrupt (coming with keymap port)" : "Enter: send"}</text>
+        <text fg={theme.colors.dim} wrapMode="none">{busy() ? "Esc: interrupt" : "Enter: send"}</text>
       </box>
     </box>
   );
