@@ -20,6 +20,7 @@ export interface TuiSettingsActionsOptions {
   appConfig: Accessor<Config>;
   setTheme: Setter<Theme>;
   setModel: Setter<string | undefined>;
+  agentName: Accessor<string>;
   setAgentName: Setter<string>;
   setError: Setter<string | undefined>;
 }
@@ -104,7 +105,7 @@ export function createTuiSettingsActions(options: TuiSettingsActionsOptions) {
       .filter((item) => item.mode !== "subagent" && !item.hidden)
       .map((item) => item.name);
     if (names.length < 2) return;
-    const current = names.indexOf(options.session.activeSession?.agent ?? "");
+    const current = names.indexOf(options.agentName());
     const next = names[(current + direction + names.length) % names.length];
     if (!next) return;
     options.setAgentName(next);
