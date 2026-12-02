@@ -65,7 +65,7 @@ export function SolidTuiApp(props: SolidTuiAppProps) {
     initialSessionId: props.initialSessionId,
     initialRoute,
     get children() {
-      return createComponent(SolidTuiContent, props);
+      return createComponent(SolidTuiContent, props) as unknown as JSX.Element;
     },
   }) as unknown as JSX.Element;
 }
