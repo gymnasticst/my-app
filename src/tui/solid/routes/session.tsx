@@ -2,6 +2,7 @@
 import { Show } from "solid-js";
 import { SessionSidebar, type SessionListItem } from "../components/session-sidebar.js";
 import { TranscriptViewport } from "../components/transcript-viewport.js";
+import type { Session } from "../../../core/session/model.js";
 import type { ThemeColors } from "../../themes.js";
 import type { ViewLine } from "../../viewport.js";
 
@@ -13,6 +14,7 @@ export function SessionScreen(props: {
   showScrollbar: boolean;
   sessions: readonly SessionListItem[];
   currentSessionId?: string;
+  activeSession?: Session;
   onSelectSession: (id: string) => void;
   lines: readonly ViewLine[];
   totalLines: number;
@@ -28,6 +30,7 @@ export function SessionScreen(props: {
           height={props.height}
           sessions={props.sessions}
           currentSessionId={props.currentSessionId}
+          activeSession={props.activeSession}
           onSelectSession={props.onSelectSession}
           colors={props.colors}
         />
