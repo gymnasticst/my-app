@@ -146,6 +146,8 @@ git, ripgrep, shell and auth file permissions.`;
       return `Usage: ca mcp <list|add|remove|tools>
 
 Local stdio and remote HTTP MCP servers. Tools are exposed as <server>_<tool>.`;
+    case "plugins":
+      return pluginsHelp();
     case "agents":
       return `Usage: ca agents <list|show|create|remove> [name]
 
