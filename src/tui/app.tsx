@@ -43,6 +43,7 @@ import {
   type TabState,
 } from "./tab-state.js";
 import { useSessionTabs } from "./controllers/use-session-tabs.js";
+import { useSessionWorkspace } from "./controllers/use-session-workspace.js";
 import { enqueuePrompt, dequeuePrompt, type QueuedPrompt } from "./prompt-queue.js";
 import { sessionFrameLayout, sessionSidebarFits } from "./layout.js";
 import { SessionHeader } from "./components/session-chrome.js";
@@ -319,29 +320,6 @@ function AppContent(props: AppProps): React.ReactNode {
     if (text) notify(text);
   };
 
-  const refreshSession = (id: string | undefined) => {
-    if (!id) return;
-    const stored = store.getSession(id);
-    setMessages(store.listMessages(id));
-    if (stored) {
-      setTodos(stored.todo ?? []);
-      setTabs((prev) =>
-        prev.map((tab, index) =>
-          index === activeRef.current && tab.sessionId === id ? { ...tab, title: stored.title } : tab,
-        ),
-      );
-    }
-  };
-
-  const bindSession = (id: string, title?: string) => {
-    sessionIdRef.current = id;
-    setTabs((prev) =>
-      prev.map((tab, index) =>
-        index === activeRef.current ? { ...tab, sessionId: id, title: title ?? tab.title } : tab,
-      ),
-    );
-  };
-
   const setModelValue = (ref: string) => {
     setModel(ref);
     modelRef.current = ref;
@@ -352,23 +330,19 @@ function AppContent(props: AppProps): React.ReactNode {
     agentRef.current = name;
   };
 
-  const loadTab = (tab: TabState) => {
-    sessionIdRef.current = tab.sessionId;
-    if (!tab.sessionId) {
-      setMessages([]);
-      setTodos([]);
-      setScrollOffset(0);
-      setErrorText(undefined);
-      return;
-    }
-    const session = store.getSession(tab.sessionId);
-    setMessages(store.listMessages(tab.sessionId));
-    setTodos(session?.todo ?? []);
-    setScrollOffset(0);
-    setErrorText(undefined);
-    if (session?.model) setModelValue(session.model);
-    if (session?.agent) setAgentValue(session.agent);
-  };
+  const sessionWorkspace = useSessionWorkspace({
+    store,
+    activeRef,
+    sessionIdRef,
+    setTabs,
+    setMessages,
+    setTodos,
+    setScrollOffset,
+    setErrorText,
+    setModelValue,
+    setAgentValue,
+  });
+  const { refreshSession, bindSession, loadTab } = sessionWorkspace;
 
   const switchTo = (index: number) => {
     if (index === activeRef.current || !tabsRef.current[index]) return;
