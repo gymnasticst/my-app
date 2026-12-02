@@ -54,6 +54,16 @@ test("Solid TUI root mounts against the real CodeAgent runtime services", async 
         assert.ok(Array.from(cells.char).some((value) => value > 0));
       });
       if (!initialSessionId) {
+        let homeText = "";
+        setup.renderer.currentRenderBuffer.withBuffers((cells) => {
+          homeText = Array.from(cells.char, (value) => value > 0 ? String.fromCodePoint(value) : " ").join("");
+        });
+        assert.match(homeText, /CodeAgent/, "Home must render the product mark");
+        assert.doesNotMatch(
+          homeText,
+          /AI coding agent for your terminal|Start a task/,
+          "Home must not regress to the legacy welcome-screen copy",
+        );
         assert.equal(
           setup.renderer.currentFocusedRenderable?.constructor.name,
           "TextareaRenderable",
