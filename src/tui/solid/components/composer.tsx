@@ -60,7 +60,7 @@ export function PromptComposer(props: {
   };
 
   createEffect(() => {
-    const value = getValue();
+    const value = props.value ?? "";
     recordTuiTestState("composer-props", { textareaId: String(input?.id ?? ""), valueLength: value.length, cursor: input?.cursorOffset ?? 0 });
     if (input && input.plainText !== value) input.setText(value);
     syncEditorViewport(input);
