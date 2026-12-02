@@ -32,7 +32,7 @@ export function SessionScreen(props: {
   colors: ThemeColors;
 }) {
   const todoHeight = () => props.todos.length ? Math.min(props.todos.length, 4) + 1 : 0;
-  const contentHeight = () => Math.max(1, props.height - 4 - (props.todos.length ? 3 : 2) - todoHeight());
+  const contentHeight = () => Math.max(1, props.height - 3 - (props.todos.length ? 3 : 2) - todoHeight());
   const Composer = props.composer;
   const paneResize = createPaneResize({
     value: () => props.sidebarWidth,
