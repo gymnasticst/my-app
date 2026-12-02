@@ -1,9 +1,11 @@
 /** @jsxImportSource @opentui/solid */
 import { Show, Match, Switch, createMemo, createEffect } from "solid-js";
 import { useKeyboard, usePaste, useTerminalDimensions } from "@opentui/solid";
+import type { ProviderRegistry } from "../../../core/providers/registry.js";
 import { decodePasteBytes, stripAnsiSequences } from "@opentui/core";
 import { Dialog, DialogLayout } from "./dialog.js";
 import { DialogSelect } from "./dialog-select.js";
+import { ProviderAuthDialog } from "./provider-auth-dialog.js";
 import type { DialogItem, DialogKind, DialogState } from "../../controllers/dialog-store.js";
 import type { ThemeColors } from "../../themes.js";
 import { useDialog } from "../context/dialog.js";
@@ -43,7 +45,11 @@ export function DialogHost(props: {
   colors: ThemeColors;
   height?: number;
   authProvider?: string;
-  secretLength: number;
+  secret: string;
+  providers: ProviderRegistry;
+  setSecret: (next: string | ((current: string) => string)) => void;
+  setError: (next: string | undefined) => void;
+  setNotice: (next: string | undefined) => void;
   onAuthCancel: () => void;
   onSelect: (state: DialogState, item: DialogItem) => void;
 }) {
@@ -131,24 +137,16 @@ export function DialogHost(props: {
   return (
     <Switch>
       <Match when={providerAuth()}>
-        <Dialog
-          width={72}
-          height={Math.max(1, Math.min(10, dimensions().height - 2))}
-          backgroundColor={props.colors.bg}
-          borderColor={props.colors.accent}
-          onClose={props.onAuthCancel}
-        >
-          <DialogLayout
-            title={`API key · ${props.authProvider ?? "provider"}`}
-            description="Credentials are stored in the local auth store."
-            footer="Enter: save securely · Esc: cancel"
-            accentColor={props.colors.accent}
-            mutedColor={props.colors.dim}
-            onClose={props.onAuthCancel}
-          >
-            <text fg={props.colors.text}>{"•".repeat(props.secretLength)}▌</text>
-          </DialogLayout>
-        </Dialog>
+        <ProviderAuthDialog
+          provider={props.authProvider}
+          secret={props.secret}
+          setSecret={props.setSecret}
+          providers={props.providers}
+          colors={props.colors}
+          setError={props.setError}
+          setNotice={props.setNotice}
+          onCancel={props.onAuthCancel}
+        />
       </Match>
       <Match when={selectionDialog()}>
         {(state) => (

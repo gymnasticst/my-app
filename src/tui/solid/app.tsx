@@ -551,7 +551,11 @@ function SolidTuiContent(props: SolidTuiAppProps) {
         colors={theme().colors}
         height={18}
         authProvider={authProvider()}
-        secretLength={secretInput().length}
+        secret={secretInput()}
+        providers={props.providers}
+        setSecret={setSecretInput}
+        setError={setError}
+        setNotice={setNotice}
         onAuthCancel={() => {
           setSecretInput("");
           setAuthProvider(undefined);

@@ -10,7 +10,6 @@ import type { PromptComposerHandle } from "../components/composer.js";
 import type { CompletionState } from "./completion.js";
 import type { SessionTabItem } from "./session-tabs.js";
 import type { ViewLine } from "../../viewport.js";
-import { saveCredential } from "../../../core/auth/store.js";
 import { keybindBehavior, keybindLeaderMatches, keybindMatches, type KeybindConfig, type KeyModifiers } from "../../keybind.js";
 import { settingValue, uiSettings } from "../../settings.js";
 import { recordTuiTestState } from "../../test-state.js";
@@ -105,62 +104,6 @@ export function registerTuiKeyboard(deps: TuiKeyboardDependencies): void {
 
   useKeyboard((key) => {
     const eventType = key.eventType === "release" ? "release" : "press";
-    if (eventType === "release" && dialogs.dialog?.kind === "providerAuth") return;
-    if (dialogs.dialog?.kind === "providerAuth") {
-      key.preventDefault();
-      key.stopPropagation();
-      if (key.name === "escape") {
-        setSecretInput("");
-        setAuthProvider(undefined);
-        dialogs.close();
-        return;
-      }
-      if (key.name === "backspace") {
-        setSecretInput((value) => value.slice(0, -1));
-        return;
-      }
-      if (key.name === "return") {
-        const provider = authProvider();
-        const secret = secretInput();
-        if (!provider || !secret.trim()) {
-          setError("API key cannot be empty.");
-          return;
-        }
-        try {
-          saveCredential(provider, secret);
-          providers.refresh(provider);
-          setSecretInput("");
-          setAuthProvider(undefined);
-          dialogs.close();
-          setError(undefined);
-          setNotice("Credential saved for " + provider + ". Loading models…");
-          void providers.listModels(provider, { refresh: true }).then((models) => {
-            if (models.length) {
-              setNotice(undefined);
-              dialogs.open({ kind: "models", query: "", index: 0 }, models.map((id) => ({
-                value: provider + "/" + id,
-                label: id,
-                hint: provider,
-              })));
-            } else {
-              setNotice(undefined);
-              setError("Credential saved, but no models were returned by " + provider + ".");
-            }
-          }).catch((cause) => {
-            setNotice(undefined);
-            setError(cause instanceof Error ? cause.message : String(cause));
-          });
-        } catch (cause) {
-          setError(cause instanceof Error ? cause.message : String(cause));
-        }
-        return;
-      }
-      if (!key.ctrl && !key.meta && !key.super && !key.hyper && !key.option) {
-        const character = key.sequence.length === 1 ? key.sequence : key.name === "space" ? " " : key.name.length === 1 ? key.name : "";
-        if (character && character >= " ") setSecretInput((value) => value + character);
-      }
-      return;
-    }
     if (dialogs.dialog) return;
     if (eventType === "press" && composer()?.isFocused() && key.name === "tab" && completion()) {
       key.preventDefault();
