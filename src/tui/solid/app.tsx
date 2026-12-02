@@ -15,7 +15,7 @@ import { formatUsd } from "../../core/usage/pricing.js";
 import { INIT_PROMPT } from "../../cli/commands/init.js";
 import { openExternalEditor } from "../editor.js";
 import { gitDiffStat, listWorktrees } from "../../util/git.js";
-import { walkFiles } from "../../core/tools/path-utils.js";
+import { createCompletionController, type CompletionState } from "./controllers/completion.js";
 import { readGlobalConfigFile, readSettings, writeGlobalConfig, writeSettings } from "../../core/config/loader.js";
 import type { PermissionQueue } from "../controllers/permission-queue.js";
 import type { DialogItem, DialogState } from "../controllers/dialog-store.js";
@@ -45,21 +45,6 @@ import { HomeScreen } from "./routes/home.js";
 import { SessionScreen } from "./routes/session.js";
 
 interface QueuedPrompt { prompt: string; images: string[]; }
-
-interface CompletionState {
-  start: number;
-  end: number;
-  items: string[];
-  index: number;
-  kind: "file" | "command";
-}
-
-const SLASH_COMMANDS = [
-  "/new", "/clear", "/sessions", "/resume", "/model", "/models", "/agent",
-  "/theme", "/themes", "/settings", "/providers", "/connect", "/mcp", "/tools", "/status", "/git", "/diffs", "/worktrees",
-  "/init", "/reasoning", "/thinking", "/expand", "/details", "/image",
-  "/timeline", "/undo", "/redo", "/usage", "/stats", "/editor", "/rename", "/delete", "/export", "/disconnect", "/commands", "/help", "/quit", "/exit",
-];
 
 export interface SolidTuiAppProps extends TuiRuntime {
   agentRuntime: AgentRuntime;
@@ -130,7 +115,8 @@ function SolidTuiContent(props: SolidTuiAppProps) {
   const [composer, setComposer] = createSignal<PromptComposerHandle>();
   const [completion, setCompletion] = createSignal<CompletionState>();
   const fileCommands = loadCommands(props.directory);
-  let fileCache: ReturnType<typeof walkFiles> | undefined;
+  const completionController = createCompletionController(props.directory, fileCommands);
+  const computeCompletion = completionController.compute;
   const promptHistory = createPromptHistoryController();
   let expectedHistoryValue: string | undefined;
 
@@ -366,48 +352,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
     { value: "help", label: "Keyboard shortcuts", hint: "Show keybindings" },
   ]);
 
-  const computeCompletion = (value: string, cursor: number): CompletionState | undefined => {
-    const before = value.slice(0, cursor);
-    const mention = /(^|\s)(@[^\s]*)$/.exec(before);
-    if (mention) {
-      const token = mention[2] ?? "";
-      const query = token.slice(1).toLowerCase();
-      try {
-        fileCache ??= walkFiles(props.directory, { maxFiles: 3000 });
-      } catch {
-        fileCache = [];
-      }
-      const items = (fileCache ?? [])
-        .map((file) => "@" + file.relative)
-        .filter((entry) => entry.toLowerCase().includes(query))
-        .slice(0, 60);
-      if (items.length) return { start: cursor - token.length, end: cursor, items, index: 0, kind: "file" };
-    }
-    const imageArgument = /^\/image\s+([^\s]*)$/.exec(before);
-    if (imageArgument) {
-      const token = imageArgument[1] ?? "";
-      const query = token.toLowerCase();
-      try {
-        fileCache ??= walkFiles(props.directory, { maxFiles: 3000 });
-      } catch {
-        fileCache = [];
-      }
-      const items = (fileCache ?? [])
-        .map((file) => file.relative)
-        .filter((path) => /\.(png|jpe?g|gif|webp|bmp)$/i.test(path) && path.toLowerCase().includes(query))
-        .slice(0, 60);
-      if (items.length) return { start: cursor - token.length, end: cursor, items, index: 0, kind: "file" };
-    }
-    if (value.startsWith("/") && !before.includes(" ")) {
-      const all = [
-        ...SLASH_COMMANDS.map((name) => ({ name })),
-        ...fileCommands.map((command) => ({ name: "/" + command.name })),
-      ];
-      const items = [...new Set(all.filter((command) => command.name.startsWith(before)).map((command) => command.name))];
-      if (items.length) return { start: 0, end: before.length, items, index: 0, kind: "command" };
-    }
-    return undefined;
-  };
+
 
   usePaste((event) => {
     if (dialogs.dialog?.kind !== "providerAuth") return;
