@@ -3,13 +3,12 @@ import { createMemo, type JSX } from "solid-js";
 import { createComponent } from "@opentui/solid";
 import { useRenderer, useTerminalDimensions } from "@opentui/solid";
 import type { AgentRuntime } from "../../core/agent/runtime.js";
-import { messageText } from "../../core/session/model.js";
 import { loadCommands } from "../../core/commands/loader.js";
 import { readGlobalConfigFile, writeGlobalConfig } from "../../core/config/loader.js";
 import { createCompletionController } from "./controllers/completion.js";
 import type { PermissionQueue } from "../controllers/permission-queue.js";
 import { createSessionViewModel } from "./controllers/session-view.js";
-import { scrollOffsetForMessage } from "./controllers/session-find.js";
+import { scrollOffsetForMessage, searchableMessageText } from "./controllers/session-find.js";
 import { getVisibleCompletions } from "./controllers/completion-view.js";
 import { createPromptHistoryController } from "../controllers/prompt-history.js";
 import type { TuiRuntime } from "../runtime.js";
@@ -310,7 +309,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
       return;
     }
     const items = messages().flatMap((message) => {
-      const content = messageText(message) || message.parts.flatMap((part) => part.type === "tool" ? [part.name] : []).join(", ");
+      const content = searchableMessageText(message);
       if (!content) return [];
       return [{
         value: message.id,

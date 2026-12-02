@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import type { SessionMessage } from "../src/core/session/model.js";
+import { searchableMessageText } from "../src/tui/solid/controllers/session-find.js";
 import test from "node:test";
 import { scrollOffsetForMessage } from "../src/tui/solid/controllers/session-find.js";
 
@@ -25,4 +27,26 @@ test("handles zero and negative viewport heights safely", () => {
   const lines = Array.from({ length: 4 }, (_, index) => ({ text: "line " + index, messageId: index === 2 ? "target" : "other" }));
   assert.equal(scrollOffsetForMessage(lines, "target", 0), 1);
   assert.equal(scrollOffsetForMessage(lines, "target", -5), 1);
+});
+
+
+test("message search indexes tool output and file content but never image bytes", () => {
+  const message = {
+    id: "searchable",
+    sessionId: "session",
+    role: "assistant",
+    createdAt: 1,
+    parts: [
+      { type: "text", text: "Inspect the project" },
+      { type: "tool", callId: "call-1", name: "read", title: "Read file", input: { filePath: "src/index.ts" }, status: "completed", output: "export const answer = 42" },
+      { type: "file", path: "src/index.ts", content: "answer = 42" },
+      { type: "image", mediaType: "image/png", data: "private-base64-image-bytes", path: "assets/screen.png" },
+    ],
+  } as SessionMessage;
+  const searchable = searchableMessageText(message);
+  assert.match(searchable, /Inspect the project/);
+  assert.match(searchable, /src\/index\.ts/);
+  assert.match(searchable, /export const answer = 42/);
+  assert.match(searchable, /assets\/screen\.png/);
+  assert.equal(searchable.includes("private-base64-image-bytes"), false);
 });
