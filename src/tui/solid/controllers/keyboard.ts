@@ -107,7 +107,6 @@ export function registerTuiKeyboard(deps: TuiKeyboardDependencies): void {
     const eventType = key.eventType === "release" ? "release" : "press";
     if (eventType === "release" && dialogs.dialog?.kind === "providerAuth") return;
     if (dialogs.dialog?.kind === "providerAuth") {
-      recordTuiTestState("provider-auth-key", { eventType, name: key.name, sequenceLength: key.sequence.length, secretLength: secretInput().length });
       key.preventDefault();
       key.stopPropagation();
       if (key.name === "escape") {

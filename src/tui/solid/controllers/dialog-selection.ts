@@ -215,6 +215,7 @@ export function createDialogSelectionHandler(deps: DialogSelectionDependencies) 
               setSecretInput("");
               dialogs.close();
               dialogs.open({ kind: "providerAuth", query: "", index: 0 }, []);
+              return;
             } else {
               setError("Loading models from " + provider.name + "…");
               void props.providers.listModels(provider.id, { refresh: true }).then((models) => {

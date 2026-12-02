@@ -37,7 +37,6 @@ import { QueueIndicator } from "./components/queue-indicator.js";
 import { StatusBar } from "./components/status-bar.js";
 import { SessionTabsBar } from "./components/session-tabs.js";
 import { RouteHost } from "./components/route-host.js";
-import { recordTuiTestState } from "../test-state.js";
 
 
 export interface SolidTuiAppProps extends TuiRuntime {
@@ -554,7 +553,6 @@ function SolidTuiContent(props: SolidTuiAppProps) {
         authProvider={authProvider()}
         secretLength={secretInput().length}
         onAuthCancel={() => {
-          recordTuiTestState("provider-auth-cancel");
           setSecretInput("");
           setAuthProvider(undefined);
           dialogs.close();
