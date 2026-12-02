@@ -25,11 +25,13 @@ export function DialogHost(props: {
 
     if (key.name === "escape") {
       key.preventDefault();
+      key.stopPropagation();
       dialog.pop();
       return;
     }
     if (key.name === "up" || key.name === "down") {
       key.preventDefault();
+      key.stopPropagation();
       const count = filtered().length;
       if (!count) return;
       const delta = key.name === "up" ? -1 : 1;
@@ -39,12 +41,14 @@ export function DialogHost(props: {
     }
     if (key.name === "return") {
       key.preventDefault();
+      key.stopPropagation();
       const selected = filtered()[state.index];
       if (selected) props.onSelect(state, selected);
       return;
     }
     if (key.name === "backspace") {
       key.preventDefault();
+      key.stopPropagation();
       dialog.setDialog({ ...state, query: state.query.slice(0, -1), index: 0 });
       return;
     }
@@ -52,6 +56,7 @@ export function DialogHost(props: {
       const typed = key.name === "space" ? " " : key.sequence;
       if (typed && typed.length === 1 && typed >= " ") {
         key.preventDefault();
+        key.stopPropagation();
         dialog.setDialog({ ...state, query: state.query + typed, index: 0 });
       }
     }
