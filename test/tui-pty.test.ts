@@ -82,6 +82,13 @@ test("TUI receives typing, bracketed paste and shortcuts through a real PTY", { 
       return false;
     }
   });
+  const countEvents = (trace: string, name: string) => trace.split("\n").filter((line) => {
+    try {
+      return (JSON.parse(line) as { event?: string }).event === name;
+    } catch {
+      return false;
+    }
+  }).length;
   const waitForTrace = async (predicate: (trace: string) => boolean, label: string, timeoutMs: number) => {
     const deadline = Date.now() + timeoutMs;
     while (Date.now() < deadline) {
@@ -112,6 +119,15 @@ test("TUI receives typing, bracketed paste and shortcuts through a real PTY", { 
 
     child.stdin.write("typed input");
     await waitForTrace((value) => hasComposerContent(value, 11), "printable keyboard input", 5_000);
+    await waitForTrace((value) => countEvents(value, "textarea-mounted") === 1 && countEvents(value, "textarea-unmounted") === 0, "composer remains mounted while typing", 5_000);
+    await waitForTrace((value) => value.split("\\n").some((line) => {
+      try {
+        const event = JSON.parse(line) as { event?: string; valueLength?: number };
+        return event.event === "composer-props" && event.valueLength === 11;
+      } catch {
+        return false;
+      }
+    }), "controlled composer state updates", 5_000);
     await waitForOutput(() => output.includes("typed input"), "visible composer text after typing", 5_000);
 
     child.stdin.write("\x1b[200~ pasted text\x1b[201~");
