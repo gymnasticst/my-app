@@ -740,6 +740,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
     if (event.type === "tool.started") {
       if (event.sessionId === session.activeSession?.id) setActivity("Running " + (event.part.title ?? event.part.name) + "…");
     } else if (event.type === "tool.updated") {
+      completionController.invalidate();
       if (event.sessionId === session.activeSession?.id) {
         setActivity(event.part.status === "completed" ? "Processing results…" : "Running " + (event.part.title ?? event.part.name) + "…");
       }
@@ -1193,6 +1194,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
       },
       onError: (cause) => setError(cause instanceof Error ? cause.message : String(cause)),
       onFinally: () => {
+        completionController.invalidate();
         setBusy(false);
         setActivity("");
         const next = queuedPrompts()[0];
