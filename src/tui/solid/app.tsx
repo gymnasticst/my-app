@@ -1,9 +1,8 @@
 /** @jsxImportSource @opentui/solid */
-import { createEffect, createMemo, createSignal, onCleanup, Show, untrack, type JSX } from "solid-js";
+import { createEffect, createMemo, onCleanup, Show, untrack, type JSX } from "solid-js";
 import { createComponent } from "@opentui/solid";
 import { useRenderer, useTerminalDimensions } from "@opentui/solid";
 import type { AgentRuntime } from "../../core/agent/runtime.js";
-import type { TodoItem } from "../../core/session/model.js";
 import { loadCommands } from "../../core/commands/loader.js";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -13,8 +12,6 @@ import { createCompletionController, type CompletionState } from "./controllers/
 import type { PermissionQueue } from "../controllers/permission-queue.js";
 import { buildTranscript } from "../viewport.js";
 import { routeContentHeight } from "../layout.js";
-import { getTheme } from "../themes.js";
-import { settingValue, uiSettings } from "../settings.js";
 import { createPromptHistoryController } from "../controllers/prompt-history.js";
 import type { TuiRuntime } from "../runtime.js";
 import { SolidTuiProvider } from "./provider.js";
@@ -23,16 +20,17 @@ import { useRoute } from "./context/route.js";
 import { useDialog } from "./context/dialog.js";
 import { useSession } from "./context/session.js";
 import { usePermission } from "./context/permission.js";
-import { PromptComposer, type PromptComposerHandle } from "./components/composer.js";
+import { PromptComposer } from "./components/composer.js";
 import { DialogHost } from "./components/dialog-host.js";
 import { createDialogSelectionHandler } from "./controllers/dialog-selection.js";
 import { createSessionTabController } from "./controllers/session-tabs.js";
 import { registerTuiKeyboard } from "./controllers/keyboard.js";
-import { createPromptSubmitHandler, type QueuedPrompt } from "./controllers/prompt-submit.js";
+import { createPromptSubmitHandler } from "./controllers/prompt-submit.js";
 import { createSlashCommandHandler } from "./controllers/slash-commands.js";
 import { registerAgentRuntimeEvents } from "./controllers/runtime-events.js";
 import { createTuiSettingsActions } from "./controllers/settings-actions.js";
 import { createTuiDialogActions } from "./controllers/dialog-actions.js";
+import { createTuiState } from "./controllers/state.js";
 import { PermissionPrompt } from "./components/permission-prompt.js";
 import { ProviderAuthPrompt } from "./components/provider-auth-prompt.js";
 import { TodoPanel } from "./components/todo-panel.js";
@@ -74,40 +72,46 @@ function SolidTuiContent(props: SolidTuiAppProps) {
   const agent = useAgent();
   const permission = usePermission();
   const dialogs = useDialog();
-  const [theme, setTheme] = createSignal(getTheme(props.initialTheme));
-  const readSetting = (id: string) => {
-    const setting = uiSettings().find((entry) => entry.id === id);
-    return setting ? settingValue(props.config as unknown as Record<string, unknown>, setting) : "";
-  };
-  const [input, setInput] = createSignal("");
-  const [attachments, setAttachments] = createSignal<string[]>([]);
-  const [queuedPrompts, setQueuedPrompts] = createSignal<QueuedPrompt[]>([]);
-  const [appConfig, setAppConfig] = createSignal(props.config);
-  const [showReasoning, setShowReasoning] = createSignal(readSetting("session.thinking") !== "hide");
-  const [expanded, setExpanded] = createSignal(readSetting("session.tool_output") === "full");
-  const [verbosity, setVerbosity] = createSignal<"low" | "medium" | "high">((readSetting("session.verbosity") || "medium") as "low" | "medium" | "high");
-  const [showSidebar, setShowSidebar] = createSignal(readSetting("session.sidebar") !== "hide");
-  const [showScrollbar, setShowScrollbar] = createSignal(readSetting("session.scrollbar") === "on");
-  const [grouping, setGrouping] = createSignal<"auto" | "none">((readSetting("session.grouping") || "auto") as "auto" | "none");
-  const [markdown, setMarkdown] = createSignal<"source" | "rendered">((readSetting("session.markdown") || "rendered") as "source" | "rendered");
-  const [imagePreview, setImagePreview] = createSignal(readSetting("session.image_preview") === "on");
-  const [tps, setTps] = createSignal(readSetting("session.tps") !== "off");
-  const [model, setModel] = createSignal(props.initialModel);
-  const [agentName, setAgentName] = createSignal(props.initialAgent);
-  const [busy, setBusy] = createSignal(false);
-  const [activity, setActivity] = createSignal("");
-  const [error, setError] = createSignal<string>();
-  const [notice, setNotice] = createSignal<string>();
-  const [pendingSnapshotId, setPendingSnapshotId] = createSignal<string>();
-  const [pendingSnapshotAction, setPendingSnapshotAction] = createSignal<"undo" | "redo">();
-  const [pendingDeleteSessionId, setPendingDeleteSessionId] = createSignal<string>();
-  const [authProvider, setAuthProvider] = createSignal<string>();
-  const [secretInput, setSecretInput] = createSignal("");
-  const [messages, setMessages] = createSignal([...session.messages]);
-  const [todos, setTodos] = createSignal<TodoItem[]>(session.activeSession?.todo ?? []);
-  const [scrollOffset, setScrollOffset] = createSignal(0);
-  const [composer, setComposer] = createSignal<PromptComposerHandle>();
-  const [completion, setCompletion] = createSignal<CompletionState>();
+  const state = createTuiState({
+    config: props.config,
+    initialTheme: props.initialTheme,
+    initialModel: props.initialModel,
+    initialAgent: props.initialAgent,
+    messages: [...session.messages],
+    todos: session.activeSession?.todo ?? [],
+  });
+  const {
+    theme, setTheme,
+    input, setInput,
+    attachments, setAttachments,
+    queuedPrompts, setQueuedPrompts,
+    appConfig, setAppConfig,
+    showReasoning, setShowReasoning,
+    expanded, setExpanded,
+    verbosity, setVerbosity,
+    showSidebar, setShowSidebar,
+    showScrollbar, setShowScrollbar,
+    grouping, setGrouping,
+    markdown, setMarkdown,
+    imagePreview, setImagePreview,
+    tps, setTps,
+    model, setModel,
+    agentName, setAgentName,
+    busy, setBusy,
+    activity, setActivity,
+    error, setError,
+    notice, setNotice,
+    pendingSnapshotId, setPendingSnapshotId,
+    pendingSnapshotAction, setPendingSnapshotAction,
+    pendingDeleteSessionId, setPendingDeleteSessionId,
+    authProvider, setAuthProvider,
+    secretInput, setSecretInput,
+    messages, setMessages,
+    todos, setTodos,
+    scrollOffset, setScrollOffset,
+    composer, setComposer,
+    completion, setCompletion,
+  } = state;
   const fileCommands = loadCommands(props.directory);
   const completionController = createCompletionController(props.directory, fileCommands);
   const computeCompletion = completionController.compute;
