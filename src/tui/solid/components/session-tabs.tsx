@@ -30,7 +30,7 @@ export function SessionTabsBar(props: {
         <text fg={props.colors.dim} wrapMode="none">‹{window().before}</text>
       </Show>
       <For each={visible()}>
-        {(session) => (
+        {(session, index) => (
           <box flexDirection="row" gap={0}>
             <text
               fg={session.id === props.activeSessionId ? props.colors.accent : props.colors.muted}
@@ -39,7 +39,7 @@ export function SessionTabsBar(props: {
               truncate
               onMouseUp={() => props.onSelect(session.id)}
             >
-              {session.id === props.activeSessionId ? "› " : "  "}{truncate(session.title, 16)}
+              {String(window().start + index() + 1).padStart(2, " ")} {session.id === props.activeSessionId ? "› " : "  "}{truncate(session.title, 13)}
             </text>
             <text fg={props.colors.dim} wrapMode="none" onMouseUp={() => props.onClose(session.id)}>×</text>
           </box>
