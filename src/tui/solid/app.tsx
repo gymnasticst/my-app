@@ -1293,11 +1293,11 @@ function SolidTuiContent(props: SolidTuiAppProps) {
             currentSessionId={session.activeSession?.id}
             activeSession={session.activeSession}
             onSelectSession={switchSession}
-            lines={visible().lines}
+            lines={transcript()}
             totalLines={transcript().length}
             scrollOffset={scrollOffset()}
-            aboveLine={visible().above > 0 ? `↑ ${visible().above} earlier lines` : undefined}
             colors={theme().colors}
+            onScrollOffsetChange={setScrollOffset}
           />
         </Match>
       </Switch>
