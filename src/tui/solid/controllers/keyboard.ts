@@ -26,10 +26,6 @@ export interface TuiKeyboardDependencies {
   providers: ProviderRegistry;
   session: SessionContextValue;
   permission: PermissionContextValue;
-  authProvider: Accessor<string | undefined>;
-  secretInput: Accessor<string>;
-  setAuthProvider: Setter<string | undefined>;
-  setSecretInput: Setter<string>;
   setError: Setter<string | undefined>;
   setNotice: Setter<string | undefined>;
   composer: Accessor<PromptComposerHandle | undefined>;
@@ -78,8 +74,7 @@ export interface TuiKeyboardDependencies {
 
 export function registerTuiKeyboard(deps: TuiKeyboardDependencies): void {
   const {
-    dialogs, providers, session, permission, authProvider, secretInput,
-    setAuthProvider, setSecretInput, setError, setNotice, composer, completion,
+    dialogs, providers, session, permission, setError, setNotice, composer, completion,
     acceptCompletion, appConfig, cancelRun, promptHistory, input, setInput,
     setCompletion, busy, attachments, setAttachments, queuedPrompts,
     setQueuedPrompts, setMessages, setScrollOffset, transcript, contentHeight, setExpanded,
