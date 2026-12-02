@@ -50,5 +50,8 @@
     "type": "git",
     "url": "https://github.com/gymnasticst/my-app.git"
   },
-  "homepage": "https://github.com/gymnasticst/my-app#readme"
+  "homepage": "https://github.com/gymnasticst/my-app#readme",
+  "overrides": {
+    "electron-to-chromium": "1.5.496"
+  }
 }
