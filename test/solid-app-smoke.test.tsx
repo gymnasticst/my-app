@@ -55,6 +55,11 @@ test("Solid TUI root mounts against the real CodeAgent runtime services", async 
       });
 
       if (!initialSessionId) {
+        assert.equal(
+          setup.renderer.currentFocusedRenderable?.constructor.name,
+          "TextareaRenderable",
+          "the mounted Home composer must own terminal focus before input is sent",
+        );
         await setup.mockInput.typeText("typed input");
         await setup.flush();
         assert.match(setup.captureCharFrame(), /typed input/);
