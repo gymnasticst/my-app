@@ -7,7 +7,7 @@ import { CompletionList } from "../src/tui/solid/components/completion-list.js";
 import { Dialog, DialogLayout } from "../src/tui/solid/components/dialog.js";
 import { StatusBar } from "../src/tui/solid/components/status-bar.js";
 import { TranscriptViewport } from "../src/tui/solid/components/transcript-viewport.js";
-import { SessionSidebar } from "../src/tui/solid/components/session-sidebar.js";
+import { SessionInfoSidebar } from "../src/tui/solid/components/session-info-sidebar.js";
 
 test("Solid TUI presentation components mount in the OpenTUI renderer", async () => {
   const colors = getTheme("default").colors;
@@ -40,13 +40,15 @@ test("Solid TUI presentation components mount in the OpenTUI renderer", async ()
           colors,
           onSelect: () => undefined,
         }),
-        jsx(SessionSidebar, {
+        jsx(SessionInfoSidebar, {
           width: 42,
           height: 8,
-          sessions: Array.from({ length: 20 }, (_, index) => ({ id: "session-" + index, title: "Session " + index })),
-          currentSessionId: "session-0",
+          activeSession: { id: "session-0", title: "Solid session", directory: "/project", agent: "build", model: "openai/gpt-4o", createdAt: 1, updatedAt: 2 },
+          messages: [{ id: "message-1", sessionId: "session-0", role: "user", parts: [{ type: "text", text: "Inspect this project" }], createdAt: 1, usage: { input: 120, output: 24 } }],
+          todos: [{ content: "Inspect repository", status: "in_progress" }],
+          goal: { objective: "Ship a reliable TUI", status: "active", createdAt: 1, updatedAt: 2 },
+          busy: true,
           colors,
-          onSelectSession: () => undefined,
         }),
       ],
     }),
