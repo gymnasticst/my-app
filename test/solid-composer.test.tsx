@@ -8,6 +8,7 @@ import { PromptComposer, type PromptComposerHandle } from "../src/tui/solid/comp
 test("prompt composer focuses its textarea after it is mounted", async () => {
   let handle: PromptComposerHandle | undefined;
   let changed = "";
+  let submitted = "";
   const setup = await testRender(
     () => createComponent(PromptComposer, {
       height: 4,
@@ -18,6 +19,9 @@ test("prompt composer focuses its textarea after it is mounted", async () => {
       },
       onChange: (value) => {
         changed = value;
+      },
+      onSubmit: (value) => {
+        submitted = value;
       },
     }),
     { width: 100, height: 12 },
@@ -32,6 +36,10 @@ test("prompt composer focuses its textarea after it is mounted", async () => {
     await setup.flush();
     assert.equal(handle?.getText(), "typed input");
     assert.equal(changed, "typed input");
+
+    setup.mockInput.pressEnter();
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    assert.equal(submitted, "typed input", "plain Enter submits the composer");
   } finally {
     setup.renderer.destroy();
   }

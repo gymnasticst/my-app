@@ -97,6 +97,12 @@ export function PromptComposer(props: {
           });
           props.onChange?.(input?.plainText ?? "", input?.cursorOffset ?? 0);
         }}
+        keyBindings={[
+          { name: "return", action: "submit" },
+          { name: "return", shift: true, action: "newline" },
+          { name: "kpenter", action: "submit" },
+          { name: "kpenter", shift: true, action: "newline" },
+        ]}
         onKeyDown={(event: KeyEvent) => {
           if (event.name === "escape" && props.onInterrupt) {
             event.preventDefault();
