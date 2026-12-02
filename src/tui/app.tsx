@@ -3,6 +3,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { Box, Text, useApp, useInput, usePaste, useTerminalSize } from "./opentui-compat.js";
 import { applyAgentEvent } from "./events.js";
 import { createAgentEventQueue } from "./controllers/agent-event-queue.js";
+import { createAgentEventHandler } from "./controllers/agent-event-handler.js";
 import { openExternalEditor } from "./editor.js";
 import { createTuiClipboard } from "./clipboard.js";
 import { writeFileSync } from "node:fs";
@@ -1780,48 +1781,30 @@ function AppContent(props: AppProps): React.ReactNode {
     };
   }, [appConfig, directory, store, snapshots, providers]);
 
-  const handleEvent = (event: AgentEvent) => {
-    if (event.type === "session.created") {
+  const handleEvent = createAgentEventHandler({
+    currentSessionId: () => sessionIdRef.current,
+    onSessionCreated: (event) => {
       if (!event.session.parentId && !sessionIdRef.current) {
         bindSession(event.sessionId, event.session.title);
         sessionIdRef.current = event.sessionId;
       }
-      return;
-    }
-    if (event.type === "session.updated") {
-      if (event.sessionId === sessionIdRef.current) {
-        setTabs((prev) =>
-          prev.map((tab, index) =>
-            index === activeRef.current ? { ...tab, title: event.session.title } : tab,
-          ),
-        );
-      }
-      return;
-    }
-    if (event.type === "todo.updated") {
-      if (event.sessionId === sessionIdRef.current) setTodos(event.todo);
-      return;
-    }
-    if (event.type === "error") {
-      if (event.sessionId === sessionIdRef.current) setErrorText(event.error);
-      return;
-    }
-    if (event.type === "idle") {
-      if (event.sessionId === sessionIdRef.current) {
-        setBusy(false);
-        busyRef.current = false;
-      }
-      return;
-    }
-    if (event.sessionId !== sessionIdRef.current) return;
-
-    if (event.type === "message.started" || event.type === "message.completed") {
-      eventQueueRef.current.push(event);
-      if (event.type === "message.completed") setReloadTick((tick) => tick + 1);
-      return;
-    }
-    eventQueueRef.current.push(event);
-  };
+    },
+    onSessionUpdated: (event) => {
+      setTabs((prev) =>
+        prev.map((tab, index) =>
+          index === activeRef.current ? { ...tab, title: event.session.title } : tab,
+        ),
+      );
+    },
+    onTodoUpdated: (todo) => setTodos(todo),
+    onError: (error) => setErrorText(error),
+    onIdle: () => {
+      setBusy(false);
+      busyRef.current = false;
+    },
+    onTranscriptEvent: (event) => eventQueueRef.current.push(event),
+    onMessageCompleted: () => setReloadTick((tick) => tick + 1),
+  });
   eventRef.current = handleEvent;
 
   const flush = () => {
