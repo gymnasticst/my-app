@@ -23,7 +23,7 @@ feature-by-feature register and must be updated whenever parity work changes.
 ## Product architecture
 
 - **Runtime:** TypeScript, ESM, Node.js >=26.4.0 (required by the OpenTUI renderer).
-- **TUI:** OpenTUI + React 19.
+- **TUI:** SolidJS + `@opentui/solid` on OpenTUI; one active TUI runtime, with route-based Home/Session composition and shared providers.
 - **Agent runtime:** streamed model responses, tool loop, permissions, sessions,
   event model, checkpoints and child agents.
 - **Providers:** OpenAI-compatible and Anthropic-compatible adapters; custom
@@ -82,7 +82,7 @@ status, a gap description and a test/verification requirement.
 - [x] Provider registry, model listing and credential store.
 - [x] Streamed tool loop, permissions and approval prompts.
 - [x] SQLite sessions, resume, export, undo and redo.
-- [x] OpenTUI, transcript, composer, pickers, palette and session tabs.
+- [x] SolidJS + OpenTUI runtime, transcript, composer, pickers, palette and session tabs.
 - [x] CLI commands, JSONL mode and diagnostics.
 - [x] MCP client/manager, local plugin host and AGENTS.md instructions.
 - [x] Unit, agent-loop, CLI, API and TUI test suites exist.
