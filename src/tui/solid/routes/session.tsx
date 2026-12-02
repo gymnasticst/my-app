@@ -32,7 +32,7 @@ export function SessionScreen(props: {
   colors: ThemeColors;
 }) {
   const todoHeight = () => props.todos.length ? Math.min(props.todos.length, 4) + 1 : 0;
-  const contentHeight = () => Math.max(1, props.height - 6 - (props.todos.length ? 3 : 2) - todoHeight());
+  const contentHeight = () => Math.max(1, props.height - 4 - (props.todos.length ? 3 : 2) - todoHeight());
   const Composer = props.composer;
   const paneResize = createPaneResize({
     value: () => props.sidebarWidth,
@@ -42,25 +42,8 @@ export function SessionScreen(props: {
     contains: (event, width) => event.x >= props.width - width - 1 && event.x <= props.width - width,
     onCommit: props.onSidebarWidthChange,
   });
-  const updated = () => props.activeSession?.updatedAt
-    ? new Date(props.activeSession.updatedAt).toLocaleString()
-    : "New session";
-
   return (
     <box flexDirection="column" height={props.height} paddingLeft={1} paddingRight={1} overflow="hidden" gap={1}>
-      <box height={2} flexDirection="column" justifyContent="center" borderStyle="single" borderColor={props.colors.border} paddingLeft={1} paddingRight={1}>
-        <box flexDirection="row" justifyContent="space-between" height={1}>
-          <text fg={props.colors.text} attributes={1} wrapMode="none" truncate>
-            {props.activeSession?.title ?? "New session"}
-          </text>
-          <text fg={props.colors.dim} wrapMode="none">SESSION</text>
-        </box>
-        <box flexDirection="row" gap={2} height={1}>
-          <text fg={props.colors.muted} wrapMode="none" truncate>Agent · {props.activeSession?.agent ?? "build"}</text>
-          <text fg={props.colors.muted} wrapMode="none" truncate>Model · {props.activeSession?.model ?? "not selected"}</text>
-          <text fg={props.colors.dim} wrapMode="none" truncate>{updated()}</text>
-        </box>
-      </box>
       <box
         flexDirection="row"
         height={contentHeight()}
