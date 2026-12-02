@@ -96,6 +96,16 @@ test("always approval is reused by later turns in the same session", async () =>
   assert.equal(askCount, 1, "the persisted session approval bypasses the next prompt");
 });
 
+test("always approval cannot override an explicit deny rule", () => {
+  const config = ConfigSchema.parse({ permission: { bash: "deny" } });
+  const approvals = new Set<string>(["ses_test:bash:rm -rf /"]);
+  const engine = PermissionEngine.forSession(config, undefined, approvals, {
+    sessionId: "ses_test",
+  });
+
+  assert.equal(engine.resolve("bash", "rm -rf /"), "deny");
+});
+
 test("always approval does not leak into another session", async () => {
   const config = ConfigSchema.parse({});
   const approvals = new Set<string>(["ses_first:bash:touch allowed.txt"]);
