@@ -190,7 +190,10 @@ function stripTrailingMentionPunctuation(token: string): string {
   let end = token.length;
   while (end > 0) {
     const code = token.charCodeAt(end - 1);
-    if (code !== 0x2e && code !== 0x2c && code !== 0x3a && code !== 0x3b && code !== 0x21 && code !== 0x3f) {
+    if (
+      code !== 0x2e && code !== 0x2c && code !== 0x3a &&
+      code !== 0x3b && code !== 0x21 && code !== 0x3f
+    ) {
       break;
     }
     end -= 1;

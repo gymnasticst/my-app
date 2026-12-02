@@ -69,7 +69,7 @@ test("extracts file mentions with long trailing punctuation without regex backtr
   const root = mkdtempSync(join(tmpdir(), "codeagent-mentions-long-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   mkdirSync(join(root, "src"), { recursive: true });
-  writeFileSync(join(root, "src", "app.ts"), "export const app = true;\\n");
+  writeFileSync(join(root, "src", "app.ts"), "export const app = true;\n");
 
   const punctuation = "!".repeat(100_000);
   const mentions = extractFileMentions(`Review @src/app.ts${punctuation}`, root);
