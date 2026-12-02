@@ -9,6 +9,10 @@
     if (index === undefined) return;
     const messageId = current.messageIds[index];
     if (!messageId) return;
+    const selectedMessage = messages().find((message) => message.id === messageId);
+    if (selectedMessage && messageHasToolOutputMatch(selectedMessage, query)) setExpanded(true);
+    const selectedMessage = messages().find((message) => message.id === messageId);
+    if (selectedMessage && messageHasToolOutputMatch(selectedMessage, current.query)) setExpanded(true);
     const taskCount = todos().length;
     const transcriptHeight = Math.max(1, contentHeight() - 6 - (taskCount ? 3 : 2) - (taskCount ? Math.min(taskCount, 4) + 1 : 0));
     const offset = scrollOffsetForMessage(transcript(), messageId, transcriptHeight);
@@ -32,7 +36,7 @@ import { readGlobalConfigFile, writeGlobalConfig } from "../../core/config/loade
 import { createCompletionController } from "./controllers/completion.js";
 import type { PermissionQueue } from "../controllers/permission-queue.js";
 import { createSessionViewModel } from "./controllers/session-view.js";
-import { scrollOffsetForMessage, searchableMessageText, nextFindMatchIndex } from "./controllers/session-find.js";
+import { scrollOffsetForMessage, searchableMessageText, nextFindMatchIndex, messageHasToolOutputMatch } from "./controllers/session-find.js";
 import { getVisibleCompletions } from "./controllers/completion-view.js";
 import { createPromptHistoryController } from "../controllers/prompt-history.js";
 import type { TuiRuntime } from "../runtime.js";

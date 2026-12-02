@@ -74,3 +74,16 @@ export function highlightSegments(text: string, query: string): TranscriptHighli
   if (cursor < text.length) segments.push({ text: text.slice(cursor), matched: false });
   return segments.length ? segments : [{ text, matched: false }];
 }
+
+/** Whether a search hit belongs to a tool call whose output needs expansion to be visible. */
+export function messageHasToolOutputMatch(message: SessionMessage, query: string): boolean {
+  const normalized = query.trim().toLocaleLowerCase();
+  if (!normalized) return false;
+  return message.parts.some((part) => {
+    if (part.type !== "tool") return false;
+    return [part.name, part.title ?? "", part.error ?? "", part.output ?? "", printable(part.input)]
+      .join("\n")
+      .toLocaleLowerCase()
+      .includes(normalized);
+  });
+}

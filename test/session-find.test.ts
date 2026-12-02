@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import type { SessionMessage } from "../src/core/session/model.js";
 import test from "node:test";
-import { nextFindMatchIndex, scrollOffsetForMessage, searchableMessageText, transcriptLineMatchesQuery, highlightSegments } from "../src/tui/solid/controllers/session-find.js";
+import { nextFindMatchIndex, scrollOffsetForMessage, searchableMessageText, transcriptLineMatchesQuery, highlightSegments, messageHasToolOutputMatch } from "../src/tui/solid/controllers/session-find.js";
 
 test("centers a found message in the transcript viewport", () => {
   const lines = Array.from({ length: 100 }, (_, index) => ({
@@ -78,4 +78,20 @@ test("inline highlighting splits original text and safely matches special charac
   assert.deepEqual(highlightSegments("plain text", ""), [
     { text: "plain text", matched: false },
   ]);
+});
+
+test("search hits inside tool input and output request visible tool expansion", () => {
+  const message = {
+    id: "tool-message",
+    sessionId: "session",
+    role: "assistant",
+    createdAt: 1,
+    parts: [
+      { type: "tool", callId: "call-1", name: "read", input: { filePath: "src/index.ts" }, status: "completed", output: "export const answer = 42" },
+    ],
+  } as SessionMessage;
+  assert.equal(messageHasToolOutputMatch(message, "answer = 42"), true);
+  assert.equal(messageHasToolOutputMatch(message, "src/index.ts"), true);
+  assert.equal(messageHasToolOutputMatch(message, "not found"), false);
+  assert.equal(messageHasToolOutputMatch(message, " "), false);
 });
