@@ -1,32 +1,4 @@
-/** 
-  const navigateFindResult = (direction: number) => {
-    const current = findMatches();
-    if (!current || current.messageIds.length === 0) {
-      openFindDialog();
-      return;
-    }
-    const index = nextFindMatchIndex(current.index, current.messageIds.length, direction);
-    if (index === undefined) return;
-    const messageId = current.messageIds[index];
-    if (!messageId) return;
-    const selectedMessage = messages().find((message) => message.id === messageId);
-    if (selectedMessage && messageHasToolOutputMatch(selectedMessage, query)) setExpanded(true);
-    const selectedMessage = messages().find((message) => message.id === messageId);
-    if (selectedMessage && messageHasToolOutputMatch(selectedMessage, current.query)) setExpanded(true);
-    const taskCount = todos().length;
-    const transcriptHeight = Math.max(1, contentHeight() - 6 - (taskCount ? 3 : 2) - (taskCount ? Math.min(taskCount, 4) + 1 : 0));
-    const offset = scrollOffsetForMessage(transcript(), messageId, transcriptHeight);
-    if (offset === undefined) {
-      setFindMatches(undefined);
-      setFindQuery("");
-      setError("A matching message is no longer in the current transcript.");
-      return;
-    }
-    setFindMatches({ ...current, index });
-    setScrollOffset(offset);
-    setNotice("Match " + (index + 1) + "/" + current.messageIds.length);
-  };
-@jsxImportSource @opentui/solid */
+/** @jsxImportSource @opentui/solid */
 import { createEffect, createMemo, createSignal, type JSX } from "solid-js";
 import { createComponent } from "@opentui/solid";
 import { useRenderer, useTerminalDimensions } from "@opentui/solid";
@@ -354,6 +326,8 @@ function SolidTuiContent(props: SolidTuiAppProps) {
   };
 
   const selectFindResult = (messageId: string, query: string) => {
+    const selectedMessage = messages().find((message) => message.id === messageId);
+    if (selectedMessage && messageHasToolOutputMatch(selectedMessage, query)) setExpanded(true);
     const taskCount = todos().length;
     const transcriptHeight = Math.max(1, contentHeight() - 6 - (taskCount ? 3 : 2) - (taskCount ? Math.min(taskCount, 4) + 1 : 0));
     const offset = scrollOffsetForMessage(transcript(), messageId, transcriptHeight);
@@ -383,6 +357,8 @@ function SolidTuiContent(props: SolidTuiAppProps) {
     if (index === undefined) return;
     const messageId = current.messageIds[index];
     if (!messageId) return;
+    const selectedMessage = messages().find((message) => message.id === messageId);
+    if (selectedMessage && messageHasToolOutputMatch(selectedMessage, current.query)) setExpanded(true);
     const taskCount = todos().length;
     const transcriptHeight = Math.max(1, contentHeight() - 6 - (taskCount ? 3 : 2) - (taskCount ? Math.min(taskCount, 4) + 1 : 0));
     const offset = scrollOffsetForMessage(transcript(), messageId, transcriptHeight);
