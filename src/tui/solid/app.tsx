@@ -247,6 +247,18 @@ function SolidTuiContent(props: SolidTuiAppProps) {
       return;
     }
 
+    if (composer()?.isFocused() && matches("agent.cycle")) {
+      key.preventDefault();
+      key.stopPropagation();
+      cycleAgent(1);
+      return;
+    }
+    if (composer()?.isFocused() && matches("agent.cycle.reverse")) {
+      key.preventDefault();
+      key.stopPropagation();
+      cycleAgent(-1);
+      return;
+    }
     if (!composer()?.isFocused() && matches("session.page.up")) {
       key.preventDefault();
       key.stopPropagation();
@@ -486,6 +498,19 @@ function SolidTuiContent(props: SolidTuiAppProps) {
       route.navigate({ type: "home" });
       setMessages([]);
     }
+  };
+
+  const cycleAgent = (direction: number) => {
+    const names = [...props.agents.values()]
+      .filter((item) => item.mode !== "subagent" && !item.hidden)
+      .map((item) => item.name);
+    if (names.length < 2) return;
+    const current = names.indexOf(agentName());
+    const next = names[(current + direction + names.length) % names.length];
+    if (!next) return;
+    setAgentName(next);
+    const id = session.activeSession?.id;
+    if (id) props.store.updateSession(id, { agent: next });
   };
 
   const cycleSessionTab = (direction: number) => {
@@ -816,7 +841,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
             expectedHistoryValue = undefined;
             promptHistory.reset();
           }
-          setCompletion(computeCompletion(value, cursorOffset));
+          setCompletion(computeCompletion(value, cursorOffset ?? value.length));
         }}
         onReady={setComposer}
         onSubmit={(value) => void submit(value)}
