@@ -80,7 +80,7 @@ export function registerTuiKeyboard(deps: TuiKeyboardDependencies): void {
     dialogs, shellMode, setShellMode, providers, session, permission, setError, setNotice, composer, completion,
     acceptCompletion, appConfig, cancelRun, promptHistory, input, setInput,
     setCompletion, busy, attachments, setAttachments, queuedPrompts,
-    setQueuedPrompts, setMessages, setScrollOffset, transcript, contentHeight, setExpanded,
+    setQueuedPrompts, setMessages, setScrollOffset, transcriptHeight, contentHeight, setExpanded,
     setShowReasoning, destroyRenderer, historyEcho, openPaletteDialog,
     openProvidersDialog, openPromptEditor, openSessionsDialog, openModelsDialog,
     openAgentsDialog, openThemesDialog, openSettingsDialog, openTimelineDialog, openFindDialog, openForkDialog, navigateFindResult,
@@ -408,7 +408,7 @@ export function registerTuiKeyboard(deps: TuiKeyboardDependencies): void {
     }
     if (!composer()?.isFocused() && key.ctrl && key.name === "home") {
       key.preventDefault();
-      setScrollOffset(Math.max(0, transcript().length - contentHeight()));
+      setScrollOffset(Math.max(0, transcriptHeight() - contentHeight()));
       return;
     }
     if (!composer()?.isFocused() && key.ctrl && key.name === "end") {
