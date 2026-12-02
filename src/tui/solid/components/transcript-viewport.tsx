@@ -1,6 +1,6 @@
 /** @jsxImportSource @opentui/solid */
-import { For, Show } from "solid-js";
-import { TextAttributes } from "@opentui/core";
+import { createEffect, For, Show } from "solid-js";
+import { TextAttributes, type ScrollBoxRenderable } from "@opentui/core";
 import type { ThemeColors } from "../../themes.js";
 import type { ViewLine } from "../../viewport.js";
 
@@ -12,20 +12,34 @@ export function TranscriptViewport(props: {
   aboveLine?: string;
   showScrollbar?: boolean;
   colors: ThemeColors;
+  onScrollOffsetChange?: (offset: number) => void;
 }) {
-  const transcriptRows = Math.max(1, props.height - (props.aboveLine ? 1 : 0));
-  const maxOffset = Math.max(0, props.totalLines - props.height);
-  const marker = maxOffset === 0
-    ? props.height - 1
-    : Math.round((1 - Math.min(1, props.scrollOffset / maxOffset)) * (props.height - 1));
+  let viewport: ScrollBoxRenderable | undefined;
+  const viewportHeight = () => Math.max(1, props.height - (props.aboveLine ? 1 : 0));
+  const maxOffset = () => Math.max(0, props.totalLines - viewportHeight());
+
+  createEffect(() => {
+    const target = Math.max(0, maxOffset() - props.scrollOffset);
+    viewport?.scrollTo({ x: 0, y: target });
+  });
 
   return (
-    <box flexDirection="row" flexGrow={1} height={props.height} overflow="hidden" gap={1}>
-      <box flexDirection="column" flexGrow={1} height={props.height} overflow="hidden">
-        <Show when={props.aboveLine}>
-          <text fg={props.colors.dim} wrapMode="none" truncate>{props.aboveLine}</text>
-        </Show>
-        <For each={props.lines.slice(0, transcriptRows)}>
+    <box flexDirection="column" flexGrow={1} height={props.height} overflow="hidden">
+      <Show when={props.aboveLine}>
+        <text fg={props.colors.dim} wrapMode="none" truncate>{props.aboveLine}</text>
+      </Show>
+      <scrollbox
+        ref={(value: ScrollBoxRenderable) => { viewport = value; }}
+        flexGrow={1}
+        minHeight={0}
+        scrollY
+        verticalScrollbarOptions={{
+          visible: props.showScrollbar ?? false,
+          onChange: (position) => props.onScrollOffsetChange?.(Math.max(0, maxOffset() - position)),
+        }}
+        contentOptions={{ layoutMode: "list" }}
+      >
+        <For each={props.lines}>
           {(line) => (
             <text
               fg={line.dim ? props.colors.dim : (line.color ?? props.colors.text)}
@@ -37,18 +51,7 @@ export function TranscriptViewport(props: {
             </text>
           )}
         </For>
-      </box>
-      <Show when={props.showScrollbar}>
-        <box flexDirection="column" width={1} height={props.height}>
-          <For each={Array.from({ length: props.height }, (_, index) => index)}>
-            {(index) => (
-              <text fg={index === marker ? props.colors.accent : props.colors.dim} wrapMode="none">
-                {index === marker ? "█" : "│"}
-              </text>
-            )}
-          </For>
-        </box>
-      </Show>
+      </scrollbox>
     </box>
   );
 }
