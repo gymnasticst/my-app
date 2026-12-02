@@ -12,7 +12,7 @@ export function HomeScreen(props: {
   colors: ThemeColors;
   sessions: readonly SessionListItem[];
   showRecent: boolean;
-  composer: () => JSX.Element;
+  composer: (width: number) => JSX.Element;
   modelConfigured: boolean;
   onSelectSession: (id: string) => void;
 }) {
