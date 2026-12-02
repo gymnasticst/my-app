@@ -533,6 +533,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
       homeComposer={PromptComposerSlot}
       composerWidth={Math.max(1, dimensions().width - 2)}
       contentHeight={contentHeight()}
+      canReopen={closedSessionIds().length > 0}
       onSelectSession={switchSession}
       onSelectModel={openModelsDialog}
       onSelectAgent={openAgentsDialog}

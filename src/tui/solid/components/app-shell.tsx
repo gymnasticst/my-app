@@ -29,11 +29,12 @@ export interface TuiAppShellProps {
   sessions: Accessor<readonly SessionListItem[]>;
   openTabs: Accessor<readonly SessionTabItem[]>;
   transcript: Accessor<readonly ViewLine[]>;
-  visibleCompletions: Accessor<readonly { item: string; index: number }[]>;
+  visibleCompletions: Accessor<{ item: string; index: number }[]>;
   permissionRequest: Accessor<PermissionRequest | undefined>;
   homeComposer: (props: { width: number }) => JSX.Element;
   composerWidth: number;
   contentHeight: number;
+  canReopen: boolean;
   providers: ProviderRegistry;
   onSelectSession(id: string): void;
   onSelectModel(): void;
@@ -66,7 +67,7 @@ export function TuiAppShell(props: TuiAppShellProps) {
         colors={colors()}
         onSelect={props.onSelectSession}
         onClose={props.onCloseSession}
-        canReopen={state.closedSessionIds().length > 0}
+        canReopen={props.canReopen}
         onReopen={props.onReopenSession}
         onNew={props.onNewSession}
       />
