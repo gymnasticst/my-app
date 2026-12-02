@@ -141,6 +141,7 @@ test("TUI receives typing, bracketed paste and shortcuts through a real PTY", { 
         return false;
       }
     }), "controlled composer state updates", 5_000);
+    await waitForTrace((value) => hasEvent(value, "child-timer-fired"), "Node timer after composer input", 1_000);
     await waitForOutput(() => output.includes("typed input"), "visible composer text after typing", 5_000);
 
     child.stdin.write("\x1b[200~ pasted text\x1b[201~");
