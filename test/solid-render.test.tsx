@@ -6,6 +6,7 @@ import { getTheme } from "../src/tui/themes.js";
 import { CompletionList } from "../src/tui/solid/components/completion-list.js";
 import { ProviderAuthPrompt } from "../src/tui/solid/components/provider-auth-prompt.js";
 import { StatusBar } from "../src/tui/solid/components/status-bar.js";
+import { TranscriptViewport } from "../src/tui/solid/components/transcript-viewport.js";
 
 test("Solid TUI presentation components mount in the OpenTUI renderer", async () => {
   const colors = getTheme("default").colors;
@@ -35,6 +36,34 @@ test("Solid TUI presentation components mount in the OpenTUI renderer", async ()
       const rendered = Array.from(cells.char).filter((value) => value > 0).length;
       assert.ok(rendered > 0);
     });
+  } finally {
+    setup.renderer.destroy();
+  }
+});
+
+
+test("transcript viewport updates session scroll state from native mouse-wheel input", async () => {
+  const colors = getTheme("default").colors;
+  const lines = Array.from({ length: 30 }, (_, index) => ({ text: "transcript line " + index }));
+  let scrollOffset = 0;
+  const setup = await testRender(
+    () => jsx(TranscriptViewport, {
+      height: 6,
+      lines,
+      totalLines: lines.length,
+      scrollOffset,
+      showScrollbar: true,
+      colors,
+      onScrollOffsetChange: (next) => { scrollOffset = next; },
+    }),
+    { width: 60, height: 6 },
+  );
+
+  try {
+    await setup.renderOnce();
+    await setup.mockMouse.scroll(20, 3, "up");
+    await setup.renderOnce();
+    assert.ok(scrollOffset > 0, "scrolling upward should move away from the latest transcript lines");
   } finally {
     setup.renderer.destroy();
   }
