@@ -42,7 +42,7 @@ test("Solid TUI root mounts against the real CodeAgent runtime services", async 
     permissionQueue: services.permissionQueue,
   };
 
-  const renderApp = async (initialSessionId?: string) => {
+  const renderApp = async (initialSessionId: string | undefined, expectedText: string) => {
     const setup = await testRender(
       () => createComponent(SolidTuiApp, { ...appProps, initialSessionId }),
       { width: 120, height: 40 },
@@ -51,7 +51,11 @@ test("Solid TUI root mounts against the real CodeAgent runtime services", async 
       await setup.renderOnce();
       assert.equal(setup.renderer.isDestroyed, false);
       setup.renderer.currentRenderBuffer.withBuffers((cells) => {
-        assert.ok(Array.from(cells.char).some((value) => value > 0));
+        const rendered = Array.from(cells.char)
+          .filter((value) => value > 0)
+          .map((value) => String.fromCodePoint(value))
+          .join("");
+        assert.ok(rendered.includes(expectedText), `Expected rendered TUI to contain "${expectedText}", got "${rendered.slice(0, 1000)}"`);
       });
     } finally {
       setup.renderer.destroy();
@@ -59,9 +63,9 @@ test("Solid TUI root mounts against the real CodeAgent runtime services", async 
   };
 
   try {
-    await renderApp();
+    await renderApp(undefined, "Start a task");
     const session = store.createSession({ directory, title: "Solid route smoke", agent: "build" });
-    await renderApp(session.id);
+    await renderApp(session.id, "Solid route smoke");
   } finally {
     await services.dispose();
     store.close();
