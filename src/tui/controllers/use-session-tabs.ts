@@ -1,14 +1,15 @@
 import { useRef, useState } from "react";
+import type { Dispatch, MutableRefObject, SetStateAction } from "react";
 import type { TabState, ClosedTab } from "../tab-state.js";
 
 export interface SessionTabsController {
   tabs: TabState[];
-  setTabs: React.Dispatch<React.SetStateAction<TabState[]>>;
+  setTabs: Dispatch<SetStateAction<TabState[]>>;
   activeIndex: number;
   setActiveIndex: React.Dispatch<React.SetStateAction<number>>;
-  tabsRef: React.MutableRefObject<TabState[]>;
-  activeRef: React.MutableRefObject<number>;
-  closedTabsRef: React.MutableRefObject<ClosedTab[]>;
+  tabsRef: MutableRefObject<TabState[]>;
+  activeRef: MutableRefObject<number>;
+  closedTabsRef: MutableRefObject<ClosedTab[]>;
 }
 
 /**
