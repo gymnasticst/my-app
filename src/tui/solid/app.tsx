@@ -88,7 +88,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
   const [queuedPrompts, setQueuedPrompts] = createSignal<QueuedPrompt[]>([]);
   const persistedTabs = props.store.getSessionTabs(props.directory);
   const initialOpenSessionIds = props.initialSessionId
-    ? [...persistedTabs.openIds.filter((id) => id !== props.initialSessionId), props.initialSessionId].slice(-9)
+    ? [...persistedTabs.openIds.filter((id) => id !== props.initialSessionId), props.initialSessionId].slice(-10)
     : persistedTabs.openIds;
   const [openSessionIds, setOpenSessionIds] = createSignal<string[]>(initialOpenSessionIds);
   const [closedSessionIds, setClosedSessionIds] = createSignal<string[]>(
@@ -737,7 +737,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
       return;
     }
     setTodos(active.todo ?? []);
-    if (!untrack(openSessionIds).includes(active.id)) setOpenSessionIds((ids) => [...ids, active.id].slice(-9));
+    if (!untrack(openSessionIds).includes(active.id)) setOpenSessionIds((ids) => [...ids, active.id].slice(-10));
     if (active.model) setModel(active.model);
     if (active.agent) setAgentName(active.agent);
   });
@@ -746,7 +746,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
     if (event.type === "session.created") {
       session.refresh();
       session.select(event.sessionId);
-      setOpenSessionIds((ids) => ids.includes(event.sessionId) ? ids : [...ids, event.sessionId].slice(-9));
+      setOpenSessionIds((ids) => ids.includes(event.sessionId) ? ids : [...ids, event.sessionId].slice(-10));
       route.navigate({ type: "session", sessionId: event.sessionId });
       return;
     }
@@ -795,7 +795,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
 
   const switchSession = (id: string) => {
     if (id === session.activeSession?.id) {
-      setOpenSessionIds((ids) => ids.includes(id) ? ids : [...ids, id].slice(-9));
+      setOpenSessionIds((ids) => ids.includes(id) ? ids : [...ids, id].slice(-10));
       route.navigate({ type: "session", sessionId: id });
       return;
     }
@@ -808,7 +808,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
     setQueuedPrompts([]);
     setAttachments([]);
     setScrollOffset(0);
-    setOpenSessionIds((ids) => ids.includes(id) ? ids : [...ids, id].slice(-9));
+    setOpenSessionIds((ids) => ids.includes(id) ? ids : [...ids, id].slice(-10));
     route.navigate({ type: "session", sessionId: id });
   };
 
@@ -823,7 +823,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
       setActivity("");
     }
     const created = session.create({ agent: agentName(), model: model() });
-    setOpenSessionIds((ids) => [...ids.filter((id) => id !== created.id), created.id].slice(-9));
+    setOpenSessionIds((ids) => [...ids.filter((id) => id !== created.id), created.id].slice(-10));
     route.navigate({ type: "session", sessionId: created.id });
     setMessages([]);
     setInput("");
@@ -837,7 +837,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
     const next = current.filter((value) => value !== id);
     setOpenSessionIds(next);
     setScrollOffset(0);
-    setClosedSessionIds((ids) => [...ids.filter((value) => value !== id), id].slice(-9));
+    setClosedSessionIds((ids) => [...ids.filter((value) => value !== id), id].slice(-10));
     if (session.activeSession?.id !== id) return;
     setQueuedPrompts([]);
     setAttachments([]);
@@ -1192,7 +1192,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
     const target = route.data.type === "session" && active && openSessionIds().includes(active.id)
       ? active
       : session.create({ agent: agentName(), model: selectedModel });
-    setOpenSessionIds((ids) => ids.includes(target.id) ? ids : [...ids, target.id].slice(-9));
+    setOpenSessionIds((ids) => ids.includes(target.id) ? ids : [...ids, target.id].slice(-10));
     route.navigate({ type: "session", sessionId: target.id });
     promptHistory.add(prompt);
     setScrollOffset(0);
@@ -1371,7 +1371,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
                 if (wasActive) {
                   const next = session.activeSession;
                   if (next) {
-                    setOpenSessionIds((ids) => ids.includes(next.id) ? ids : [...ids, next.id].slice(-9));
+                    setOpenSessionIds((ids) => ids.includes(next.id) ? ids : [...ids, next.id].slice(-10));
                     route.navigate({ type: "session", sessionId: next.id });
                     setMessages([...session.messages]);
                   } else {
