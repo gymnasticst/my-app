@@ -133,6 +133,14 @@ function SolidTuiContent(props: SolidTuiAppProps) {
   };
   onCleanup(clearLeader);
 
+  const cancelRun = () => {
+    agent.cancel();
+    permission.denyAll();
+    setBusy(false);
+    setActivity("");
+    setQueuedPrompts([]);
+  };
+
   const openSessionsDialog = () => dialogs.open({ kind: "sessions", query: "", index: 0 }, session.sessions.map((item) => ({
     value: item.id,
     label: item.title,
@@ -451,20 +459,14 @@ function SolidTuiContent(props: SolidTuiAppProps) {
     if (busy() && matches("session.interrupt")) {
       key.preventDefault();
       key.stopPropagation();
-      agent.cancel();
-      permission.denyAll();
-      setBusy(false);
-      setActivity("");
+      cancelRun();
       return;
     }
     if (matches("app.exit")) {
       key.preventDefault();
       key.stopPropagation();
       if (busy()) {
-        agent.cancel();
-        permission.denyAll();
-        setBusy(false);
-        setActivity("");
+        cancelRun();
       } else if (typed !== "d" || !composer()?.getText()) {
         renderer.destroy();
       }
