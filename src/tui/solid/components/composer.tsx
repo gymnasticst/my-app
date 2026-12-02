@@ -1,6 +1,7 @@
 /** @jsxImportSource @opentui/solid */
 import { TextareaRenderable, type KeyEvent } from "@opentui/core";
 import { createEffect, onCleanup } from "solid-js";
+import { appendFileSync } from "node:fs";
 import type { ThemeColors } from "../../themes.js";
 
 export interface PromptComposerHandle {
@@ -27,6 +28,12 @@ export function PromptComposer(props: {
 }) {
   let input: TextareaRenderable | undefined;
   let disposed = false;
+  const traceInput = (label: string, value: unknown) => {
+    const path = process.env.CODEAGENT_DEBUG_TUI_LOG;
+    if (process.env.CODEAGENT_DEBUG_TUI === "1" && path) {
+      appendFileSync(path, label + " " + JSON.stringify(value) + "\\n", { mode: 0o600 });
+    }
+  };
 
   const handle: PromptComposerHandle = {
     focus: () => input?.focus(),
@@ -84,8 +91,12 @@ export function PromptComposer(props: {
         placeholderColor={props.colors.dim}
         textColor={props.colors.text}
         focusedTextColor={props.colors.text}
-        onContentChange={() => props.onChange?.(input?.plainText ?? "", input?.cursorOffset ?? 0)}
+        onContentChange={() => {
+          traceInput("textarea-content", { text: input?.plainText ?? "", cursor: input?.cursorOffset ?? 0 });
+          props.onChange?.(input?.plainText ?? "", input?.cursorOffset ?? 0);
+        }}
         onKeyDown={(event: KeyEvent) => {
+          traceInput("textarea-keydown", { name: event.name, sequence: event.sequence, ctrl: event.ctrl, focused: input?.focused ?? false });
           if (event.name === "escape" && props.onInterrupt) {
             event.preventDefault();
             props.onInterrupt();
