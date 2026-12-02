@@ -125,7 +125,7 @@ export function DialogHost(props: {
       {(state) => (
         <Dialog
           width={88}
-          height={state().kind === "providerAuth" ? Math.min(10, dimensions().height - 2) : panelHeight()}
+          height={state().kind === "providerAuth" ? Math.max(1, Math.min(10, dimensions().height - 2)) : panelHeight()}
           backgroundColor={props.colors.bg}
           borderColor={state().kind === "providerAuth" ? props.colors.accent : props.colors.border}
           onClose={() => state().kind === "providerAuth" ? props.onAuthCancel() : dialog.pop()}
