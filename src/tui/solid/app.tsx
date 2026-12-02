@@ -2,6 +2,8 @@
 import { createEffect, createMemo, createSignal, onCleanup, Show, Switch, Match, untrack } from "solid-js";
 import { useKeyboard, useRenderer, useTerminalDimensions } from "@opentui/solid";
 import type { AgentRuntime } from "../../core/agent/runtime.js";
+import { loadCommands } from "../../core/commands/loader.js";
+import { walkFiles } from "../../core/tools/path-utils.js";
 import { readGlobalConfigFile, readSettings, writeGlobalConfig, writeSettings } from "../../core/config/loader.js";
 import type { PermissionQueue } from "../controllers/permission-queue.js";
 import type { DialogItem, DialogState } from "../controllers/dialog-store.js";
@@ -23,6 +25,22 @@ import { DialogHost } from "./components/dialog-host.js";
 import { SessionTabsBar } from "./components/session-tabs.js";
 import { HomeScreen } from "./routes/home.js";
 import { SessionScreen } from "./routes/session.js";
+
+interface CompletionState {
+  start: number;
+  end: number;
+  items: string[];
+  index: number;
+  kind: "file" | "command";
+}
+
+const SLASH_COMMANDS = [
+  "/new", "/clear", "/sessions", "/resume", "/model", "/models", "/agent",
+  "/theme", "/themes", "/settings", "/providers", "/connect", "/status",
+  "/usage", "/timeline", "/worktrees", "/diffs", "/undo", "/redo", "/export",
+  "/init", "/reasoning", "/thinking", "/expand", "/details", "/image",
+  "/stats", "/commands", "/help", "/quit", "/exit",
+];
 
 export interface SolidTuiAppProps extends TuiRuntime {
   agentRuntime: AgentRuntime;
