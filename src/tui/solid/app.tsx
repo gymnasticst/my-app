@@ -279,10 +279,11 @@ function SolidTuiContent(props: SolidTuiAppProps) {
       return;
     }
 
-    const target = session.activeSession ?? session.create({
-      agent: agentName(),
-      model: selectedModel,
-    });
+    const active = session.activeSession;
+    const target = route.data.type === "session" && active && openSessionIds().includes(active.id)
+      ? active
+      : session.create({ agent: agentName(), model: selectedModel });
+    setOpenSessionIds((ids) => ids.includes(target.id) ? ids : [...ids, target.id].slice(-9));
     route.navigate({ type: "session", sessionId: target.id });
     setInput("");
     setError(undefined);
