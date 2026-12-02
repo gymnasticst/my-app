@@ -1,9 +1,10 @@
 /** @jsxImportSource @opentui/solid */
-import { Match, Switch, type JSX } from "solid-js";
+import { createMemo, Match, Switch, type JSX } from "solid-js";
 import type { Session } from "../../../core/session/model.js";
 import type { ViewLine } from "../../viewport.js";
 import type { ThemeColors } from "../../themes.js";
 import { useRoute } from "../context/route.js";
+import { sessionFrameLayout, sessionSidebarFits } from "../../layout.js";
 import type { SessionListItem } from "./session-sidebar.js";
 import { HomeScreen } from "../routes/home.js";
 import { SessionScreen } from "../routes/session.js";
@@ -26,6 +27,11 @@ export function RouteHost(props: {
   onScrollOffsetChange: (offset: number) => void;
 }) {
   const route = useRoute();
+  const frame = createMemo(() => sessionFrameLayout(
+    props.width,
+    props.showSidebar && sessionSidebarFits(props.width),
+    props.showScrollbar,
+  ));
 
   return (
     <Switch fallback={
@@ -53,8 +59,8 @@ export function RouteHost(props: {
       <Match when={route.data.type === "session"}>
         <SessionScreen
           height={props.height}
-          sidebarWidth={26}
-          showSidebar={props.showSidebar && props.width >= 100}
+          sidebarWidth={frame().sidebarWidth}
+          showSidebar={frame().sidebarWidth > 0}
           showScrollbar={props.showScrollbar}
           sessions={props.sessions}
           currentSessionId={props.currentSessionId}
