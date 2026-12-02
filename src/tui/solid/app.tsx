@@ -1,5 +1,5 @@
 /** @jsxImportSource @opentui/solid */
-import { createEffect, createMemo, createSignal, onCleanup, Show, Switch, Match, untrack } from "solid-js";
+import { createEffect, createMemo, createSignal, onCleanup, Show, Switch, Match, For, untrack } from "solid-js";
 import { useKeyboard, useRenderer, useTerminalDimensions } from "@opentui/solid";
 import type { AgentRuntime } from "../../core/agent/runtime.js";
 import { loadCommands } from "../../core/commands/loader.js";
@@ -584,6 +584,13 @@ function SolidTuiContent(props: SolidTuiAppProps) {
     tps: tps(),
   }));
   const visible = createMemo(() => sliceTranscript(transcript(), contentHeight(), scrollOffset()));
+  const visibleCompletions = createMemo(() => {
+    const state = completion();
+    if (!state) return [];
+    const limit = 5;
+    const start = Math.min(Math.max(0, state.index - limit + 1), Math.max(0, state.items.length - limit));
+    return state.items.slice(start, start + limit).map((item, offset) => ({ item, index: start + offset }));
+  });
   const sessions = createMemo(() => session.sessions.map((item) => ({ id: item.id, title: item.title })));
   const openTabs = createMemo(() => openSessionIds().flatMap((id) => {
     const item = session.sessions.find((entry) => entry.id === id);
@@ -769,6 +776,33 @@ function SolidTuiContent(props: SolidTuiAppProps) {
           dialogs.close();
         }}
       />
+      <Show when={completion()}>
+        <box
+          borderStyle="rounded"
+          borderColor={theme().colors.border}
+          paddingLeft={1}
+          paddingRight={1}
+          height={Math.min(completion()?.items.length ?? 0, 5) + 1}
+          flexDirection="column"
+        >
+          <For each={visibleCompletions()}>
+            {(entry) => (
+              <text
+                wrapMode="none"
+                truncate
+                onMouseUp={() => acceptCompletion(1, entry.index)}
+              >
+                <span style={{
+                  fg: entry.index === completion()?.index ? theme().colors.selectionText : theme().colors.text,
+                  bg: entry.index === completion()?.index ? theme().colors.accent : undefined,
+                }}>
+                  {entry.index === completion()?.index ? "› " : "  "}{entry.item}
+                </span>
+              </text>
+            )}
+          </For>
+        </box>
+      </Show>
       <PromptComposer
         height={4}
         borderColor={busy() ? theme().colors.accent : theme().colors.border}
