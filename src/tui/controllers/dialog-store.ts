@@ -38,7 +38,7 @@ export interface DialogStore extends DialogSnapshot {
   close(): void;
 }
 
-/** Framework-neutral dialog stack shared by the React and future SolidJS shells. */
+/** Framework-neutral dialog stack consumed by the active SolidJS TUI. */
 export function createDialogStore(): DialogStore {
   let entries: DialogEntry[] = [];
   const listeners = new Set<() => void>();
