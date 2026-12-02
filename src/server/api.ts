@@ -117,7 +117,7 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
     throw new CodeAgentError(
       "PERMISSION",
       "Refusing to expose the CodeAgent API on " + host + " without authentication.",
-      { hint: "Set a strong --token or CODEAGENT_SERVER_TOKEN (legacy FERRO_SERVER_TOKEN is also accepted), or bind to 127.0.0.1." },
+      { hint: "Set a strong --token or CODEAGENT_SERVER_TOKEN, or bind to 127.0.0.1." },
     );
   }
   const loaded = options.loaded ?? loadConfig({ directory });

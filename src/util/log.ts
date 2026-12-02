@@ -27,10 +27,10 @@ function redact(value: unknown, depth = 0): unknown {
   return value;
 }
 
-let level: LogLevel = (process.env.CODEAGENT_LOG_LEVEL ?? process.env.FERRO_LOG_LEVEL ?? "info") as LogLevel;
+let level: LogLevel = (process.env.CODEAGENT_LOG_LEVEL ?? "info") as LogLevel;
 if (!(level in ORDER)) level = "info";
-let file: string | undefined = process.env.CODEAGENT_LOG_FILE ?? process.env.FERRO_LOG_FILE;
-let stderr = (process.env.CODEAGENT_LOG_STDERR ?? process.env.FERRO_LOG_STDERR) === "1";
+let file: string | undefined = process.env.CODEAGENT_LOG_FILE;
+let stderr = (process.env.CODEAGENT_LOG_STDERR) === "1";
 
 export function setLogLevel(next: LogLevel): void {
   level = next;
