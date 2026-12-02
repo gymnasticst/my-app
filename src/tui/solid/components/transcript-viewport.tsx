@@ -3,7 +3,7 @@ import { createEffect, For, Show } from "solid-js";
 import { TextAttributes, type ScrollBoxRenderable } from "@opentui/core";
 import type { ThemeColors } from "../../themes.js";
 import { stripToolStatusIcon, type ViewLine } from "../../viewport.js";
-import { transcriptLineMatchesQuery } from "../controllers/session-find.js";
+import { highlightSegments } from "../controllers/session-find.js";
 
 export function TranscriptViewport(props: {
   height: number;
@@ -42,12 +42,12 @@ export function TranscriptViewport(props: {
               when={line.kind === "tool" && line.status}
               fallback={
                 <text
-                  fg={transcriptLineMatchesQuery(line.text, props.highlightQuery ?? "") ? props.colors.accent : line.dim ? props.colors.dim : (line.color ?? props.colors.text)}
+                  fg={line.dim ? props.colors.dim : (line.color ?? props.colors.text)}
                   attributes={(line.bold || line.kind === "message-header" || line.kind === "tool-group" ? TextAttributes.BOLD : 0) | (line.italic || line.kind === "reasoning" ? TextAttributes.ITALIC : 0)}
                   wrapMode="none"
                   truncate
                 >
-                  {line.text || " "}
+                  <For each={highlightSegments(line.text, props.highlightQuery ?? "")}>{(segment) => segment.matched ? <span style={{ fg: props.colors.accent }}>{segment.text}</span> : segment.text}</For>
                 </text>
               }
             >
@@ -58,8 +58,8 @@ export function TranscriptViewport(props: {
                 >
                   {line.status === "completed" ? "DONE" : line.status === "running" ? "RUN" : line.status === "error" ? "FAIL" : line.status === "denied" ? "DENIED" : "WAIT"}
                 </text>
-                <text fg={transcriptLineMatchesQuery(line.text, props.highlightQuery ?? "") ? props.colors.accent : line.color ?? props.colors.text} wrapMode="none" truncate>
-                  {stripToolStatusIcon(line.text)}
+                <text fg={line.color ?? props.colors.text} wrapMode="none" truncate>
+                  <For each={highlightSegments(stripToolStatusIcon(line.text), props.highlightQuery ?? "")}>{(segment) => segment.matched ? <span style={{ fg: props.colors.accent }}>{segment.text}</span> : segment.text}</For>
                 </text>
               </box>
             </Show>

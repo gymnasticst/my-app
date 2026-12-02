@@ -49,3 +49,28 @@ export function nextFindMatchIndex(current: number, total: number, direction: nu
   const step = direction < 0 ? -1 : direction > 0 ? 1 : 0;
   return ((Math.trunc(current) + step) % total + total) % total;
 }
+
+export interface TranscriptHighlightSegment {
+  text: string;
+  matched: boolean;
+}
+
+/** Split a transcript line into original-text segments and case-insensitive query matches. */
+export function highlightSegments(text: string, query: string): TranscriptHighlightSegment[] {
+  const value = query.trim();
+  if (!value) return [{ text, matched: false }];
+  const haystack = text.toLocaleLowerCase();
+  const needle = value.toLocaleLowerCase();
+  const segments: TranscriptHighlightSegment[] = [];
+  let cursor = 0;
+  while (cursor < text.length) {
+    const start = haystack.indexOf(needle, cursor);
+    if (start < 0) break;
+    if (start > cursor) segments.push({ text: text.slice(cursor, start), matched: false });
+    const end = start + needle.length;
+    segments.push({ text: text.slice(start, end), matched: true });
+    cursor = end;
+  }
+  if (cursor < text.length) segments.push({ text: text.slice(cursor), matched: false });
+  return segments.length ? segments : [{ text, matched: false }];
+}

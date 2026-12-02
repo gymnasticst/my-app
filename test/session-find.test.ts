@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import type { SessionMessage } from "../src/core/session/model.js";
 import test from "node:test";
-import { nextFindMatchIndex, scrollOffsetForMessage, searchableMessageText, transcriptLineMatchesQuery } from "../src/tui/solid/controllers/session-find.js";
+import { nextFindMatchIndex, scrollOffsetForMessage, searchableMessageText, transcriptLineMatchesQuery, highlightSegments } from "../src/tui/solid/controllers/session-find.js";
 
 test("centers a found message in the transcript viewport", () => {
   const lines = Array.from({ length: 100 }, (_, index) => ({
@@ -63,4 +63,19 @@ test("cycles through search matches in both directions and wraps at each end", (
   assert.equal(nextFindMatchIndex(1, 3, 1), 2);
   assert.equal(nextFindMatchIndex(1, 3, -1), 0);
   assert.equal(nextFindMatchIndex(0, 0, 1), undefined);
+});
+
+test("inline highlighting splits original text and safely matches special characters", () => {
+  assert.deepEqual(highlightSegments("Alpha DATABASE + beta", "database"), [
+    { text: "Alpha ", matched: false },
+    { text: "DATABASE", matched: true },
+    { text: " + beta", matched: false },
+  ]);
+  assert.deepEqual(highlightSegments("a+b a-b", "a+b"), [
+    { text: "a+b", matched: true },
+    { text: " a-b", matched: false },
+  ]);
+  assert.deepEqual(highlightSegments("plain text", ""), [
+    { text: "plain text", matched: false },
+  ]);
 });
