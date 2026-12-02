@@ -110,28 +110,32 @@ export class PermissionEngine {
   }
 
   resolve(action: PermissionAction, resource: string): Effect {
-    for (const rule of this.always) {
-      if (rule.action === action && matches(rule.pattern, resource)) return "allow";
-    }
     const config = this.rules[action];
-    if (config === undefined) {
-      if (action === "bash") {
-        for (const danger of DANGEROUS_BASH) {
-          if (matches(danger.pattern, resource)) return danger.effect;
+    let effect: Effect | undefined;
+    if (typeof config === "string") {
+      effect = config;
+    } else if (config) {
+      for (const [pattern, candidate] of Object.entries(config)) {
+        if (matches(pattern, resource)) {
+          effect = candidate;
+          break;
         }
       }
-      return DEFAULTS[action];
     }
-    if (typeof config === "string") return config;
-    for (const [pattern, effect] of Object.entries(config)) {
-      if (matches(pattern, resource)) return effect;
+
+    if (effect === undefined && action === "bash") {
+      effect = DANGEROUS_BASH.find((danger) => matches(danger.pattern, resource))?.effect;
     }
-    if (action === "bash") {
-      for (const danger of DANGEROUS_BASH) {
-        if (matches(danger.pattern, resource)) return danger.effect;
+    effect ??= DEFAULTS[action];
+
+    // An "always" approval only settles an otherwise-ask decision. It must
+    // never override an explicit allow or deny policy.
+    if (effect === "ask") {
+      for (const rule of this.always) {
+        if (rule.action === action && matches(rule.pattern, resource)) return "allow";
       }
     }
-    return DEFAULTS[action];
+    return effect;
   }
 
   needsApproval(action: PermissionAction, resource: string): boolean {
