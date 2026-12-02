@@ -38,8 +38,7 @@ export function isCodeAgentError(error: unknown): error is CodeAgentError {
 
 export function errorMessage(error: unknown): string {
   if (isCodeAgentError(error)) return error.message;
-  if (error instanceof Error) return error.message;
-  return String(error);
+  return "An internal error occurred";
 }
 
 export class AbortedError extends CodeAgentError {
