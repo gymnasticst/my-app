@@ -1,13 +1,12 @@
 /** @jsxImportSource @opentui/solid */
 import type { Accessor, JSX } from "solid-js";
 import { Show } from "solid-js";
-import type { Session } from "../../../core/session/model.js";
 import type { PermissionAnswer, PermissionRequest } from "../../../core/permission/engine.js";
 import type { ProviderRegistry } from "../../../core/providers/registry.js";
 import type { DialogItem, DialogState } from "../../controllers/dialog-store.js";
 import type { ViewLine } from "../../viewport.js";
 import { useTuiState } from "../context/tui-state.js";
-import type { SessionListItem } from "./session-sidebar.js";
+import { useSession } from "../context/session.js";
 import type { SessionTabItem } from "./session-tabs.js";
 import { DialogHost } from "./dialog-host.js";
 import { PermissionPrompt } from "./permission-prompt.js";
@@ -21,9 +20,6 @@ export interface TuiAppShellProps {
   width: number;
   height: number;
   directory: string;
-  activeSession?: Session;
-  activeSessionId?: string;
-  sessions: Accessor<readonly SessionListItem[]>;
   openTabs: Accessor<readonly SessionTabItem[]>;
   transcript: Accessor<readonly ViewLine[]>;
   visibleCompletions: Accessor<{ item: string; index: number }[]>;
@@ -31,7 +27,6 @@ export interface TuiAppShellProps {
   homeComposer: (props: { width: number }) => JSX.Element;
   sessionComposer: (props: { width: number }) => JSX.Element;
   contentHeight: number;
-  sidebarWidth: number;
   canReopen: boolean;
   providers: ProviderRegistry;
   onSelectSession(id: string): void;
@@ -51,6 +46,7 @@ export interface TuiAppShellProps {
 
 export function TuiAppShell(props: TuiAppShellProps) {
   const state = useTuiState();
+  const session = useSession();
   const colors = () => state.theme().colors;
 
   return (
@@ -61,7 +57,7 @@ export function TuiAppShell(props: TuiAppShellProps) {
       </box>
       <SessionTabsBar
         sessions={props.openTabs()}
-        activeSessionId={props.activeSessionId}
+        activeSessionId={session.activeSession?.id}
         slots={Math.max(1, Math.floor((props.width - 20) / 18))}
         colors={colors()}
         onSelect={props.onSelectSession}
@@ -75,26 +71,12 @@ export function TuiAppShell(props: TuiAppShellProps) {
         width={props.width}
         directory={props.directory}
         colors={colors()}
-        sessions={props.sessions()}
-        currentSessionId={props.activeSessionId}
-        activeSession={props.activeSession}
-        onSelectSession={props.onSelectSession}
+                onSelectSession={props.onSelectSession}
         homeComposer={props.homeComposer}
         sessionComposer={props.sessionComposer}
-        modelConfigured={Boolean(state.model())}
-        model={state.model()}
-        agent={state.agentName()}
-        onSelectModel={props.onSelectModel}
+                onSelectModel={props.onSelectModel}
         onSelectAgent={props.onSelectAgent}
-        showSidebar={state.showSidebar()}
-        sidebarWidth={props.sidebarWidth}
-        onSidebarWidthChange={props.onSidebarWidthChange}
-        showScrollbar={state.showScrollbar()}
-        lines={props.transcript()}
-        todos={state.todos()}
-        scrollOffset={state.scrollOffset()}
-        onScrollOffsetChange={state.setScrollOffset}
-      />
+              />
       <Show when={state.error()}>
         <box paddingLeft={1} paddingRight={1}>
           <text fg={colors().error} wrapMode="none" truncate>{state.error()}</text>

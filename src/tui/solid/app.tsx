@@ -523,9 +523,6 @@ function SolidTuiContent(props: SolidTuiAppProps) {
       width={dimensions().width}
       height={dimensions().height}
       directory={props.directory}
-      activeSession={session.activeSession}
-      activeSessionId={session.activeSession?.id}
-      sessions={sessions}
       openTabs={openTabs}
       transcript={transcript}
       visibleCompletions={visibleCompletions}
@@ -533,7 +530,6 @@ function SolidTuiContent(props: SolidTuiAppProps) {
       homeComposer={PromptComposerSlot}
       sessionComposer={PromptComposerSlot}
       contentHeight={contentHeight()}
-      sidebarWidth={sidebarWidth()}
       onSidebarWidthChange={(width) => {
         try {
           const current = readGlobalConfigFile();
