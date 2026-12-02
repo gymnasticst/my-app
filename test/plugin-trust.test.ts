@@ -43,7 +43,8 @@ test("project plugin top-level code does not execute before explicit trust", asy
   assert.equal(existsSync(marker), false);
   assert.match(host.loadErrors()[0]?.error ?? "", /ca plugins trust sample/);
 
-  const approved = trustProjectPlugin(f.project, "sample");
+  const reviewed = listProjectPlugins(f.project).find((entry) => entry.name === "sample")!;
+  const approved = trustProjectPlugin(f.project, "sample", { path: reviewed.path, sha256: reviewed.sha256! });
   assert.equal(approved.trusted, true);
   const loaded = await PluginHost.load(ConfigSchema.parse({}), f.project);
   assert.deepEqual(loaded.names(), ["sample"]);
@@ -58,7 +59,8 @@ test("trust is scoped to one project and revocation prevents subsequent executio
   const marker = join(f.root, "run-count");
   const plugin = join(f.project, ".ca", "plugins", "scoped.mjs");
   writeFileSync(plugin, pluginSource(marker, "first"));
-  trustProjectPlugin(f.project, "scoped");
+  const reviewed = listProjectPlugins(f.project).find((entry) => entry.name === "scoped")!;
+  trustProjectPlugin(f.project, "scoped", { path: reviewed.path, sha256: reviewed.sha256! });
 
   assert.equal(listProjectPlugins(other).some((entry) => entry.trusted), false);
   const first = await PluginHost.load(ConfigSchema.parse({}), f.project);
@@ -75,7 +77,8 @@ test("plugin content changes invalidate the saved approval", async (t) => {
   t.after(f.cleanup);
   const plugin = join(f.project, ".ca", "plugins", "mutable.mjs");
   writeFileSync(plugin, "export default () => ({});");
-  trustProjectPlugin(f.project, "mutable");
+  const reviewed = listProjectPlugins(f.project).find((entry) => entry.name === "mutable")!;
+  trustProjectPlugin(f.project, "mutable", { path: reviewed.path, sha256: reviewed.sha256! });
   const marker = join(f.root, "changed-plugin-side-effect");
   writeFileSync(plugin, pluginSource(marker, "changed"));
 
@@ -96,7 +99,7 @@ test("project plugin symlinks escaping .ca/plugins are blocked and cannot be tru
 
   const candidate = listProjectPlugins(f.project).find((entry) => entry.name === "escape");
   assert.match(candidate?.blockedReason ?? "", /outside/);
-  assert.throws(() => trustProjectPlugin(f.project, "escape"), /Cannot trust/);
+  assert.throws(() => trustProjectPlugin(f.project, "escape", { path: candidate!.path, sha256: candidate!.sha256 ?? "" }), /Cannot trust/);
   const host = await PluginHost.load(ConfigSchema.parse({}), f.project);
   assert.deepEqual(host.names(), []);
   assert.equal(existsSync(marker), false);
@@ -157,4 +160,20 @@ test("after hooks cannot mutate the original tool result in place", async (t) =>
     metadata: { protected: true },
   });
   assert.deepEqual(result, original);
+});
+
+
+test("approval is rejected when the plugin changes after the user reviewed it", (t) => {
+  const f = fixture();
+  t.after(f.cleanup);
+  const plugin = join(f.project, ".ca", "plugins", "racing.mjs");
+  writeFileSync(plugin, "export default () => ({});");
+  const reviewed = listProjectPlugins(f.project).find((entry) => entry.name === "racing")!;
+  writeFileSync(plugin, "export default () => ({ hooks: {} });");
+  const current = listProjectPlugins(f.project).find((entry) => entry.name === "racing")!;
+  assert.notEqual(current.sha256, reviewed.sha256);
+  assert.throws(
+    () => trustProjectPlugin(f.project, "racing", { path: reviewed.path, sha256: reviewed.sha256! }),
+    /changed after review/,
+  );
 });
