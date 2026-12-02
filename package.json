@@ -19,12 +19,13 @@
     "NOTICE"
   ],
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
+    "build": "node scripts/build-solid.mjs",
     "typecheck": "tsc --noEmit",
-    "dev": "node --experimental-ffi --conditions=browser --import tsx src/index.ts",
-    "test": "NODE_OPTIONS=--conditions=browser node --experimental-ffi --import tsx --test test/*.test.ts test/solid-*.test.tsx",
+    "dev": "npm run build && node --experimental-ffi --conditions=browser dist/index.js",
+    "test": "npm run build:test && node --experimental-ffi --conditions=browser --test dist/test/*.test.js",
     "start": "node --experimental-ffi --conditions=browser dist/index.js",
-    "prepack": "npm run build"
+    "prepack": "npm run build",
+    "build:test": "node scripts/build-solid.mjs --include-tests"
   },
   "dependencies": {
     "diff": "^8.0.2",
@@ -37,7 +38,10 @@
   "devDependencies": {
     "@types/node": "^24.5.2",
     "tsx": "^4.20.5",
-    "typescript": "^5.9.2"
+    "typescript": "^5.9.2",
+    "@babel/core": "^7.29.7",
+    "@babel/preset-typescript": "^7.27.1",
+    "babel-preset-solid": "^1.9.16"
   },
   "keywords": [
     "ai",
