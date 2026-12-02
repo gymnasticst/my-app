@@ -1,6 +1,6 @@
 /** @jsxImportSource @opentui/solid */
 import { For, Show, createMemo } from "solid-js";
-import { useKeyboard, usePaste, useRenderer } from "@opentui/solid";
+import { useKeyboard, usePaste } from "@opentui/solid";
 import { decodePasteBytes, stripAnsiSequences } from "@opentui/core";
 import type { DialogItem, DialogKind, DialogState } from "../../controllers/dialog-store.js";
 import type { ThemeColors } from "../../themes.js";
@@ -42,7 +42,6 @@ export function DialogHost(props: {
   onSelect: (state: DialogState, item: DialogItem) => void;
 }) {
   const dialog = useDialog();
-  const renderer = useRenderer();
   const visibleDialog = createMemo(() => {
     const state = dialog.dialog;
     return state?.kind === "providerAuth" ? undefined : state;
@@ -83,12 +82,7 @@ export function DialogHost(props: {
     if (key.name === "escape") {
       key.preventDefault();
       key.stopPropagation();
-      const focused = renderer.currentFocusedRenderable;
       dialog.pop();
-      queueMicrotask(() => {
-        if (focused && !focused.isDestroyed) focused.requestRender();
-        renderer.requestRender();
-      });
       return;
     }
     if (key.name === "up" || key.name === "down") {
