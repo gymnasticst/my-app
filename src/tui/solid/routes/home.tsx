@@ -1,5 +1,5 @@
 /** @jsxImportSource @opentui/solid */
-import { For, Show } from "solid-js";
+import { For, Show, type JSX } from "solid-js";
 import { truncate } from "../../../util/text.js";
 import type { SessionListItem } from "../components/session-sidebar.js";
 import type { ThemeColors } from "../../themes.js";
@@ -11,6 +11,7 @@ export function HomeScreen(props: {
   colors: ThemeColors;
   sessions: readonly SessionListItem[];
   showRecent: boolean;
+  composer: () => JSX.Element;
   onSelectSession: (id: string) => void;
 }) {
   return (
@@ -24,6 +25,9 @@ export function HomeScreen(props: {
         <text fg={props.colors.text} wrapMode="none">Describe what you want to build, inspect, or change.</text>
         <text fg={props.colors.dim} wrapMode="none">Use @ for files · / for commands · Ctrl+P for the command palette</text>
         <text fg={props.colors.dim} wrapMode="none">Your providers, tools, permissions and sessions are ready.</text>
+        <box width="100%" maxWidth={75} paddingTop={1}>
+          {props.composer()}
+        </box>
       </box>
       <Show when={props.showRecent && props.sessions.length > 0}>
         <box
