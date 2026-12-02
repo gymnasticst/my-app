@@ -201,9 +201,18 @@ export function getByPath(value: unknown, path: string): unknown {
     .reduce<unknown>((acc, key) => (isPlainObject(acc) ? acc[key] : undefined), value);
 }
 
+const FORBIDDEN_PATH_KEYS = new Set(["__proto__", "prototype", "constructor"]);
+
+function isForbiddenPathKey(key: string): boolean {
+  return FORBIDDEN_PATH_KEYS.has(key);
+}
+
 export function setByPath(target: Record<string, unknown>, path: string, value: unknown): void {
   const keys = path.split(".").filter(Boolean);
   if (keys.length === 0) throw new CodeAgentError("USAGE", "Config key is empty");
+  if (keys.some(isForbiddenPathKey)) {
+    throw new CodeAgentError("USAGE", "Config key contains a forbidden path segment");
+  }
   let cursor: Record<string, unknown> = target;
   for (let i = 0; i < keys.length - 1; i++) {
     const key = keys[i]!;
