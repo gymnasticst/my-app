@@ -134,8 +134,11 @@ file change. The installed command starts and prints help.
 - [ ] File watcher and safe configuration/instruction reload.
 - [ ] Full PTY terminal sessions with attach/interrupt/close lifecycle.
 - [x] TUI external prompt editor (`$VISUAL`/`$EDITOR`), FIFO queued prompts and file-checkpoint timeline with confirmed undo/redo.
-- [ ] Steering an active run, shell mode and out-of-band side questions.
-- [ ] Session fork/rename/move and message-level conversation revert.
+- [ ] Steering an active run.
+  - [x] OpenCode shell mode (`!`) with permissioned command execution, streamed output and mode-aware history.
+  - [x] Out-of-band side questions (`/btw`) and persistent session goals (`/goal`).
+- [ ] Session rename/move and message-level conversation revert.
+  - [x] Fork a new session from a selected message.
 - [ ] More complete LSP features beyond post-edit diagnostics.
 - [ ] Optional browser automation after a separate security review.
 
