@@ -1,5 +1,5 @@
 import { AgentRuntime } from "../../core/agent/runtime.js";
-import type { AgentEvent, AgentRuntimeOptions } from "../../core/agent/runtime.js";
+import type { AgentRuntimeOptions } from "../../core/agent/runtime.js";
 
 export type AgentRuntimeFactory = (options: AgentRuntimeOptions) => Promise<AgentRuntime>;
 
@@ -46,6 +46,7 @@ export function createAgentRuntimeController(
       const previous = runtime;
       runtime = undefined;
       if (previous) await previous.close({ store: false });
+      if (token !== generation) return undefined;
       publish({ state: "starting" });
       try {
         const created = await factory(options);
@@ -72,4 +73,3 @@ export function createAgentRuntimeController(
   };
 }
 
-export type AgentRuntimeEvent = AgentEvent;
