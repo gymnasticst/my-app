@@ -99,7 +99,12 @@ export async function runTui(options: TuiOptions): Promise<number> {
     if (process.env.CODEAGENT_DEBUG_TUI === "1") {
       traceInput("startup", { stdinTTY: process.stdin.isTTY, stdoutTTY: process.stdout.isTTY, raw: process.stdin.isRaw, focused: renderer.currentFocusedRenderable?.constructor.name ?? "none" });
       let debugInputCount = 0;
+      let debugFrameId = renderer.frameId;
       debugInputTimer = setInterval(() => {
+        if (renderer && renderer.frameId !== debugFrameId) {
+          debugFrameId = renderer.frameId;
+          traceInput("frame", { frameId: debugFrameId, scheduler: renderer.getSchedulerState() });
+        }
         const events = renderer?.getDebugInputs() ?? [];
         if (events.length > debugInputCount) {
           traceInput("parsed", events.slice(debugInputCount));
