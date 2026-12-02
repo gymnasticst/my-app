@@ -22,7 +22,7 @@
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
     "dev": "node --experimental-ffi --import tsx src/index.ts",
-    "test": "node --experimental-ffi --import tsx --test test/*.test.ts && TSX_TSCONFIG_PATH=tsconfig.solid.json node --experimental-ffi --import tsx --test test/solid-*.test.tsx",
+    "test": "node --experimental-ffi --import tsx --test test/*.test.ts test/tui.test.tsx && TSX_TSCONFIG_PATH=tsconfig.solid.json node --experimental-ffi --import tsx --test test/solid-*.test.tsx",
     "start": "node dist/index.js",
     "prepack": "npm run build"
   },
