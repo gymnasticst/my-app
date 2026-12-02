@@ -2,6 +2,7 @@ import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import type { Config } from "../config/schema.js";
+import { VERSION } from "../../brand.js";
 import { appPaths } from "../../util/paths.js";
 import { createLogger } from "../../util/log.js";
 import type { ToolResult } from "../tools/types.js";
@@ -57,13 +58,13 @@ export class PluginHost {
     }
     for (const plugin of projectPlugins) {
       if (plugin.blockedReason) {
-        const error = `blocked: ${plugin.blockedReason}`;
+        const error = "blocked: " + plugin.blockedReason;
         host.errors.push({ name: plugin.name, error });
         log.warn("project plugin blocked", { name: plugin.name, path: plugin.path, reason: plugin.blockedReason });
         continue;
       }
       if (!plugin.trusted) {
-        const error = `not trusted; review and approve with: ca plugins trust ${plugin.name}`;
+        const error = "not trusted; review and approve with: ca plugins trust " + plugin.name;
         host.errors.push({ name: plugin.name, error });
         log.warn("untrusted project plugin skipped", { name: plugin.name, path: plugin.path, hint: error });
         continue;
@@ -84,8 +85,8 @@ export class PluginHost {
 
   private async loadDirectory(dir: string, directory: string, config: Config, source: "global" | "project"): Promise<void> {
     for (const entry of readdirSync(dir)) {
-      if (!/\\.(mjs|cjs|js)$/.test(entry)) continue;
-      await this.loadFile(entry.replace(/\\.(mjs|cjs|js)$/, ""), join(dir, entry), directory, config, source);
+      if (!/\.(mjs|cjs|js)$/.test(entry)) continue;
+      await this.loadFile(entry.replace(/\.(mjs|cjs|js)$/, ""), join(dir, entry), directory, config, source);
     }
   }
 
@@ -97,7 +98,7 @@ export class PluginHost {
       };
       const factory = module.default ?? (() => module.hooks ?? {});
       if (typeof factory !== "function") throw new Error("plugin must export a default function");
-      const hooks = await factory({ directory, config, version: "0.3.0" });
+      const hooks = await factory({ directory, config, version: VERSION });
       this.plugins.push({ name, path, hooks: hooks ?? {} });
       log.info("plugin loaded", { name, path, source });
     } catch (error) {
