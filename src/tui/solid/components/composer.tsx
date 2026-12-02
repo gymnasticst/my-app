@@ -61,7 +61,7 @@ export function PromptComposer(props: {
 
   createEffect(() => {
     const value = getValue();
-    recordTuiTestState("composer-props", { textareaId: input?.id ?? "", valueLength: value.length, cursor: input?.cursorOffset ?? 0 });
+    recordTuiTestState("composer-props", { textareaId: String(input?.id ?? ""), valueLength: value.length, cursor: input?.cursorOffset ?? 0 });
     if (input && input.plainText !== value) input.setText(value);
     syncEditorViewport(input);
   });
@@ -79,7 +79,7 @@ export function PromptComposer(props: {
 
   onCleanup(() => {
     disposed = true;
-    recordTuiTestState("textarea-unmounted", { id: input?.id ?? "" });
+    recordTuiTestState("textarea-unmounted", { id: String(input?.id ?? "") });
     props.onReady?.(undefined);
   });
 
@@ -205,9 +205,9 @@ export function PromptComposer(props: {
         }}
         ref={(renderable: TextareaRenderable) => {
           input = renderable;
-          const value = props.value;
+          const value = getValue();
           if (renderable.plainText !== value) renderable.setText(value);
-          recordTuiTestState("textarea-mounted", { id: renderable.id, width: renderable.width, height: renderable.height });
+          recordTuiTestState("textarea-mounted", { id: String(renderable.id ?? ""), width: renderable.width, height: renderable.height });
           syncEditorViewport(renderable);
           // OpenTUI registers focusable renderables when they enter the retained
           // tree. Focusing from the ref callback can run before that insertion.
