@@ -127,6 +127,13 @@ export function PromptComposer(props: {
           props.onChange?.(input?.plainText ?? "", input?.cursorOffset ?? 0);
           syncEditorViewport(input);
           renderer.requestRender();
+          const scheduler = renderer.getSchedulerState();
+          recordTuiTestState("renderer-scheduler", {
+            frameId: renderer.frameId,
+            isRunning: scheduler.isRunning,
+            isRendering: scheduler.isRendering,
+            hasScheduledRender: scheduler.hasScheduledRender,
+          });
           queueMicrotask(() => {
             recordTuiTestState("composer-settled", {
               length: input?.plainText.length ?? 0,
