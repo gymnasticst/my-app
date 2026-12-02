@@ -75,7 +75,7 @@ export function createTuiSettingsActions(options: TuiSettingsActionsOptions) {
 
   const openSettingsDialog = () => {
     const supported = new Set([
-      "session.thinking", "session.tool_output", "session.verbosity", "session.sidebar",
+      "animations", "session.thinking", "session.tool_output", "session.verbosity", "session.sidebar",
       "session.scrollbar", "session.grouping", "session.image_preview", "session.tps", "session.markdown",
     ]);
     const items = uiSettings()
