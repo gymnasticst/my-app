@@ -425,7 +425,8 @@ function SolidTuiContent(props: SolidTuiAppProps) {
       height={4}
       borderColor={busy() ? theme().colors.accent : theme().colors.border}
       colors={theme().colors}
-      value={input()}
+      value={input}
+      cursor={cursor}
       disabled={Boolean(dialogs.dialog)}
       onChange={(value, cursorOffset) => {
         setInput(value);
