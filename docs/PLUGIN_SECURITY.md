@@ -50,7 +50,7 @@ The trust record is stored in the user's CodeAgent state directory, not in the r
 
 ## Non-interactive use and permissions
 
-Project plugin trust is separate from tool permissions. --yes approves eligible tool permission prompts; it never approves project plugins. Headless execution, API runs and subagents fail closed for untrusted project plugins. First trust the exact plugin with ca plugins trust <name> in the intended project.
+Project plugin trust is separate from tool permissions. `ca run --yes` approves eligible tool permission prompts; it never approves project plugins. Headless execution, API runs and subagents fail closed for untrusted project plugins. First trust the exact plugin with `ca plugins trust <name> --yes` in the intended project; this is a separate, explicit plugin approval action.
 
 Plugin code is arbitrary JavaScript and runs with the operating-system privileges of the CodeAgent process. Trust is not sandboxing. Do not approve plugins from repositories or authors you do not trust.
 
