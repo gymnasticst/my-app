@@ -120,3 +120,22 @@ test("provider credentials saved by the TUI are immediately resolvable and envir
   assert.equal(resolveApiKey({ provider: "mock" }), "environment-secret");
   assert.equal(credentialSource({ provider: "mock" }), "env:" + variable);
 });
+
+
+test("provider status includes models discovered and cached from the provider API", async (t) => {
+  useTemporaryHome(t);
+  const config = ConfigSchema.parse({
+    provider: {
+      mock: {
+        api: "openai",
+        options: { baseURL: "https://provider.example/v1", apiKey: "test-secret" },
+      },
+    },
+  });
+  const registry = new ProviderRegistry(config, {
+    fetchImpl: async () => Response.json({ data: [{ id: "model-b" }, { id: "model-a" }] }),
+  });
+
+  await registry.listModels("mock", { refresh: true });
+  assert.deepEqual(registry.info().find((provider) => provider.id === "mock")?.models, ["model-a", "model-b"]);
+});
