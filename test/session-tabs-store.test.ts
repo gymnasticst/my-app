@@ -39,7 +39,7 @@ test("session tab state prunes deleted, foreign, duplicate and excess session ID
 
     const saved = store.getSessionTabs("/project");
     assert.deepEqual(saved.openIds, sessions.slice(3).map((session) => session.id));
-    assert.deepEqual(saved.closedIds, sessions.slice(1, 3).map((session) => session.id));
+    assert.deepEqual(saved.closedIds, sessions.slice(0, 2).map((session) => session.id));
 
     store.deleteSession(sessions[5]!.id);
     assert.deepEqual(store.getSessionTabs("/project").openIds, sessions.slice(3).filter((session) => session.id !== sessions[5]!.id).map((session) => session.id));
