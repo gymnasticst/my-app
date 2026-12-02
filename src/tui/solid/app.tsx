@@ -1,5 +1,5 @@
 /** @jsxImportSource @opentui/solid */
-import { createEffect, createMemo, createSignal, onCleanup, Show, Switch, Match } from "solid-js";
+import { createEffect, createMemo, createSignal, onCleanup, Show, Switch, Match, untrack } from "solid-js";
 import { useKeyboard, useTerminalDimensions } from "@opentui/solid";
 import type { AgentRuntime } from "../../core/agent/runtime.js";
 import { readGlobalConfigFile, readSettings, writeGlobalConfig, writeSettings } from "../../core/config/loader.js";
@@ -181,7 +181,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
   createEffect(() => {
     const active = session.activeSession;
     if (!active) return;
-    if (!openSessionIds().includes(active.id)) setOpenSessionIds((ids) => [...ids, active.id].slice(-9));
+    if (!untrack(openSessionIds).includes(active.id)) setOpenSessionIds((ids) => [...ids, active.id].slice(-9));
     if (active.model) setModel(active.model);
     if (active.agent) setAgentName(active.agent);
   });
