@@ -1,9 +1,15 @@
 /** @jsxImportSource @opentui/solid */
-import { createEffect, For, Show } from "solid-js";
-import { TextAttributes, type ScrollBoxRenderable } from "@opentui/core";
+import { createMemo, createEffect, For } from "solid-js";
+import type { ScrollBoxRenderable } from "@opentui/core";
 import type { ThemeColors } from "../../themes.js";
-import { stripToolStatusIcon, type ViewLine } from "../../viewport.js";
-import { highlightSegments } from "../controllers/session-find.js";
+import type { ViewLine } from "../../viewport.js";
+import { TranscriptMessage } from "./transcript-message.js";
+
+interface TranscriptMessageGroup {
+  id: string;
+  role?: "user" | "assistant";
+  lines: ViewLine[];
+}
 
 export function TranscriptViewport(props: {
   height: number;
@@ -17,6 +23,20 @@ export function TranscriptViewport(props: {
 }) {
   let viewport: ScrollBoxRenderable | undefined;
   const maxOffset = () => Math.max(0, props.totalLines - props.height);
+  const messages = createMemo<TranscriptMessageGroup[]>(() => {
+    const result: TranscriptMessageGroup[] = [];
+    props.lines.forEach((line, index) => {
+      const id = line.messageId ?? line.id ?? `transcript-row-${index}`;
+      const current = result[result.length - 1];
+      if (current?.id === id) {
+        current.lines.push(line);
+        current.role ??= line.role;
+        return;
+      }
+      result.push({ id, role: line.role, lines: [line] });
+    });
+    return result;
+  });
 
   createEffect(() => {
     const target = Math.max(0, maxOffset() - props.scrollOffset);
@@ -36,33 +56,14 @@ export function TranscriptViewport(props: {
         }}
         contentOptions={{ layoutMode: "list" }}
       >
-        <For each={props.lines}>
-          {(line) => (
-            <Show
-              when={line.kind === "tool" && line.status}
-              fallback={
-                <text
-                  fg={line.dim ? props.colors.dim : (line.color ?? props.colors.text)}
-                  attributes={(line.bold || line.kind === "message-header" || line.kind === "tool-group" ? TextAttributes.BOLD : 0) | (line.italic || line.kind === "reasoning" ? TextAttributes.ITALIC : 0)}
-                  wrapMode="none"
-                  truncate
-                >
-                  <For each={highlightSegments(line.text, props.highlightQuery ?? "")}>{(segment) => segment.matched ? <span style={{ fg: props.colors.accent }}>{segment.text}</span> : segment.text}</For>
-                </text>
-              }
-            >
-              <box flexDirection="row" gap={1} height={1}>
-                <text
-                  fg={line.status === "completed" ? props.colors.success : line.status === "error" ? props.colors.error : line.status === "denied" ? props.colors.warning : props.colors.accent}
-                  wrapMode="none"
-                >
-                  {line.status === "completed" ? "DONE" : line.status === "running" ? "RUN" : line.status === "error" ? "FAIL" : line.status === "denied" ? "DENIED" : "WAIT"}
-                </text>
-                <text fg={line.color ?? props.colors.text} wrapMode="none" truncate>
-                  <For each={highlightSegments(stripToolStatusIcon(line.text), props.highlightQuery ?? "")}>{(segment) => segment.matched ? <span style={{ fg: props.colors.accent }}>{segment.text}</span> : segment.text}</For>
-                </text>
-              </box>
-            </Show>
+        <For each={messages()}>
+          {(message) => (
+            <TranscriptMessage
+              role={message.role}
+              lines={message.lines}
+              colors={props.colors}
+              highlightQuery={props.highlightQuery ?? ""}
+            />
           )}
         </For>
       </scrollbox>
