@@ -2,9 +2,39 @@
 import { For, Show, createMemo } from "solid-js";
 import { useKeyboard, usePaste } from "@opentui/solid";
 import { decodePasteBytes, stripAnsiSequences } from "@opentui/core";
-import type { DialogItem, DialogState } from "../../controllers/dialog-store.js";
+import type { DialogItem, DialogKind, DialogState } from "../../controllers/dialog-store.js";
 import type { ThemeColors } from "../../themes.js";
 import { useDialog } from "../context/dialog.js";
+
+const DIALOG_TITLES: Record<DialogKind, string> = {
+  palette: "Command palette",
+  sessions: "Sessions",
+  sessionActions: "Session actions",
+  sessionRename: "Rename session",
+  sessionDeleteConfirm: "Delete session?",
+  models: "Select model",
+  theme: "Themes",
+  agents: "Agents",
+  settings: "Settings",
+  keybindEdit: "Edit keybinding",
+  mcp: "MCP servers",
+  mcpAddName: "Add MCP server",
+  mcpAddCommand: "MCP command",
+  mcpAddRemoteName: "Remote MCP server",
+  mcpAddRemoteUrl: "Remote MCP URL",
+  providers: "Providers",
+  providerAuth: "Connect provider",
+  status: "Status",
+  usage: "Usage",
+  timeline: "Session timeline",
+  timelineActions: "Checkpoint action",
+  worktrees: "Git worktrees",
+  diffs: "Changed files",
+  diffView: "File diff",
+  git: "Git status",
+  tools: "Available tools",
+  help: "Keyboard shortcuts",
+};
 
 export function DialogHost(props: {
   colors: ThemeColors;
@@ -100,7 +130,7 @@ export function DialogHost(props: {
           height={props.height ?? 12}
           overflow="hidden"
         >
-          <text fg={props.colors.accent} wrapMode="none" truncate>{state().kind}</text>
+          <text fg={props.colors.accent} wrapMode="none" truncate>{DIALOG_TITLES[state().kind]}</text>
           <text fg={props.colors.dim} wrapMode="none" truncate>
             {state().query ? `Filter: ${state().query}` : "Type to filter · ↑↓ select · enter confirm · esc back"}
           </text>
