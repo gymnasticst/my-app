@@ -564,6 +564,18 @@ function SolidTuiContent(props: SolidTuiAppProps) {
   });
 
   createEffect(() => {
+    let cancelled = false;
+    void props.updateCheck?.then((result) => {
+      if (!cancelled && result?.updateAvailable) {
+        setNotice("Update available: " + result.latestVersion + " (current " + result.currentVersion + "). Run the update command to install it.");
+      }
+    });
+    onCleanup(() => {
+      cancelled = true;
+    });
+  });
+
+  createEffect(() => {
     const active = session.activeSession;
     setMessages(active ? [...session.messages] : []);
   });
