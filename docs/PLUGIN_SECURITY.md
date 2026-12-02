@@ -19,6 +19,14 @@ Review the source yourself, then approve one plugin:
 ca plugins trust <name>
 ~~~
 
+In an interactive terminal, CodeAgent displays the resolved path and digest and
+asks for confirmation. In a non-interactive process, approval requires the
+explicit `--yes` flag after you have reviewed the listing:
+
+~~~bash
+ca plugins trust <name> --yes
+~~~
+
 The command prints the plugin name, resolved canonical path, SHA-256 digest and trust scope before recording approval. Trust is limited to the canonical project root, plugin name, canonical file path and exact content digest. It is not a blanket approval for other repositories or future versions of the plugin.
 
 Revoke approval:
