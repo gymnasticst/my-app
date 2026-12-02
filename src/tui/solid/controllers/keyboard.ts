@@ -104,6 +104,8 @@ export function registerTuiKeyboard(deps: TuiKeyboardDependencies): void {
   });
 
   useKeyboard((key) => {
+    const eventType = key.eventType === "release" ? "release" : "press";
+    if (eventType === "release" && dialogs.dialog?.kind === "providerAuth") return;
     if (dialogs.dialog?.kind === "providerAuth") {
       key.preventDefault();
       key.stopPropagation();
@@ -160,7 +162,7 @@ export function registerTuiKeyboard(deps: TuiKeyboardDependencies): void {
       return;
     }
     if (dialogs.dialog) return;
-    if (composer()?.isFocused() && key.name === "tab" && completion()) {
+    if (eventType === "press" && composer()?.isFocused() && key.name === "tab" && completion()) {
       key.preventDefault();
       key.stopPropagation();
       acceptCompletion(key.shift ? -1 : 1);
@@ -189,9 +191,9 @@ export function registerTuiKeyboard(deps: TuiKeyboardDependencies): void {
       end: key.name === "end",
     };
     const bindings = appConfig().keybinds as KeybindConfig | undefined;
-    const wasLeaderPending = leaderPending;
+    const wasLeaderPending = eventType === "press" && leaderPending;
 
-    if (!wasLeaderPending && keybindLeaderMatches(bindings, typed, modifiers)) {
+    if (eventType === "press" && !wasLeaderPending && keybindLeaderMatches(bindings, typed, modifiers)) {
       leaderPending = true;
       if (leaderTimer) clearTimeout(leaderTimer);
       const timeoutSetting = uiSettings().find((setting) => setting.id === "leader.timeout");
@@ -205,9 +207,9 @@ export function registerTuiKeyboard(deps: TuiKeyboardDependencies): void {
     }
 
     if (wasLeaderPending) clearLeader();
-    const matches = (id: string) => keybindMatches(bindings, id, typed, modifiers, wasLeaderPending);
+    const matches = (id: string) => keybindMatches(bindings, id, typed, modifiers, wasLeaderPending, eventType);
     const consume = (id: string) => {
-      const behavior = keybindBehavior(bindings, id, typed, modifiers, wasLeaderPending);
+      const behavior = keybindBehavior(bindings, id, typed, modifiers, wasLeaderPending, eventType);
       if (behavior?.preventDefault !== false) key.preventDefault();
       if (behavior?.fallthrough !== true) key.stopPropagation();
     };
@@ -218,7 +220,7 @@ export function registerTuiKeyboard(deps: TuiKeyboardDependencies): void {
       ...Array.from({ length: 10 }, (_, index) => "session.tab.select." + (index + 1)),
       "session.page.up", "session.page.down", "session.interrupt",
     ];
-    if (wasLeaderPending && !leaderActions.some(matches)) {
+    if (eventType === "press" && wasLeaderPending && !leaderActions.some(matches)) {
       key.preventDefault();
       key.stopPropagation();
       return;
@@ -244,7 +246,7 @@ export function registerTuiKeyboard(deps: TuiKeyboardDependencies): void {
       setScrollOffset((offset) => Math.max(0, offset - Math.max(1, contentHeight() - 2)));
       return;
     }
-    if (permission.pending) {
+    if (eventType === "press" && permission.pending) {
       const answer = typed.toLowerCase() === "a" ? "allow" : typed.toLowerCase() === "y" ? "always" : typed.toLowerCase() === "d" ? "deny" : undefined;
       if (answer) {
         key.preventDefault();
@@ -408,5 +410,5 @@ export function registerTuiKeyboard(deps: TuiKeyboardDependencies): void {
       setScrollOffset(0);
     }
   
-  });
+  }, { release: true });
 }
