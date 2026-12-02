@@ -1,5 +1,6 @@
 /** @jsxImportSource @opentui/solid */
-import { createContext, createSignal, onCleanup, useContext, type ParentProps } from "solid-js";
+import { createContext, createSignal, onCleanup, useContext, type JSX, type ParentProps } from "solid-js";
+import { createComponent } from "@opentui/solid";
 import type { SessionStore } from "../../../core/session/db.js";
 import type { Session } from "../../../core/session/model.js";
 import {
@@ -52,7 +53,7 @@ export function SessionProvider(
     delete: controller.delete,
   };
 
-  return <SessionContext.Provider value={value}>{props.children}</SessionContext.Provider>;
+  return createComponent(SessionContext.Provider, { value, get children() { return props.children; } }) as unknown as JSX.Element;
 }
 
 export function useSession(): SessionContextValue {
