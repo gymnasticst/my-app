@@ -16,7 +16,7 @@ interface PriceRule {
 /**
  * Published list prices for common models, USD per 1M tokens. These are a
  * convenience for the stats view, not a billing source of truth; a `pricing`
- * block in ferro.json overrides any entry.
+ * block in codeagent.json overrides any entry.
  */
 export const DEFAULT_PRICES: PriceRule[] = [
   { match: /gpt-4o-mini/i, price: { input: 0.15, output: 0.6 } },

@@ -15,7 +15,7 @@ const DEFAULT_IGNORES = new Set([
   ".turbo",
   ".DS_Store",
   "coverage",
-  ".ferro",
+  ".ca",
   ".idea",
   ".vscode",
 ]);

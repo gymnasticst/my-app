@@ -41,16 +41,16 @@ test("websearch: sends query and API token, returns ranked source citations", as
   const server = await searchServer((_url, _token, res) => {
     res.writeHead(200, { "content-type": "application/json" });
     res.end(JSON.stringify({
-      query: { original: "Ferro coding agent", more_results_available: true },
+      query: { original: "CodeAgent coding agent", more_results_available: true },
       web: {
         results: [
           {
-            title: "Ferro Project",
-            url: "https://example.org/ferro",
+            title: "CodeAgent Project",
+            url: "https://example.org/codeagent",
             description: "An <strong>AI coding agent</strong> for terminals.",
             extra_snippets: ["Supports tools and sessions."],
           },
-          { title: "Ferro Docs", url: "https://docs.example.org/ferro", description: "Documentation." },
+          { title: "CodeAgent Docs", url: "https://docs.example.org/codeagent", description: "Documentation." },
         ],
       },
     }));
@@ -60,16 +60,16 @@ test("websearch: sends query and API token, returns ranked source citations", as
   const context = toolContext({
     websearch: { provider: "brave", apiKey: "unit-test-token", baseURL: server.baseURL, country: "UA", searchLang: "uk" },
   });
-  const result = await websearchTool.execute({ query: "Ferro coding agent", count: 5 }, context);
+  const result = await websearchTool.execute({ query: "CodeAgent coding agent", count: 5 }, context);
 
   assert.equal(server.requests.length, 1);
   assert.equal(server.requests[0]?.token, "unit-test-token");
-  assert.equal(server.requests[0]?.url.searchParams.get("q"), "Ferro coding agent");
+  assert.equal(server.requests[0]?.url.searchParams.get("q"), "CodeAgent coding agent");
   assert.equal(server.requests[0]?.url.searchParams.get("count"), "5");
   assert.equal(server.requests[0]?.url.searchParams.get("country"), "UA");
   assert.equal(server.requests[0]?.url.searchParams.get("search_lang"), "uk");
-  assert.match(result.output, /1\. Ferro Project/);
-  assert.match(result.output, /https:\/\/example\.org\/ferro/);
+  assert.match(result.output, /1\. CodeAgent Project/);
+  assert.match(result.output, /https:\/\/example\.org\/codeagent/);
   assert.match(result.output, /AI coding agent for terminals/);
   assert.equal(result.metadata?.count, 2);
   assert.equal(result.metadata?.moreResultsAvailable, true);

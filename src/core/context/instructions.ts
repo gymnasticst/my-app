@@ -65,7 +65,7 @@ export function loadInstructions(config: Config, directory: string): Instruction
     add(join(dir, "AGENTS.md"));
   }
   for (const dir of ancestors(directory)) {
-    add(join(dir, ".ferro", "AGENTS.md"));
+    add(join(dir, ".ca", "AGENTS.md"));
     add(join(dir, ".ca", "AGENTS.md"));
   }
   for (const pattern of config.instructions ?? []) {
@@ -226,7 +226,7 @@ export function extractFileMentions(text: string, directory: string): FileMentio
   return results;
 }
 export function agentFilesFor(directory: string): string[] {
-  const dirs = [appPaths().agentsDir, join(directory, ".ferro", "agents"), join(directory, ".ca", "agents")];
+  const dirs = [appPaths().agentsDir, join(directory, ".ca", "agents"), join(directory, ".ca", "agents")];
   const files: string[] = [];
   for (const dir of dirs) {
     if (!existsSync(dir)) continue;

@@ -8,7 +8,7 @@ import { buildLinuxSandboxCommand, buildSeatbeltSandboxCommand, isWithinSandboxR
 import { runCommand, which } from "../src/util/process.js";
 
 function projectDirectory(): string {
-  return mkdtempSync(join(tmpdir(), "ferro-sandbox-test-"));
+  return mkdtempSync(join(tmpdir(), "codeagent-sandbox-test-"));
 }
 
 test("sandbox config is opt-in and network is a separate option", () => {
@@ -31,7 +31,7 @@ test("Linux sandbox isolates network by default and only binds the project writa
   assert.match(sandbox.command, /--chdir.*\/workspace/);
   assert.doesNotMatch(sandbox.command, /--bind[^\n]*\/home/);
   assert.equal(sandbox.env.HOME, "/tmp");
-  assert.equal(sandbox.env.FERRO_API_KEY, undefined);
+  assert.equal(sandbox.env.CODEAGENT_API_KEY, undefined);
 });
 
 test("Linux sandbox only enables networking when explicitly requested", (t) => {
@@ -61,15 +61,15 @@ test("sandbox root checks reject siblings and parent traversal", () => {
 });
 
 test("runCommand can avoid inheriting parent secrets", async (t) => {
-  const previous = process.env.FERRO_SANDBOX_TEST_SECRET;
-  process.env.FERRO_SANDBOX_TEST_SECRET = "must-not-leak";
+  const previous = process.env.CODEAGENT_SANDBOX_TEST_SECRET;
+  process.env.CODEAGENT_SANDBOX_TEST_SECRET = "must-not-leak";
   t.after(() => {
-    if (previous === undefined) delete process.env.FERRO_SANDBOX_TEST_SECRET;
-    else process.env.FERRO_SANDBOX_TEST_SECRET = previous;
+    if (previous === undefined) delete process.env.CODEAGENT_SANDBOX_TEST_SECRET;
+    else process.env.CODEAGENT_SANDBOX_TEST_SECRET = previous;
   });
 
   const result = await runCommand({
-    command: 'printf "%s" "${FERRO_SANDBOX_TEST_SECRET:-missing}"',
+    command: 'printf "%s" "${CODEAGENT_SANDBOX_TEST_SECRET:-missing}"',
     inheritEnv: false,
     env: { PATH: process.env.PATH ?? "/usr/bin:/bin" },
     timeoutMs: 5000,
@@ -89,7 +89,7 @@ test("Linux sandbox runtime permits project writes but denies host filesystem wr
 
   const directory = projectDirectory();
   t.after(() => rmSync(directory, { recursive: true, force: true }));
-  const outsidePath = "/etc/ferro-sandbox-test-" + process.pid;
+  const outsidePath = "/etc/codeagent-sandbox-test-" + process.pid;
   const command =
     "printf sandbox-ok > sandbox-result.txt && " +
     "if touch " + outsidePath + " 2>/dev/null; then exit 44; fi && " +

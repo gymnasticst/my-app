@@ -109,7 +109,7 @@ export interface TempProject {
 }
 
 export function tempProject(files: Record<string, string> = {}): TempProject {
-  const root = mkdtempSync(join(tmpdir(), "ferro-test-"));
+  const root = mkdtempSync(join(tmpdir(), "codeagent-test-"));
   const directory = join(root, "project");
   const home = join(root, "home");
   mkdirSync(directory, { recursive: true });

@@ -314,7 +314,7 @@ export const listTool: Tool = defineTool({
       const entries = readdirSync(dir, { withFileTypes: true });
       entries.sort((a, b) => a.name.localeCompare(b.name));
       for (const entry of entries) {
-        if (["node_modules", ".git", "dist", ".ferro", "__pycache__", ".venv"].includes(entry.name)) continue;
+        if (["node_modules", ".git", "dist", ".ca", "__pycache__", ".venv"].includes(entry.name)) continue;
         const full = join(dir, entry.name);
         const rel = relative(context.directory, full).split("\\").join("/");
         if (entry.isDirectory()) {

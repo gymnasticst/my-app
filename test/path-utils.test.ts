@@ -6,7 +6,7 @@ import test from "node:test";
 import { isWithinDirectory, relativeTo, resolveInDirectory } from "../src/core/tools/path-utils.js";
 
 test("paths: resolves symlinked files to their physical target", (t) => {
-  const root = mkdtempSync(join(tmpdir(), "ferro-paths-"));
+  const root = mkdtempSync(join(tmpdir(), "codeagent-paths-"));
   const project = join(root, "project");
   const outside = join(root, "outside");
   mkdirSync(project);
@@ -22,7 +22,7 @@ test("paths: resolves symlinked files to their physical target", (t) => {
 });
 
 test("paths: canonicalizes new files beneath a symlinked parent", (t) => {
-  const root = mkdtempSync(join(tmpdir(), "ferro-paths-"));
+  const root = mkdtempSync(join(tmpdir(), "codeagent-paths-"));
   const project = join(root, "project");
   const outside = join(root, "outside");
   mkdirSync(project);
@@ -36,7 +36,7 @@ test("paths: canonicalizes new files beneath a symlinked parent", (t) => {
 });
 
 test("paths: normal project paths remain relative and inside the root", (t) => {
-  const root = mkdtempSync(join(tmpdir(), "ferro-paths-"));
+  const root = mkdtempSync(join(tmpdir(), "codeagent-paths-"));
   const project = join(root, "project");
   mkdirSync(project);
   writeFileSync(join(project, "main.ts"), "ok");

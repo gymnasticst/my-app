@@ -32,7 +32,6 @@ test("transcript uses the CodeAgent brand when an assistant agent is missing", (
   const message = { ...assistant([{ type: "text", text: "done" }]), agent: undefined };
   const rendered = render(message);
   assert.match(rendered, /◆ CodeAgent/);
-  assert.doesNotMatch(rendered, /ferro/i);
 });
 
 test("transcript markdown preference renders raw markdown source", () => {

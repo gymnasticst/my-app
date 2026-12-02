@@ -186,7 +186,7 @@ export class LocalMcpClient implements McpClient {
     const init = (await this.request("initialize", {
       protocolVersion: PROTOCOL_VERSION,
       capabilities: { roots: { listChanged: false } },
-      clientInfo: { name: "ferro", version: "0.1.0" },
+      clientInfo: { name: "codeagent", version: "0.1.0" },
     })) as Record<string, unknown>;
     this.info = (init?.serverInfo as Record<string, unknown>) ?? {};
     this.send({ jsonrpc: "2.0", method: "notifications/initialized", params: {} });
@@ -282,7 +282,7 @@ export class HttpMcpClient implements McpClient {
       params: {
         protocolVersion: PROTOCOL_VERSION,
         capabilities: {},
-        clientInfo: { name: "ferro", version: "0.1.0" },
+        clientInfo: { name: "codeagent", version: "0.1.0" },
       },
     });
     if (!response.ok) throw new CodeAgentError("MCP", `${this.name}: HTTP ${response.status} during initialize`);

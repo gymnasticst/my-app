@@ -64,7 +64,7 @@ export const webfetchTool: Tool = defineTool({
       return { title: input.url, output: "Permission denied: this URL was not fetched.", isError: true, denied: true };
     }
     const response = await fetch(input.url, {
-      headers: { "user-agent": "ferro/0.1 (+https://ferro.dev)", accept: "text/html,application/json,text/plain,*/*" },
+      headers: { "user-agent": "CodeAgent/0.3.0", accept: "text/html,application/json,text/plain,*/*" },
       redirect: "follow",
       signal: combineSignals(input.timeout ?? 30_000, context.signal),
     }).catch((error) => {

@@ -40,11 +40,11 @@ export function projectSkillsDir(directory: string): string {
 }
 
 function legacyProjectCommandsDir(directory: string): string {
-  return join(directory, ".ferro", "commands");
+  return join(directory, ".ca", "commands");
 }
 
 function legacyProjectSkillsDir(directory: string): string {
-  return join(directory, ".ferro", "skills");
+  return join(directory, ".ca", "skills");
 }
 
 function walkMarkdown(root: string): string[] {

@@ -15,7 +15,7 @@ export function createDiagnosticsTool(lsp: LspManager): Tool {
       if (!lsp.enabled) {
         return {
           title: "diagnostics",
-          output: "No language servers configured. Add an `lsp` section to ferro.json, e.g. {\"lsp\":{\"typescript\":{\"command\":[\"typescript-language-server\",\"--stdio\"]}}}.",
+          output: "No language servers configured. Add an `lsp` section to codeagent.json, e.g. {\"lsp\":{\"typescript\":{\"command\":[\"typescript-language-server\",\"--stdio\"]}}}.",
         };
       }
       let paths = input.paths?.length ? input.paths : [];

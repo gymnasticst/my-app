@@ -40,7 +40,7 @@ export class PluginHost {
 
   static async load(config: Config, directory: string): Promise<PluginHost> {
     const host = new PluginHost();
-    const dirs = [appPaths().pluginsDir, join(directory, ".ferro", "plugins")];
+    const dirs = [appPaths().pluginsDir, join(directory, ".ca", "plugins")];
     for (const dir of dirs) {
       if (!existsSync(dir)) continue;
       for (const entry of readdirSync(dir)) {

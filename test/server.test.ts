@@ -73,7 +73,7 @@ test("serve: headless API authenticates, runs a prompt and lists sessions", asyn
   const missing = await fetch(`${server.url}/sessions/nope`, { headers: auth });
   assert.equal(missing.status, 404);
 
-  const foreignSession = store.createSession({ directory: "/tmp/ferro-foreign-project", title: "private session" });
+  const foreignSession = store.createSession({ directory: "/tmp/codeagent-foreign-project", title: "private session" });
   const foreignRead = await fetch(`${server.url}/sessions/${foreignSession.id}`, { headers: auth });
   assert.equal(foreignRead.status, 404);
   assert.doesNotMatch(await foreignRead.text(), /private session/);

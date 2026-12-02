@@ -2,7 +2,7 @@ node_modules/
 dist/
 coverage/
 *.log
-.ferro/
+.ca/
 .DS_Store
 tmp/
 

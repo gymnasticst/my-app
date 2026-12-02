@@ -117,7 +117,7 @@ export const websearchTool: Tool = defineTool({
       headers: {
         accept: "application/json",
         "X-Subscription-Token": apiKey,
-        "User-Agent": "ferro/0.1 (+https://ferro.dev)",
+        "User-Agent": "CodeAgent/0.3.0",
       },
       signal: combineSignals(input.timeout ?? 30_000, context.signal),
     }).catch((error) => {
