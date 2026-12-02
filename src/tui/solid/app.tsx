@@ -5,7 +5,7 @@ import type { AgentRuntime } from "../../core/agent/runtime.js";
 import type { TodoItem } from "../../core/session/model.js";
 import { loadCommands, renderCommand } from "../../core/commands/loader.js";
 import { loadImage } from "../../core/attachments.js";
-import { saveCredential } from "../../core/auth/store.js";
+import { removeCredential, saveCredential } from "../../core/auth/store.js";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { sessionToJson, sessionToMarkdown } from "../../core/session/export.js";
@@ -45,7 +45,7 @@ const SLASH_COMMANDS = [
   "/new", "/clear", "/sessions", "/resume", "/model", "/models", "/agent",
   "/theme", "/themes", "/settings", "/providers", "/connect",
   "/init", "/reasoning", "/thinking", "/expand", "/details", "/image",
-  "/timeline", "/undo", "/redo", "/rename", "/delete", "/export", "/commands", "/help", "/quit", "/exit",
+  "/timeline", "/undo", "/redo", "/rename", "/delete", "/export", "/disconnect", "/commands", "/help", "/quit", "/exit",
 ];
 
 export interface SolidTuiAppProps extends TuiRuntime {
@@ -827,6 +827,19 @@ function SolidTuiContent(props: SolidTuiAppProps) {
       case "providers":
       case "connect":
         openProvidersDialog();
+        return;
+      case "disconnect":
+        if (!arg) {
+          setError("Usage: /disconnect <provider>");
+          return;
+        }
+        if (removeCredential(arg)) {
+          props.providers.refresh(arg);
+          setNotice("Disconnected provider " + arg + ".");
+          setError(undefined);
+        } else {
+          setError("No stored API key found for " + arg + ".");
+        }
         return;
       case "reasoning":
       case "thinking":
