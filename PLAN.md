@@ -117,8 +117,8 @@ file change. The installed command starts and prints help.
 - [ ] Add process-level SIGKILL tests, recovery for interrupted messages created
   before snapshot registration, and concurrent-process/session lease handling.
 - [ ] Automatic and manual context compaction with persisted summaries.
-- [ ] Ordered permission rules with action/resource matching and per-agent/session
-  precedence.
+- [x] Ordered permission rules with last-match-wins resource matching, global-to-agent layering, and session-scoped saved approvals.
+- [x] Enforce dedicated read/glob/grep/skill permission actions on their built-in tool paths.
 
 ### P1: OpenCode parity depth
 
