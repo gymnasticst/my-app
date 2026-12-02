@@ -109,8 +109,6 @@ export async function runTui(options: TuiOptions): Promise<number> {
       ),
       renderer,
     );
-    // Keep the OpenTUI frame scheduler live while the Solid tree handles bursty input updates.
-    renderer.start();
     await new Promise<void>((resolveExit) => {
       if (renderer!.isDestroyed) {
         resolveExit();
