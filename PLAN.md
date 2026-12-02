@@ -47,7 +47,7 @@ parity ledger and CI:
 
 - [x] CLI and non-interactive runner.
 - [x] OpenTUI with transcript, composer, permission prompts, command palette,
-  model/agent/session pickers, themes and up to nine session tabs.
+  model/agent/session pickers, themes, native transcript scrolling and up to ten session tabs with numeric shortcuts.
 - [x] OpenAI-compatible and Anthropic streaming adapters.
 - [x] Custom provider endpoints, credential storage, retry and timeout handling.
 - [x] Agent tool loop with read/write/edit/list/glob/grep/bash/todo/task tools.
@@ -82,7 +82,7 @@ status, a gap description and a test/verification requirement.
 - [x] Provider registry, model listing and credential store.
 - [x] Streamed tool loop, permissions and approval prompts.
 - [x] SQLite sessions, resume, export, undo and redo.
-- [x] SolidJS + OpenTUI runtime, transcript, composer, pickers, palette and session tabs.
+- [x] SolidJS + OpenTUI runtime, native scrollbox transcript, composer, pickers, palette and ten persistent session tabs.
 - [x] CLI commands, JSONL mode and diagnostics.
 - [x] MCP client/manager, local plugin host and AGENTS.md instructions.
 - [x] Unit, agent-loop, CLI, API and TUI test suites exist.
