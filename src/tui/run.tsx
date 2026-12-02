@@ -106,6 +106,9 @@ export async function runTui(options: TuiOptions): Promise<number> {
           debugInputCount = events.length;
         }
       }, 50);
+      renderer._internalKeyInput.onInternal("keypress", (event) => {
+        traceInput("internal-dispatch", { name: event.name, sequence: event.sequence, focused: renderer?.currentFocusedRenderable?.constructor.name ?? "none" });
+      });
       renderer.keyInput.prependListener("keypress", (event) => {
         const focused = renderer?.currentFocusedRenderable?.constructor.name ?? "none";
         traceInput("global-before", { name: event.name, sequence: event.sequence, raw: event.raw, ctrl: event.ctrl, shift: event.shift, option: event.option, defaultPrevented: event.defaultPrevented, propagationStopped: event.propagationStopped, focused });
