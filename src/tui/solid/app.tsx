@@ -1,6 +1,7 @@
 /** @jsxImportSource @opentui/solid */
 import { createEffect, createMemo, createSignal, onCleanup, Show, Switch, Match, For, untrack } from "solid-js";
-import { useKeyboard, useRenderer, useTerminalDimensions } from "@opentui/solid";
+import { useKeyboard, usePaste, useRenderer, useTerminalDimensions } from "@opentui/solid";
+import { decodePasteBytes, stripAnsiSequences } from "@opentui/core";
 import type { AgentRuntime } from "../../core/agent/runtime.js";
 import type { TodoItem } from "../../core/session/model.js";
 import { loadCommands, renderCommand } from "../../core/commands/loader.js";
@@ -268,6 +269,15 @@ function SolidTuiContent(props: SolidTuiAppProps) {
     }
     return undefined;
   };
+
+  usePaste((event) => {
+    if (dialogs.dialog?.kind !== "providerAuth") return;
+    const pasted = stripAnsiSequences(decodePasteBytes(event.bytes)).replace(/[\\r\\n]/g, "");
+    if (!pasted) return;
+    event.preventDefault();
+    event.stopPropagation();
+    setSecretInput((value) => value + pasted);
+  });
 
   useKeyboard((key) => {
     if (dialogs.dialog?.kind === "providerAuth") {
