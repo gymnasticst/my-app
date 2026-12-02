@@ -1,0 +1,125 @@
+import type { Accessor, Setter } from "solid-js";
+import type { AgentContextValue } from "../context/agent.js";
+import type { RouteContextValue } from "../context/route.js";
+import type { SessionContextValue } from "../context/session.js";
+import type { ProviderRegistry } from "../../../core/providers/registry.js";
+import type { SessionMessage } from "../../../core/session/model.js";
+import type { CompletionState } from "./completion.js";
+
+export interface QueuedPrompt {
+  prompt: string;
+  images: string[];
+}
+
+interface PromptHistory {
+  add(prompt: string): void;
+  reset(): void;
+}
+
+export interface PromptSubmitDependencies {
+  setInput: Setter<string>;
+  setCompletion: Setter<CompletionState | undefined>;
+  promptHistory: PromptHistory;
+  runSlashCommand(prompt: string): void;
+  busy: Accessor<boolean>;
+  attachments: Accessor<string[]>;
+  setAttachments: Setter<string[]>;
+  queuedPrompts: Accessor<QueuedPrompt[]>;
+  setQueuedPrompts: Setter<QueuedPrompt[]>;
+  setNotice: Setter<string | undefined>;
+  model: Accessor<string | undefined>;
+  setError: Setter<string | undefined>;
+  providers: ProviderRegistry;
+  session: SessionContextValue;
+  route: RouteContextValue;
+  openSessionIds: Accessor<string[]>;
+  setOpenSessionIds: Setter<string[]>;
+  agentName: Accessor<string>;
+  setScrollOffset: Setter<number>;
+  completionController: { invalidate(): void };
+  setBusy: Setter<boolean>;
+  setActivity: Setter<string>;
+  agent: AgentContextValue;
+  setMessages: Setter<SessionMessage[]>;
+}
+
+/** Owns prompt validation, session creation, queueing and the AgentRuntime round trip. */
+export function createPromptSubmitHandler(deps: PromptSubmitDependencies) {
+  const submit = async (value: string, queuedImages?: string[]): Promise<void> => {
+    const prompt = value.trim();
+    if (!prompt) return;
+    if (prompt.startsWith("/")) {
+      setInput("");
+      setCompletion(undefined);
+      promptHistory.reset();
+      runSlashCommand(prompt);
+      return;
+    }
+    if (busy()) {
+      const images = queuedImages ?? attachments();
+      setAttachments([]);
+      setQueuedPrompts((items) => [...items, { prompt, images }]);
+      promptHistory.add(prompt);
+      setInput("");
+      setCompletion(undefined);
+      setNotice("Prompt queued (" + (queuedPrompts().length + 1) + ").");
+      return;
+    }
+    const selectedModel = model();
+    if (!selectedModel) {
+      setError("No model configured. Configure a provider and select a model before sending a prompt.");
+      return;
+    }
+
+    try {
+      deps.providers.resolveModel(selectedModel);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause));
+      return;
+    }
+
+    const active = session.activeSession;
+    const target = route.data.type === "session" && active && openSessionIds().includes(active.id)
+      ? active
+      : session.create({ agent: agentName(), model: selectedModel });
+    setOpenSessionIds((ids) => ids.includes(target.id) ? ids : [...ids, target.id].slice(-10));
+    route.navigate({ type: "session", sessionId: target.id });
+    promptHistory.add(prompt);
+    setScrollOffset(0);
+    setInput("");
+    setCompletion(undefined);
+    setError(undefined);
+    completionController.invalidate();
+    setBusy(true);
+    setActivity("Starting agent…");
+    const images = queuedImages ?? attachments();
+    setAttachments([]);
+
+    await agent.run({
+      prompt,
+      sessionId: target.id,
+      agent: agentName(),
+      model: selectedModel,
+      ...(images.length ? { images } : {}),
+    }, {
+      onSuccess: (result) => {
+        session.refresh();
+        setMessages([...session.messages]);
+        if (result.error) setError(result.error);
+      },
+      onError: (cause) => setError(cause instanceof Error ? cause.message : String(cause)),
+      onFinally: () => {
+        completionController.invalidate();
+        setBusy(false);
+        setActivity("");
+        const next = queuedPrompts()[0];
+        if (next) {
+          setQueuedPrompts((items) => items.slice(1));
+          void submit(next.prompt, next.images);
+        }
+      },
+    });
+  
+  };
+  return submit;
+}
