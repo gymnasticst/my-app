@@ -246,3 +246,11 @@ critical parity gaps remain.
 - Skills: https://opencode.ai/docs/skills
 - Plugins: https://opencode.ai/docs/build/plugins
 - Snapshots: https://opencode.ai/docs/snapshots
+
+
+## Repository execution policy
+
+- The only working branch is `main`. Implement approved work directly on `main`; do not create feature branches or pull requests for routine development.
+- Before reusing any existing non-main branch, compare it with `main` and selectively carry over only verified, still-missing changes. Do not merge stale histories wholesale.
+- Delete non-main branches once their unique work is either safely incorporated or confirmed obsolete. Never delete a branch with unreviewed unique work.
+- The complete OpenCode-compatible TUI migration is tracked in [Issue #25](https://github.com/gymnasticst/my-app/issues/25). SolidJS scaffolding is not acceptance; completion requires the issue's interaction, runtime and verification criteria.
