@@ -134,21 +134,17 @@ test("cli: --help lists the command surface", async () => {
 });
 
 
-test("auth: CODEAGENT_API_KEY is canonical and FERRO_API_KEY remains a fallback", () => {
-  const names = ["CODEAGENT_API_KEY_EXAMPLE", "FERRO_API_KEY_EXAMPLE", "EXAMPLE_API_KEY"];
+test("auth: CodeAgent API key is canonical and provider env remains fallback", () => {
+  const names = ["CODEAGENT_API_KEY_EXAMPLE", "EXAMPLE_API_KEY"];
   const previous = names.map((name) => [name, process.env[name]] as const);
   try {
     for (const name of names) delete process.env[name];
     process.env.CODEAGENT_API_KEY_EXAMPLE = "codeagent-key";
-    process.env.FERRO_API_KEY_EXAMPLE = "legacy-key";
     process.env.EXAMPLE_API_KEY = "provider-key";
     assert.equal(envKeyName("example"), "CODEAGENT_API_KEY_EXAMPLE");
     assert.equal(resolveApiKey({ provider: "example", builtinEnv: ["EXAMPLE_API_KEY"] }), "codeagent-key");
 
     delete process.env.CODEAGENT_API_KEY_EXAMPLE;
-    assert.equal(resolveApiKey({ provider: "example", builtinEnv: ["EXAMPLE_API_KEY"] }), "legacy-key");
-
-    delete process.env.FERRO_API_KEY_EXAMPLE;
     assert.equal(resolveApiKey({ provider: "example", builtinEnv: ["EXAMPLE_API_KEY"] }), "provider-key");
   } finally {
     for (const [name, value] of previous) {
