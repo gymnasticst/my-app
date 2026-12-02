@@ -124,7 +124,7 @@ test("TUI receives typing, bracketed paste and shortcuts through a real PTY", { 
   };
 
   try {
-    await waitForOutput(() => output.includes("Ask CodeAgent to build"), "the Home composer", 12_000);
+    await waitForOutput(() => output.includes("Fix a TODO in the codebase"), "the Home composer", 12_000);
 
     child.stdin.write("!");
     await waitForTrace((trace) => trace.includes('"event":"shell-mode","enabled":true'), "enter shell mode with !", 5_000);
