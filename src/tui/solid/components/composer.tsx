@@ -123,6 +123,13 @@ export function PromptComposer(props: {
             nativeSessionBlocked: (renderer as any).nativeSession?.blocked ?? false,
             nativeSessionOutputPending: Boolean((renderer as any).nativeSession?.output),
             nativeSessionIdleWaiting: Boolean((renderer as any).nativeSession?.idleWait),
+            controlState: renderer.controlState,
+            renderTimeoutPending: Boolean((renderer as any).renderTimeout),
+            cancelReadyFramePending: Boolean((renderer as any).cancelReadyFrame),
+            immediateRerenderRequested: Boolean((renderer as any).immediateRerenderRequested),
+            nativeTerminalTransitionPending: Boolean((renderer as any).nativeTerminalTransition),
+            nativeResizeWaitPending: Boolean((renderer as any).nativeResizeWait),
+            pendingNativeResize: Boolean((renderer as any).pendingNativeResize),
           });
           props.onChange?.(input?.plainText ?? "", input?.cursorOffset ?? 0);
           syncEditorViewport(input);
@@ -149,6 +156,13 @@ export function PromptComposer(props: {
               nativeSessionBlocked: (renderer as any).nativeSession?.blocked ?? false,
               nativeSessionOutputPending: Boolean((renderer as any).nativeSession?.output),
               nativeSessionIdleWaiting: Boolean((renderer as any).nativeSession?.idleWait),
+              controlState: renderer.controlState,
+              renderTimeoutPending: Boolean((renderer as any).renderTimeout),
+              cancelReadyFramePending: Boolean((renderer as any).cancelReadyFrame),
+              immediateRerenderRequested: Boolean((renderer as any).immediateRerenderRequested),
+              nativeTerminalTransitionPending: Boolean((renderer as any).nativeTerminalTransition),
+              nativeResizeWaitPending: Boolean((renderer as any).nativeResizeWait),
+              pendingNativeResize: Boolean((renderer as any).pendingNativeResize),
             });
           });
         }}
