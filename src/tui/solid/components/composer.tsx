@@ -8,6 +8,8 @@ export interface PromptComposerHandle {
   blur(): void;
   clear(): void;
   getText(): string;
+  getCursorOffset(): number;
+  setText(value: string, cursorOffset?: number): void;
   isFocused(): boolean;
 }
 
@@ -18,7 +20,7 @@ export function PromptComposer(props: {
   value?: string;
   disabled?: boolean;
   placeholder?: string;
-  onChange?: (value: string) => void;
+  onChange?: (value: string, cursorOffset: number) => void;
   onSubmit?: (value: string) => void;
   onInterrupt?: () => void;
   onReady?: (handle: PromptComposerHandle | undefined) => void;
@@ -33,6 +35,11 @@ export function PromptComposer(props: {
       props.onChange?.("");
     },
     getText: () => input?.plainText ?? "",
+    getCursorOffset: () => input?.cursorOffset ?? 0,
+    setText: (value, cursorOffset) => {
+      input?.setText(value);
+      if (input && cursorOffset !== undefined) input.cursorOffset = Math.max(0, Math.min(value.length, cursorOffset));
+    },
     isFocused: () => input?.focused ?? false,
   };
 
@@ -62,7 +69,7 @@ export function PromptComposer(props: {
         placeholderColor={props.colors.dim}
         textColor={props.colors.text}
         focusedTextColor={props.colors.text}
-        onContentChange={() => props.onChange?.(input?.plainText ?? "")}
+        onContentChange={() => props.onChange?.(input?.plainText ?? "", input?.cursorOffset ?? 0)}
         onKeyDown={(event: KeyEvent) => {
           if (event.name === "escape" && props.onInterrupt) {
             event.preventDefault();
