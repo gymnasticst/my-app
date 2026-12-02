@@ -164,8 +164,8 @@ function bindingItems(value: KeybindValue | undefined): BindingItem[] {
 }
 
 function itemMatches(item: BindingItem, typed: string, key: KeyModifiers, leaderPending: boolean, eventType: "press" | "release" = "press"): boolean {
-  if (eventType === "release" && !isDescriptor(item)) return false;
-  if (isDescriptor(item) && item.event && item.event !== eventType) return false;
+  if (!isDescriptor(item) && eventType === "release") return false;
+  if (isDescriptor(item) && (item.event ?? "press") !== eventType) return false;
   const strokes = typeof item === "string"
     ? item.split(",")
     : [isKeyStroke(item) ? strokeFromObject(item) : typeof item.key === "string" ? item.key : strokeFromObject(item.key)];
