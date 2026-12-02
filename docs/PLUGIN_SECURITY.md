@@ -7,7 +7,7 @@ CodeAgent supports JavaScript hook modules in two locations. Their trust policie
 
 ## Review, trust and revoke
 
-List project plugins and inspect their canonical paths:
+List project plugins and inspect their trust status, canonical paths and SHA-256 digests:
 
 ~~~bash
 ca plugins list
