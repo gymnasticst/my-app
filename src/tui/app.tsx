@@ -42,6 +42,7 @@ import {
   reopenLastClosedTab,
   type TabState,
 } from "./tab-state.js";
+import { executeAgentRun } from "./controllers/agent-runner.js";
 import { useSessionTabs } from "./controllers/use-session-tabs.js";
 import { usePromptHistory } from "./controllers/use-prompt-history.js";
 import { useSessionWorkspace } from "./controllers/use-session-workspace.js";
@@ -585,25 +586,25 @@ function AppContent(props: AppProps): React.ReactNode {
     controllerRef.current = controller;
     const seq = ++runSeqRef.current;
 
-    try {
-      const result = await runtimeRef.current.run({
-        prompt,
-        sessionId: sessionIdRef.current,
-        agent: agentRef.current,
-        model: modelRef.current,
-        images: pendingImages,
-        signal: controller.signal,
-      });
-      if (seq !== runSeqRef.current) return;
-      if (!sessionIdRef.current) bindSession(result.sessionId, result.session.title);
-      refreshSession(result.sessionId);
-      if (result.error) setErrorText(result.error);
-    } catch (error) {
-      if (seq !== runSeqRef.current) return;
-      const message = errorMessage(error);
-      if (!/abort/i.test(message)) setErrorText(message);
-    } finally {
-      if (seq === runSeqRef.current) {
+    await executeAgentRun(runtimeRef.current!, {
+      prompt,
+      sessionId: sessionIdRef.current,
+      agent: agentRef.current,
+      model: modelRef.current,
+      images: pendingImages,
+      signal: controller.signal,
+    }, {
+      isCurrent: () => seq === runSeqRef.current,
+      onSuccess: (result) => {
+        if (!sessionIdRef.current) bindSession(result.sessionId, result.session.title);
+        refreshSession(result.sessionId);
+        if (result.error) setErrorText(result.error);
+      },
+      onError: (error) => {
+        const message = errorMessage(error);
+        if (!/abort/i.test(message)) setErrorText(message);
+      },
+      onFinally: () => {
         setBusy(false);
         busyRef.current = false;
         controllerRef.current = undefined;
@@ -621,8 +622,8 @@ function AppContent(props: AppProps): React.ReactNode {
             : "Starting queued prompt.");
           void submitPromptRef.current(queued.next.text, queued.next.images);
         }
-      }
-    }
+      },
+    });
   };
   submitPromptRef.current = submitPrompt;
 
