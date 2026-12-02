@@ -31,6 +31,7 @@ export function PromptComposer(props: {
   const renderer = useRenderer();
   let input: TextareaRenderable | undefined;
   let disposed = false;
+  let timerProbeScheduled = false;
   const getValue = () => {
     const value = typeof props.value === "function" ? props.value() : props.value;
     return value ?? "";
@@ -145,6 +146,10 @@ export function PromptComposer(props: {
             pendingNativeResize: Boolean((renderer as any).pendingNativeResize),
           });
           props.onChange?.(input?.plainText ?? "", input?.cursorOffset ?? 0);
+          if (!timerProbeScheduled) {
+            timerProbeScheduled = true;
+            setTimeout(() => recordTuiTestState("child-timer-fired"), 100);
+          }
           syncEditorViewport(input);
           renderer.requestRender();
           const scheduler = renderer.getSchedulerState();
