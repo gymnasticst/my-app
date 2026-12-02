@@ -67,5 +67,10 @@ export function createCompletionController(
     return undefined;
   };
 
-  return { compute };
+  return {
+    compute,
+    invalidate() {
+      fileCache = undefined;
+    },
+  };
 }
