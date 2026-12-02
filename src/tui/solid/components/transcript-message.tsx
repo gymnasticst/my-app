@@ -65,7 +65,7 @@ export function TranscriptMessage(props: {
             </Match>
             <Match when={line.kind === "tool-group"}>
               <box height={1} paddingLeft={1} backgroundColor={props.colors.surface}>
-                <text height={1} fg={line.color ?? props.colors.secondary} attributes={1} wrapMode="none" truncate>
+                <text height={1} fg={line.color ?? props.colors.secondary} attributes={TextAttributes.BOLD} wrapMode="none" truncate>
                   {highlighted(line.text)}
                 </text>
               </box>
@@ -96,7 +96,7 @@ export function TranscriptMessage(props: {
             </Match>
             <Match when={line.kind === "error"}>
               <box height={1} paddingLeft={1} backgroundColor={props.colors.surface}>
-                <text height={1} fg={line.color ?? props.colors.error} attributes={1} wrapMode="none" truncate>
+                <text height={1} fg={line.color ?? props.colors.error} attributes={TextAttributes.BOLD} wrapMode="none" truncate>
                   {highlighted(line.text)}
                 </text>
               </box>
