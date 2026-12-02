@@ -34,7 +34,7 @@ export async function createSolidTuiServices(options: {
 
   return {
     runtime,
-    permissions,
+    permissionQueue: permissions,
     async dispose() {
       permissions.denyAll();
       await runtimeController.stop({ store: false });
