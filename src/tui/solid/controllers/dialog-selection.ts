@@ -240,6 +240,8 @@ export function createDialogSelectionHandler(deps: DialogSelectionDependencies) 
             }
           } else if (state.kind === "settings") {
             applySetting(item.value);
+            openSettingsDialog();
+            return;
           } else if (state.kind === "theme") {
             const selected = getTheme(item.value);
             setTheme(selected);
