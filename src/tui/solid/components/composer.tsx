@@ -50,6 +50,17 @@ export function PromptComposer(props: {
     }
   });
 
+  createEffect(() => {
+    const disabled = Boolean(props.disabled);
+    const current = input;
+    if (!current) return;
+    queueMicrotask(() => {
+      if (current.isDestroyed) return;
+      if (disabled) current.blur();
+      else current.focus();
+    });
+  });
+
   onCleanup(() => props.onReady?.(undefined));
 
   return (
@@ -90,8 +101,14 @@ export function PromptComposer(props: {
           if (props.value !== undefined && renderable.plainText !== props.value) {
             renderable.setText(props.value);
           }
-          renderable.focus();
-          props.onReady?.(handle);
+          // OpenTUI registers focusable renderables when they enter the retained
+          // tree. Focusing from the ref callback can run before that insertion.
+          queueMicrotask(() => {
+            if (renderable.isDestroyed) return;
+            if (props.disabled) renderable.blur();
+            else renderable.focus();
+            props.onReady?.(handle);
+          });
         }}
       />
     </box>

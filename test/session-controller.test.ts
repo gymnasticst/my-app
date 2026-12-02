@@ -110,3 +110,12 @@ test("delete removes a project session and selects a replacement when active", (
   assert.equal(controller.getSnapshot().activeSession?.id, "s-2");
   assert.deepEqual(controller.getSnapshot().sessions.map((session) => session.id), ["s-2"]);
 });
+
+
+test("home starts without implicitly activating a persisted session", () => {
+  const { store } = fixture();
+  const controller = createSessionController(store, "/project");
+  assert.equal(controller.getSnapshot().activeSession, undefined);
+  assert.deepEqual(controller.getSnapshot().messages, []);
+  assert.deepEqual(controller.getSnapshot().sessions.map((session) => session.id), ["s-1", "s-2"]);
+});

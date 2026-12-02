@@ -24,9 +24,11 @@ export function createSessionController(
   initialSessionId?: string,
 ): SessionController {
   let sessions = store.listSessions({ directory, limit: 100 });
+  // Home is a real empty route. Do not silently activate the newest
+  // persisted session when no session was explicitly requested.
   let activeSession = initialSessionId
     ? sessions.find((session) => session.id === initialSessionId) ?? store.getSession(initialSessionId)
-    : sessions[0];
+    : undefined;
   if (activeSession && activeSession.directory !== directory) activeSession = undefined;
   let messages = activeSession ? store.listMessages(activeSession.id) : [];
   const listeners = new Set<() => void>();

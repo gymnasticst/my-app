@@ -2,17 +2,21 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createComponent, testRender } from "@opentui/solid";
 import { getTheme } from "../src/tui/themes.js";
-import { PromptComposer } from "../src/tui/solid/components/composer.js";
+import { PromptComposer, type PromptComposerHandle } from "../src/tui/solid/components/composer.js";
 
-test("prompt composer focuses its textarea when mounted", async () => {
-  let focused = false;
+test("prompt composer focuses its textarea after it is mounted", async () => {
+  let handle: PromptComposerHandle | undefined;
+  let changed = "";
   const setup = await testRender(
     () => createComponent(PromptComposer, {
       height: 4,
       borderColor: getTheme("codeagent").colors.border,
       colors: getTheme("codeagent").colors,
-      onReady: (handle) => {
-        focused = handle?.isFocused() ?? false;
+      onReady: (value) => {
+        handle = value;
+      },
+      onChange: (value) => {
+        changed = value;
       },
     }),
     { width: 100, height: 12 },
@@ -20,7 +24,42 @@ test("prompt composer focuses its textarea when mounted", async () => {
 
   try {
     await setup.renderOnce();
-    assert.equal(focused, true);
+    await new Promise((resolve) => queueMicrotask(resolve));
+    assert.equal(handle?.isFocused(), true);
+
+    handle?.setText("typed input");
+    assert.equal(changed, "typed input");
+  } finally {
+    setup.renderer.destroy();
+  }
+});
+
+test("prompt composer releases focus while disabled and restores it when enabled", async () => {
+  const [disabled, setDisabled] = (await import("solid-js")).createSignal(false);
+  let handle: PromptComposerHandle | undefined;
+  const setup = await testRender(
+    () => createComponent(PromptComposer, {
+      height: 4,
+      borderColor: getTheme("codeagent").colors.border,
+      colors: getTheme("codeagent").colors,
+      get disabled() { return disabled(); },
+      onReady: (value) => {
+        handle = value;
+      },
+    }),
+    { width: 100, height: 12 },
+  );
+
+  try {
+    await setup.renderOnce();
+    await new Promise((resolve) => queueMicrotask(resolve));
+    assert.equal(handle?.isFocused(), true);
+    setDisabled(true);
+    await new Promise((resolve) => queueMicrotask(resolve));
+    assert.equal(handle?.isFocused(), false);
+    setDisabled(false);
+    await new Promise((resolve) => queueMicrotask(resolve));
+    assert.equal(handle?.isFocused(), true);
   } finally {
     setup.renderer.destroy();
   }
