@@ -326,6 +326,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
       ["Previous tab", "session.tab.previous"],
       ["Close tab", "session.tab.close"],
       ["Reopen closed tab", "session.tab.reopen"],
+      ...Array.from({ length: 10 }, (_, index) => ["Select tab " + (index + 1), "session.tab.select." + (index + 1)] as [string, string]),
       ["Interrupt agent", "session.interrupt"],
       ["Scroll up", "session.page.up"],
       ["Scroll down", "session.page.down"],
@@ -473,8 +474,9 @@ function SolidTuiContent(props: SolidTuiAppProps) {
     const leaderActions = [
       "command.palette.show", "provider.list", "editor.open", "open.menu", "session.new", "session.list", "prompt.queue",
       "model.list", "agent.list", "theme.switch", "settings.open", "session.timeline", "session.export", "session.undo", "session.redo", "session.tab.close",
-      "session.tab.next", "session.tab.previous", "session.tab.reopen", "session.page.up",
-      "session.page.down", "session.interrupt",
+      "session.tab.next", "session.tab.previous", "session.tab.reopen",
+      ...Array.from({ length: 10 }, (_, index) => "session.tab.select." + (index + 1)),
+      "session.page.up", "session.page.down", "session.interrupt",
     ];
     if (wasLeaderPending && !leaderActions.some(matches)) {
       key.preventDefault();
@@ -660,6 +662,15 @@ function SolidTuiContent(props: SolidTuiAppProps) {
       key.preventDefault();
       key.stopPropagation();
       reopenSessionTab();
+      return;
+    }
+    const selectedTab = Array.from({ length: 10 }, (_, index) => index + 1)
+      .find((index) => matches("session.tab.select." + index));
+    if (selectedTab) {
+      key.preventDefault();
+      key.stopPropagation();
+      const target = openTabs()[selectedTab - 1];
+      if (target) switchSession(target.id);
       return;
     }
     if (matches("session.tab.close")) {
