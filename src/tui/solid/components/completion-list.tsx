@@ -8,7 +8,7 @@ export interface CompletionListItem {
 }
 
 export function CompletionList(props: {
-  items: CompletionListItem[];
+  items: readonly CompletionListItem[];
   selectedIndex: number;
   colors: ThemeColors;
   onSelect(index: number): void;
