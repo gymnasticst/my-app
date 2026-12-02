@@ -1419,9 +1419,10 @@ function SolidTuiContent(props: SolidTuiAppProps) {
         </box>
       </Show>
       <Show when={queuedPrompts().length > 0}>
-        <box paddingLeft={1} paddingRight={1}>
+        <row paddingLeft={1} paddingRight={1} gap={2}>
           <text fg={theme().colors.accent} wrapMode="none" truncate>Queued prompts: {queuedPrompts().length}</text>
-        </box>
+          <text fg={theme().colors.error} wrapMode="none" onMouseUp={() => setQueuedPrompts([])}>[Clear queue]</text>
+        </row>
       </Show>
       <Show when={completion()}>
         <box
