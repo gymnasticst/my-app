@@ -11,6 +11,17 @@ import { listProjectPlugins } from "./trust.js";
 
 const log = createLogger("plugin");
 
+function immutableClone<T>(value: T): T {
+  const clone = structuredClone(value);
+  const freeze = (item: unknown): void => {
+    if (!item || typeof item !== "object" || Object.isFrozen(item)) return;
+    Object.freeze(item);
+    for (const child of Object.values(item as Record<string, unknown>)) freeze(child);
+  };
+  freeze(clone);
+  return clone;
+}
+
 export interface PluginContext {
   directory: string;
   config: Config;
@@ -122,8 +133,11 @@ export class PluginHost {
       const hook = plugin.hooks["tool.execute.before"];
       if (!hook) continue;
       try {
-        const result = await hook({ ...input, args });
-        if (result && typeof result === "object" && "args" in result) args = (result as { args: unknown }).args;
+        const hookInput = structuredClone({ ...input, args });
+        const result = await hook(hookInput);
+        args = result && typeof result === "object" && "args" in result
+          ? (result as { args: unknown }).args
+          : hookInput.args;
       } catch (error) {
         log.warn("tool.execute.before hook failed", { plugin: plugin.name, error: String(error) });
       }
@@ -137,7 +151,10 @@ export class PluginHost {
       const hook = plugin.hooks["tool.execute.after"];
       if (!hook) continue;
       try {
-        const next = await hook({ ...input, args: input.args }, result);
+        const next = await hook(
+          immutableClone({ ...input, args: input.args }),
+          immutableClone(result),
+        );
         if (!next || typeof next !== "object" || typeof next.output !== "string") continue;
         // Hooks may format the visible result, but cannot change execution status,
         // denial state or tool metadata after the permission/schema boundary.
