@@ -710,12 +710,14 @@ function SolidTuiContent(props: SolidTuiAppProps) {
       setActivity("");
     }
     setQueuedPrompts([]);
+    setScrollOffset(0);
     setOpenSessionIds((ids) => ids.includes(id) ? ids : [...ids, id].slice(-9));
     route.navigate({ type: "session", sessionId: id });
   };
 
   const createNewSession = () => {
     setQueuedPrompts([]);
+    setScrollOffset(0);
     if (busy()) {
       agent.cancel();
       permission.denyAll();
@@ -736,6 +738,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
     if (index < 0) return;
     const next = current.filter((value) => value !== id);
     setOpenSessionIds(next);
+    setScrollOffset(0);
     setClosedSessionIds((ids) => [...ids.filter((value) => value !== id), id].slice(-9));
     if (session.activeSession?.id !== id) return;
     setQueuedPrompts([]);
@@ -1042,6 +1045,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
     setOpenSessionIds((ids) => ids.includes(target.id) ? ids : [...ids, target.id].slice(-9));
     route.navigate({ type: "session", sessionId: target.id });
     promptHistory.add(prompt);
+    setScrollOffset(0);
     setInput("");
     setCompletion(undefined);
     setError(undefined);
