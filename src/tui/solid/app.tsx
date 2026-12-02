@@ -100,6 +100,9 @@ function SolidTuiContent(props: SolidTuiAppProps) {
   const [busy, setBusy] = createSignal(false);
   const [activity, setActivity] = createSignal("");
   const [error, setError] = createSignal<string>();
+  const [notice, setNotice] = createSignal<string>();
+  const [pendingSnapshotId, setPendingSnapshotId] = createSignal<string>();
+  const [pendingSnapshotAction, setPendingSnapshotAction] = createSignal<"undo" | "redo">();
   const [messages, setMessages] = createSignal([...session.messages]);
   const [todos, setTodos] = createSignal<TodoItem[]>(session.activeSession?.todo ?? []);
   const [scrollOffset, setScrollOffset] = createSignal(0);
@@ -155,6 +158,39 @@ function SolidTuiContent(props: SolidTuiAppProps) {
       });
     dialogs.open({ kind: "settings", query: "", index: 0 }, items);
   };
+  const openTimelineDialog = () => {
+    const sessionId = session.activeSession?.id;
+    if (!sessionId) {
+      setError("Open a session before viewing its timeline.");
+      return;
+    }
+    const snapshots = props.snapshots.list(sessionId);
+    dialogs.open({ kind: "timeline", query: "", index: 0 }, snapshots.map((snapshot) => ({
+      value: snapshot.id,
+      label: snapshot.id.slice(-8) + " · " + snapshot.files.length + " file(s)",
+      hint: snapshot.state + " · " + new Date(snapshot.createdAt).toLocaleString(),
+    })));
+  };
+
+  const requestSnapshotAction = (action: "undo" | "redo") => {
+    const sessionId = session.activeSession?.id;
+    if (!sessionId) {
+      setError("Open a session before using " + action + ".");
+      return;
+    }
+    const snapshot = action === "undo" ? props.snapshots.lastActive(sessionId) : props.snapshots.lastUndone(sessionId);
+    if (!snapshot) {
+      setError(action === "undo" ? "Nothing to undo in this session." : "Nothing to redo in this session.");
+      return;
+    }
+    setPendingSnapshotId(snapshot.id);
+    setPendingSnapshotAction(action);
+    dialogs.open({ kind: "snapshotConfirm", query: "", index: 0 }, [
+      { value: "confirm", label: action === "undo" ? "Confirm undo" : "Confirm redo", hint: snapshot.files.length + " file(s) will be restored" },
+      { value: "cancel", label: "Cancel" },
+    ]);
+  };
+
   const openHelpDialog = () => {
     const bindings = appConfig().keybinds as KeybindConfig | undefined;
     const actions: Array<[string, string]> = [
@@ -187,6 +223,9 @@ function SolidTuiContent(props: SolidTuiAppProps) {
     { value: "agents", label: "Agents", hint: "Choose an agent" },
     { value: "themes", label: "Themes", hint: "Change appearance" },
     { value: "settings", label: "Settings", hint: "Configure the TUI" },
+    { value: "timeline", label: "Timeline", hint: "Undo and redo file checkpoints" },
+    { value: "undo", label: "Undo", hint: "Restore the latest file checkpoint" },
+    { value: "redo", label: "Redo", hint: "Re-apply an undone checkpoint" },
     { value: "help", label: "Keyboard shortcuts", hint: "Show keybindings" },
   ]);
 
