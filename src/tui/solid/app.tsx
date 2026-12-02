@@ -1235,17 +1235,6 @@ function SolidTuiContent(props: SolidTuiAppProps) {
     const item = session.sessions.find((entry) => entry.id === id);
     return item ? [{ id: item.id, title: item.title }] : [];
   }));
-  const homeLines = createMemo(() => [
-    { text: "CODEAGENT", color: theme().colors.accent, bold: true },
-    { text: "AI coding agent for your terminal", color: theme().colors.text },
-    { text: "" },
-    { text: props.directory, color: theme().colors.muted },
-    { text: "" },
-    { text: "Start a task", color: theme().colors.assistant, bold: true },
-    { text: "Describe what you want to build, inspect, or change.", color: theme().colors.text },
-    { text: "Your existing providers, tools, permissions, and session store are used.", color: theme().colors.dim },
-  ]);
-
   return (
     <box flexDirection="column" height={dimensions().height} backgroundColor={theme().colors.bg}>
       <box height={1} flexDirection="row" justifyContent="space-between" paddingLeft={1} paddingRight={1}>
@@ -1265,9 +1254,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
       />
       <Switch fallback={<HomeScreen
         height={contentHeight()}
-        lines={homeLines()}
-        totalLines={homeLines().length}
-        scrollOffset={0}
+        directory={props.directory}
         colors={theme().colors}
         sessions={sessions()}
         showRecent={dimensions().width >= 100}
@@ -1276,9 +1263,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
         <Match when={route.data.type === "home"}>
           <HomeScreen
             height={contentHeight()}
-            lines={homeLines()}
-            totalLines={homeLines().length}
-            scrollOffset={0}
+            directory={props.directory}
             colors={theme().colors}
             sessions={sessions()}
             showRecent={dimensions().width >= 100}
