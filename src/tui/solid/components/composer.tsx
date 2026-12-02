@@ -1,5 +1,6 @@
 /** @jsxImportSource @opentui/solid */
 import { TextareaRenderable, type KeyEvent } from "@opentui/core";
+import { useRenderer } from "@opentui/solid";
 import { createEffect, onCleanup } from "solid-js";
 import { recordTuiTestState } from "../../test-state.js";
 import type { ThemeColors } from "../../themes.js";
@@ -27,6 +28,7 @@ export function PromptComposer(props: {
   onInterrupt?: () => void;
   onReady?: (handle: PromptComposerHandle | undefined) => void;
 }) {
+  const renderer = useRenderer();
   let input: TextareaRenderable | undefined;
   let disposed = false;
   const handle: PromptComposerHandle = {
@@ -95,6 +97,7 @@ export function PromptComposer(props: {
             height: input?.height ?? 0,
           });
           props.onChange?.(input?.plainText ?? "", input?.cursorOffset ?? 0);
+          renderer.requestRender();
         }}
         onKeyDown={(event: KeyEvent) => {
           if (event.name === "escape" && props.onInterrupt) {
