@@ -4,6 +4,7 @@ import { Box, Text, useApp, useInput, usePaste, useTerminalSize } from "./opentu
 import { applyAgentEvent } from "./events.js";
 import { createAgentEventHandler } from "./controllers/agent-event-handler.js";
 import { createAgentRuntimeController } from "./controllers/agent-runtime-controller.js";
+import { createPermissionQueue } from "./controllers/permission-queue.js";
 import { openExternalEditor } from "./editor.js";
 import { createTuiClipboard } from "./clipboard.js";
 import { writeFileSync } from "node:fs";
@@ -61,11 +62,6 @@ interface CompletionState {
   items: string[];
   index: number;
   kind: "file" | "command";
-}
-
-interface PermissionQueueEntry {
-  request: PermissionRequest;
-  resolve: (answer: PermissionAnswer) => void;
 }
 
 const SLASH_COMMANDS: Array<{ name: string; hint: string }> = [
@@ -214,7 +210,7 @@ function AppContent(props: AppProps): React.ReactNode {
   const agentControllerRef = useRef(createAgentController());
   const eventRef = useRef<(event: AgentEvent) => void>(() => undefined);
   const flushRef = useRef<() => void>(() => undefined);
-  const permissionQueueRef = useRef<PermissionQueueEntry[]>([]);
+  const permissionQueueRef = useRef(createPermissionQueue());
 
   const modelFetchRef = useRef(0);
   const queuedPromptsRef = useRef<QueuedPrompt[]>([]);
@@ -290,8 +286,7 @@ function AppContent(props: AppProps): React.ReactNode {
   }, [clipboard, renderer]);
 
   const denyAllPermissions = () => {
-    const pending = permissionQueueRef.current.splice(0);
-    for (const entry of pending) entry.resolve("deny");
+    permissionQueueRef.current.denyAll();
     setPermission(undefined);
   };
 
@@ -1706,15 +1701,15 @@ function AppContent(props: AppProps): React.ReactNode {
 
   useEffect(() => {
     let disposed = false;
-    const ask: AskHandler = (request) =>
-      new Promise<PermissionAnswer>((resolve) => {
-        permissionQueueRef.current.push({ request, resolve });
-        const first = permissionQueueRef.current[0];
-        if (first) {
-          setPermissionChoice(0);
-          setPermission(first.request);
-        }
-      });
+    const ask: AskHandler = (request) => {
+      const pending = permissionQueueRef.current.peek();
+      const answer = permissionQueueRef.current.enqueue(request);
+      if (!pending) {
+        setPermissionChoice(0);
+        setPermission(request);
+      }
+      return answer;
+    };
 
     setRuntimeReady(false);
     void runtimeControllerRef.current.start({
@@ -1740,7 +1735,7 @@ function AppContent(props: AppProps): React.ReactNode {
 
     return () => {
       disposed = true;
-      for (const entry of permissionQueueRef.current.splice(0)) entry.resolve("deny");
+      permissionQueueRef.current.denyAll();
       setPermission(undefined);
       agentControllerRef.current.abort();
       runtimeRef.current = undefined;
@@ -2090,11 +2085,9 @@ function AppContent(props: AppProps): React.ReactNode {
   };
 
   const answerPermission = (answer: PermissionAnswer) => {
-    const entry = permissionQueueRef.current.shift();
-    entry?.resolve(answer);
-    const next = permissionQueueRef.current[0];
+    const next = permissionQueueRef.current.answer(answer);
     setPermissionChoice(0);
-    setPermission(next?.request);
+    setPermission(next);
   };
 
   useEffect(() => {
