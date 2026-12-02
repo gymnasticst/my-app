@@ -80,6 +80,7 @@ export function PromptComposer(props: {
     >
       <textarea
         width={Math.max(1, props.width - 4)}
+        height={Math.max(1, props.height - 2)}
         minHeight={1}
         maxHeight={Math.max(1, props.height - 2)}
         placeholder={props.placeholder ?? "Ask CodeAgent to build, fix or explain… (@ files, / commands, /image)"}
