@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -19,7 +19,7 @@ function fixture() {
     if (previousHome === undefined) delete process.env.CODEAGENT_HOME;
     else process.env.CODEAGENT_HOME = previousHome;
     resetPathsCache();
-    import("node:fs").then(({ rmSync }) => rmSync(root, { recursive: true, force: true }));
+    rmSync(root, { recursive: true, force: true });
   };
   return { root, project, cleanup };
 }
@@ -76,13 +76,14 @@ test("plugin content changes invalidate the saved approval", async (t) => {
   const plugin = join(f.project, ".ca", "plugins", "mutable.mjs");
   writeFileSync(plugin, "export default () => ({});");
   trustProjectPlugin(f.project, "mutable");
-  writeFileSync(plugin, "globalThis.__changedPluginExecuted = true; export default () => ({});");
+  const marker = join(f.root, "changed-plugin-side-effect");
+  writeFileSync(plugin, pluginSource(marker, "changed"));
 
   const candidate = listProjectPlugins(f.project).find((entry) => entry.name === "mutable");
   assert.equal(candidate?.trusted, false);
   const host = await PluginHost.load(ConfigSchema.parse({}), f.project);
   assert.deepEqual(host.names(), []);
-  assert.equal((globalThis as { __changedPluginExecuted?: boolean }).__changedPluginExecuted, undefined);
+  assert.equal(existsSync(marker), false);
 });
 
 test("project plugin symlinks escaping .ca/plugins are blocked and cannot be trusted", async (t) => {
@@ -97,7 +98,7 @@ test("project plugin symlinks escaping .ca/plugins are blocked and cannot be tru
   assert.throws(() => trustProjectPlugin(f.project, "escape"), /Cannot trust/);
   const host = await PluginHost.load(ConfigSchema.parse({}), f.project);
   assert.deepEqual(host.names(), []);
-  assert.equal((globalThis as { __outsidePluginExecuted?: boolean }).__outsidePluginExecuted, undefined);
+  assert.equal(existsSync(outside + ".executed"), false);
 });
 
 test("global plugins remain user-installed and load while project plugins stay untrusted", async (t) => {
