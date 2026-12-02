@@ -213,14 +213,20 @@ export function setByPath(target: Record<string, unknown>, path: string, value: 
   if (keys.some(isForbiddenPathKey)) {
     throw new CodeAgentError("USAGE", "Config key contains a forbidden path segment");
   }
+
   let cursor: Record<string, unknown> = target;
   for (let i = 0; i < keys.length - 1; i++) {
     const key = keys[i]!;
-    const next = cursor[key];
-    if (!isPlainObject(next)) cursor[key] = {};
-    cursor = cursor[key] as Record<string, unknown>;
+    const hasOwn = Object.hasOwn(cursor, key);
+    const next = hasOwn ? (cursor as Record<string, unknown>)[key] : undefined;
+    if (!isPlainObject(next)) {
+      (cursor as Record<string, unknown>)[key] = Object.create(null) as Record<string, unknown>;
+    }
+    cursor = (cursor as Record<string, unknown>)[key] as Record<string, unknown>;
   }
-  cursor[keys[keys.length - 1]!] = value;
+
+  const lastKey = keys[keys.length - 1]!;
+  (cursor as Record<string, unknown>)[lastKey] = value;
 }
 
 export function agentFiles(directory: string): string[] {
