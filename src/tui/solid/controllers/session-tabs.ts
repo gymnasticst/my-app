@@ -5,6 +5,7 @@ import type { RouteContextValue } from "../context/route.js";
 import type { SessionContextValue } from "../context/session.js";
 import type { SessionStore } from "../../../core/session/db.js";
 import type { SessionMessage } from "../../../core/session/model.js";
+import type { QueuedPrompt } from "./types.js";
 
 export interface SessionTabItem {
   id: string;
@@ -22,7 +23,7 @@ export interface SessionTabControllerOptions {
   busy: Accessor<boolean>;
   setBusy: Setter<boolean>;
   setActivity: Setter<string>;
-  setQueuedPrompts: Setter<Array<{ prompt: string; images: string[] }>>;
+  setQueuedPrompts: Setter<QueuedPrompt[]>;
   setAttachments: Setter<string[]>;
   setScrollOffset: Setter<number>;
   setMessages: Setter<SessionMessage[]>;

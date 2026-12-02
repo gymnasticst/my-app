@@ -488,6 +488,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
     setAttachments,
     queuedPrompts,
     setQueuedPrompts,
+    setMessages,
     setScrollOffset,
     transcript,
     contentHeight,

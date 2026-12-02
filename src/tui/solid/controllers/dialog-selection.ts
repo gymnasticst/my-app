@@ -2,6 +2,7 @@ import type { Accessor, Setter } from "solid-js";
 import type { Config } from "../../../core/config/schema.js";
 import type { AgentDefinition } from "../../../core/agent/agents.js";
 import type { SessionMessage } from "../../../core/session/model.js";
+import type { QueuedPrompt } from "./types.js";
 import type { ProviderRegistry } from "../../../core/providers/registry.js";
 import type { SessionStore } from "../../../core/session/db.js";
 import type { SnapshotStore } from "../../../core/session/snapshots.js";
@@ -37,7 +38,7 @@ export interface DialogSelectionDependencies {
   pendingSnapshotAction: Accessor<"undo" | "redo" | undefined>;
   theme: Accessor<Theme>;
   appConfig: Accessor<Config>;
-  setQueuedPrompts: Setter<Array<{ prompt: string; images: string[] }>>;
+  setQueuedPrompts: Setter<QueuedPrompt[]>;
   setAttachments: Setter<string[]>;
   setBusy: Setter<boolean>;
   setActivity: Setter<string>;

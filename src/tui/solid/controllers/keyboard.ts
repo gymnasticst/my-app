@@ -3,6 +3,9 @@ import { useKeyboard, usePaste } from "@opentui/solid";
 import { decodePasteBytes, stripAnsiSequences } from "@opentui/core";
 import type { Config } from "../../../core/config/schema.js";
 import type { ProviderRegistry } from "../../../core/providers/registry.js";
+import type { SessionMessage } from "../../../core/session/model.js";
+import type { QueuedPrompt } from "./types.js";
+import { newId } from "../../../util/ids.js";
 import type { SessionContextValue } from "../context/session.js";
 import type { DialogContextValue } from "../context/dialog.js";
 import type { PermissionContextValue } from "../context/permission.js";
@@ -42,8 +45,9 @@ export interface TuiKeyboardDependencies {
   busy: Accessor<boolean>;
   attachments: Accessor<string[]>;
   setAttachments: Setter<string[]>;
-  queuedPrompts: Accessor<Array<{ prompt: string; images: string[] }>>;
-  setQueuedPrompts: Setter<Array<{ prompt: string; images: string[] }>>;
+  queuedPrompts: Accessor<QueuedPrompt[]>;
+  setQueuedPrompts: Setter<QueuedPrompt[]>;
+  setMessages: Setter<SessionMessage[]>;
   setScrollOffset: Setter<number>;
   transcript: Accessor<ViewLine[]>;
   contentHeight: Accessor<number>;
@@ -77,7 +81,7 @@ export function registerTuiKeyboard(deps: TuiKeyboardDependencies): void {
     setAuthProvider, setSecretInput, setError, setNotice, composer, completion,
     acceptCompletion, appConfig, cancelRun, promptHistory, input, setInput,
     setCompletion, busy, attachments, setAttachments, queuedPrompts,
-    setQueuedPrompts, setScrollOffset, transcript, contentHeight, setExpanded,
+    setQueuedPrompts, setMessages, setScrollOffset, transcript, contentHeight, setExpanded,
     setShowReasoning, destroyRenderer, historyEcho, openPaletteDialog,
     openProvidersDialog, openPromptEditor, openSessionsDialog, openModelsDialog,
     openAgentsDialog, openThemesDialog, openSettingsDialog, openTimelineDialog,
@@ -273,7 +277,13 @@ export function registerTuiKeyboard(deps: TuiKeyboardDependencies): void {
       if (queued) {
         const images = attachments();
         setAttachments([]);
-        setQueuedPrompts((items) => [...items, { prompt: queued, images }]);
+        const id = newId("msg");
+        const active = session.activeSession;
+        if (active) setMessages((current) => [...current, {
+          id, sessionId: active.id, role: "user", parts: [{ type: "text", text: queued }],
+          createdAt: Date.now(), deliveryStatus: "queued",
+        }]);
+        setQueuedPrompts((items) => [...items, { id, prompt: queued, images }]);
         promptHistory.add(queued);
         setInput("");
         setCompletion(undefined);
