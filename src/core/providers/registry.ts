@@ -265,22 +265,27 @@ export class ProviderRegistry {
 
   configuredModels(): ProviderModel[] {
     const models: ProviderModel[] = [];
-    for (const [providerId, provider] of Object.entries(this.config.provider ?? {})) {
-      if (this.isDisabled(providerId)) continue;
-      for (const [modelId, meta] of Object.entries(provider.models ?? {})) {
-        const contextLimit = meta.limit?.context ?? DEFAULT_CONTEXT;
+    for (const providerId of this.providerIds()) {
+      const provider = this.config.provider?.[providerId];
+      const modelIds = new Set([
+        ...Object.keys(provider?.models ?? {}),
+        ...(this.cachedModels(providerId)?.models ?? []),
+      ]);
+      for (const modelId of modelIds) {
+        const meta = provider?.models?.[modelId];
+        const contextLimit = meta?.limit?.context ?? DEFAULT_CONTEXT;
         models.push({
           provider: providerId,
           id: modelId,
           ref: `${providerId}/${modelId}`,
-          name: meta.name ?? modelId,
+          name: meta?.name ?? modelId,
           contextLimit,
-          outputLimit: meta.limit?.output ?? Math.min(DEFAULT_OUTPUT, Math.floor(contextLimit / 2)),
-          temperature: meta.temperature,
-          maxTokens: meta.maxTokens,
-          toolCall: meta.toolCall ?? true,
-          reasoning: meta.reasoning ?? false,
-          attachment: meta.attachment ?? true,
+          outputLimit: meta?.limit?.output ?? Math.min(DEFAULT_OUTPUT, Math.floor(contextLimit / 2)),
+          temperature: meta?.temperature,
+          maxTokens: meta?.maxTokens,
+          toolCall: meta?.toolCall ?? true,
+          reasoning: meta?.reasoning ?? false,
+          attachment: meta?.attachment ?? true,
         });
       }
     }
