@@ -126,3 +126,8 @@ test("provides direct provider, model and agent chooser shortcuts", () => {
   assert.equal(keybindMatches(undefined, "model.list", "k", { ctrl: true }), true);
   assert.equal(keybindMatches(undefined, "agent.list", "g", { ctrl: true }), true);
 });
+
+test("matches prompt history shortcuts", () => {
+  assert.equal(keybindMatches(undefined, "prompt.history.previous", "", { alt: true, upArrow: true }), true);
+  assert.equal(keybindMatches(undefined, "prompt.history.next", "", { alt: true, downArrow: true }), true);
+});
