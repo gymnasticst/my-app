@@ -288,8 +288,8 @@ Project-local JavaScript plugins in .ca/plugins/ are untrusted and skipped befor
 import until explicitly approved. Review the canonical path and content digest with
 `ca plugins list`, approve one plugin with `ca plugins trust <name>` (the command asks for confirmation), and revoke it
 with `ca plugins revoke <name>`. Approval is scoped to the project, canonical file
-path and exact content hash; changing the file requires a new approval. The `--yes`
-flag never approves plugins. User-global plugins in the CodeAgent config directory
+path and exact content hash; changing the file requires a new approval. `ca run --yes`
+never approves plugins; `ca plugins trust <name> --yes` is the explicit non-interactive approval command. User-global plugins in the CodeAgent config directory
 are treated as user-installed code. See [plugin security](docs/PLUGIN_SECURITY.md).
 
 The HTTP API binds to 127.0.0.1 by default. Binding to a non-loopback
