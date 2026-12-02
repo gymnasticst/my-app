@@ -19,7 +19,7 @@ export function RouteHost(props: {
   currentSessionId?: string;
   activeSession?: Session;
   onSelectSession: (id: string) => void;
-  homeComposer: () => JSX.Element;
+  homeComposer: (width: number) => JSX.Element;
   modelConfigured: boolean;
   showSidebar: boolean;
   showScrollbar: boolean;
@@ -38,6 +38,7 @@ export function RouteHost(props: {
     <Switch fallback={
       <HomeScreen
         height={props.height}
+        width={props.width}
         directory={props.directory}
         colors={props.colors}
         sessions={props.sessions}
