@@ -1291,6 +1291,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
             showScrollbar={showScrollbar()}
             sessions={sessions()}
             currentSessionId={session.activeSession?.id}
+            activeSession={session.activeSession}
             onSelectSession={switchSession}
             lines={visible().lines}
             totalLines={transcript().length}
