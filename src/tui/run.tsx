@@ -91,7 +91,7 @@ export async function runTui(options: TuiOptions): Promise<number> {
     if (process.env.CODEAGENT_DEBUG_TUI === "1") {
       renderer.keyInput.prependListener("keypress", (event) => {
         const focused = renderer?.currentFocusedRenderable?.constructor.name ?? "none";
-        process.stderr.write("[CodeAgent TUI key] " + JSON.stringify({ name: event.name, sequence: event.sequence, focused }) + "\\n");
+        process.stderr.write("[CodeAgent TUI key] " + JSON.stringify({ name: event.name, sequence: event.sequence, focused }) + "\n");
       });
     }
 
