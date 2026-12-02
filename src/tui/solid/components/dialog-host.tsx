@@ -1,6 +1,7 @@
 /** @jsxImportSource @opentui/solid */
 import { For, Show, createMemo } from "solid-js";
-import { useKeyboard } from "@opentui/solid";
+import { useKeyboard, usePaste } from "@opentui/solid";
+import { decodePasteBytes, stripAnsiSequences } from "@opentui/core";
 import type { DialogItem, DialogState } from "../../controllers/dialog-store.js";
 import type { ThemeColors } from "../../themes.js";
 import { useDialog } from "../context/dialog.js";
@@ -32,6 +33,16 @@ export function DialogHost(props: {
       Math.max(0, items.length - limit),
     );
     return items.slice(start, start + limit).map((item, offset) => ({ item, index: start + offset }));
+  });
+
+  usePaste((event) => {
+    const state = dialog.dialog;
+    if (!state || state.kind === "providerAuth") return;
+    const pasted = stripAnsiSequences(decodePasteBytes(event.bytes));
+    if (!pasted) return;
+    event.preventDefault();
+    event.stopPropagation();
+    dialog.setDialog({ ...state, query: state.query + pasted, index: 0 });
   });
 
   useKeyboard((key) => {
