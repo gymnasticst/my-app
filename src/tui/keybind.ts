@@ -181,6 +181,37 @@ function itemMatches(item: BindingItem, typed: string, key: KeyModifiers, leader
 }
 
 /** Match OpenCode-compatible strings, arrays, key strokes and binding descriptors. */
+export interface KeybindBehavior {
+  preventDefault: boolean;
+  fallthrough: boolean;
+}
+
+/** Return descriptor event policy for the alternative that matched this key. */
+export function keybindBehavior(
+  config: KeybindConfig | undefined,
+  id: string,
+  typed: string,
+  key: KeyModifiers,
+  leaderPending = false,
+): KeybindBehavior | undefined {
+  const legacyId = id === "settings.open" ? "opencode.settings" : undefined;
+  const configured = config?.[id] ?? (legacyId ? config?.[legacyId] : undefined);
+  const value = configured === undefined ? KEYBIND_DEFAULTS[id] : configured;
+  if (value === false || value === true || value === "none" || value === undefined) return undefined;
+  for (const item of bindingItems(value)) {
+    if (!itemMatches(item, typed, key, leaderPending)) continue;
+    if (isDescriptor(item)) {
+      if (item.event === "release") continue;
+      return {
+        preventDefault: item.preventDefault !== false,
+        fallthrough: item.fallthrough === true,
+      };
+    }
+    return { preventDefault: true, fallthrough: false };
+  }
+  return undefined;
+}
+
 export function keybindMatches(
   config: KeybindConfig | undefined,
   id: string,
