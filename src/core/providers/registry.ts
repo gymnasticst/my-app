@@ -322,7 +322,14 @@ export class ProviderRegistry {
       if (error instanceof Error && error.name === "TimeoutError") {
         throw new ProviderError(providerId, `Model listing timed out after ${timeoutMs}ms.`, undefined, { cause: error });
       }
-      throw error;
+      if (error instanceof ProviderError) throw error;
+      const detail = error instanceof Error ? error.message : String(error);
+      throw new ProviderError(
+        providerId,
+        `${providerId}: could not reach ${provider.baseURL} while listing models: ${detail}`,
+        undefined,
+        { cause: error },
+      );
     }
 
     const normalized = [...new Set(models.map((id) => id.trim()).filter(Boolean))].sort();
