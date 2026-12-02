@@ -41,7 +41,7 @@ const SLASH_COMMANDS = [
   "/new", "/clear", "/sessions", "/resume", "/model", "/models", "/agent",
   "/theme", "/themes", "/settings", "/providers", "/connect", "/status",
   "/init", "/reasoning", "/thinking", "/expand", "/details", "/image",
-  "/commands", "/help", "/quit", "/exit",
+  "/timeline", "/undo", "/redo", "/commands", "/help", "/quit", "/exit",
 ];
 
 export interface SolidTuiAppProps extends TuiRuntime {
@@ -307,7 +307,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
     const matches = (id: string) => keybindMatches(bindings, id, typed, modifiers, wasLeaderPending);
     const leaderActions = [
       "command.palette.show", "provider.list", "open.menu", "session.new", "session.list",
-      "model.list", "agent.list", "theme.switch", "settings.open", "session.tab.close",
+      "model.list", "agent.list", "theme.switch", "settings.open", "session.timeline", "session.undo", "session.redo", "session.tab.close",
       "session.tab.next", "session.tab.previous", "session.tab.reopen", "session.page.up",
       "session.page.down", "session.interrupt",
     ];
@@ -430,6 +430,24 @@ function SolidTuiContent(props: SolidTuiAppProps) {
       key.preventDefault();
       key.stopPropagation();
       openSettingsDialog();
+      return;
+    }
+    if (matches("session.timeline")) {
+      key.preventDefault();
+      key.stopPropagation();
+      openTimelineDialog();
+      return;
+    }
+    if (matches("session.undo")) {
+      key.preventDefault();
+      key.stopPropagation();
+      requestSnapshotAction("undo");
+      return;
+    }
+    if (matches("session.redo")) {
+      key.preventDefault();
+      key.stopPropagation();
+      requestSnapshotAction("redo");
       return;
     }
     if (matches("session.new")) {
@@ -736,6 +754,15 @@ function SolidTuiContent(props: SolidTuiAppProps) {
       case "init":
         void submit(INIT_PROMPT);
         return;
+      case "timeline":
+        openTimelineDialog();
+        return;
+      case "undo":
+        requestSnapshotAction("undo");
+        return;
+      case "redo":
+        requestSnapshotAction("redo");
+        return;
       case "commands":
         setError(fileCommands.length ? "Commands: " + fileCommands.map((item) => "/" + item.name).join(", ") : "No file commands found.");
         return;
@@ -959,6 +986,9 @@ function SolidTuiContent(props: SolidTuiAppProps) {
             else if (item.value === "agents") openAgentsDialog();
             else if (item.value === "themes") openThemesDialog();
             else if (item.value === "settings") openSettingsDialog();
+            else if (item.value === "timeline") openTimelineDialog();
+            else if (item.value === "undo") requestSnapshotAction("undo");
+            else if (item.value === "redo") requestSnapshotAction("redo");
             else if (item.value === "help") openHelpDialog();
             return;
           }
