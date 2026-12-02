@@ -1,4 +1,5 @@
 import type { Config } from "../../core/config/schema.js";
+import type { LoadedConfig } from "../../core/config/loader.js";
 import type { SessionStore } from "../../core/session/db.js";
 import type { SnapshotStore } from "../../core/session/snapshots.js";
 import type { ProviderRegistry } from "../../core/providers/registry.js";
@@ -15,12 +16,13 @@ export async function createSolidTuiServices(options: {
   store: SessionStore;
   snapshots: SnapshotStore;
   providers: ProviderRegistry;
-  loaded?: Parameters<typeof createAgentRuntimeController>[0] extends never ? never : undefined;
+  loaded?: LoadedConfig;
 }) {
   const permissions = createPermissionQueue();
   const runtimeController = createAgentRuntimeController();
   const runtime = await runtimeController.start({
     config: options.config,
+    loaded: options.loaded,
     directory: options.directory,
     store: options.store,
     snapshots: options.snapshots,
