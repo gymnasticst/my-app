@@ -1,5 +1,5 @@
 /** @jsxImportSource @opentui/solid */
-import { createEffect, createMemo, createSignal, onCleanup, Show, Switch, Match, untrack } from "solid-js";
+import { createComponent, createEffect, createMemo, createSignal, onCleanup, Show, Switch, Match, untrack } from "solid-js";
 import { useKeyboard, usePaste, useRenderer, useTerminalDimensions } from "@opentui/solid";
 import { decodePasteBytes, stripAnsiSequences } from "@opentui/core";
 import type { AgentRuntime } from "../../core/agent/runtime.js";
@@ -56,18 +56,17 @@ export function SolidTuiApp(props: SolidTuiAppProps) {
     ? { type: "session" as const, sessionId: props.initialSessionId }
     : { type: "home" as const };
 
-  return (
-    <SolidTuiProvider
-      store={props.store}
-      directory={props.directory}
-      agentRuntime={props.agentRuntime}
-      permissionQueue={props.permissionQueue}
-      initialSessionId={props.initialSessionId}
-      initialRoute={initialRoute}
-    >
-      <SolidTuiContent {...props} />
-    </SolidTuiProvider>
-  );
+  return createComponent(SolidTuiProvider, {
+    store: props.store,
+    directory: props.directory,
+    agentRuntime: props.agentRuntime,
+    permissionQueue: props.permissionQueue,
+    initialSessionId: props.initialSessionId,
+    initialRoute,
+    get children() {
+      return createComponent(SolidTuiContent, props);
+    },
+  });
 }
 
 function SolidTuiContent(props: SolidTuiAppProps) {
