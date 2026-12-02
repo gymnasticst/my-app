@@ -14,6 +14,7 @@ import type { SessionContextValue } from "../context/session.js";
 import type { Theme } from "../../themes.js";
 import { readSettings, writeSettings } from "../../../core/config/loader.js";
 import { getTheme } from "../../themes.js";
+import { recordTuiTestState } from "../../test-state.js";
 
 export interface DialogSelectionServices {
   snapshots: SnapshotStore;
@@ -209,6 +210,7 @@ export function createDialogSelectionHandler(deps: DialogSelectionDependencies) 
             if (!provider) {
               setError("Provider not found: " + item.value);
             } else if (!provider.configured && !provider.local) {
+              recordTuiTestState("provider-auth-open", { provider: provider.id });
               setAuthProvider(provider.id);
               setSecretInput("");
               dialogs.close();
