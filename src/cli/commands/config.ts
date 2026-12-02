@@ -17,6 +17,21 @@ import { ConfigSchema, formatConfigIssues } from "../../core/config/schema.js";
 import { CodeAgentError } from "../../util/errors.js";
 import { writeFileAtomic } from "../../util/atomic.js";
 
+function cloneAsPlainData(value: unknown): unknown {
+  if (Array.isArray(value)) {
+    return value.map((item) => cloneAsPlainData(item));
+  }
+  if (value !== null && typeof value === "object") {
+    const source = value as Record<string, unknown>;
+    const out = Object.create(null) as Record<string, unknown>;
+    for (const [k, v] of Object.entries(source)) {
+      out[k] = cloneAsPlainData(v);
+    }
+    return out;
+  }
+  return value;
+}
+
 export async function configCommand(args: Args): Promise<number> {
   const sub = args.positionals[0] ?? "list";
   const key = args.positionals[1];
@@ -61,7 +76,7 @@ export async function configCommand(args: Args): Promise<number> {
       value = rawValue;
     }
     const current = readGlobalConfigFile();
-    const next: Record<string, unknown> = JSON.parse(JSON.stringify(current));
+    const next = cloneAsPlainData(current) as Record<string, unknown>;
     setByPath(next, key, value);
     validate(next);
     const path = writeGlobalConfig(next);
