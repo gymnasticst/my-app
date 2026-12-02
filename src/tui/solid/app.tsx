@@ -220,7 +220,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
       setNotice("No unstaged changes.");
       return;
     }
-    dialogs.open({ kind: "diffs", query: "", index: 0 }, diff.split(/\\r?\\n/).map((line, index) => ({
+    dialogs.open({ kind: "diffs", query: "", index: 0 }, diff.split(/\r?\n/).map((line, index) => ({
       value: String(index),
       label: line,
       hint: "Working tree diff",
@@ -390,7 +390,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
 
   usePaste((event) => {
     if (dialogs.dialog?.kind !== "providerAuth") return;
-    const pasted = stripAnsiSequences(decodePasteBytes(event.bytes)).replace(/[\\r\\n]/g, "");
+    const pasted = stripAnsiSequences(decodePasteBytes(event.bytes)).replace(/[\r\n]/g, "");
     if (!pasted) return;
     event.preventDefault();
     event.stopPropagation();
@@ -999,7 +999,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
   };
 
   const runSlashCommand = (command: string) => {
-    const [name, ...rest] = command.slice(1).trim().split(/\\s+/);
+    const [name, ...rest] = command.slice(1).trim().split(/\s+/);
     const arg = rest.join(" ").trim();
     switch (name) {
       case "new":
