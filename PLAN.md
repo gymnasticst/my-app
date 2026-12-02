@@ -108,8 +108,9 @@ file change. The installed command starts and prints help.
 - [x] Unified patch tool with clean-apply validation and checkpoint support.
 - [x] Sandbox integrated in the Bash execution path (Linux bubblewrap and macOS
   Seatbelt); explicit opt-in, network disabled by default, clean environment.
-- [ ] Verify Linux bubblewrap with a real isolated process in CI and macOS
-  Seatbelt on a macOS runner before advertising both platforms as supported.
+- [x] Verify Linux bubblewrap with a real isolated process in CI (Ubuntu runner;
+  `test/sandbox.test.ts`, host filesystem write denied and project write allowed).
+- [ ] Verify macOS Seatbelt with the equivalent real isolated process on a macOS runner.
 - [x] Detect unfinished assistant turns with active checkpoints after reopening
   the SQLite database; list and explicitly restore them with
   `ca sessions recover <checkpoint-id>`.
