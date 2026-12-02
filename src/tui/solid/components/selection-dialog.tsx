@@ -26,6 +26,7 @@ const DIALOG_TITLES: Record<DialogKind, string> = {
   mcpAddRemoteUrl: "Remote MCP URL",
   providers: "Providers",
   providerAuth: "Connect provider",
+  providerAdd: "Add custom provider",
   status: "Status",
   usage: "Usage",
   timeline: "Session timeline",
