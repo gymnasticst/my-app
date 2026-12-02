@@ -83,7 +83,7 @@ export function ModelDialog(props: {
       dialog.setDialog({ ...state, index: (state.index + (key.name === "up" ? -1 : 1) + count) % count });
       return;
     }
-    if (!state.query.trim() && key.name.toLowerCase() === "f" && !key.ctrl && !key.meta && !key.super && !key.hyper) {
+    if (!state.query.trim() && key.ctrl && key.name.toLowerCase() === "f" && !key.meta && !key.super && !key.hyper) {
       key.preventDefault();
       key.stopPropagation();
       const selected = filtered()[state.index];
@@ -133,7 +133,7 @@ export function ModelDialog(props: {
       <DialogLayout
         title="Select model"
         description={state().query ? `Filter: ${state().query}` : `Current: ${props.selectedModel ?? "not set"} · Search by model ID or provider`}
-        footer="↑↓ navigate · enter select · f favorite · esc close"
+        footer="↑↓ navigate · enter select · ctrl+f favorite · esc close"
         accentColor={props.colors.accent}
         mutedColor={props.colors.dim}
         onClose={() => dialog.pop()}
