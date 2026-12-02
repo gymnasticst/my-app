@@ -1,8 +1,9 @@
 /** @jsxImportSource @opentui/solid */
 import { createEffect, createMemo, createSignal, onCleanup, Show, Switch, Match } from "solid-js";
-import { useTerminalDimensions } from "@opentui/solid";
+import { useKeyboard, useTerminalDimensions } from "@opentui/solid";
 import type { AgentRuntime } from "../../core/agent/runtime.js";
 import type { PermissionQueue } from "../controllers/permission-queue.js";
+import type { DialogItem, DialogState } from "../controllers/dialog-store.js";
 import { applyAgentEvent } from "../events.js";
 import { buildTranscript, sliceTranscript } from "../viewport.js";
 import { getTheme } from "../themes.js";
@@ -10,9 +11,11 @@ import type { TuiRuntime } from "../runtime.js";
 import { SolidTuiProvider } from "./provider.js";
 import { useAgent } from "./context/agent.js";
 import { useRoute } from "./context/route.js";
+import { useDialog } from "./context/dialog.js";
 import { useSession } from "./context/session.js";
 import { usePermission } from "./context/permission.js";
 import { PromptComposer } from "./components/composer.js";
+import { DialogHost } from "./components/dialog-host.js";
 import { HomeScreen } from "./routes/home.js";
 import { SessionScreen } from "./routes/session.js";
 
@@ -46,12 +49,43 @@ function SolidTuiContent(props: SolidTuiAppProps) {
   const session = useSession();
   const agent = useAgent();
   const permission = usePermission();
+  const dialogs = useDialog();
   const theme = getTheme(props.initialTheme);
   const [input, setInput] = createSignal("");
+  const [model, setModel] = createSignal(props.initialModel);
+  const [agentName, setAgentName] = createSignal(props.initialAgent);
   const [busy, setBusy] = createSignal(false);
   const [error, setError] = createSignal<string>();
   const [messages, setMessages] = createSignal([...session.messages]);
   const [scrollOffset] = createSignal(0);
+
+  useKeyboard((key) => {
+    if (dialogs.dialog) return;
+    if (key.ctrl && key.name === "o") {
+      key.preventDefault();
+      dialogs.open({ kind: "sessions", query: "", index: 0 }, session.sessions.map((item) => ({
+        value: item.id,
+        label: item.title,
+        hint: item.model ?? "no model",
+      })));
+      return;
+    }
+    if (key.ctrl && key.name === "k") {
+      key.preventDefault();
+      dialogs.open({ kind: "models", query: "", index: 0 }, props.providers.configuredModels().map((item) => ({
+        value: item.ref,
+        label: item.name,
+        hint: item.provider,
+      })));
+      return;
+    }
+    if (key.ctrl && key.name === "g") {
+      key.preventDefault();
+      dialogs.open({ kind: "agents", query: "", index: 0 }, [...props.agents.values()]
+        .filter((item) => item.mode !== "subagent" && !item.hidden)
+        .map((item) => ({ value: item.name, label: item.name, hint: item.description })));
+    }
+  });
 
   createEffect(() => {
     const active = session.activeSession;
@@ -96,22 +130,22 @@ function SolidTuiContent(props: SolidTuiAppProps) {
   const submit = async (value: string) => {
     const prompt = value.trim();
     if (!prompt || busy()) return;
-    const model = props.initialModel;
-    if (!model) {
+    const selectedModel = model();
+    if (!selectedModel) {
       setError("No model configured. Configure a provider and select a model before sending a prompt.");
       return;
     }
 
     try {
-      props.providers.resolveModel(model);
+      props.providers.resolveModel(selectedModel);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause));
       return;
     }
 
     const target = session.activeSession ?? session.create({
-      agent: props.initialAgent,
-      model,
+      agent: agentName(),
+      model: selectedModel,
     });
     route.navigate({ type: "session", sessionId: target.id });
     setInput("");
@@ -121,8 +155,8 @@ function SolidTuiContent(props: SolidTuiAppProps) {
     await agent.run({
       prompt,
       sessionId: target.id,
-      agent: props.initialAgent,
-      model,
+      agent: agentName(),
+      model: selectedModel,
     }, {
       onSuccess: (result) => {
         session.refresh();
@@ -134,7 +168,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
     });
   };
 
-  const contentHeight = () => Math.max(3, dimensions().height - 5 - (permission.pending ? 4 : 0));
+  const contentHeight = () => Math.max(3, dimensions().height - 5 - (permission.pending ? 4 : 0) - (dialogs.dialog ? 11 : 0));
   const transcriptWidth = () => Math.max(20, dimensions().width - (dimensions().width >= 100 ? 31 : 4));
   const transcript = createMemo(() => buildTranscript(messages(), {
     width: transcriptWidth(),
@@ -223,12 +257,41 @@ function SolidTuiContent(props: SolidTuiAppProps) {
           </box>
         )}
       </Show>
+      <DialogHost
+        colors={theme.colors}
+        height={10}
+        onSelect={(state: DialogState, item: DialogItem) => {
+          if (state.kind === "sessions") {
+            if (session.select(item.value)) {
+              route.navigate({ type: "session", sessionId: item.value });
+              setMessages([...session.messages]);
+            }
+          } else if (state.kind === "models") {
+            try {
+              props.providers.resolveModel(item.value);
+              setModel(item.value);
+              const id = session.activeSession?.id;
+              if (id) props.store.updateSession(id, { model: item.value });
+            } catch (cause) {
+              setError(cause instanceof Error ? cause.message : String(cause));
+            }
+          } else if (state.kind === "agents") {
+            const selected = props.agents.get(item.value);
+            if (selected && selected.mode !== "subagent") {
+              setAgentName(selected.name);
+              const id = session.activeSession?.id;
+              if (id) props.store.updateSession(id, { agent: selected.name });
+            }
+          }
+          dialogs.close();
+        }}
+      />
       <PromptComposer
         height={4}
         borderColor={busy() ? theme.colors.accent : theme.colors.border}
         colors={theme.colors}
         value={input()}
-        disabled={busy()}
+        disabled={busy() || Boolean(dialogs.dialog)}
         onChange={setInput}
         onSubmit={(value) => void submit(value)}
         onInterrupt={() => {
@@ -238,7 +301,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
         }}
       />
       <box height={1} flexDirection="row" justifyContent="space-between" paddingLeft={1} paddingRight={1}>
-        <text fg={theme.colors.dim} wrapMode="none">{busy() ? "Agent is working…" : `${props.initialAgent} · ${props.initialModel ?? "no model"}`}</text>
+        <text fg={theme.colors.dim} wrapMode="none">{busy() ? "Agent is working…" : `${agentName()} · ${model() ?? "no model"}`}</text>
         <text fg={theme.colors.dim} wrapMode="none">{busy() ? "Esc: interrupt" : "Enter: send"}</text>
       </box>
     </box>
