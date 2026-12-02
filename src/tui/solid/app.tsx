@@ -369,6 +369,30 @@ function SolidTuiContent(props: SolidTuiAppProps) {
     setNotice("Moved to matching message.");
   };
 
+  const navigateFindResult = (direction: number) => {
+    const current = findMatches();
+    if (!current || current.messageIds.length === 0) {
+      openFindDialog();
+      return;
+    }
+    const index = nextFindMatchIndex(current.index, current.messageIds.length, direction);
+    if (index === undefined) return;
+    const messageId = current.messageIds[index];
+    if (!messageId) return;
+    const taskCount = todos().length;
+    const transcriptHeight = Math.max(1, contentHeight() - 6 - (taskCount ? 3 : 2) - (taskCount ? Math.min(taskCount, 4) + 1 : 0));
+    const offset = scrollOffsetForMessage(transcript(), messageId, transcriptHeight);
+    if (offset === undefined) {
+      setFindMatches(undefined);
+      setFindQuery("");
+      setError("A matching message is no longer in the current transcript.");
+      return;
+    }
+    setFindMatches({ ...current, index });
+    setScrollOffset(offset);
+    setNotice("Match " + (index + 1) + "/" + current.messageIds.length);
+  };
+
   let runSlashCommand: (command: string) => void = () => undefined;
 
   const handleDialogSelection = createDialogSelectionHandler({
