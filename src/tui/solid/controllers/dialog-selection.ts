@@ -76,7 +76,6 @@ export interface DialogSelectionDependencies {
   openUsageDialog(): void;
   openTimelineDialog(): void;
   openHelpDialog(): void;
-  openPaletteDialog(): void;
   openDiffsDialog(): Promise<void> | void;
   openWorktreesDialog(): Promise<void> | void;
   openPromptEditor(): Promise<void> | void;
