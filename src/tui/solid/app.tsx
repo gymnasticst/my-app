@@ -120,7 +120,6 @@ function SolidTuiContent(props: SolidTuiAppProps) {
   const [scrollOffset, setScrollOffset] = createSignal(0);
   const [composer, setComposer] = createSignal<PromptComposerHandle>();
   const [completion, setCompletion] = createSignal<CompletionState>();
-  const [updateNotice, setUpdateNotice] = createSignal<string>();
   const fileCommands = loadCommands(props.directory);
   const completionController = createCompletionController(props.directory, fileCommands);
   const computeCompletion = completionController.compute;
@@ -690,16 +689,6 @@ function SolidTuiContent(props: SolidTuiAppProps) {
   createEffect(() => {
     let cancelled = false;
     void props.updateCheck?.then((result) => {
-      if (!cancelled) {
-        setUpdateNotice(result?.updateAvailable ? `Update ${result.latestVersion} available · run ca upgrade` : undefined);
-      }
-    }).catch(() => undefined);
-    onCleanup(() => { cancelled = true; });
-  });
-
-  createEffect(() => {
-    let cancelled = false;
-    void props.updateCheck?.then((result) => {
       if (!cancelled && result?.updateAvailable) {
         setNotice("Update available: " + result.latestVersion + " (current " + result.currentVersion + "). Run the update command to install it.");
       }
@@ -1263,12 +1252,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
     <box flexDirection="column" height={dimensions().height} backgroundColor={theme().colors.bg}>
       <box height={1} flexDirection="row" justifyContent="space-between" paddingLeft={1} paddingRight={1}>
         <text fg={theme().colors.accent} wrapMode="none">CodeAgent</text>
-        <box flexDirection="row" gap={2}>
-          <Show when={updateNotice()}>
-            <text fg={theme().colors.success} wrapMode="none">{updateNotice()}</text>
-          </Show>
-          <text fg={theme().colors.muted} wrapMode="none">{props.directory}</text>
-        </box>
+        <text fg={theme().colors.muted} wrapMode="none">{props.directory}</text>
       </box>
       <SessionTabsBar
         sessions={openTabs()}
