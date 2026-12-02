@@ -125,7 +125,7 @@ export function DialogHost(props: {
   });
   return (
     <Switch>
-      <Match when={dialog.dialog?.kind === "providerAuth"}>
+      <Match when={providerAuth()}>
         <Dialog
           width={72}
           height={Math.max(1, Math.min(10, dimensions().height - 2))}
@@ -145,7 +145,7 @@ export function DialogHost(props: {
           </DialogLayout>
         </Dialog>
       </Match>
-      <Match when={dialog.dialog && dialog.dialog.kind !== "providerAuth"}>
+      <Match when={selectionDialog()}>
         {(state) => (
           <Dialog
             width={88}
