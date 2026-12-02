@@ -1,5 +1,5 @@
 /** @jsxImportSource @opentui/solid */
-import { createEffect, createMemo, createSignal, onCleanup, Show, Switch, Match, For, untrack } from "solid-js";
+import { createEffect, createMemo, createSignal, onCleanup, Show, Switch, Match, untrack } from "solid-js";
 import { useKeyboard, usePaste, useRenderer, useTerminalDimensions } from "@opentui/solid";
 import { decodePasteBytes, stripAnsiSequences } from "@opentui/core";
 import type { AgentRuntime } from "../../core/agent/runtime.js";
@@ -34,6 +34,12 @@ import { useSession } from "./context/session.js";
 import { usePermission } from "./context/permission.js";
 import { PromptComposer, type PromptComposerHandle } from "./components/composer.js";
 import { DialogHost } from "./components/dialog-host.js";
+import { PermissionPrompt } from "./components/permission-prompt.js";
+import { ProviderAuthPrompt } from "./components/provider-auth-prompt.js";
+import { TodoPanel } from "./components/todo-panel.js";
+import { CompletionList } from "./components/completion-list.js";
+import { QueueIndicator } from "./components/queue-indicator.js";
+import { StatusBar } from "./components/status-bar.js";
 import { SessionTabsBar } from "./components/session-tabs.js";
 import { HomeScreen } from "./routes/home.js";
 import { SessionScreen } from "./routes/session.js";
@@ -1347,22 +1353,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
           />
         </Match>
       </Switch>
-      <Show when={todos().length > 0}>
-        <box flexDirection="column" height={todoHeight()} paddingLeft={1} paddingRight={1}>
-          <text fg={theme().colors.dim} wrapMode="none">Tasks</text>
-          <For each={todos().slice(0, 4)}>
-            {(todo) => (
-              <text
-                fg={todo.status === "completed" ? theme().colors.dim : todo.status === "in_progress" ? theme().colors.accent : theme().colors.text}
-                wrapMode="none"
-                truncate
-              >
-                {todo.status === "completed" ? "✓ " : todo.status === "in_progress" ? "› " : "· "}{todo.content}
-              </text>
-            )}
-          </For>
-        </box>
-      </Show>
+      <TodoPanel items={todos()} colors={theme().colors} />
       <Show when={error()}>
         <box paddingLeft={1} paddingRight={1}>
           <text fg={theme().colors.error} wrapMode="none" truncate>{error()}</text>
@@ -1373,42 +1364,8 @@ function SolidTuiContent(props: SolidTuiAppProps) {
           <text fg={theme().colors.success} wrapMode="none" truncate>{notice()}</text>
         </box>
       </Show>
-      <Show when={permission.pending}>
-        {(request) => (
-          <box
-            borderStyle="rounded"
-            borderColor={theme().colors.warning}
-            paddingLeft={1}
-            paddingRight={1}
-            flexDirection="column"
-          >
-            <text fg={theme().colors.warning} wrapMode="none" truncate>Permission required · {request().title}</text>
-            <text fg={theme().colors.muted} wrapMode="none" truncate>{request().action} · {request().resource}</text>
-            <Show when={request().details}>
-              <text fg={theme().colors.text}>{request().details}</text>
-            </Show>
-            <box flexDirection="row" gap={2}>
-              <text fg={theme().colors.success} onMouseUp={() => permission.answer("allow")}>[A] Allow once</text>
-              <text fg={theme().colors.accent} onMouseUp={() => permission.answer("always")}>[Y] Always</text>
-              <text fg={theme().colors.error} onMouseUp={() => permission.answer("deny")}>[D] Deny</text>
-            </box>
-          </box>
-        )}
-      </Show>
-      <Show when={dialogs.dialog?.kind === "providerAuth"}>
-        <box
-          borderStyle="rounded"
-          borderColor={theme().colors.accent}
-          paddingLeft={1}
-          paddingRight={1}
-          height={4}
-          flexDirection="column"
-        >
-          <text fg={theme().colors.accent}>API key · {authProvider()}</text>
-          <text fg={theme().colors.text}>{"•".repeat(secretInput().length)}▌</text>
-          <text fg={theme().colors.dim}>Enter: save securely · Esc: cancel</text>
-        </box>
-      </Show>
+      <PermissionPrompt request={() => permission.pending} colors={theme().colors} onAnswer={(answer) => permission.answer(answer)} />
+      <ProviderAuthPrompt active={dialogs.dialog?.kind === "providerAuth"} provider={authProvider()} secretLength={secretInput().length} colors={theme().colors} />
       <DialogHost
         colors={theme().colors}
         height={10}
@@ -1610,39 +1567,13 @@ function SolidTuiContent(props: SolidTuiAppProps) {
           <text fg={theme().colors.dim} wrapMode="none" truncate>Attachments: {attachments().join(", ")}</text>
         </box>
       </Show>
-      <Show when={queuedPrompts().length > 0}>
-        <row paddingLeft={1} paddingRight={1} gap={2}>
-          <text fg={theme().colors.accent} wrapMode="none" truncate>Queued prompts: {queuedPrompts().length}</text>
-          <text fg={theme().colors.error} wrapMode="none" onMouseUp={() => setQueuedPrompts([])}>[Clear queue]</text>
-        </row>
-      </Show>
-      <Show when={completion()}>
-        <box
-          borderStyle="rounded"
-          borderColor={theme().colors.border}
-          paddingLeft={1}
-          paddingRight={1}
-          height={Math.min(completion()?.items.length ?? 0, 5) + 1}
-          flexDirection="column"
-        >
-          <For each={visibleCompletions()}>
-            {(entry) => (
-              <text
-                wrapMode="none"
-                truncate
-                onMouseUp={() => acceptCompletion(1, entry.index)}
-              >
-                <span style={{
-                  fg: entry.index === completion()?.index ? theme().colors.selectionText : theme().colors.text,
-                  bg: entry.index === completion()?.index ? theme().colors.accent : undefined,
-                }}>
-                  {entry.index === completion()?.index ? "› " : "  "}{entry.item}
-                </span>
-              </text>
-            )}
-          </For>
-        </box>
-      </Show>
+      <QueueIndicator count={queuedPrompts().length} colors={theme().colors} onClear={() => setQueuedPrompts([])} />
+      <CompletionList
+        items={visibleCompletions()}
+        selectedIndex={completion()?.index ?? -1}
+        colors={theme().colors}
+        onSelect={(index) => acceptCompletion(1, index)}
+      />
       <PromptComposer
         height={4}
         borderColor={busy() ? theme().colors.accent : theme().colors.border}
