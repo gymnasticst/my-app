@@ -41,7 +41,7 @@ const SLASH_COMMANDS = [
   "/new", "/clear", "/sessions", "/resume", "/model", "/models", "/agent",
   "/theme", "/themes", "/settings", "/providers", "/connect", "/status",
   "/init", "/reasoning", "/thinking", "/expand", "/details", "/image",
-  "/timeline", "/undo", "/redo", "/commands", "/help", "/quit", "/exit",
+  "/timeline", "/undo", "/redo", "/rename", "/delete", "/commands", "/help", "/quit", "/exit",
 ];
 
 export interface SolidTuiAppProps extends TuiRuntime {
@@ -103,6 +103,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
   const [notice, setNotice] = createSignal<string>();
   const [pendingSnapshotId, setPendingSnapshotId] = createSignal<string>();
   const [pendingSnapshotAction, setPendingSnapshotAction] = createSignal<"undo" | "redo">();
+  const [pendingDeleteSessionId, setPendingDeleteSessionId] = createSignal<string>();
   const [messages, setMessages] = createSignal([...session.messages]);
   const [todos, setTodos] = createSignal<TodoItem[]>(session.activeSession?.todo ?? []);
   const [scrollOffset, setScrollOffset] = createSignal(0);
@@ -758,6 +759,33 @@ function SolidTuiContent(props: SolidTuiAppProps) {
       case "init":
         void submit(INIT_PROMPT);
         return;
+      case "rename": {
+        const activeId = session.activeSession?.id;
+        if (!activeId || !arg) {
+          setError("Usage: /rename <new session title>");
+          return;
+        }
+        if (session.rename(activeId, arg)) {
+          setNotice("Session renamed to " + arg);
+          setError(undefined);
+        } else {
+          setError("Could not rename this session.");
+        }
+        return;
+      }
+      case "delete": {
+        const activeId = session.activeSession?.id;
+        if (!activeId) {
+          setError("No active session to delete.");
+          return;
+        }
+        setPendingDeleteSessionId(activeId);
+        dialogs.open({ kind: "sessionDeleteConfirm", query: "", index: 0 }, [
+          { value: "confirm", label: "Delete session", hint: "This permanently deletes the session and its messages" },
+          { value: "cancel", label: "Cancel" },
+        ]);
+        return;
+      }
       case "timeline":
         openTimelineDialog();
         return;
@@ -999,6 +1027,32 @@ function SolidTuiContent(props: SolidTuiAppProps) {
             else if (item.value === "undo") requestSnapshotAction("undo");
             else if (item.value === "redo") requestSnapshotAction("redo");
             else if (item.value === "help") openHelpDialog();
+            return;
+          }
+          if (state.kind === "sessionDeleteConfirm") {
+            const sessionId = pendingDeleteSessionId();
+            dialogs.close();
+            if (item.value === "confirm" && sessionId) {
+              const wasActive = session.activeSession?.id === sessionId;
+              if (session.delete(sessionId)) {
+                setOpenSessionIds((ids) => ids.filter((id) => id !== sessionId));
+                setClosedSessionIds((ids) => ids.filter((id) => id !== sessionId));
+                if (wasActive) {
+                  const next = session.activeSession;
+                  if (next) {
+                    setOpenSessionIds((ids) => ids.includes(next.id) ? ids : [...ids, next.id].slice(-9));
+                    route.navigate({ type: "session", sessionId: next.id });
+                    setMessages([...session.messages]);
+                  } else {
+                    route.navigate({ type: "home" });
+                    setMessages([]);
+                  }
+                }
+                setNotice("Session deleted.");
+                setError(undefined);
+              }
+            }
+            setPendingDeleteSessionId(undefined);
             return;
           }
           if (state.kind === "timeline") {
