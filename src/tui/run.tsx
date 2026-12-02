@@ -1,5 +1,6 @@
 /** @jsxImportSource @opentui/solid */
 import { resolve } from "node:path";
+import { appendFileSync } from "node:fs";
 import { CliRenderEvents, createCliRenderer } from "@opentui/core";
 import { render } from "@opentui/solid";
 import { loadConfig, readSettings } from "../core/config/loader.js";
@@ -25,6 +26,12 @@ export interface TuiOptions {
 }
 
 export async function runTui(options: TuiOptions): Promise<number> {
+  const debugInputLog = process.env.CODEAGENT_DEBUG_TUI_LOG;
+  const traceInput = (label: string, value: unknown) => {
+    if (process.env.CODEAGENT_DEBUG_TUI === "1" && debugInputLog) {
+      appendFileSync(debugInputLog, label + " " + JSON.stringify(value) + "\n", { mode: 0o600 });
+    }
+  };
   if (!process.stdin.isTTY || !process.stdout.isTTY) {
     process.stderr.write(
       "CodeAgent TUI needs an interactive terminal.\nRun `ca run \"<prompt>\"` for non-interactive use.\n",
@@ -90,18 +97,18 @@ export async function runTui(options: TuiOptions): Promise<number> {
       maxFps: 60,
     });
     if (process.env.CODEAGENT_DEBUG_TUI === "1") {
-      process.stderr.write("[CodeAgent TUI startup] " + JSON.stringify({ stdinTTY: process.stdin.isTTY, stdoutTTY: process.stdout.isTTY, raw: process.stdin.isRaw, focused: renderer.currentFocusedRenderable?.constructor.name ?? "none" }) + "\\n");
+      traceInput("startup", { stdinTTY: process.stdin.isTTY, stdoutTTY: process.stdout.isTTY, raw: process.stdin.isRaw, focused: renderer.currentFocusedRenderable?.constructor.name ?? "none" });
       let debugInputCount = 0;
       debugInputTimer = setInterval(() => {
         const events = renderer?.getDebugInputs() ?? [];
         if (events.length > debugInputCount) {
-          process.stderr.write("[CodeAgent TUI parsed] " + JSON.stringify(events.slice(debugInputCount)) + "\\n");
+          traceInput("parsed", events.slice(debugInputCount));
           debugInputCount = events.length;
         }
       }, 50);
       renderer.keyInput.prependListener("keypress", (event) => {
         const focused = renderer?.currentFocusedRenderable?.constructor.name ?? "none";
-        process.stderr.write("[CodeAgent TUI key] " + JSON.stringify({ name: event.name, sequence: event.sequence, focused }) + "\n");
+        traceInput("global-before", { name: event.name, sequence: event.sequence, raw: event.raw, ctrl: event.ctrl, shift: event.shift, option: event.option, defaultPrevented: event.defaultPrevented, propagationStopped: event.propagationStopped, focused });
       });
     }
 
@@ -128,7 +135,7 @@ export async function runTui(options: TuiOptions): Promise<number> {
     );
     if (process.env.CODEAGENT_DEBUG_TUI === "1") {
       renderer.keyInput.on("keypress", (event) => {
-        process.stderr.write("[CodeAgent TUI dispatch] " + JSON.stringify({ name: event.name, sequence: event.sequence, ctrl: event.ctrl, option: event.option, defaultPrevented: event.defaultPrevented, propagationStopped: event.propagationStopped, focused: renderer?.currentFocusedRenderable?.constructor.name ?? "none" }) + "\\n");
+        traceInput("global-after", { name: event.name, sequence: event.sequence, raw: event.raw, ctrl: event.ctrl, shift: event.shift, option: event.option, defaultPrevented: event.defaultPrevented, propagationStopped: event.propagationStopped, focused: renderer?.currentFocusedRenderable?.constructor.name ?? "none" });
       });
     }
 
