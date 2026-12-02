@@ -140,20 +140,7 @@ function filterItems(items: DialogItem[], query: string): DialogItem[] {
   );
 }
 
-export interface AppProps {
-  directory: string;
-  config: Config;
-  store: SessionStore;
-  snapshots: SnapshotStore;
-  providers: ProviderRegistry;
-  agents: Map<string, AgentDefinition>;
-  initialSessionId?: string;
-  initialModel?: string;
-  initialAgent: string;
-  initialTheme: string;
-  git: GitInfo;
-  updateCheck?: Promise<UpdateCheckResult | undefined>;
-}
+export type AppProps = import("./runtime.js").TuiRuntime;
 
 export function App(props: AppProps): React.ReactNode {
   const initialRoute = props.initialSessionId
