@@ -10,6 +10,8 @@ import { removeCredential, saveCredential } from "../../core/auth/store.js";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { sessionToJson, sessionToMarkdown } from "../../core/session/export.js";
+import { summarizeMessages } from "../../core/usage/stats.js";
+import { formatUsd } from "../../core/usage/pricing.js";
 import { INIT_PROMPT } from "../../cli/commands/init.js";
 import { openExternalEditor } from "../editor.js";
 import { walkFiles } from "../../core/tools/path-utils.js";
@@ -49,7 +51,7 @@ const SLASH_COMMANDS = [
   "/new", "/clear", "/sessions", "/resume", "/model", "/models", "/agent",
   "/theme", "/themes", "/settings", "/providers", "/connect", "/status",
   "/init", "/reasoning", "/thinking", "/expand", "/details", "/image",
-  "/timeline", "/undo", "/redo", "/editor", "/rename", "/delete", "/export", "/disconnect", "/commands", "/help", "/quit", "/exit",
+  "/timeline", "/undo", "/redo", "/usage", "/stats", "/editor", "/rename", "/delete", "/export", "/disconnect", "/commands", "/help", "/quit", "/exit",
 ];
 
 export interface SolidTuiAppProps extends TuiRuntime {
@@ -178,6 +180,27 @@ function SolidTuiContent(props: SolidTuiAppProps) {
       });
     dialogs.open({ kind: "settings", query: "", index: 0 }, items);
   };
+  const openUsageDialog = () => {
+    const summary = summarizeMessages([...session.messages], props.config.pricing);
+    if (!summary.byModel.length) {
+      setNotice("No token usage recorded in this session yet.");
+      return;
+    }
+    const totalTokens = summary.input + summary.output;
+    dialogs.open({ kind: "usage", query: "", index: 0 }, [
+      {
+        value: "total",
+        label: summary.messages + " responses · " + totalTokens.toLocaleString() + " tokens",
+        hint: formatUsd(summary.cost) + (summary.priced ? "" : " · some models unpriced"),
+      },
+      ...summary.byModel.map((entry) => ({
+        value: entry.model,
+        label: entry.model,
+        hint: entry.messages + " responses · " + (entry.input + entry.output).toLocaleString() + " tokens · " + formatUsd(entry.cost),
+      })),
+    ]);
+  };
+
   const openTimelineDialog = () => {
     const sessionId = session.activeSession?.id;
     if (!sessionId) {
@@ -254,6 +277,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
     { value: "themes", label: "Themes", hint: "Change appearance" },
     { value: "settings", label: "Settings", hint: "Configure the TUI" },
     { value: "timeline", label: "Timeline", hint: "Undo and redo file checkpoints" },
+    { value: "usage", label: "Usage", hint: "Token counts and estimated model cost" },
     { value: "undo", label: "Undo", hint: "Restore the latest file checkpoint" },
     { value: "redo", label: "Redo", hint: "Re-apply an undone checkpoint" },
     { value: "export", label: "Export session", hint: "Write Markdown or JSON to .codeagent/exports" },
@@ -932,6 +956,10 @@ function SolidTuiContent(props: SolidTuiAppProps) {
       case "connect":
         openProvidersDialog();
         return;
+      case "usage":
+      case "stats":
+        openUsageDialog();
+        return;
       case "status": {
         const active = session.activeSession;
         setNotice([
@@ -1288,6 +1316,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
             else if (item.value === "themes") openThemesDialog();
             else if (item.value === "settings") openSettingsDialog();
             else if (item.value === "timeline") openTimelineDialog();
+            else if (item.value === "usage") openUsageDialog();
             else if (item.value === "undo") requestSnapshotAction("undo");
             else if (item.value === "redo") requestSnapshotAction("redo");
             else if (item.value === "export") exportSession("markdown");
