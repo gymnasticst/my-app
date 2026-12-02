@@ -4,6 +4,7 @@ import type { RouteContextValue } from "../context/route.js";
 import type { SessionContextValue } from "../context/session.js";
 import type { ProviderRegistry } from "../../../core/providers/registry.js";
 import type { SessionMessage } from "../../../core/session/model.js";
+import { newId } from "../../../util/ids.js";
 import type { CompletionState } from "./completion.js";
 import type { QueuedPrompt } from "./types.js";
 export type { QueuedPrompt } from "./types.js";
@@ -50,7 +51,7 @@ export function createPromptSubmitHandler(deps: PromptSubmitDependencies) {
     agentName, setScrollOffset, completionController, setBusy, setActivity,
     agent, setMessages,
   } = deps;
-  const submit = async (value: string, queuedImages?: string[]): Promise<void> => {
+  const submit = async (value: string, queuedImages?: string[], queuedMessageId?: string): Promise<void> => {
     const prompt = value.trim();
     if (!prompt) return;
     if (prompt.startsWith("/")) {
@@ -63,7 +64,13 @@ export function createPromptSubmitHandler(deps: PromptSubmitDependencies) {
     if (busy()) {
       const images = queuedImages ?? attachments();
       setAttachments([]);
-      setQueuedPrompts((items) => [...items, { prompt, images }]);
+      const id = newId("msg");
+      const active = session.activeSession;
+      if (active) setMessages((current) => [...current, {
+        id, sessionId: active.id, role: "user", parts: [{ type: "text", text: prompt }],
+        createdAt: Date.now(), deliveryStatus: "queued",
+      }]);
+      setQueuedPrompts((items) => [...items, { id, prompt, images }]);
       promptHistory.add(prompt);
       setInput("");
       setCompletion(undefined);
@@ -99,9 +106,15 @@ export function createPromptSubmitHandler(deps: PromptSubmitDependencies) {
     setActivity("Starting agent…");
     const images = queuedImages ?? attachments();
     setAttachments([]);
+    const messageId = queuedMessageId ?? newId("msg");
+    setMessages((current) => [...current.filter((message) => message.id !== messageId), {
+      id: messageId, sessionId: target.id, role: "user", agent: agentName(), model: selectedModel,
+      parts: [{ type: "text", text: prompt }], createdAt: Date.now(), completedAt: Date.now(), deliveryStatus: "sent",
+    }]);
 
     await agent.run({
       prompt,
+      messageId,
       sessionId: target.id,
       agent: agentName(),
       model: selectedModel,
@@ -120,7 +133,7 @@ export function createPromptSubmitHandler(deps: PromptSubmitDependencies) {
         const next = queuedPrompts()[0];
         if (next) {
           setQueuedPrompts((items) => items.slice(1));
-          void submit(next.prompt, next.images);
+          void submit(next.prompt, next.images, next.id);
         }
       },
     });

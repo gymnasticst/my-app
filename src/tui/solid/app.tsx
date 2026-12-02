@@ -119,12 +119,18 @@ function SolidTuiContent(props: SolidTuiAppProps) {
   const promptHistory = createPromptHistoryController();
   const historyEcho = { value: undefined as string | undefined };
 
+  const clearQueuedPrompts = () => {
+    const ids = new Set(queuedPrompts().map((item) => item.id));
+    setQueuedPrompts([]);
+    if (ids.size) setMessages((current) => current.filter((message) => !ids.has(message.id)));
+  };
+
   const cancelRun = () => {
     agent.cancel();
     permission.denyAll();
     setBusy(false);
     setActivity("");
-    setQueuedPrompts([]);
+    clearQueuedPrompts();
   };
 
   const sessionTabs = createSessionTabController({
@@ -582,7 +588,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
           <text fg={theme().colors.dim} wrapMode="none" truncate>Attachments: {attachments().join(", ")}</text>
         </box>
       </Show>
-      <QueueIndicator count={queuedPrompts().length} colors={theme().colors} onClear={() => setQueuedPrompts([])} />
+      <QueueIndicator count={queuedPrompts().length} colors={theme().colors} onClear={clearQueuedPrompts} />
       <CompletionList
         items={visibleCompletions()}
         selectedIndex={completion()?.index ?? -1}

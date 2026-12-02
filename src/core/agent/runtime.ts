@@ -53,6 +53,7 @@ export type AgentEvent =
 export interface RunInput {
   prompt: string;
   sessionId?: string;
+  messageId?: string;
   agent?: string;
   model?: string;
   /** Image files (paths, relative to the project) attached to the user message. */
@@ -340,7 +341,7 @@ export class AgentRuntime {
     throwIfAborted(signal);
 
     const userMessage: SessionMessage = {
-      id: newId("msg"),
+      id: input.messageId ?? newId("msg"),
       sessionId: currentSession.id,
       role: "user",
       agent: agent.name,
@@ -348,6 +349,7 @@ export class AgentRuntime {
       parts,
       createdAt: Date.now(),
       completedAt: Date.now(),
+      deliveryStatus: "sent",
     };
     this.store.appendMessage(userMessage);
 

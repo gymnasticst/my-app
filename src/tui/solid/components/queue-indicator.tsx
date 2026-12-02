@@ -6,7 +6,7 @@ export function QueueIndicator(props: { count: number; colors: ThemeColors; onCl
   return (
     <Show when={props.count > 0}>
       <box flexDirection="row" paddingLeft={1} paddingRight={1} gap={2}>
-        <text fg={props.colors.accent} wrapMode="none" truncate>Queued prompts: {props.count}</text>
+        <text fg={props.colors.accent} wrapMode="none" truncate>queued · {props.count}</text>
         <text fg={props.colors.error} wrapMode="none" onMouseUp={props.onClear}>[Clear queue]</text>
       </box>
     </Show>

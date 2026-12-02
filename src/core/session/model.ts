@@ -1,4 +1,5 @@
 export type MessageRole = "user" | "assistant";
+export type DeliveryStatus = "queued" | "sent";
 
 export interface TextPart {
   type: "text";
@@ -62,6 +63,7 @@ export interface SessionMessage {
   parts: Part[];
   createdAt: number;
   completedAt?: number;
+  deliveryStatus?: DeliveryStatus;
   error?: string;
   usage?: Usage;
 }

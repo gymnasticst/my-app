@@ -122,7 +122,7 @@ test("agent loop: resumes an existing session and keeps its transcript", async (
   });
 
   const first = await runtime.run({ prompt: "first question" });
-  const second = await runtime.run({ prompt: "second question", sessionId: first.sessionId });
+  const second = await runtime.run({ prompt: "second question", sessionId: first.sessionId, messageId: "user-message-sent" });
   assert.equal(second.sessionId, first.sessionId);
   assert.equal(second.text, "second turn");
 
@@ -133,6 +133,7 @@ test("agent loop: resumes an existing session and keeps its transcript", async (
     .filter((part) => part.type === "text")
     .map((part) => (part.type === "text" ? part.text : ""));
   assert.deepEqual(userTexts, ["first question", "second question"]);
+  assert.equal(messages.find((message) => message.id === "user-message-sent")?.deliveryStatus, "sent");
 
   const sent = provider.requests[0]?.body?.messages ?? [];
   assert.ok(

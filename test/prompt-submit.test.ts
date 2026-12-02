@@ -103,3 +103,60 @@ test("prompt submit creates a session, sends attachments and drains state", asyn
     store.close();
   }
 });
+
+
+test("busy prompt is shown as queued with a stable message ID", async () => {
+  const [busy] = createSignal(true);
+  const [queuedPrompts, setQueuedPrompts] = createSignal<QueuedPrompt[]>([]);
+  const [messages, setMessages] = createSignal<SessionMessage[]>([]);
+  const [input, setInput] = createSignal("follow-up task");
+  const active = { id: "session-queued", title: "Active", directory: "/project", createdAt: 1, updatedAt: 1 };
+  const submit = createPromptSubmitHandler({
+    setInput, setCompletion: () => undefined,
+    promptHistory: { add: () => undefined, reset: () => undefined },
+    runSlashCommand: () => undefined, busy,
+    attachments: () => [], setAttachments: () => undefined,
+    queuedPrompts, setQueuedPrompts, setNotice: () => undefined,
+    model: () => "openai/gpt-4o", setError: () => undefined,
+    providers: { resolveModel: () => undefined } as unknown as ProviderRegistry,
+    session: { activeSession: active } as unknown as SessionContextValue,
+    route: { data: { type: "session", sessionId: active.id }, navigate: () => undefined } as unknown as RouteContextValue,
+    openSessionIds: () => [active.id], setOpenSessionIds: () => undefined,
+    agentName: () => "build", setScrollOffset: () => undefined,
+    completionController: { invalidate: () => undefined }, setBusy: () => undefined,
+    setActivity: () => undefined, agent: {} as AgentContextValue, setMessages,
+  });
+  await submit("follow-up task");
+  assert.equal(queuedPrompts().length, 1);
+  assert.equal(queuedPrompts()[0]?.prompt, "follow-up task");
+  assert.equal(messages()[0]?.deliveryStatus, "queued");
+  assert.equal(messages()[0]?.id, queuedPrompts()[0]?.id);
+  assert.equal(input(), "");
+});
+
+test("dispatched prompt is shown as sent and passes its message ID to the runtime", async () => {
+  const [busy] = createSignal(false);
+  const [messages, setMessages] = createSignal<SessionMessage[]>([]);
+  const active = { id: "session-sent", title: "Active", directory: "/project", createdAt: 1, updatedAt: 1 };
+  let request: Record<string, unknown> | undefined;
+  const submit = createPromptSubmitHandler({
+    setInput: () => undefined, setCompletion: () => undefined,
+    promptHistory: { add: () => undefined, reset: () => undefined },
+    runSlashCommand: () => undefined, busy,
+    attachments: () => [], setAttachments: () => undefined,
+    queuedPrompts: () => [], setQueuedPrompts: () => undefined, setNotice: () => undefined,
+    model: () => "openai/gpt-4o", setError: () => undefined,
+    providers: { resolveModel: () => undefined } as unknown as ProviderRegistry,
+    session: { activeSession: active } as unknown as SessionContextValue,
+    route: { data: { type: "session", sessionId: active.id }, navigate: () => undefined } as unknown as RouteContextValue,
+    openSessionIds: () => [active.id], setOpenSessionIds: () => undefined,
+    agentName: () => "build", setScrollOffset: () => undefined,
+    completionController: { invalidate: () => undefined }, setBusy: () => undefined,
+    setActivity: () => undefined,
+    agent: { run: async (input: Record<string, unknown>) => { request = input; } } as unknown as AgentContextValue,
+    setMessages,
+  });
+  await submit("send this now");
+  assert.equal(messages()[0]?.deliveryStatus, "sent");
+  assert.equal(request?.messageId, messages()[0]?.id);
+});

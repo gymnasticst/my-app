@@ -111,7 +111,12 @@ export function buildTranscript(messages: SessionMessage[], options: TranscriptO
   for (const message of messages) {
     if (message.role === "user") {
       lines.push({ text: "", color: theme.text });
-      lines.push({ text: truncate(`› You`, width), color: theme.user, bold: true });
+      const delivery = message.deliveryStatus;
+      lines.push({
+        text: truncate(`› You${delivery ? ` · ${delivery}` : ""}`, width),
+        color: delivery === "queued" ? theme.warning : theme.user,
+        bold: true,
+      });
       for (const part of message.parts) {
         if (part.type === "text") {
           pushWrapped(lines, part.text.trim(), width, { color: theme.text }, "  ");
