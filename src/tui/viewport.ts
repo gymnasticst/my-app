@@ -9,6 +9,7 @@ export interface ViewLine {
   id?: string;
   kind?: TranscriptRowKind;
   messageId?: string;
+  role?: "user" | "assistant";
   partId?: string;
   status?: ToolStatus;
   text: string;
@@ -138,7 +139,10 @@ export function buildTranscript(messages: SessionMessage[], options: TranscriptO
           lines.push({ text: truncate(`  ▧ ${label}`, width), color: theme.dim, kind: "image" });
         }
       }
-      for (let index = messageStart; index < lines.length; index++) lines[index]!.messageId = message.id;
+      for (let index = messageStart; index < lines.length; index++) {
+        lines[index]!.messageId = message.id;
+        lines[index]!.role = message.role;
+      }
       continue;
     }
 
@@ -302,7 +306,10 @@ export function buildTranscript(messages: SessionMessage[], options: TranscriptO
     if (message.error) {
       lines.push({ text: truncate(`  ⚠ ${message.error}`, width), color: theme.error, kind: "error" });
     }
-    for (let index = messageStart; index < lines.length; index++) lines[index]!.messageId = message.id;
+    for (let index = messageStart; index < lines.length; index++) {
+      lines[index]!.messageId = message.id;
+      lines[index]!.role = message.role;
+    }
   }
 
   while (lines.length > 1 && lines[lines.length - 1]!.text === "" && lines[lines.length - 2]!.text === "") {
