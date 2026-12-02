@@ -26,7 +26,6 @@ export function Dialog(props: ParentProps<{
       alignItems="center"
       justifyContent="center"
       backgroundColor={RGBA.fromInts(0, 0, 0, 150)}
-      onMouseUp={props.onClose}
     >
       <box
         width={width()}
