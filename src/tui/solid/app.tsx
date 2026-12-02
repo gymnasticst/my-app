@@ -1,5 +1,5 @@
 /** @jsxImportSource @opentui/solid */
-import { createEffect, createMemo, createSignal, type JSX } from "solid-js";
+import { createMemo, type JSX } from "solid-js";
 import { createComponent } from "@opentui/solid";
 import { useRenderer, useTerminalDimensions } from "@opentui/solid";
 import type { AgentRuntime } from "../../core/agent/runtime.js";
@@ -8,7 +8,7 @@ import { readGlobalConfigFile, writeGlobalConfig } from "../../core/config/loade
 import { createCompletionController } from "./controllers/completion.js";
 import type { PermissionQueue } from "../controllers/permission-queue.js";
 import { createSessionViewModel } from "./controllers/session-view.js";
-import { scrollOffsetForMessage, searchableMessageText, nextFindMatchIndex, messageHasToolOutputMatch } from "./controllers/session-find.js";
+import { createSessionFindController } from "./controllers/session-find-actions.js";
 import { getVisibleCompletions } from "./controllers/completion-view.js";
 import { createPromptHistoryController } from "../controllers/prompt-history.js";
 import type { TuiRuntime } from "../runtime.js";
@@ -302,76 +302,20 @@ function SolidTuiContent(props: SolidTuiAppProps) {
   });
   const contentHeight = sessionView.contentHeight;
   const transcript = sessionView.transcript;
-  const [findQuery, setFindQuery] = createSignal("");
-  const [findMatches, setFindMatches] = createSignal<{ query: string; messageIds: string[]; index: number }>();
-  createEffect(() => { session.activeSession?.id; setFindQuery(""); setFindMatches(undefined); });
-
-  const openFindDialog = () => {
-    setFindQuery("");
-    setFindMatches(undefined);
-    if (route.data.type !== "session") {
-      setError("Message search is available inside a session.");
-      return;
-    }
-    const items = messages().flatMap((message) => {
-      const content = searchableMessageText(message);
-      if (!content) return [];
-      return [{
-        value: message.id,
-        label: content.replace(/\s+/g, " "),
-        hint: message.role + " · " + new Date(message.createdAt).toLocaleTimeString(),
-      }];
-    });
-    dialogs.open({ kind: "sessionFind", query: "", index: 0 }, items);
-  };
-
-  const selectFindResult = (messageId: string, query: string) => {
-    const selectedMessage = messages().find((message) => message.id === messageId);
-    if (selectedMessage && messageHasToolOutputMatch(selectedMessage, query)) setExpanded(true);
-    const taskCount = todos().length;
-    const transcriptHeight = Math.max(1, contentHeight() - 6 - (taskCount ? 3 : 2) - (taskCount ? Math.min(taskCount, 4) + 1 : 0));
-    const offset = scrollOffsetForMessage(transcript(), messageId, transcriptHeight);
-    if (offset === undefined) {
-      setError("Message is no longer in the current transcript.");
-      return;
-    }
-    setScrollOffset(offset);
-    const normalized = query.trim().toLowerCase();
-    setFindQuery(normalized);
-    const messageIds = normalized
-      ? messages().filter((message) => searchableMessageText(message).toLowerCase().includes(normalized)).map((message) => message.id)
-      : [];
-    const index = messageIds.indexOf(messageId);
-    setFindMatches(index >= 0 ? { query: normalized, messageIds, index } : undefined);
-    setError(undefined);
-    setNotice("Moved to matching message.");
-  };
-
-  const navigateFindResult = (direction: number) => {
-    const current = findMatches();
-    if (!current || current.messageIds.length === 0) {
-      openFindDialog();
-      return;
-    }
-    const index = nextFindMatchIndex(current.index, current.messageIds.length, direction);
-    if (index === undefined) return;
-    const messageId = current.messageIds[index];
-    if (!messageId) return;
-    const selectedMessage = messages().find((message) => message.id === messageId);
-    if (selectedMessage && messageHasToolOutputMatch(selectedMessage, current.query)) setExpanded(true);
-    const taskCount = todos().length;
-    const transcriptHeight = Math.max(1, contentHeight() - 6 - (taskCount ? 3 : 2) - (taskCount ? Math.min(taskCount, 4) + 1 : 0));
-    const offset = scrollOffsetForMessage(transcript(), messageId, transcriptHeight);
-    if (offset === undefined) {
-      setFindMatches(undefined);
-      setFindQuery("");
-      setError("A matching message is no longer in the current transcript.");
-      return;
-    }
-    setFindMatches({ ...current, index });
-    setScrollOffset(offset);
-    setNotice("Match " + (index + 1) + "/" + current.messageIds.length);
-  };
+  const sessionFind = createSessionFindController({
+    routeIsSession: () => route.data.type === "session",
+    activeSessionId: () => session.activeSession?.id,
+    messages,
+    transcript,
+    contentHeight,
+    todoCount: () => todos().length,
+    dialogs,
+    setScrollOffset,
+    setExpanded,
+    setError,
+    setNotice,
+  });
+  const { findQuery, openFindDialog, selectFindResult, navigateFindResult } = sessionFind;
 
   let runSlashCommand: (command: string) => void = () => undefined;
 
