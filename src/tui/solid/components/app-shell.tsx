@@ -19,7 +19,6 @@ import { RouteHost } from "./route-host.js";
 export interface TuiAppShellProps {
   width: number;
   height: number;
-  directory: string;
   openTabs: Accessor<readonly SessionTabItem[]>;
   transcript: Accessor<readonly ViewLine[]>;
   findQuery: string;
@@ -53,10 +52,6 @@ export function TuiAppShell(props: TuiAppShellProps) {
 
   return (
     <box flexDirection="column" height={props.height} backgroundColor={colors().bg}>
-      <box height={1} flexDirection="row" justifyContent="space-between" paddingLeft={1} paddingRight={1}>
-        <text fg={colors().accent} wrapMode="none">CodeAgent</text>
-        <text fg={colors().muted} wrapMode="none">{props.directory}</text>
-      </box>
       <SessionTabsBar
         sessions={props.openTabs()}
         activeSessionId={session.activeSession?.id}
@@ -71,7 +66,6 @@ export function TuiAppShell(props: TuiAppShellProps) {
       <RouteHost
         height={props.contentHeight}
         width={props.width}
-        directory={props.directory}
         colors={colors()}
         homeComposer={props.homeComposer}
         sessionComposer={props.sessionComposer}
