@@ -13,7 +13,7 @@ OpenCode team.
 ## Requirements and installation
 
 - Linux or macOS.
-- Node.js 26.4 or newer for the OpenTUI renderer (the launcher enables `--experimental-ffi`). Bun 1.3.14 or newer is also supported when running from source.
+- Node.js 26.4 or newer for the Solid/OpenTUI renderer (the launcher enables `--experimental-ffi` and `--conditions=browser`). Bun 1.3.14 or newer is also supported when running from source.
 - curl and tar for the one-line installer. Git is recommended for project history and worktree features.
 
 Install the latest version directly from the public GitHub repository:
@@ -66,8 +66,16 @@ from a checkout:
 ~~~bash
 npm install
 npm run build
-node --experimental-ffi dist/index.js --help
+node --experimental-ffi --conditions=browser dist/index.js --help
 ~~~
+
+## TUI architecture
+
+The active terminal interface is built with SolidJS and `@opentui/solid`.
+Home and Session are separate routes, with shared route, dialog, session,
+permission and agent-runtime providers. The TUI uses CodeAgent's existing
+session database, provider registry, tools, MCP manager and AgentRuntime;
+there is one active terminal interface.
 
 ## Connect a model
 
