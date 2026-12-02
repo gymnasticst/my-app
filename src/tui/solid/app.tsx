@@ -21,7 +21,7 @@ import { readGlobalConfigFile, readSettings, writeGlobalConfig, writeSettings } 
 import type { PermissionQueue } from "../controllers/permission-queue.js";
 import type { DialogItem, DialogState } from "../controllers/dialog-store.js";
 import { applyAgentEvent } from "../events.js";
-import { buildTranscript, sliceTranscript } from "../viewport.js";
+import { buildTranscript } from "../viewport.js";
 import { getTheme, THEMES } from "../themes.js";
 import { settingLabel, settingValue, uiSettings, updateSetting } from "../settings.js";
 import { keybindLabel, keybindLeaderMatches, keybindMatches, type KeybindConfig, type KeyModifiers } from "../keybind.js";
@@ -1235,7 +1235,6 @@ function SolidTuiContent(props: SolidTuiAppProps) {
     imagePreview: imagePreview(),
     tps: tps(),
   }));
-  const visible = createMemo(() => sliceTranscript(transcript(), contentHeight(), scrollOffset()));
   const visibleCompletions = createMemo(() => {
     const state = completion();
     if (!state) return [];
