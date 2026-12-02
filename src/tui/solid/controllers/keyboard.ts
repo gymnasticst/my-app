@@ -11,7 +11,7 @@ import type { CompletionState } from "./completion.js";
 import type { SessionTabItem } from "./session-tabs.js";
 import type { ViewLine } from "../../viewport.js";
 import { saveCredential } from "../../../core/auth/store.js";
-import { keybindLeaderMatches, keybindMatches, type KeybindConfig, type KeyModifiers } from "../../keybind.js";
+import { keybindBehavior, keybindLeaderMatches, keybindMatches, type KeybindConfig, type KeyModifiers } from "../../keybind.js";
 import { settingValue, uiSettings } from "../../settings.js";
 
 interface PromptHistory {
@@ -206,6 +206,11 @@ export function registerTuiKeyboard(deps: TuiKeyboardDependencies): void {
 
     if (wasLeaderPending) clearLeader();
     const matches = (id: string) => keybindMatches(bindings, id, typed, modifiers, wasLeaderPending);
+    const consume = (id: string) => {
+      const behavior = keybindBehavior(bindings, id, typed, modifiers, wasLeaderPending);
+      if (behavior?.preventDefault !== false) key.preventDefault();
+      if (behavior?.fallthrough !== true) key.stopPropagation();
+    };
     const leaderActions = [
       "command.palette.show", "provider.list", "editor.open", "open.menu", "session.new", "session.list", "prompt.queue",
       "model.list", "agent.list", "theme.switch", "settings.open", "session.timeline", "session.export", "session.undo", "session.redo", "session.tab.close",
@@ -220,26 +225,22 @@ export function registerTuiKeyboard(deps: TuiKeyboardDependencies): void {
     }
 
     if (composer()?.isFocused() && matches("agent.cycle")) {
-      key.preventDefault();
-      key.stopPropagation();
+      consume("agent.cycle");
       cycleAgent(1);
       return;
     }
     if (composer()?.isFocused() && matches("agent.cycle.reverse")) {
-      key.preventDefault();
-      key.stopPropagation();
+      consume("agent.cycle.reverse");
       cycleAgent(-1);
       return;
     }
     if (!composer()?.isFocused() && matches("session.page.up")) {
-      key.preventDefault();
-      key.stopPropagation();
+      consume("session.page.up");
       setScrollOffset((offset) => Math.min(Math.max(0, transcript().length - contentHeight()), offset + Math.max(1, contentHeight() - 2)));
       return;
     }
     if (!composer()?.isFocused() && matches("session.page.down")) {
-      key.preventDefault();
-      key.stopPropagation();
+      consume("session.page.down");
       setScrollOffset((offset) => Math.max(0, offset - Math.max(1, contentHeight() - 2)));
       return;
     }
@@ -257,8 +258,7 @@ export function registerTuiKeyboard(deps: TuiKeyboardDependencies): void {
       if (previous !== undefined) {
         historyEcho.value = previous;
         setInput(previous);
-        key.preventDefault();
-        key.stopPropagation();
+        consume("prompt.history.previous");
       }
       return;
     }
@@ -267,20 +267,17 @@ export function registerTuiKeyboard(deps: TuiKeyboardDependencies): void {
       if (next !== undefined) {
         historyEcho.value = next;
         setInput(next);
-        key.preventDefault();
-        key.stopPropagation();
+        consume("prompt.history.next");
       }
       return;
     }
     if (busy() && matches("session.interrupt")) {
-      key.preventDefault();
-      key.stopPropagation();
+      consume("session.interrupt");
       cancelRun();
       return;
     }
     if (matches("app.exit")) {
-      key.preventDefault();
-      key.stopPropagation();
+      consume("app.exit");
       if (busy()) {
         cancelRun();
       } else if (typed !== "d" || !composer()?.getText()) {
@@ -289,50 +286,42 @@ export function registerTuiKeyboard(deps: TuiKeyboardDependencies): void {
       return;
     }
     if (matches("command.palette.show")) {
-      key.preventDefault();
-      key.stopPropagation();
+      consume("command.palette.show");
       openPaletteDialog();
       return;
     }
     if (matches("provider.list")) {
-      key.preventDefault();
-      key.stopPropagation();
+      consume("provider.list");
       openProvidersDialog();
       return;
     }
     if (matches("editor.open")) {
-      key.preventDefault();
-      key.stopPropagation();
+      consume("editor.open");
       void openPromptEditor();
       return;
     }
     if (matches("open.menu") || matches("session.list")) {
-      key.preventDefault();
-      key.stopPropagation();
+      consume("open.menu");
       openSessionsDialog();
       return;
     }
     if (matches("model.list")) {
-      key.preventDefault();
-      key.stopPropagation();
+      consume("model.list");
       openModelsDialog();
       return;
     }
     if (matches("agent.list")) {
-      key.preventDefault();
-      key.stopPropagation();
+      consume("agent.list");
       openAgentsDialog();
       return;
     }
     if (matches("theme.switch")) {
-      key.preventDefault();
-      key.stopPropagation();
+      consume("theme.switch");
       openThemesDialog();
       return;
     }
     if (composer()?.isFocused() && matches("prompt.queue")) {
-      key.preventDefault();
-      key.stopPropagation();
+      consume("prompt.queue");
       const queued = input().trim();
       if (queued) {
         const images = attachments();
@@ -346,64 +335,54 @@ export function registerTuiKeyboard(deps: TuiKeyboardDependencies): void {
       return;
     }
     if (matches("session.toggle.tool_output")) {
-      key.preventDefault();
-      key.stopPropagation();
+      consume("session.toggle.tool_output");
       setExpanded((value) => !value);
       return;
     }
     if (matches("session.toggle.reasoning")) {
-      key.preventDefault();
-      key.stopPropagation();
+      consume("session.toggle.reasoning");
       setShowReasoning((value) => !value);
       return;
     }
     if (matches("settings.open")) {
-      key.preventDefault();
-      key.stopPropagation();
+      consume("settings.open");
       openSettingsDialog();
       return;
     }
     if (matches("session.timeline")) {
-      key.preventDefault();
-      key.stopPropagation();
+      consume("session.timeline");
       openTimelineDialog();
       return;
     }
     if (matches("session.export")) {
-      key.preventDefault();
-      key.stopPropagation();
+      consume("session.export");
       exportSession("markdown");
       return;
     }
     if (matches("session.undo")) {
-      key.preventDefault();
-      key.stopPropagation();
+      consume("session.undo");
       requestSnapshotAction("undo");
       return;
     }
     if (matches("session.redo")) {
-      key.preventDefault();
-      key.stopPropagation();
+      consume("session.redo");
       requestSnapshotAction("redo");
       return;
     }
     if (matches("session.new")) {
-      key.preventDefault();
-      key.stopPropagation();
+      consume("session.new");
       createNewSession();
       return;
     }
     if (matches("session.tab.reopen")) {
-      key.preventDefault();
-      key.stopPropagation();
+      consume("session.tab.reopen");
       reopenSessionTab();
       return;
     }
     const selectedTab = Array.from({ length: 10 }, (_, index) => index + 1)
       .find((index) => matches("session.tab.select." + index));
     if (selectedTab) {
-      key.preventDefault();
-      key.stopPropagation();
+      consume("session.tab.select." + selectedTab);
       const target = openTabs()[selectedTab - 1];
       if (target) switchSession(target.id);
       return;
@@ -416,8 +395,7 @@ export function registerTuiKeyboard(deps: TuiKeyboardDependencies): void {
       return;
     }
     if (matches("session.tab.next") || matches("session.tab.previous")) {
-      key.preventDefault();
-      key.stopPropagation();
+      consume(matches("session.tab.next") ? "session.tab.next" : "session.tab.previous");
       cycleSessionTab(matches("session.tab.next") ? 1 : -1);
       return;
     }
