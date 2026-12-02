@@ -1,6 +1,52 @@
 # CodeAgent ↔ OpenCode feature parity
 
-Audit date: 2026-12-01  
+## Authoritative replacement target
+
+This document is now a source-to-port ledger for a **complete OpenCode architecture replacement**, not merely a comparison of features. The previous CodeAgent implementation inventory below is historical and describes the legacy system being removed. It is not permission to retain those implementations.
+
+Pinned upstream reference:
+- Repository: https://github.com/anomalyco/opencode
+- Branch observed: `dev`
+- Commit: `0d7474c9f4cbbb155638dc2bcd39d1b85d08c849`
+
+Final invariant: one OpenCode-derived application/runtime adapted for CodeAgent branding and explicit product requirements. The old CodeAgent TUI and backend must be absent from production execution paths and package contents. No hidden delegation, compatibility facade, fallback, dual provider/session/tool registry or duplicate runtime state is allowed.
+
+### Replacement domains
+
+| Domain | Upstream source area | CodeAgent destination | Current status | Required evidence |
+| --- | --- | --- | --- | --- |
+| Application/bootstrap | `packages/cli`, `packages/core`, `packages/server` | To be mapped | Missing — full port not started | Entrypoint/runtime graph and lifecycle integration tests |
+| TUI runtime and routes | `packages/tui/src` | `src/tui/solid` (transitional) | Partial — current SolidJS UI is not 1:1 | Source-to-component map, matching terminal captures, PTY interaction tests |
+| Backend/server/API | `packages/server/src` | `src/server` (legacy) | Missing — replace, do not wrap | Request/event contract tests and end-to-end server tests |
+| Agent loop and context | `packages/core/src/agent*`, session/context modules | `src/core/agent`, `src/core/context` (legacy) | Missing — replace | Streaming/tool-loop, compaction, cancellation and session lifecycle tests |
+| Providers and model protocols | `packages/ai/src`, `packages/core/src/provider*` | `src/core/providers`, `src/core/auth` (legacy) | Missing — replace | Real protocol fixtures, auth, model discovery and provider integration tests |
+| Tools and permissions | `packages/core/src/tool*`, permission modules | `src/core/tools`, `src/core/permission` (legacy) | Missing — replace | Tool schema/permission integration tests and filesystem/shell safety tests |
+| Storage and migrations | `packages/core/src/database`, session/storage modules | `src/core/session` (legacy) | Missing — replace | Migration tests, restart/recovery and concurrent-session tests |
+| Configuration | `packages/core/src/config*` | `src/core/config` (legacy) | Missing — replace | Layering, validation, reload and project/global precedence tests |
+| MCP/plugins/skills/hooks | `packages/core/src` extension modules and plugin packages | `src/core/mcp`, `src/core/plugin` (legacy) | Missing — replace | Lifecycle, trust, permissions and extension integration tests |
+| CLI and distribution | `packages/cli` | `src/cli`, `bin/ca.js` (transitional) | Partial | Command contract, non-interactive, install/upgrade/uninstall tests |
+
+The destination paths above are current legacy locations for orientation only; they are not a requirement to preserve them. Ported modules may and should move to upstream-aligned package boundaries.
+
+### Removal gate
+
+- [ ] Pin the exact upstream commit and maintain the source-to-port ledger for every upstream module in scope.
+- [ ] Replace the CodeAgent TUI runtime and remove all legacy UI entrypoints/components/fallbacks.
+- [ ] Replace the CodeAgent backend/runtime; no production imports or calls into legacy CodeAgent core services.
+- [ ] Replace provider/auth/model registry, session/message storage, agent loop, tool registry, permission engine and server/event infrastructure.
+- [ ] Replace configuration, MCP/plugin/skill/formatter lifecycle and other in-scope extension subsystems.
+- [ ] Add isolated one-time user-data migration only where required; no old runtime dependency.
+- [ ] Remove obsolete source, tests, scripts, dependencies, package contents and documentation.
+- [ ] Verify by repository-wide symbol/import search, package manifest inspection, dependency graph and production runtime traces.
+- [ ] Complete upstream-vs-CodeAgent visual and behavioral tests at identical terminal dimensions.
+- [ ] Complete backend integration tests for session lifecycle, provider auth/discovery, streaming, tools/permissions, MCP/plugins, configuration and CLI.
+- [ ] Build, typecheck, unit, integration, PTY, installer and supported-platform checks pass.
+
+Do not mark a domain implemented because the old CodeAgent feature already exists. It is implemented only after the OpenCode-derived implementation replaces it and the old implementation is removed.
+
+---
+
+Audit date: 2026-12-03  
 CodeAgent repository: https://github.com/gymnasticst/my-app  
 Upstream reference: https://github.com/anomalyco/opencode  
 Documentation reference: https://opencode.ai/docs/
