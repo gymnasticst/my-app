@@ -1,0 +1,96 @@
+/** @jsxImportSource @opentui/solid */
+import { For, Show, createMemo } from "solid-js";
+import { useKeyboard } from "@opentui/solid";
+import type { DialogItem, DialogState } from "../../controllers/dialog-store.js";
+import type { ThemeColors } from "../../themes.js";
+import { useDialog } from "../context/dialog.js";
+
+export function DialogHost(props: {
+  colors: ThemeColors;
+  height?: number;
+  onSelect: (state: DialogState, item: DialogItem) => void;
+}) {
+  const dialog = useDialog();
+  const filtered = createMemo(() => {
+    const query = dialog.dialog?.query.trim().toLowerCase() ?? "";
+    if (!query) return dialog.dialogItems;
+    return dialog.dialogItems.filter((item) =>
+      `${item.label} ${item.value} ${item.hint ?? ""}`.toLowerCase().includes(query),
+    );
+  });
+
+  useKeyboard((key) => {
+    const state = dialog.dialog;
+    if (!state) return;
+
+    if (key.name === "escape") {
+      key.preventDefault();
+      dialog.pop();
+      return;
+    }
+    if (key.name === "up" || key.name === "down") {
+      key.preventDefault();
+      const count = filtered().length;
+      if (!count) return;
+      const delta = key.name === "up" ? -1 : 1;
+      const index = (state.index + delta + count) % count;
+      dialog.setDialog({ ...state, index });
+      return;
+    }
+    if (key.name === "return") {
+      key.preventDefault();
+      const selected = filtered()[state.index];
+      if (selected) props.onSelect(state, selected);
+      return;
+    }
+    if (key.name === "backspace") {
+      key.preventDefault();
+      dialog.setDialog({ ...state, query: state.query.slice(0, -1), index: 0 });
+      return;
+    }
+    if (!key.ctrl && !key.meta && !key.super && !key.hyper) {
+      const typed = key.name === "space" ? " " : key.sequence;
+      if (typed && typed.length === 1 && typed >= " ") {
+        key.preventDefault();
+        dialog.setDialog({ ...state, query: state.query + typed, index: 0 });
+      }
+    }
+  });
+
+  return (
+    <Show when={dialog.dialog}>
+      {(state) => (
+        <box
+          borderStyle="rounded"
+          borderColor={props.colors.border}
+          paddingLeft={1}
+          paddingRight={1}
+          flexDirection="column"
+          height={props.height ?? 12}
+          overflow="hidden"
+        >
+          <text fg={props.colors.accent} wrapMode="none" truncate>{state().kind}</text>
+          <text fg={props.colors.dim} wrapMode="none" truncate>
+            {state().query ? `Filter: ${state().query}` : "Type to filter · ↑↓ select · enter confirm · esc back"}
+          </text>
+          <For each={filtered().slice(0, Math.max(1, (props.height ?? 12) - 3))}>
+            {(item, index) => (
+              <text
+                fg={index() === state().index ? props.colors.selectionText : props.colors.text}
+                bg={index() === state().index ? props.colors.accent : undefined}
+                wrapMode="none"
+                truncate
+                onMouseUp={() => props.onSelect(state(), item)}
+              >
+                {index() === state().index ? "› " : "  "}{item.label}{item.hint ? `  · ${item.hint}` : ""}
+              </text>
+            )}
+          </For>
+          <Show when={filtered().length === 0}>
+            <text fg={props.colors.dim}>No matching items</text>
+          </Show>
+        </box>
+      )}
+    </Show>
+  );
+}
