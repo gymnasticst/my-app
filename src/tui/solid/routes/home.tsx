@@ -1,18 +1,13 @@
 /** @jsxImportSource @opentui/solid */
 import { For, Show } from "solid-js";
-import { TranscriptViewport } from "../components/transcript-viewport.js";
 import { truncate } from "../../../util/text.js";
 import type { SessionListItem } from "../components/session-sidebar.js";
 import type { ThemeColors } from "../../themes.js";
-import type { ViewLine } from "../../viewport.js";
 
-/** SolidJS port of the Home route's presentational surface. */
+/** Home route: centered project entry point with quick access to recent sessions. */
 export function HomeScreen(props: {
   height: number;
-  lines: readonly ViewLine[];
-  totalLines: number;
-  scrollOffset: number;
-  aboveLine?: string;
+  directory: string;
   colors: ThemeColors;
   sessions: readonly SessionListItem[];
   showRecent: boolean;
@@ -20,29 +15,29 @@ export function HomeScreen(props: {
 }) {
   return (
     <box flexDirection="row" height={props.height} paddingLeft={1} paddingRight={1} overflow="hidden" gap={1}>
-      <box flexGrow={1} height={props.height} overflow="hidden">
-        <TranscriptViewport
-          height={props.height}
-          lines={props.lines}
-          totalLines={props.totalLines}
-          scrollOffset={props.scrollOffset}
-          aboveLine={props.aboveLine}
-          colors={props.colors}
-          showScrollbar={false}
-        />
+      <box flexGrow={1} height={props.height} flexDirection="column" justifyContent="center" alignItems="center" gap={1} overflow="hidden">
+        <text fg={props.colors.accent} attributes={1} wrapMode="none">CodeAgent</text>
+        <text fg={props.colors.text} wrapMode="none">AI coding agent for your terminal</text>
+        <text fg={props.colors.muted} wrapMode="none" truncate>{props.directory}</text>
+        <box height={1} />
+        <text fg={props.colors.assistant} attributes={1} wrapMode="none">Start a task</text>
+        <text fg={props.colors.text} wrapMode="none">Describe what you want to build, inspect, or change.</text>
+        <text fg={props.colors.dim} wrapMode="none">Use @ for files · / for commands · Ctrl+P for the command palette</text>
+        <text fg={props.colors.dim} wrapMode="none">Your providers, tools, permissions and sessions are ready.</text>
       </box>
       <Show when={props.showRecent && props.sessions.length > 0}>
         <box
           width={30}
           height={props.height}
           flexDirection="column"
-          borderStyle="single"
+          borderStyle="rounded"
           borderColor={props.colors.border}
           paddingLeft={1}
           paddingRight={1}
           overflow="hidden"
+          gap={1}
         >
-          <text fg={props.colors.accent} attributes={1}>Recent sessions</text>
+          <text fg={props.colors.accent} attributes={1} wrapMode="none">Recent sessions</text>
           <For each={props.sessions.slice(0, 8)}>
             {(session) => (
               <text
@@ -55,7 +50,7 @@ export function HomeScreen(props: {
               </text>
             )}
           </For>
-          <text fg={props.colors.dim}>Ctrl+O · browse all</text>
+          <text fg={props.colors.dim} wrapMode="none">Ctrl+O · browse all</text>
         </box>
       </Show>
     </box>
