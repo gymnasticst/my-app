@@ -330,6 +330,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
     openSessionsDialog,
     openModelsDialog,
     openProvidersDialog,
+    openProviderModels: providerModelActions.openProviderModels,
     openAgentsDialog,
     openThemesDialog,
     openSettingsDialog,

@@ -15,17 +15,21 @@ export interface TuiProviderModelActionsOptions {
 
 /** Owns provider entry points and asynchronous model-catalog discovery. */
 export function createTuiProviderModelActions(options: TuiProviderModelActionsOptions) {
-  const openProvidersDialog = () => options.dialogs.open(
+  const openProvidersDialog = () => {
+    modelCatalogRequest++;
+    options.dialogs.open(
     { kind: "providers", query: "", index: 0 },
     options.providers.info().map((item) => ({
       value: item.id,
       label: item.name,
       hint: item.local ? "local" : item.configured ? String(item.models.length) + " models · connected" : "API key not configured",
     })).concat([{ value: "__add_custom_provider__", label: "Add custom provider", hint: "OpenAI-compatible · Base URL + API key" }]),
-  );
+    );
+  };
 
   let modelCatalogRequest = 0;
   const openModelsDialog = () => {
+    const request = ++modelCatalogRequest;
     const models = options.providers.configuredModels();
     const availableProviders = options.providers.info().filter((provider) => provider.configured || provider.local);
     if (!models.length && !availableProviders.length) {
@@ -39,7 +43,6 @@ export function createTuiProviderModelActions(options: TuiProviderModelActionsOp
       models.length ? toItems(models) : [{ value: "__loading__", label: "Loading available models…" }],
     );
     if (!availableProviders.length) return;
-    const request = ++modelCatalogRequest;
     void Promise.allSettled(availableProviders.map(async (provider) => ({
       provider,
       ids: await options.providers.listModels(provider.id),
@@ -66,6 +69,32 @@ export function createTuiProviderModelActions(options: TuiProviderModelActionsOp
     });
   };
 
+  const openProviderModels = (providerId: string) => {
+    const provider = options.providers.info().find((entry) => entry.id === providerId);
+    if (!provider) {
+      options.setError("Provider not found: " + providerId);
+      return;
+    }
+    const request = ++modelCatalogRequest;
+    options.setError("Loading models from " + provider.name + "…");
+    void options.providers.listModels(provider.id, { refresh: true }).then((models) => {
+      if (request !== modelCatalogRequest || options.dialogs.dialog?.kind !== "providers") return;
+      if (!models.length) {
+        options.setError("No models returned by " + provider.name + ".");
+        return;
+      }
+      options.setError(undefined);
+      options.dialogs.open({ kind: "models", query: "", index: 0 }, models.map((id) => ({
+        value: provider.id + "/" + id,
+        label: id,
+        hint: provider.name,
+      })));
+    }).catch((cause) => {
+      if (request !== modelCatalogRequest || options.dialogs.dialog?.kind !== "providers") return;
+      options.setError(cause instanceof Error ? cause.message : String(cause));
+    });
+  };
+
   const applyModel = (value: string) => {
     try {
       options.providers.resolveModel(value);
@@ -77,5 +106,5 @@ export function createTuiProviderModelActions(options: TuiProviderModelActionsOp
       options.setError(cause instanceof Error ? cause.message : String(cause));
     }
   };
-  return { openProvidersDialog, openModelsDialog, applyModel };
+  return { openProvidersDialog, openModelsDialog, openProviderModels, applyModel };
 }

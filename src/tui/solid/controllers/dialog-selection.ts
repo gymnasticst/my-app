@@ -58,6 +58,7 @@ export interface DialogSelectionDependencies {
   openSessionsDialog(): void;
   openModelsDialog(): void;
   openProvidersDialog(): void;
+  openProviderModels(providerId: string): void;
   openAgentsDialog(): void;
   openThemesDialog(): void;
   openSettingsDialog(): void;
@@ -224,17 +225,7 @@ export function createDialogSelectionHandler(deps: DialogSelectionDependencies) 
               dialogs.open({ kind: "providerAuth", query: "", index: 0 }, []);
               return;
             } else {
-              setError("Loading models from " + provider.name + "…");
-              void props.providers.listModels(provider.id, { refresh: true }).then((models) => {
-                setError(models.length ? undefined : "No models returned by " + provider.name + ".");
-                dialogs.open({ kind: "models", query: "", index: 0 }, models.map((id) => ({
-                  value: provider.id + "/" + id,
-                  label: id,
-                  hint: provider.name,
-                })));
-              }).catch((cause) => {
-                setError(cause instanceof Error ? cause.message : String(cause));
-              });
+              openProviderModels(provider.id);
             }
           } else if (state.kind === "models") {
             try {

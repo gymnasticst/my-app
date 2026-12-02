@@ -89,3 +89,36 @@ test("applying a model validates it and persists it to the active session", () =
   assert.deepEqual(updated, { id: "session-1", patch: { model: selected } });
   assert.equal(error, undefined);
 });
+
+test("provider-to-model discovery is owned by the provider controller", async () => {
+  let dialog: { kind: string } | undefined = { kind: "providers" };
+  let items: Array<{ value: string; label: string; hint?: string }> = [];
+  let error: string | undefined;
+  const actions = createTuiProviderModelActions({
+    dialogs: {
+      get dialog() { return dialog as never; },
+      open: (state, nextItems) => { dialog = state; items = nextItems ?? []; },
+      setDialogItems: (nextItems) => { items = typeof nextItems === "function" ? nextItems(items) : nextItems; },
+    },
+    providers: {
+      configuredModels: () => [],
+      info: () => [{ id: "openrouter", name: "OpenRouter", local: false, configured: true, models: [] }],
+      listModels: async (_id: string, options?: { refresh?: boolean }) => {
+        assert.equal(options?.refresh, true);
+        return ["openai/gpt-4o-mini"];
+      },
+    },
+    store: { updateSession: () => undefined }, session: { activeSession: undefined },
+    setModel: () => undefined,
+    setError: (value) => { error = typeof value === "function" ? value(error) : value; },
+  } as unknown as TuiProviderModelActionsOptions);
+  actions.openProviderModels("openrouter");
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.equal(dialog?.kind, "models");
+  assert.deepEqual(items, [{
+    value: "openrouter/openai/gpt-4o-mini",
+    label: "openai/gpt-4o-mini",
+    hint: "OpenRouter",
+  }]);
+  assert.equal(error, undefined);
+});
