@@ -121,9 +121,9 @@ export async function runTui(options: TuiOptions): Promise<number> {
     await renderer.closed;
   } catch (error) {
     const diagnostics = process.env.CODEAGENT_DEBUG_TUI === "1" && error instanceof Error
-      ? "\\n" + error.stack + "\\n" + Object.getOwnPropertyNames(error)
+      ? "\n" + error.stack + "\n" + Object.getOwnPropertyNames(error)
         .map((key) => key + ": " + String((error as Error & Record<string, unknown>)[key]))
-        .join("\\n")
+        .join("\n")
       : "";
     process.stderr.write(`TUI failed: ${errorMessage(error)}${diagnostics}\n`);
     exitCode = 1;
