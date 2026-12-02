@@ -6,7 +6,7 @@ export interface SessionTabsController {
   tabs: TabState[];
   setTabs: Dispatch<SetStateAction<TabState[]>>;
   activeIndex: number;
-  setActiveIndex: React.Dispatch<React.SetStateAction<number>>;
+  setActiveIndex: Dispatch<SetStateAction<number>>;
   tabsRef: MutableRefObject<TabState[]>;
   activeRef: MutableRefObject<number>;
   closedTabsRef: MutableRefObject<ClosedTab[]>;
