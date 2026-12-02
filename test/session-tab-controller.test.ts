@@ -85,6 +85,7 @@ test("session tab controller switches, creates, closes and reopens project sessi
       const created = session.activeSession;
       assert.ok(created);
       assert.equal(routeData.type, "session");
+      if (routeData.type !== "session") throw new Error("Expected a session route");
       assert.equal(routeData.sessionId, created.id);
       assert.equal(tabs.openSessionIds().at(-1), created.id);
 
