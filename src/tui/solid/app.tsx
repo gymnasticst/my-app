@@ -2,6 +2,7 @@
 import { createEffect, createMemo, createSignal, onCleanup, Show, Switch, Match } from "solid-js";
 import { useTerminalDimensions } from "@opentui/solid";
 import type { AgentRuntime } from "../../core/agent/runtime.js";
+import type { PermissionQueue } from "../controllers/permission-queue.js";
 import { applyAgentEvent } from "../events.js";
 import { buildTranscript, sliceTranscript } from "../viewport.js";
 import { getTheme } from "../themes.js";
@@ -10,12 +11,14 @@ import { SolidTuiProvider } from "./provider.js";
 import { useAgent } from "./context/agent.js";
 import { useRoute } from "./context/route.js";
 import { useSession } from "./context/session.js";
+import { usePermission } from "./context/permission.js";
 import { PromptComposer } from "./components/composer.js";
 import { HomeScreen } from "./routes/home.js";
 import { SessionScreen } from "./routes/session.js";
 
 export interface SolidTuiAppProps extends TuiRuntime {
   agentRuntime: AgentRuntime;
+  permissionQueue: PermissionQueue;
 }
 
 export function SolidTuiApp(props: SolidTuiAppProps) {
@@ -28,6 +31,7 @@ export function SolidTuiApp(props: SolidTuiAppProps) {
       store={props.store}
       directory={props.directory}
       agentRuntime={props.agentRuntime}
+      permissionQueue={props.permissionQueue}
       initialSessionId={props.initialSessionId}
       initialRoute={initialRoute}
     >
@@ -41,6 +45,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
   const route = useRoute();
   const session = useSession();
   const agent = useAgent();
+  const permission = usePermission();
   const theme = getTheme(props.initialTheme);
   const [input, setInput] = createSignal("");
   const [busy, setBusy] = createSignal(false);
@@ -129,7 +134,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
     });
   };
 
-  const contentHeight = () => Math.max(3, dimensions().height - 5);
+  const contentHeight = () => Math.max(3, dimensions().height - 5 - (permission.pending ? 4 : 0));
   const transcriptWidth = () => Math.max(20, dimensions().width - (dimensions().width >= 100 ? 31 : 4));
   const transcript = createMemo(() => buildTranscript(messages(), {
     width: transcriptWidth(),
@@ -196,6 +201,28 @@ function SolidTuiContent(props: SolidTuiAppProps) {
           <text fg={theme.colors.error} wrapMode="none" truncate>{error()}</text>
         </box>
       </Show>
+      <Show when={permission.pending}>
+        {(request) => (
+          <box
+            borderStyle="rounded"
+            borderColor={theme.colors.warning}
+            paddingLeft={1}
+            paddingRight={1}
+            flexDirection="column"
+          >
+            <text fg={theme.colors.warning} wrapMode="none" truncate>Permission required · {request().title}</text>
+            <text fg={theme.colors.muted} wrapMode="none" truncate>{request().action} · {request().resource}</text>
+            <Show when={request().details}>
+              <text fg={theme.colors.text} wrapMode="word">{request().details}</text>
+            </Show>
+            <box flexDirection="row" gap={2}>
+              <text fg={theme.colors.success} onMouseUp={() => permission.answer("allow")}>[A] Allow once</text>
+              <text fg={theme.colors.accent} onMouseUp={() => permission.answer("always")}>[Y] Always</text>
+              <text fg={theme.colors.error} onMouseUp={() => permission.answer("deny")}>[D] Deny</text>
+            </box>
+          </box>
+        )}
+      </Show>
       <PromptComposer
         height={4}
         borderColor={busy() ? theme.colors.accent : theme.colors.border}
@@ -206,6 +233,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
         onSubmit={(value) => void submit(value)}
         onInterrupt={() => {
           agent.cancel();
+          permission.denyAll();
           setBusy(false);
         }}
       />
