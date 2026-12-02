@@ -335,7 +335,10 @@ export class AgentRuntime {
     const askWrapper: AskHandler | undefined = this.ask
       ? async (request) => {
           const answer = await this.ask!(request);
-          if (answer === "always") approvals.add(`${request.action}:${request.resource}`);
+          if (answer === "always") {
+            const sessionId = request.sessionId ?? currentSession.id;
+            approvals.add(`${sessionId}:${request.action}:${request.resource}`);
+          }
           return answer;
         }
       : undefined;

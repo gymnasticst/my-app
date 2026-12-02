@@ -74,7 +74,7 @@ test("always approval is reused by later turns in the same session", async () =>
     sessionId: "ses_test",
     ask: async (permissionRequest) => {
       askCount += 1;
-      approvals.add(`${permissionRequest.action}:${permissionRequest.resource}`);
+      approvals.add(`${permissionRequest.sessionId}:${permissionRequest.action}:${permissionRequest.resource}`);
       return "always";
     },
   });
@@ -82,7 +82,7 @@ test("always approval is reused by later turns in the same session", async () =>
   const first = await firstTurn.ensure(request);
   assert.deepEqual(first, { allowed: true, effect: "ask" });
   assert.equal(askCount, 1);
-  assert.ok(approvals.has("bash:touch allowed.txt"));
+  assert.ok(approvals.has("ses_test:bash:touch allowed.txt"));
 
   const secondTurn = PermissionEngine.forSession(config, undefined, approvals, {
     sessionId: "ses_test",
@@ -94,6 +94,28 @@ test("always approval is reused by later turns in the same session", async () =>
   const second = await secondTurn.ensure(request);
   assert.deepEqual(second, { allowed: true, effect: "allow" });
   assert.equal(askCount, 1, "the persisted session approval bypasses the next prompt");
+});
+
+test("always approval does not leak into another session", async () => {
+  const config = ConfigSchema.parse({});
+  const approvals = new Set<string>(["ses_first:bash:touch allowed.txt"]);
+  let askCount = 0;
+  const secondSession = PermissionEngine.forSession(config, undefined, approvals, {
+    sessionId: "ses_second",
+    ask: async () => {
+      askCount += 1;
+      return "deny";
+    },
+  });
+
+  const result = await secondSession.ensure({
+    action: "bash",
+    resource: "touch allowed.txt",
+    title: "Create allowed.txt",
+  });
+
+  assert.deepEqual(result, { allowed: false, effect: "ask" });
+  assert.equal(askCount, 1);
 });
 
 test("deny and allow answers do not create persistent approvals", async () => {

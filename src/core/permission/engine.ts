@@ -99,8 +99,11 @@ export class PermissionEngine {
     options: PermissionEngineOptions = {},
   ): PermissionEngine {
     const engine = new PermissionEngine(config, agent, options);
+    const prefix = options.sessionId ? `${options.sessionId}:` : undefined;
+    if (!prefix) return engine;
     for (const key of approvals) {
-      const [action, ...rest] = key.split(":");
+      if (!key.startsWith(prefix)) continue;
+      const [action, ...rest] = key.slice(prefix.length).split(":");
       if (rest.length) engine.always.push({ action: action as PermissionAction, pattern: rest.join(":") });
     }
     return engine;
