@@ -138,3 +138,39 @@ test("semantic tool labels remove the leading status glyph exactly once", () => 
   assert.equal(stripToolStatusIcon("◐ bash npm test"), "bash npm test");
   assert.equal(stripToolStatusIcon("read src/main.ts"), "read src/main.ts");
 });
+
+test("transcript rows retain message ownership and role for message-level rendering", () => {
+  const user: SessionMessage = {
+    id: "message-user",
+    sessionId: "session-test",
+    role: "user",
+    parts: [{ type: "text", text: "Inspect this change" }],
+    createdAt: 1,
+  };
+  const response = assistant([
+    { type: "text", text: "I will inspect it." },
+    {
+      type: "tool",
+      callId: "tool-inspect",
+      name: "read",
+      input: { filePath: "src/main.ts" },
+      status: "completed",
+      output: "source",
+    },
+  ]);
+  response.id = "message-assistant";
+
+  const rows = buildTranscript([user, response], {
+    width: 80,
+    theme,
+    expanded: false,
+    showReasoning: true,
+  });
+  const userRows = rows.filter((row) => row.messageId === user.id);
+  const assistantRows = rows.filter((row) => row.messageId === response.id);
+
+  assert.ok(userRows.length > 0);
+  assert.ok(assistantRows.length > 0);
+  assert.ok(userRows.every((row) => row.role === "user"));
+  assert.ok(assistantRows.every((row) => row.role === "assistant"));
+});
