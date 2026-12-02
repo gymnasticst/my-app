@@ -13,7 +13,7 @@ import type { ViewLine } from "../../viewport.js";
 import { saveCredential } from "../../../core/auth/store.js";
 import { keybindBehavior, keybindLeaderMatches, keybindMatches, type KeybindConfig, type KeyModifiers } from "../../keybind.js";
 import { settingValue, uiSettings } from "../../settings.js";
-import { appendFileSync } from "node:fs";
+import { recordTuiTestState } from "../../test-state.js";
 
 interface PromptHistory {
   step(direction: number, current: string): string | undefined;
@@ -85,10 +85,6 @@ export function registerTuiKeyboard(deps: TuiKeyboardDependencies): void {
     exportSession, requestSnapshotAction, createNewSession, reopenSessionTab,
     openTabs, switchSession, closeSessionTab, cycleSessionTab, cycleAgent,
   } = deps;
-  const traceInput = (label: string, value: unknown) => {
-    const path = process.env.CODEAGENT_DEBUG_TUI_LOG;
-    if (process.env.CODEAGENT_DEBUG_TUI === "1" && path) appendFileSync(path, label + " " + JSON.stringify(value) + "\n", { mode: 0o600 });
-  };
   let leaderPending = false;
   let leaderTimer: ReturnType<typeof setTimeout> | undefined;
   const clearLeader = () => {
@@ -105,12 +101,10 @@ export function registerTuiKeyboard(deps: TuiKeyboardDependencies): void {
     event.preventDefault();
     event.stopPropagation();
     setSecretInput((value) => value + pasted);
-  
   });
 
   useKeyboard((key) => {
     const eventType = key.eventType === "release" ? "release" : "press";
-    traceInput("keyboard-hook", { name: key.name, sequence: key.sequence, ctrl: key.ctrl, eventType, focused: composer()?.isFocused() ?? false, dialogOpen: Boolean(dialogs.dialog) });
     if (eventType === "release" && dialogs.dialog?.kind === "providerAuth") return;
     if (dialogs.dialog?.kind === "providerAuth") {
       key.preventDefault();
@@ -294,12 +288,10 @@ export function registerTuiKeyboard(deps: TuiKeyboardDependencies): void {
       return;
     }
     const paletteMatches = matches("command.palette.show");
-    traceInput("keyboard-palette-match", { matches: paletteMatches, name: typed, ctrl: key.ctrl, eventType });
     if (paletteMatches) {
-      traceInput("keyboard-palette-open", { name: typed, ctrl: key.ctrl });
       consume("command.palette.show");
       openPaletteDialog();
-      traceInput("palette-open", { shortcut: "ctrl+p" });
+      recordTuiTestState("palette-open");
       return;
     }
     if (matches("provider.list")) {
