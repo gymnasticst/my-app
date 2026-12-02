@@ -11,9 +11,10 @@ import {
   routeContentHeight,
 } from "../src/tui/layout.js";
 
-test("uses the OpenCode session-pane breakpoint", () => {
-  assert.equal(sessionSidebarFits(SESSION_SIDEBAR_WIDTH + SESSION_CONTENT_PREFERRED_WIDTH - 1), false);
-  assert.equal(sessionSidebarFits(SESSION_SIDEBAR_WIDTH + SESSION_CONTENT_PREFERRED_WIDTH), true);
+test("uses the OpenCode session-pane breakpoint including frame gutters", () => {
+  const breakpoint = SESSION_SIDEBAR_WIDTH + SESSION_CONTENT_PREFERRED_WIDTH + 5;
+  assert.equal(sessionSidebarFits(breakpoint - 1), false);
+  assert.equal(sessionSidebarFits(breakpoint), true);
 });
 
 test("keeps the session content above its minimum width", () => {
@@ -21,6 +22,13 @@ test("keeps the session content above its minimum width", () => {
   assert.equal(layout.sidebarWidth, SESSION_SIDEBAR_WIDTH);
   assert.ok(layout.contentWidth >= SESSION_CONTENT_MIN_WIDTH);
   assert.equal(sessionFrameLayout(80, false, true).sidebarWidth, 0);
+});
+
+test("hides the sidebar when the terminal cannot preserve minimum content width", () => {
+  assert.deepEqual(sessionFrameLayout(53, true, false), { sidebarWidth: 0, contentWidth: 51 });
+  const layout = sessionFrameLayout(54, true, false);
+  assert.equal(layout.sidebarWidth, SESSION_TABS_COMPACT_WIDTH);
+  assert.equal(layout.contentWidth, SESSION_CONTENT_MIN_WIDTH);
 });
 
 test("reserves scrollbar width without collapsing the transcript", () => {
@@ -31,8 +39,8 @@ test("reserves scrollbar width without collapsing the transcript", () => {
   assert.ok(withScrollbar.contentWidth >= SESSION_CONTENT_MIN_WIDTH);
 });
 
-test("clamps side panes to available terminal width", () => {
-  assert.ok(clampSessionTabsWidth(SESSION_SIDEBAR_WIDTH, 90) <= 90 - SESSION_CONTENT_MIN_WIDTH);
+test("clamps side panes to available terminal width including separators and padding", () => {
+  assert.ok(clampSessionTabsWidth(SESSION_SIDEBAR_WIDTH, 90) <= 90 - SESSION_CONTENT_MIN_WIDTH - 5);
   assert.ok(clampSessionPaneWidth(1000, 120) <= 120 - SESSION_CONTENT_MIN_WIDTH);
   assert.ok(clampSessionPaneWidth(1, 120) >= 24);
 });
@@ -46,7 +54,6 @@ test("route height reserves permission and todo panels while dialogs remain over
   assert.equal(routeContentHeight(40, "session", true), 33);
   assert.equal(routeContentHeight(12, "session", true), 5);
 });
-
 
 test("uses and clamps a preferred session sidebar width", () => {
   const layout = sessionFrameLayout(140, true, false, 56);
