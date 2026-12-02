@@ -63,7 +63,7 @@ export function DialogLayout(props: ParentProps<{
       paddingRight={2}
       gap={1}
     >
-      <box flexDirection="row" justifyContent="space-between">
+      <box flexDirection="row" height={1} justifyContent="space-between">
         <text fg={props.accentColor} attributes={1} wrapMode="none" truncate>{props.title}</text>
         <text fg={props.mutedColor} wrapMode="none" onMouseUp={props.onClose}>esc</text>
       </box>

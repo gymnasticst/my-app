@@ -1,6 +1,6 @@
 /** @jsxImportSource @opentui/solid */
 import { For, Show, createMemo } from "solid-js";
-import { useKeyboard, usePaste } from "@opentui/solid";
+import { useKeyboard, usePaste, useTerminalDimensions } from "@opentui/solid";
 import { decodePasteBytes, stripAnsiSequences } from "@opentui/core";
 import { Dialog, DialogLayout } from "./dialog.js";
 import type { DialogItem, DialogKind, DialogState } from "../../controllers/dialog-store.js";
@@ -43,6 +43,8 @@ export function DialogHost(props: {
   onSelect: (state: DialogState, item: DialogItem) => void;
 }) {
   const dialog = useDialog();
+  const dimensions = useTerminalDimensions();
+  const panelHeight = () => Math.max(1, Math.min(props.height ?? 18, dimensions().height - 2));
   const visibleDialog = createMemo(() => {
     const state = dialog.dialog;
     return state?.kind === "providerAuth" ? undefined : state;
@@ -58,7 +60,7 @@ export function DialogHost(props: {
   const visibleItems = createMemo(() => {
     const items = filtered();
     const state = dialog.dialog;
-    const limit = Math.max(1, (props.height ?? 14) - 3);
+    const limit = Math.max(1, panelHeight() - 10);
     const start = Math.min(
       Math.max(0, (state?.index ?? 0) - limit + 1),
       Math.max(0, items.length - limit),
@@ -124,7 +126,7 @@ export function DialogHost(props: {
       {(state) => (
         <Dialog
           width={88}
-          height={props.height ?? 14}
+          height={panelHeight()}
           backgroundColor={props.colors.bg}
           borderColor={props.colors.border}
           onClose={() => dialog.pop()}

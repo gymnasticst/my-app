@@ -551,7 +551,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
       <ProviderAuthPrompt active={dialogs.dialog?.kind === "providerAuth"} provider={authProvider()} secretLength={secretInput().length} colors={theme().colors} />
       <DialogHost
         colors={theme().colors}
-        height={10}
+        height={18}
         onSelect={handleDialogSelection}
       />
       <Show when={attachments().length > 0}>
