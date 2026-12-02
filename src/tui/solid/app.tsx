@@ -4,15 +4,12 @@ import { createComponent } from "@opentui/solid";
 import { useRenderer, useTerminalDimensions } from "@opentui/solid";
 import type { AgentRuntime } from "../../core/agent/runtime.js";
 import type { TodoItem } from "../../core/session/model.js";
-import { loadCommands, renderCommand } from "../../core/commands/loader.js";
-import { loadImage } from "../../core/attachments.js";
-import { removeCredential } from "../../core/auth/store.js";
+import { loadCommands } from "../../core/commands/loader.js";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { sessionToJson, sessionToMarkdown } from "../../core/session/export.js";
 import { summarizeMessages } from "../../core/usage/stats.js";
 import { formatUsd } from "../../core/usage/pricing.js";
-import { INIT_PROMPT } from "../../cli/commands/init.js";
 import { openExternalEditor } from "../editor.js";
 import { gitDiffStat, listWorktrees } from "../../util/git.js";
 import { createCompletionController, type CompletionState } from "./controllers/completion.js";
@@ -37,6 +34,7 @@ import { createDialogSelectionHandler } from "./controllers/dialog-selection.js"
 import { createSessionTabController } from "./controllers/session-tabs.js";
 import { registerTuiKeyboard } from "./controllers/keyboard.js";
 import { createPromptSubmitHandler, type QueuedPrompt } from "./controllers/prompt-submit.js";
+import { createSlashCommandHandler } from "./controllers/slash-commands.js";
 import { registerAgentRuntimeEvents } from "./controllers/runtime-events.js";
 import { PermissionPrompt } from "./components/permission-prompt.js";
 import { ProviderAuthPrompt } from "./components/provider-auth-prompt.js";
@@ -536,171 +534,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
     }
   };
 
-  const runSlashCommand = (command: string) => {
-    const [name, ...rest] = command.slice(1).trim().split(/\s+/);
-    const arg = rest.join(" ").trim();
-    switch (name) {
-      case "new":
-      case "clear":
-        createNewSession();
-        return;
-      case "sessions":
-      case "resume":
-      case "continue":
-        openSessionsDialog();
-        return;
-      case "model":
-      case "models":
-        if (arg) applyModel(arg);
-        else openModelsDialog();
-        return;
-      case "agent":
-        if (arg) applyAgent(arg);
-        else openAgentsDialog();
-        return;
-      case "theme":
-      case "themes":
-        if (arg) applyTheme(arg);
-        else openThemesDialog();
-        return;
-      case "settings":
-        openSettingsDialog();
-        return;
-      case "providers":
-      case "connect":
-        openProvidersDialog();
-        return;
-      case "git":
-        openGitStatusDialog();
-        return;
-      case "diffs":
-        void openDiffsDialog();
-        return;
-      case "worktrees":
-        void openWorktreesDialog();
-        return;
-      case "mcp":
-        openMcpDialog();
-        return;
-      case "tools":
-        openToolsDialog();
-        return;
-      case "usage":
-      case "stats":
-        openUsageDialog();
-        return;
-      case "status": {
-        const active = session.activeSession;
-        setNotice([
-          "Project: " + props.directory,
-          "Session: " + (active?.title ?? "none"),
-          "Agent: " + agentName(),
-          "Model: " + (model() ?? "not selected"),
-          "Git: " + (props.git.isRepo ? (props.git.branch ?? "detached") + " · " + (props.git.status ?? "unknown") : "not a repository"),
-        ].join(" · "));
-        setError(undefined);
-        return;
-      }
-      case "disconnect":
-        if (!arg) {
-          setError("Usage: /disconnect <provider>");
-          return;
-        }
-        if (removeCredential(arg)) {
-          props.providers.refresh(arg);
-          setNotice("Disconnected provider " + arg + ".");
-          setError(undefined);
-        } else {
-          setError("No stored API key found for " + arg + ".");
-        }
-        return;
-      case "reasoning":
-      case "thinking":
-        setShowReasoning((value) => !value);
-        return;
-      case "expand":
-      case "details":
-        setExpanded((value) => !value);
-        return;
-      case "editor":
-        void openPromptEditor();
-        return;
-      case "image":
-        if (!arg) {
-          setError(attachments().length ? "Attached: " + attachments().join(", ") : "Usage: /image <path>");
-          return;
-        }
-        try {
-          const image = loadImage(arg, props.directory);
-          setAttachments((items) => [...items, image.path ?? arg]);
-          setError(undefined);
-        } catch (cause) {
-          setError(cause instanceof Error ? cause.message : String(cause));
-        }
-        return;
-      case "init":
-        void submit(INIT_PROMPT);
-        return;
-      case "rename": {
-        const activeId = session.activeSession?.id;
-        if (!activeId || !arg) {
-          setError("Usage: /rename <new session title>");
-          return;
-        }
-        if (session.rename(activeId, arg)) {
-          setNotice("Session renamed to " + arg);
-          setError(undefined);
-        } else {
-          setError("Could not rename this session.");
-        }
-        return;
-      }
-      case "delete": {
-        const activeId = session.activeSession?.id;
-        if (!activeId) {
-          setError("No active session to delete.");
-          return;
-        }
-        setPendingDeleteSessionId(activeId);
-        dialogs.open({ kind: "sessionDeleteConfirm", query: "", index: 0 }, [
-          { value: "confirm", label: "Delete session", hint: "This permanently deletes the session and its messages" },
-          { value: "cancel", label: "Cancel" },
-        ]);
-        return;
-      }
-      case "timeline":
-        openTimelineDialog();
-        return;
-      case "undo":
-        requestSnapshotAction("undo");
-        return;
-      case "redo":
-        requestSnapshotAction("redo");
-        return;
-      case "export":
-        exportSession(arg.toLowerCase() === "json" ? "json" : "markdown");
-        return;
-      case "commands":
-        setError(fileCommands.length ? "Commands: " + fileCommands.map((item) => "/" + item.name).join(", ") : "No file commands found.");
-        return;
-      case "help":
-        openHelpDialog();
-        return;
-      case "quit":
-      case "exit":
-      case "q":
-        renderer.destroy();
-        return;
-      default: {
-        const fileCommand = fileCommands.find((item) => item.name === name);
-        if (fileCommand) {
-          void submit(renderCommand(fileCommand, arg));
-          return;
-        }
-        setError("Unknown command /" + name + " — press Ctrl+P for the command palette.");
-      }
-    }
-  };
+  let runSlashCommand: (command: string) => void = () => undefined;
 
   const handleDialogSelection = createDialogSelectionHandler({
     services: {
@@ -793,6 +627,46 @@ function SolidTuiContent(props: SolidTuiAppProps) {
     setActivity,
     agent,
     setMessages,
+  });
+  runSlashCommand = createSlashCommandHandler({
+    directory: props.directory,
+    git: props.git,
+    providers: props.providers,
+    session,
+    dialogs,
+    fileCommands,
+    agentName,
+    model,
+    attachments,
+    setAttachments,
+    setNotice,
+    setError,
+    setShowReasoning,
+    setExpanded,
+    setPendingDeleteSessionId,
+    createNewSession,
+    openSessionsDialog,
+    applyModel,
+    openModelsDialog,
+    applyAgent,
+    openAgentsDialog,
+    applyTheme,
+    openThemesDialog,
+    openSettingsDialog,
+    openProvidersDialog,
+    openGitStatusDialog,
+    openDiffsDialog,
+    openWorktreesDialog,
+    openMcpDialog,
+    openToolsDialog,
+    openUsageDialog,
+    openPromptEditor,
+    openTimelineDialog,
+    requestSnapshotAction,
+    exportSession,
+    openHelpDialog,
+    submit: (prompt) => { void submit(prompt); },
+    destroyRenderer: () => renderer.destroy(),
   });
 
   const todoHeight = () => todos().length ? Math.min(todos().length, 4) + 1 : 0;
