@@ -2,6 +2,7 @@
 import { createEffect, createMemo, createSignal, onCleanup, Show, Switch, Match, For, untrack } from "solid-js";
 import { useKeyboard, useRenderer, useTerminalDimensions } from "@opentui/solid";
 import type { AgentRuntime } from "../../core/agent/runtime.js";
+import type { TodoItem } from "../../core/session/model.js";
 import { loadCommands, renderCommand } from "../../core/commands/loader.js";
 import { loadImage } from "../../core/attachments.js";
 import { INIT_PROMPT } from "../../cli/commands/init.js";
@@ -99,6 +100,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
   const [busy, setBusy] = createSignal(false);
   const [error, setError] = createSignal<string>();
   const [messages, setMessages] = createSignal([...session.messages]);
+  const [todos, setTodos] = createSignal<TodoItem[]>(session.activeSession?.todo ?? []);
   const [scrollOffset, setScrollOffset] = createSignal(0);
   const [composer, setComposer] = createSignal<PromptComposerHandle>();
   const [completion, setCompletion] = createSignal<CompletionState>();
@@ -441,6 +443,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
   createEffect(() => {
     const active = session.activeSession;
     if (!active) return;
+    setTodos(active.todo ?? []);
     if (!untrack(openSessionIds).includes(active.id)) setOpenSessionIds((ids) => [...ids, active.id].slice(-9));
     if (active.model) setModel(active.model);
     if (active.agent) setAgentName(active.agent);
@@ -456,6 +459,10 @@ function SolidTuiContent(props: SolidTuiAppProps) {
     }
     if (event.type === "session.updated") {
       session.refresh();
+      return;
+    }
+    if (event.type === "todo.updated") {
+      if (event.sessionId === session.activeSession?.id) setTodos(event.todo);
       return;
     }
     if (event.type === "error") {
@@ -748,7 +755,8 @@ function SolidTuiContent(props: SolidTuiAppProps) {
     });
   };
 
-  const contentHeight = () => Math.max(3, dimensions().height - 5 - (permission.pending ? 4 : 0) - (dialogs.dialog ? 11 : 0));
+  const todoHeight = () => todos().length ? Math.min(todos().length, 4) + 1 : 0;
+  const contentHeight = () => Math.max(3, dimensions().height - 5 - (permission.pending ? 4 : 0) - (dialogs.dialog ? 11 : 0) - todoHeight());
   const transcriptWidth = () => Math.max(20, dimensions().width - (dimensions().width >= 100 ? 31 : 4));
   const transcript = createMemo(() => buildTranscript(messages(), {
     width: transcriptWidth(),
@@ -835,6 +843,22 @@ function SolidTuiContent(props: SolidTuiAppProps) {
           />
         </Match>
       </Switch>
+      <Show when={todos().length > 0}>
+        <box flexDirection="column" height={todoHeight()} paddingLeft={1} paddingRight={1}>
+          <text fg={theme().colors.dim} wrapMode="none">Tasks</text>
+          <For each={todos().slice(0, 4)}>
+            {(todo) => (
+              <text
+                fg={todo.status === "completed" ? theme().colors.dim : todo.status === "in_progress" ? theme().colors.accent : theme().colors.text}
+                wrapMode="none"
+                truncate
+              >
+                {todo.status === "completed" ? "✓ " : todo.status === "in_progress" ? "› " : "· "}{todo.content}
+              </text>
+            )}
+          </For>
+        </box>
+      </Show>
       <Show when={error()}>
         <box paddingLeft={1} paddingRight={1}>
           <text fg={theme().colors.error} wrapMode="none" truncate>{error()}</text>
