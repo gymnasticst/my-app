@@ -1,12 +1,14 @@
 /** @jsxImportSource @opentui/solid */
 import { Show } from "solid-js";
 import type { ThemeColors } from "../../themes.js";
+import type { GoalState } from "../../../core/session/model.js";
 
 export function StatusBar(props: {
   busy: boolean;
   activity: string;
   agent: string;
   model?: string;
+  goal?: GoalState;
   colors: ThemeColors;
   onCancel(): void;
   onSelectAgent(): void;
@@ -26,6 +28,9 @@ export function StatusBar(props: {
       >
         <text fg={props.colors.muted}>{props.activity || "Agent is working…"}</text>
         <text fg={props.colors.error} onMouseUp={props.onCancel}>[Stop · Esc]</text>
+      </Show>
+      <Show when={props.goal}>
+        {(goal) => <text fg={goal().status === "complete" ? props.colors.success : goal().status === "paused" ? props.colors.warning : props.colors.accent} wrapMode="none" truncate>◎ {goal().status} · {goal().objective}</text>}
       </Show>
     </box>
   );

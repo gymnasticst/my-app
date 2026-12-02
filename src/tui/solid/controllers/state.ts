@@ -1,6 +1,6 @@
 import { createSignal } from "solid-js";
 import type { Config } from "../../../core/config/schema.js";
-import type { SessionMessage, TodoItem } from "../../../core/session/model.js";
+import type { GoalState, SessionMessage, TodoItem } from "../../../core/session/model.js";
 import type { PromptComposerHandle } from "../components/composer.js";
 import type { CompletionState, QueuedPrompt } from "./types.js";
 import { getTheme, type Theme } from "../../themes.js";
@@ -13,6 +13,7 @@ export interface TuiStateOptions {
   initialAgent: string;
   messages: SessionMessage[];
   todos: TodoItem[];
+  initialGoal?: GoalState;
 }
 
 /** Creates the reactive state owned by the single active Solid TUI. */
@@ -49,6 +50,7 @@ export function createTuiState(options: TuiStateOptions) {
   const [secretInput, setSecretInput] = createSignal("");
   const [messages, setMessages] = createSignal([...options.messages]);
   const [todos, setTodos] = createSignal([...options.todos]);
+  const [goal, setGoal] = createSignal<GoalState | undefined>(options.initialGoal);
   const [scrollOffset, setScrollOffset] = createSignal(0);
   const [composer, setComposer] = createSignal<PromptComposerHandle>();
   const [completion, setCompletion] = createSignal<CompletionState>();
@@ -81,6 +83,7 @@ export function createTuiState(options: TuiStateOptions) {
     secretInput, setSecretInput,
     messages, setMessages,
     todos, setTodos,
+    goal, setGoal,
     scrollOffset, setScrollOffset,
     composer, setComposer,
     completion, setCompletion,

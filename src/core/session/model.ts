@@ -66,6 +66,8 @@ export interface SessionMessage {
   usage?: Usage;
 }
 
+export interface GoalState { objective: string; status: "active" | "paused" | "complete"; reason?: string; createdAt: number; updatedAt: number; }
+
 export type TodoStatus = "pending" | "in_progress" | "completed" | "cancelled";
 
 export interface TodoItem {

@@ -1,6 +1,7 @@
 import type { Accessor, Setter } from "solid-js";
 import type { ProviderRegistry } from "../../../core/providers/registry.js";
 import type { AgentRuntime } from "../../../core/agent/runtime.js";
+import type { GoalState } from "../../../core/session/model.js";
 import type { CommandDefinition } from "../../../core/commands/loader.js";
 import type { GitInfo } from "../../../util/git.js";
 import type { SessionContextValue } from "../context/session.js";
@@ -15,6 +16,7 @@ export interface SlashCommandDependencies {
   git: GitInfo;
   providers: ProviderRegistry;
   agentRuntime: AgentRuntime;
+  setGoal: Setter<GoalState | undefined>;
   session: SessionContextValue;
   dialogs: DialogContextValue;
   fileCommands: readonly CommandDefinition[];
@@ -58,6 +60,41 @@ export function createSlashCommandHandler(deps: SlashCommandDependencies) {
     const [name, ...rest] = command.slice(1).trim().split(/\s+/);
     const arg = rest.join(" ").trim();
     switch (name) {
+      case "goal": {
+        const active = deps.session.activeSession;
+        if (!active) { deps.setError("Open a session before setting a goal."); return; }
+        const current = deps.agentRuntime.store.getGoal(active.id);
+        const [action] = arg.split(/\\s+/);
+        if (!arg) {
+          deps.setError(undefined);
+          deps.setNotice(current ? "Goal · " + current.status + " · " + current.objective : "No goal set. Use /goal <objective>.");
+          return;
+        }
+        if (["pause", "resume", "complete", "clear"].includes(action ?? "")) {
+          if (!current) { deps.setError("There is no goal to " + action + "."); return; }
+          if (action === "clear") {
+            deps.agentRuntime.store.clearGoal(active.id);
+            deps.setGoal(undefined);
+            deps.setNotice("Goal cleared.");
+          } else {
+            const status = action === "pause" ? "paused" : action === "resume" ? "active" : "complete";
+            const updated = deps.agentRuntime.store.setGoal(active.id, { ...current, status, updatedAt: Date.now() });
+            deps.setGoal(updated);
+            deps.setNotice("Goal " + status + ": " + updated.objective);
+          }
+          deps.setError(undefined);
+          return;
+        }
+        if (arg.length > 500) { deps.setError("Goal must be 500 characters or fewer."); return; }
+        const now = Date.now();
+        const created = deps.agentRuntime.store.setGoal(active.id, {
+          objective: arg, status: "active", createdAt: current?.createdAt ?? now, updatedAt: now,
+        });
+        deps.setGoal(created);
+        deps.setError(undefined);
+        deps.setNotice("Goal set: " + created.objective);
+        return;
+      }
       case "btw": {
         const active = deps.session.activeSession;
         if (!active) {

@@ -78,6 +78,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
     initialAgent: props.initialAgent,
     messages: [...session.messages],
     todos: session.activeSession?.todo ?? [],
+    initialGoal: session.activeSession ? props.store.getGoal(session.activeSession.id) : undefined,
   });
   const {
     theme, setTheme,
@@ -107,6 +108,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
     secretInput, setSecretInput,
     messages, setMessages,
     todos, setTodos,
+    goal, setGoal,
     scrollOffset, setScrollOffset,
     composer, setComposer,
     completion, setCompletion,
@@ -232,6 +234,8 @@ function SolidTuiContent(props: SolidTuiAppProps) {
     initialAgent: props.initialAgent,
     setMessages,
     setTodos,
+    getGoal: (sessionId) => props.store.getGoal(sessionId),
+    setGoal,
     setModel,
     setAgentName,
     setNotice,
@@ -359,6 +363,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
   });
   runSlashCommand = createSlashCommandHandler({
     agentRuntime: props.agentRuntime,
+    setGoal,
     directory: props.directory,
     git: props.git,
     providers: props.providers,
@@ -586,7 +591,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
       />
       <Show when={route.data.type === "session"}><PromptComposerSlot width={Math.max(1, dimensions().width - 2)} /></Show>
       <box height={1} paddingLeft={1} paddingRight={1}>
-        <StatusBar busy={busy()} activity={activity()} agent={agentName()} model={model()} colors={theme().colors} onCancel={cancelRun} onSelectAgent={openAgentsDialog} onSelectModel={openModelsDialog} />
+        <StatusBar busy={busy()} activity={activity()} agent={agentName()} model={model()} goal={goal()} colors={theme().colors} onCancel={cancelRun} onSelectAgent={openAgentsDialog} onSelectModel={openModelsDialog} />
       </box>
     </box>
   );

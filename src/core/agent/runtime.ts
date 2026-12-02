@@ -381,6 +381,7 @@ export class AgentRuntime {
     });
 
     const context = await this.instructions();
+    const goal = this.store.getGoal(currentSession.id);
     const system = buildSystemPrompt({
       config: this.config,
       agent,
@@ -389,7 +390,9 @@ export class AgentRuntime {
       gitText: context.git,
       instructions: context.instructions,
       skills: skillsPrompt(this.skills),
-    });
+    }) + (goal?.status === "active"
+      ? "\n\nSESSION GOAL\n" + goal.objective + "\nKeep actions and final verification focused on achieving this objective."
+      : "");
 
     const snapshot = this.snapshots.create(currentSession.id, this.directory, assistant.id);
     const maxSteps = agent.maxSteps > 0 ? agent.maxSteps : 80;

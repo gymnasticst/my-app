@@ -74,3 +74,38 @@ test("slash /btw requires a session and a question", () => {
   handler("/btw");
   assert.equal(error, "Open a session before asking /btw.");
 });
+
+
+test("slash /goal sets, pauses, resumes, completes and clears a persisted session goal", () => {
+  let stored: { objective: string; status: "active" | "paused" | "complete"; createdAt: number; updatedAt: number } | undefined;
+  let view: typeof stored;
+  let notice: string | undefined;
+  let error: string | undefined;
+  const store = {
+    getGoal: () => stored,
+    setGoal: (_id: string, next: typeof stored) => { stored = { ...next! , updatedAt: Date.now() }; return stored; },
+    clearGoal: () => { stored = undefined; return true; },
+  };
+  const handler = createSlashCommandHandler({
+    session: { activeSession: { id: "session-1" } },
+    agentRuntime: { store },
+    setGoal: (next: typeof stored | ((current: typeof stored) => typeof stored)) => { view = typeof next === "function" ? next(view) : next; },
+    setNotice: (next: string | undefined) => { notice = next; },
+    setError: (next: string | undefined) => { error = next; },
+  } as unknown as SlashCommandDependencies);
+
+  handler("/goal Implement a reliable provider setup");
+  assert.equal(stored?.status, "active");
+  assert.equal(view?.objective, "Implement a reliable provider setup");
+  handler("/goal pause");
+  assert.equal(stored?.status, "paused");
+  handler("/goal resume");
+  assert.equal(stored?.status, "active");
+  handler("/goal complete");
+  assert.equal(stored?.status, "complete");
+  handler("/goal clear");
+  assert.equal(stored, undefined);
+  assert.equal(view, undefined);
+  assert.equal(notice, "Goal cleared.");
+  assert.equal(error, undefined);
+});

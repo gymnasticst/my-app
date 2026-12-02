@@ -9,6 +9,7 @@ import type {
   SessionListOptions,
   SessionMessage,
   TodoItem,
+  GoalState,
 } from "./model.js";
 import { createLogger } from "../../util/log.js";
 
@@ -28,6 +29,7 @@ CREATE TABLE IF NOT EXISTS sessions (
   updated_at INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_sessions_directory ON sessions(directory, updated_at DESC);
+CREATE TABLE IF NOT EXISTS session_goals (session_id TEXT PRIMARY KEY, objective TEXT NOT NULL, status TEXT NOT NULL, reason TEXT, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, FOREIGN KEY (session_id) REFERENCES sessions(id) ON DELETE CASCADE);
 CREATE TABLE IF NOT EXISTS messages (
   id TEXT PRIMARY KEY,
   session_id TEXT NOT NULL,
@@ -355,6 +357,32 @@ export class SessionStore {
 
   deleteMessage(id: string): void {
     this.stmt("DELETE FROM messages WHERE id = ?").run(id);
+  }
+
+  getGoal(sessionId: string): GoalState | undefined {
+    const row = this.stmt("SELECT objective, status, reason, created_at, updated_at FROM session_goals WHERE session_id = ?")
+      .get(sessionId) as { objective: string; status: GoalState["status"]; reason: string | null; created_at: number; updated_at: number } | undefined;
+    if (!row) return undefined;
+    return { objective: row.objective, status: row.status, reason: row.reason ?? undefined, createdAt: row.created_at, updatedAt: row.updated_at };
+  }
+
+  setGoal(sessionId: string, goal: GoalState): GoalState {
+    this.requireSession(sessionId);
+    const next = { ...goal, updatedAt: Date.now() };
+    this.stmt(`INSERT INTO session_goals (session_id, objective, status, reason, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?)
+      ON CONFLICT(session_id) DO UPDATE SET objective = excluded.objective, status = excluded.status,
+        reason = excluded.reason, updated_at = excluded.updated_at`).run(
+      sessionId, next.objective, next.status, next.reason ?? null, next.createdAt, next.updatedAt,
+    );
+    this.touchSession(sessionId);
+    return next;
+  }
+
+  clearGoal(sessionId: string): boolean {
+    const result = this.stmt("DELETE FROM session_goals WHERE session_id = ?").run(sessionId);
+    if (Number(result.changes) > 0) this.touchSession(sessionId);
+    return Number(result.changes) > 0;
   }
 
   setTodo(sessionId: string, todo: TodoItem[]): void {

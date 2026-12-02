@@ -160,3 +160,45 @@ test("agent loop: refuses to start without a configured model", async (t) => {
   await assert.rejects(() => runtime.run({ prompt: "hello" }), /No model configured/);
   await runtime.close({ store: false });
 });
+
+
+test("side question uses session context without tools or persistent messages", async (t) => {
+  const project = tempProject();
+  t.after(() => project.cleanup());
+  const store = new SessionStore(":memory:");
+  t.after(() => store.close());
+  const provider = await startMockProvider((_request, res) => {
+    openSse(res);
+    res.write(textChunk("A side answer."));
+    res.write(finishChunk());
+    res.write(sseDone());
+    res.end();
+  });
+  t.after(() => provider.close());
+  const config = ConfigSchema.parse(mockConfig(provider.baseURL));
+  const session = store.createSession({ directory: project.directory, model: "mock/mock-1" });
+  store.appendMessage({
+    id: "history-user",
+    sessionId: session.id,
+    role: "user",
+    parts: [{ type: "text", text: "Earlier conversation context" }],
+    createdAt: Date.now(),
+  });
+  const runtime = new AgentRuntime({
+    config,
+    directory: project.directory,
+    store,
+    snapshots: new SnapshotStore(store, join(project.home, "snapshots")),
+    providers: new ProviderRegistry(config, {}),
+  });
+  const before = store.countMessages(session.id);
+  const answer = await runtime.askSideQuestion({ sessionId: session.id, prompt: "A quick side question" });
+  assert.equal(answer, "A side answer.");
+  assert.equal(store.countMessages(session.id), before);
+  const request = provider.requests[0]?.body;
+  assert.equal(request?.tools, undefined);
+  const messages = request?.messages as Array<{ role: string; content: string }>;
+  assert.ok(messages.some((message) => message.content.includes("Earlier conversation context")));
+  assert.ok(messages.some((message) => message.content.includes("A quick side question")));
+  await runtime.close({ store: false });
+});

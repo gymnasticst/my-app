@@ -1,5 +1,5 @@
 import { createEffect, onCleanup, untrack, type Accessor, type Setter } from "solid-js";
-import type { SessionMessage, TodoItem } from "../../../core/session/model.js";
+import type { GoalState, SessionMessage, TodoItem } from "../../../core/session/model.js";
 import type { UpdateCheckResult } from "../../../util/update-check.js";
 import type { RouteContextValue } from "../context/route.js";
 import type { SessionContextValue } from "../context/session.js";
@@ -14,6 +14,8 @@ export interface TuiSessionLifecycleOptions {
   initialAgent: string;
   setMessages: Setter<SessionMessage[]>;
   setTodos: Setter<TodoItem[]>;
+  getGoal(sessionId: string): GoalState | undefined;
+  setGoal: Setter<GoalState | undefined>;
   setModel: Setter<string | undefined>;
   setAgentName: Setter<string>;
   setNotice: Setter<string | undefined>;
@@ -56,11 +58,13 @@ export function registerTuiSessionLifecycle(options: TuiSessionLifecycleOptions)
     const active = options.session.activeSession;
     if (!active) {
       options.setTodos([]);
+      options.setGoal(undefined);
       options.setModel(options.initialModel);
       options.setAgentName(options.initialAgent);
       return;
     }
     options.setTodos(active.todo ?? []);
+    options.setGoal(options.getGoal(active.id));
     if (!untrack(options.openSessionIds).includes(active.id)) {
       options.setOpenSessionIds((ids) => [...ids, active.id].slice(-10));
     }
