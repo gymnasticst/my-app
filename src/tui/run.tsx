@@ -105,7 +105,26 @@ export async function runTui(options: TuiOptions): Promise<number> {
       traceInput("startup", { stdinTTY: process.stdin.isTTY, stdoutTTY: process.stdout.isTTY, raw: process.stdin.isRaw, focused: renderer.currentFocusedRenderable?.constructor.name ?? "none" });
       let debugInputCount = 0;
       let debugFrameId = renderer.frameId;
+      let tracedRenderable: any;
       debugInputTimer = setInterval(() => {
+        const focused = renderer?.currentFocusedRenderable as any;
+        if (focused && focused !== tracedRenderable) {
+          tracedRenderable = focused;
+          const context = focused._ctx;
+          traceInput("focus-context", { renderable: focused.constructor.name, sameRenderer: context === renderer, context: context?.constructor?.name, requestRender: String(context?.requestRender).slice(0, 240) });
+          const original = focused.requestRender.bind(focused);
+          focused.requestRender = () => {
+            traceInput("renderable-request", { frameId: renderer?.frameId, context: context?.constructor?.name });
+            original();
+          };
+          if (context && typeof context.requestRender === "function") {
+            const contextRequest = context.requestRender.bind(context);
+            context.requestRender = () => {
+              traceInput("context-request", { frameId: renderer?.frameId, sameRenderer: context === renderer });
+              contextRequest();
+            };
+          }
+        }
         if (renderer && renderer.frameId !== debugFrameId) {
           debugFrameId = renderer.frameId;
           let renderedText = "";
