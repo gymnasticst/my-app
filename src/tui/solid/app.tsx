@@ -1372,7 +1372,8 @@ function SolidTuiContent(props: SolidTuiAppProps) {
       <DialogHost
         colors={theme().colors}
         height={10}
-        onSelect={handleDialogSelection}      />
+        onSelect={handleDialogSelection}
+      />
       <Show when={attachments().length > 0}>
         <box paddingLeft={1} paddingRight={1}>
           <text fg={theme().colors.dim} wrapMode="none" truncate>Attachments: {attachments().join(", ")}</text>
