@@ -19,7 +19,6 @@ export function SessionScreen(props: {
   lines: readonly ViewLine[];
   totalLines: number;
   scrollOffset: number;
-  aboveLine?: string;
   onScrollOffsetChange?: (offset: number) => void;
   colors: ThemeColors;
 }) {
@@ -41,7 +40,6 @@ export function SessionScreen(props: {
         lines={props.lines}
         totalLines={props.totalLines}
         scrollOffset={props.scrollOffset}
-        aboveLine={props.aboveLine}
         onScrollOffsetChange={props.onScrollOffsetChange}
         showScrollbar={props.showScrollbar}
         colors={props.colors}
