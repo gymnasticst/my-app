@@ -42,7 +42,7 @@ interface CompletionState {
 
 const SLASH_COMMANDS = [
   "/new", "/clear", "/sessions", "/resume", "/model", "/models", "/agent",
-  "/theme", "/themes", "/settings", "/providers", "/connect", "/status",
+  "/theme", "/themes", "/settings", "/providers", "/connect",
   "/init", "/reasoning", "/thinking", "/expand", "/details", "/image",
   "/timeline", "/undo", "/redo", "/rename", "/delete", "/export", "/commands", "/help", "/quit", "/exit",
 ];
@@ -499,7 +499,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
 
   createEffect(() => {
     const active = session.activeSession;
-    if (active) setMessages([...session.messages]);
+    setMessages(active ? [...session.messages] : []);
   });
 
   createEffect(() => {
@@ -705,9 +705,13 @@ function SolidTuiContent(props: SolidTuiAppProps) {
       setError("Unknown theme: " + value);
       return;
     }
-    setTheme(getTheme(selected.name));
-    writeSettings({ ...readSettings(), theme: selected.name });
-    setError(undefined);
+    try {
+      setTheme(getTheme(selected.name));
+      writeSettings({ ...readSettings(), theme: selected.name });
+      setError(undefined);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause));
+    }
   };
 
   const exportSession = (format: "markdown" | "json") => {
