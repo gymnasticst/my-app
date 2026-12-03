@@ -1,17 +1,17 @@
 /**
  * Adapted from OpenCode packages/core/src/session/runner/model.ts.
  * Upstream revision: 0d7474c9f4cbbb155638dc2bcd39d1b85d08c849.
- * Ports session model selection precedence and typed missing/unavailable errors.
- * Provider route construction and plugin model-resolution hooks remain separate
- * runtime integration work.
+ * Ports session/agent/default model selection and experimental model-resolution
+ * hook semantics. The injected resolver owns provider runtime construction.
  * Copyright (c) 2025 opencode; MIT License. See repository NOTICE.
  */
 import { Context, Effect, Schema } from "effect";
-import { Model } from "../../../../schema/src/model.js";
+import { Model as ModelSchema } from "../../../../schema/src/model.js";
 import { Provider } from "../../../../schema/src/provider.js";
 import { Session } from "../../../../schema/src/session.js";
 import type * as AgentDomain from "../../agent.js";
 import type * as ModelDomain from "../../model.js";
+import type * as ModelResolverDomain from "../../model-resolver.js";
 
 export class ModelNotSelectedError extends Schema.TaggedError<ModelNotSelectedError>()(
   "SessionRunnerModel.ModelNotSelectedError",
@@ -24,31 +24,59 @@ export class ModelNotSelectedError extends Schema.TaggedError<ModelNotSelectedEr
 
 export class ModelUnavailableError extends Schema.TaggedError<ModelUnavailableError>()(
   "SessionRunnerModel.ModelUnavailableError",
-  { providerID: Provider.ID, modelID: Model.ID },
+  { providerID: Provider.ID, modelID: ModelSchema.ID },
 ) {
   override get message() {
+    if (this.providerID === "azure-cognitive-services")
+      return `Model unavailable: ${this.providerID}/${this.modelID}. This provider has been deprecated; use azure/${this.modelID} instead.`;
+    if (this.providerID === "google-vertex-anthropic")
+      return `Model unavailable: ${this.providerID}/${this.modelID}. This provider has been deprecated; use google-vertex/${this.modelID} instead.`;
     return `Model unavailable: ${this.providerID}/${this.modelID}`;
   }
 }
 
-export type Error = ModelNotSelectedError | ModelUnavailableError;
+export type Error = ModelNotSelectedError | ModelUnavailableError | ModelResolverDomain.VariantUnavailableError;
 
 export interface Selected {
-  readonly info: Model.Info;
-  readonly variant: Model.VariantID | undefined;
+  readonly info: ModelSchema.Info;
+  readonly variant: ModelSchema.VariantID | undefined;
 }
 
-export interface Interface {
-  readonly select: (session: Session.Info) => Effect.Effect<Selected, Error>;
+export interface ResolveHookInput {
+  readonly sessionID: Session.ID;
+  readonly agent: AgentDomain.ID;
+  readonly kind: string;
+  readonly model: ModelSchema.Ref;
+}
+
+export interface ResolveHooks<HookError = never> {
+  readonly trigger: (
+    namespace: "session",
+    name: "experimental.model.resolve",
+    input: ResolveHookInput,
+  ) => Effect.Effect<{ readonly model: ModelSchema.Ref }, HookError>;
+}
+
+export interface Interface<Resolved = unknown, ResolveError = unknown> {
+  readonly select: (session: Session.Info) => Effect.Effect<Selected, ModelNotSelectedError | ModelUnavailableError>;
+  readonly resolve: (
+    session: Session.Info,
+    request: { readonly kind: string; readonly agent: AgentDomain.ID },
+  ) => Effect.Effect<
+    Resolved,
+    ModelNotSelectedError | ModelUnavailableError | ModelResolverDomain.VariantUnavailableError | ResolveError
+  >;
 }
 
 export class Service extends Context.Service<Service, Interface>()("@codeagent/SessionRunnerModel") {}
 
-export const make = (dependencies: {
+export const make = <Resolved, ResolverError = never, HookError = never>(dependencies: {
   readonly agents: Pick<AgentDomain.Interface, "select">;
-  readonly models: Pick<ModelDomain.Interface, "available" | "default">;
-}): Interface => {
-  const find = (ref: Model.Ref) =>
+  readonly models: Pick<ModelDomain.Interface, "available">;
+  readonly resolver: ModelResolverDomain.Interface<Resolved, ResolverError>;
+  readonly hooks: ResolveHooks<HookError>;
+}): Interface<Resolved, ResolverError | HookError> => {
+  const find = (ref: ModelSchema.Ref) =>
     dependencies.models.available().pipe(
       Effect.map((models) => {
         const info = models.find((model) => model.providerID === ref.providerID && model.id === ref.id);
@@ -56,7 +84,7 @@ export const make = (dependencies: {
       }),
     );
 
-  const select: Interface["select"] = (session) =>
+  const select: Interface<Resolved, ResolverError | HookError>["select"] = (session) =>
     Effect.gen(function* () {
       if (session.model) {
         const selected = yield* find(session.model);
@@ -67,14 +95,44 @@ export const make = (dependencies: {
         });
       }
 
-      const agent = yield* dependencies.agents.select(session.agent);
-      const preferred = agent.info?.model ? yield* find(agent.info.model) : undefined;
+      const agent = (yield* dependencies.agents.select(session.agent)).info?.model;
+      const preferred = agent ? yield* find(agent) : undefined;
       if (preferred) return preferred;
 
-      const fallback = yield* dependencies.models.default();
+      const fallback = yield* dependencies.resolver.fallback();
       if (fallback) return { info: fallback, variant: undefined };
       return yield* new ModelNotSelectedError({ sessionID: session.id });
     });
 
-  return { select };
+  const resolve: Interface<Resolved, ResolverError | HookError>["resolve"] = (session, request) =>
+    Effect.gen(function* () {
+      const selected = yield* select(session);
+      const ref = ModelSchema.Ref.make({
+        providerID: selected.info.providerID,
+        id: selected.info.id,
+        ...(selected.variant === undefined ? {} : { variant: selected.variant }),
+      });
+      const model = (yield* dependencies.hooks.trigger("session", "experimental.model.resolve", {
+        sessionID: session.id,
+        agent: request.agent,
+        kind: request.kind,
+        model: ref,
+      })).model;
+
+      if (
+        model.providerID === ref.providerID &&
+        model.id === ref.id &&
+        model.variant === ref.variant
+      )
+        return yield* dependencies.resolver.resolveModel(selected.info, selected.variant);
+
+      // Same provider only: hidden models may be resolved, but credentials and hooks stay with the selected provider.
+      const resolved = model.providerID === ref.providerID
+        ? yield* dependencies.resolver.resolve(model)
+        : undefined;
+      if (resolved) return resolved;
+      return yield* new ModelUnavailableError({ providerID: model.providerID, modelID: model.id });
+    });
+
+  return { select, resolve };
 };
