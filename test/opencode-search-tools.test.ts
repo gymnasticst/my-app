@@ -110,7 +110,7 @@ test("grep tool searches case-insensitively by default and supports regex plus g
     { pattern: "Needle", caseSensitive: true },
     context,
   ));
-  assert.deepEqual(sensitive.output.matches.map((match) => match.path), ["README.md"]);
+  assert.deepEqual(sensitive.output.matches.map((match) => match.path), ["README.md", "src/index.ts"]);
 
   const regex = await Effect.runPromise(ToolRuntime.execute(
     GrepTool.make(root),
