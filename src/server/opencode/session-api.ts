@@ -59,8 +59,8 @@ function sessionInfo(session: Session, options: OpenCodeSessionApiOptions) {
   return result;
 }
 
-function assistantContent(message: SessionMessage) {
-  return message.parts.flatMap((part) => {
+function assistantContent(message: SessionMessage): Array<Record<string, unknown>> {
+  return message.parts.flatMap<Record<string, unknown>>((part) => {
     if (part.type === "text") return [{ type: "text", text: part.text }];
     if (part.type === "reasoning") return [{ type: "reasoning", text: part.text }];
     if (part.type !== "tool") return [];
