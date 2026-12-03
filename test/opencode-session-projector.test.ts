@@ -117,7 +117,7 @@ test("session projector rebuilds metadata from ordered durable events without de
     const current = yield* store.get(identifiers.sessionID);
     assert.equal(current?.title, "Renamed projection");
 
-    const messages = yield* store.messages(identifiers.sessionID);
+    const messages = yield* store.messages({ sessionID: identifiers.sessionID, order: "asc" });
     assert.equal(messages.length, 1);
     assert.equal(messages[0]?.id, identifiers.messageID);
 
@@ -151,7 +151,7 @@ test("session deletion is durable, cascades messages, and replays into an absent
     assert.equal(yield* store.delete(session.id), true);
     assert.equal(yield* store.delete(session.id), false);
     assert.equal(yield* store.get(session.id), undefined);
-    assert.deepEqual(yield* store.messages(session.id), []);
+    assert.deepEqual(yield* store.messages({ sessionID: session.id, order: "asc" }), []);
 
     const events = yield* store.events(session.id);
     assert.deepEqual(events.map((event) => event.type), [
