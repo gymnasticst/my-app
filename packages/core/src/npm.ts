@@ -1,0 +1,145 @@
+/**
+ * Adapted from OpenCode packages/util/src/npm.ts.
+ * Upstream revision: 0d7474c9f4cbbb155638dc2bcd39d1b85d08c849.
+ * Ports the package-cache installation/resolution boundary used by provider loading.
+ * Git packages, version-following, generation rollback and cache collection are not
+ * part of this initial runtime slice.
+ * Copyright (c) 2025 opencode; MIT License. See repository NOTICE.
+ */
+import { execFile } from "node:child_process";
+import { createHash } from "node:crypto";
+import { mkdir } from "node:fs/promises";
+import { createRequire } from "node:module";
+import { homedir } from "node:os";
+import { join } from "node:path";
+import { promisify } from "node:util";
+import { Context, Effect, Schema } from "effect";
+
+const exec = promisify(execFile);
+const installs = new Map<string, Promise<Package>>();
+
+export interface Package {
+  readonly directory: string;
+  readonly name: string;
+  readonly specifier: string;
+}
+
+export interface Target {
+  readonly name: string;
+  readonly install: string;
+}
+
+export class InstallFailedError extends Schema.TaggedError<InstallFailedError>()(
+  "Npm.InstallFailedError",
+  { package: Schema.String, reason: Schema.String },
+) {
+  override get message() {
+    return `Failed to install provider package ${this.package}: ${this.reason}`;
+  }
+}
+
+export class ResolveFailedError extends Schema.TaggedError<ResolveFailedError>()(
+  "Npm.ResolveFailedError",
+  { package: Schema.String, directory: Schema.String, reason: Schema.String },
+) {
+  override get message() {
+    return `Failed to resolve provider package ${this.package} from ${this.directory}: ${this.reason}`;
+  }
+}
+
+export interface Interface {
+  readonly add: (specifier: string) => Effect.Effect<Package, InstallFailedError>;
+  readonly resolve: (specifier: string, directory: string) => Effect.Effect<string, ResolveFailedError>;
+}
+
+export class Service extends Context.Service<Service, Interface>()("@codeagent/Npm") {}
+
+export function target(specifier: string): Target {
+  const parts = specifier.split("/");
+  const packagePart = specifier.startsWith("@") ? parts.slice(0, 2).join("/") : (parts[0] ?? specifier);
+  const versionIndex = packagePart.lastIndexOf("@");
+  const hasVersion = versionIndex > (packagePart.startsWith("@") ? 1 : 0);
+  const name = hasVersion ? packagePart.slice(0, versionIndex) : packagePart;
+  const requested = hasVersion ? packagePart : name;
+  return {
+    name,
+    install: name === "@opencode/ai" && !hasVersion ? "@opencode/ai@2.4.3" : requested,
+  };
+}
+
+const cacheDirectory = () =>
+  process.env.CODEAGENT_NPM_CACHE ??
+  join(process.env.CODEAGENT_DATA_DIR ?? join(homedir(), ".local", "share", "ca"), "npm");
+
+const directory = (install: string) =>
+  join(cacheDirectory(), createHash("sha256").update(install).digest("hex").slice(0, 20));
+
+const resolveSync = (specifier: string, root: string) =>
+  createRequire(join(root, "package.json")).resolve(specifier);
+
+const resolve = (specifier: string, root: string) =>
+  Effect.try({
+    try: () => resolveSync(specifier, root),
+    catch: (cause) => new ResolveFailedError({
+      package: specifier,
+      directory: root,
+      reason: cause instanceof Error ? cause.message : String(cause),
+    }),
+  });
+
+const add = (specifier: string): Effect.Effect<Package, InstallFailedError> =>
+  Effect.tryPromise({
+    try: async () => {
+      const parsed = target(specifier);
+      const root = directory(parsed.install);
+      try {
+        resolveSync(specifier, root);
+        return { directory: root, name: parsed.name, specifier: parsed.install };
+      } catch {
+        // Install only when this package/subpath is not already present in the cache.
+      }
+      const pending = installs.get(root);
+      if (pending) return pending;
+      const task = (async () => {
+        await mkdir(root, { recursive: true });
+        const command = process.platform === "win32" ? "npm.cmd" : "npm";
+        const args = [
+          "install",
+          "--prefix", root,
+          "--no-save",
+          "--no-package-lock",
+          "--no-audit",
+          "--no-fund",
+          "--prefer-offline",
+          ...(process.env.CODEAGENT_ALLOW_PROVIDER_INSTALL_SCRIPTS === "1" ? [] : ["--ignore-scripts"]),
+          parsed.install,
+        ];
+        try {
+          await exec(command, args, {
+            timeout: 180_000,
+            maxBuffer: 16 * 1024 * 1024,
+            windowsHide: true,
+            shell: process.platform === "win32",
+          });
+          resolveSync(specifier, root);
+          return { directory: root, name: parsed.name, specifier: parsed.install };
+        } catch (cause) {
+          const detail = cause instanceof Error ? cause.message : String(cause);
+          throw new Error(detail);
+        }
+      })();
+      installs.set(root, task);
+      try {
+        return await task;
+      } finally {
+        installs.delete(root);
+      }
+    },
+    catch: (cause) => new InstallFailedError({
+      package: specifier,
+      reason: cause instanceof Error ? cause.message : String(cause),
+    }),
+  });
+
+export const make = (): Interface => ({ add, resolve });
+export const live = Layer.succeed(Service, make());
