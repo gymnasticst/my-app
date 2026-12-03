@@ -36,7 +36,7 @@ test("execution start and success are durable, idempotent and replayable", async
     assert.equal(started?.outcome, undefined);
 
     const repeatedStart = yield* store.startExecution(session.id);
-    assert.equal(repeatedStart?.time.busy, started?.time.busy);
+    assert.deepEqual(repeatedStart?.time.busy, started?.time.busy);
     const succeeded = yield* store.succeedExecution(session.id);
     assert.equal(succeeded?.time.busy, undefined);
     assert.ok(succeeded?.time.idle);
