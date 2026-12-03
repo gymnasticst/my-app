@@ -29,7 +29,7 @@ export function SessionTabsBar(props: {
   ));
 
   return (
-    <box height={1} flexDirection="row" gap={0} paddingLeft={1} paddingRight={1} overflow="hidden">
+    <box height={1} flexDirection="row" gap={0} paddingLeft={1} paddingRight={1} overflow="hidden" onMouseDragEnd={() => setDraggedId(undefined)}>
       <Show when={layout().before > 0}>
         <text fg={props.colors.dim} wrapMode="none">‹{layout().before}</text>
       </Show>
