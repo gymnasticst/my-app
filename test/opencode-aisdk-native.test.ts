@@ -29,7 +29,7 @@ test("native package mapping selects built-in OpenCode providers", () => {
     "@opencode/ai/providers/deepseek",
   );
   assert.equal(
-    AISDKNative.native("@ai-sdk/anthropic", { providerID: "google-vertex" }),
+    AISDKNative.native("@ai-sdk/google-vertex/anthropic", { providerID: "google-vertex" }),
     "@opencode/ai/providers/google-vertex/messages",
   );
   assert.equal(AISDKNative.native("@ai-sdk/unknown", { providerID: "unknown" }), undefined);
