@@ -7,10 +7,10 @@
  */
 import { fileURLToPath } from "node:url";
 import { Option, Schema } from "effect";
-import type { Model as ModelSchema } from "../../../schema/src/model.js";
-import type { SessionMessage } from "../../../schema/src/session-message.js";
-import type { FileAttachment } from "../../../schema/src/prompt.js";
-import type { AIRuntime } from "../ai-runtime.js";
+import type { Model as ModelSchema } from "../../../../schema/src/model.js";
+import type { SessionMessage } from "../../../../schema/src/session-message.js";
+import type { FileAttachment } from "../../../../schema/src/prompt.js";
+import type { AIRuntime } from "../../ai-runtime.js";
 import * as SessionHistory from "../history.js";
 import * as SessionRecentText from "../recent-text.js";
 import * as SessionCompactionBackground from "../compaction-background.js";
@@ -348,6 +348,8 @@ function toLLMMessage(
         }),
       ];
     }
+    default:
+      return [];
   }
 }
 
