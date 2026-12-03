@@ -42,7 +42,7 @@ import { searchableMessageText } from "./controllers/session-find.js";
 import { createTuiPromptActions } from "./controllers/prompt-actions.js";
 import { registerTuiSessionLifecycle } from "./controllers/session-lifecycle.js";
 import type { TuiClipboardService } from "../clipboard.js";
-import { ClipboardProvider } from "./context/clipboard.js";
+import { ClipboardProvider, useClipboard } from "./context/clipboard.js";
 
 
 export interface SolidTuiAppProps extends TuiRuntime {
@@ -77,6 +77,7 @@ export function SolidTuiApp(props: SolidTuiAppProps) {
 function SolidTuiContent(props: SolidTuiAppProps) {
   const dimensions = useTerminalDimensions();
   const renderer = useRenderer();
+  const clipboard = useClipboard();
   const route = useRoute();
   const session = useSession();
   const agent = useAgent();
@@ -540,6 +541,8 @@ function SolidTuiContent(props: SolidTuiAppProps) {
   const openTabs = createMemo(() => sessionTabs.openTabs());
 
   registerTuiKeyboard({
+    selectionRenderer: renderer,
+    clipboard,
     dialogs,
     shellMode,
     setShellMode,
