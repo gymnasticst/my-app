@@ -146,3 +146,57 @@ test("session inbox cancellation and delivery changes replay from the durable ev
 
   await Effect.runPromise(Effect.provide(secondRun, SessionStore.layer({ path })));
 });
+
+test("inbox promotion follows steer and queue boundaries and projects visible messages", async () => {
+  const program = Effect.gen(function* () {
+    const store = yield* SessionStore.Service;
+    const session = yield* store.create(fixture("ses_inbox_promote"));
+
+    const queuedID = SessionMessage.ID.create();
+    const queued = Schema.decodeUnknownSync(SessionInbox.Item)({
+      type: "user",
+      delivery: "queue",
+      payload: { text: "queued prompt", files: [], agents: [], skills: [] },
+    });
+    yield* store.admitInbox(session.id, queuedID, queued);
+
+    const steeredID = SessionMessage.ID.create();
+    const steered = Schema.decodeUnknownSync(SessionInbox.Item)({
+      type: "synthetic",
+      delivery: "steer",
+      payload: { text: "steered context", description: "before next model call" },
+    });
+    yield* store.admitInbox(session.id, steeredID, steered);
+
+    const steerBoundary = yield* store.inboxBoundary(session.id, "steer");
+    assert.deepEqual(steerBoundary, { _tag: "Promote", items: [{ id: steeredID, type: "synthetic", delivery: "steer" }] });
+    assert.equal(yield* store.promoteInbox(session.id, "steer"), 1);
+    assert.deepEqual((yield* store.listInbox(session.id)).map((item) => item.id), [queuedID]);
+
+    assert.equal(yield* store.promoteInbox(session.id, "input"), 1);
+    assert.deepEqual(yield* store.listInbox(session.id), []);
+    const messages = yield* store.messages({ sessionID: session.id, order: "asc" });
+    assert.deepEqual(messages.map((message) => message.id), [steeredID, queuedID]);
+    assert.deepEqual(messages.map((message) => message.type), ["synthetic", "user"]);
+    assert.equal(messages[0]?.type === "synthetic" ? messages[0].text : undefined, "steered context");
+    assert.equal(messages[1]?.type === "user" ? messages[1].text : undefined, "queued prompt");
+
+    const checkpointID = SessionMessage.ID.create();
+    const checkpoint = Schema.decodeUnknownSync(SessionInbox.Item)({
+      type: "compaction",
+      delivery: "steer",
+      payload: {},
+    });
+    yield* store.admitInbox(session.id, checkpointID, checkpoint);
+    const controlBoundary = yield* store.inboxBoundary(session.id, "input");
+    assert.equal(controlBoundary._tag, "Control");
+    assert.equal(yield* store.promoteInbox(session.id, "input"), undefined);
+    assert.deepEqual((yield* store.listInbox(session.id)).map((item) => item.id), [checkpointID]);
+
+    const delivered = (yield* store.events(session.id)).filter((event) => event.type === "session.inbox.delivered");
+    assert.deepEqual(delivered.map((event) => (event.data as { inboxID: string }).inboxID), [steeredID, queuedID]);
+    yield* store.close();
+  });
+
+  await Effect.runPromise(Effect.provide(program, SessionStore.layer()));
+});
