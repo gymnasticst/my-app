@@ -1,5 +1,6 @@
-import { existsSync, readFileSync, statSync } from "node:fs";
-import { resolve } from "node:path";
+import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
+import { relative, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import type { Config } from "../config/schema.js";
 import { loadConfig, type LoadedConfig } from "../config/loader.js";
 import { SessionStore } from "../session/db.js";
@@ -24,7 +25,7 @@ import { newId } from "../../util/ids.js";
 import { AbortedError, CodeAgentError, errorMessage, isCodeAgentError } from "../../util/errors.js";
 import { loadCommands, loadSkills, skillsPrompt, type CommandDefinition, type SkillDefinition } from "../commands/loader.js";
 import { LspManager } from "../lsp/manager.js";
-import { loadImage, isImagePath } from "../attachments.js";
+import { detectImageMediaType, loadImage, isImagePath, MAX_IMAGE_BYTES } from "../attachments.js";
 import { createSkillTool } from "../tools/skill.js";
 import { createDiagnosticsTool } from "../tools/diagnostics.js";
 import { createLogger } from "../../util/log.js";
@@ -50,6 +51,135 @@ export type AgentEvent =
   | { type: "error"; sessionId: string; error: string; code?: string }
   | { type: "idle"; sessionId: string };
 
+export interface PromptFileAttachment {
+  uri: string;
+  name?: string;
+  description?: string;
+  source?: { type: "inline" } | { type: "uri"; uri: string };
+  mention?: { start: number; end: number; text: string };
+}
+
+export interface PromptAgentAttachment {
+  name: string;
+  mention?: { start: number; end: number; text: string };
+}
+
+export interface PromptSkillAttachment {
+  id: string;
+  mention?: { start: number; end: number; text: string };
+}
+
+const MAX_PROMPT_ATTACHMENT_BYTES = 20 * 1024 * 1024;
+
+function decodePromptDataURL(uri: string): { bytes: Buffer; mediaType: string } {
+  const comma = uri.indexOf(",");
+  if (comma < 0) throw new CodeAgentError("USAGE", "Invalid data URL attachment");
+  const metadata = uri.slice(5, comma);
+  const mediaType = metadata.split(";")[0] || "text/plain";
+  const payload = uri.slice(comma + 1);
+  if (metadata.split(";").some((part) => part.toLowerCase() === "base64")) {
+    const bytes = Buffer.from(payload, "base64");
+    if (bytes.toString("base64") !== payload) throw new CodeAgentError("USAGE", "Invalid base64 attachment");
+    return { bytes, mediaType };
+  }
+  return { bytes: Buffer.from(decodeURIComponent(payload)), mediaType };
+}
+
+function positiveLine(value: string | null): number | undefined {
+  if (value === null) return undefined;
+  const parsed = Number(value);
+  return Number.isInteger(parsed) && parsed > 0 ? parsed : undefined;
+}
+
+function promptFileParts(files: PromptFileAttachment[], directory: string): Part[] {
+  const parts: Part[] = [];
+  for (const file of files) {
+    if (!file || typeof file.uri !== "string") throw new CodeAgentError("USAGE", "File attachment uri is required");
+    let bytes: Buffer;
+    let mediaType = "text/plain";
+    let label = file.name ?? file.uri;
+    let lineRange: FilePart["lineRange"];
+    if (file.uri.startsWith("data:")) {
+      const decoded = decodePromptDataURL(file.uri);
+      bytes = decoded.bytes;
+      mediaType = decoded.mediaType;
+      label = file.name ?? "inline attachment";
+    } else {
+      let url: URL;
+      try {
+        url = new URL(file.uri);
+      } catch {
+        throw new CodeAgentError("USAGE", `Invalid attachment URI: ${label}`);
+      }
+      if (url.protocol !== "file:") {
+        throw new CodeAgentError("USAGE", `Unsupported attachment URI: ${label}`);
+      }
+      const start = positiveLine(url.searchParams.get("start"));
+      const end = positiveLine(url.searchParams.get("end"));
+      url.search = "";
+      url.hash = "";
+      let absolute: string;
+      try {
+        absolute = resolve(fileURLToPath(url));
+      } catch {
+        throw new CodeAgentError("USAGE", `Invalid file attachment URI: ${label}`);
+      }
+      if (!isWithinDirectory(directory, absolute)) {
+        throw new CodeAgentError("PERMISSION", `Attachment resolves outside the project: ${label}`);
+      }
+      if (!existsSync(absolute)) throw new CodeAgentError("USAGE", `Attachment not found: ${label}`);
+      const info = statSync(absolute);
+      const relativePath = relative(directory, absolute).replace(/\\/g, "/");
+      label = file.name ?? relativePath;
+      if (info.isDirectory()) {
+        const listing = readdirSync(absolute, { withFileTypes: true })
+          .filter((entry) => entry.isFile() || entry.isDirectory())
+          .sort((a, b) => a.name.localeCompare(b.name))
+          .map((entry) => entry.name + (entry.isDirectory() ? "/" : ""))
+          .join("\n");
+        parts.push({ type: "file", path: label, content: listing });
+        continue;
+      }
+      if (!info.isFile()) throw new CodeAgentError("USAGE", `Attachment is not a file: ${label}`);
+      if (info.size > MAX_PROMPT_ATTACHMENT_BYTES) throw new CodeAgentError("USAGE", `Attachment exceeds 20 MB: ${label}`);
+      bytes = readFileSync(absolute);
+      const imageType = detectImageMediaType(bytes);
+      if (imageType) mediaType = imageType;
+      if (start !== undefined || end !== undefined) {
+        const lines = bytes.toString("utf8").split("\n");
+        const from = Math.max(0, (start ?? 1) - 1);
+        const to = Math.min(lines.length, end ?? lines.length);
+        lineRange = { startLine: from + 1, endLine: Math.max(from + 1, to), totalLines: lines.length };
+        bytes = Buffer.from(lines.slice(from, to).join("\n"));
+      }
+    }
+    if (bytes.byteLength > MAX_PROMPT_ATTACHMENT_BYTES) {
+      throw new CodeAgentError("USAGE", `Attachment exceeds 20 MB: ${label}`);
+    }
+    const imageType = detectImageMediaType(bytes);
+    if (imageType || mediaType.startsWith("image/")) {
+      const detected = imageType ?? mediaType;
+      if (!imageType) throw new CodeAgentError("USAGE", `Unsupported image attachment: ${label}`);
+      if (bytes.byteLength > MAX_IMAGE_BYTES) throw new CodeAgentError("USAGE", `Image attachment exceeds 10 MB: ${label}`);
+      parts.push({ type: "image", mediaType: detected, data: bytes.toString("base64"), path: label, bytes: bytes.byteLength });
+      continue;
+    }
+    const content = bytes.toString("utf8");
+    if (content.includes("\\0")) throw new CodeAgentError("USAGE", `Unsupported binary attachment: ${label}`);
+    parts.push({ type: "file", path: label, content, ...(lineRange ? { lineRange } : {}) });
+    if (file.description) parts.push({ type: "text", text: `Attachment description (${label}): ${file.description}` });
+  }
+  return parts;
+}
+
+function promptSkillParts(skills: PromptSkillAttachment[], definitions: SkillDefinition[]): Part[] {
+  return skills.map((attachment) => {
+    const skill = definitions.find((candidate) => candidate.name === attachment.id);
+    if (!skill) throw new CodeAgentError("USAGE", `Skill not found: ${attachment.id}`);
+    return { type: "text", text: `<skill name="${skill.name}">\n${skill.body}\n</skill>` };
+  });
+}
+
 export interface RunInput {
   prompt: string;
   sessionId?: string;
@@ -58,6 +188,10 @@ export interface RunInput {
   model?: string;
   /** Image files (paths, relative to the project) attached to the user message. */
   images?: string[];
+  files?: PromptFileAttachment[];
+  agents?: PromptAgentAttachment[];
+  skills?: PromptSkillAttachment[];
+  metadata?: Record<string, unknown>;
   signal?: AbortSignal;
   sandbox?: boolean;
   sandboxNetwork?: boolean;
@@ -449,6 +583,8 @@ export class AgentRuntime {
     };
     for (const imagePath of input.images ?? []) addImage(imagePath);
     if (prompt.trim()) parts.push({ type: "text", text: prompt });
+    parts.push(...promptFileParts(input.files ?? [], this.directory));
+    parts.push(...promptSkillParts(input.skills ?? [], this.skills));
     const mentions = extractFileMentions(prompt, this.directory);
     for (const mention of mentions) {
       if (isImagePath(mention.path)) {
@@ -458,7 +594,7 @@ export class AgentRuntime {
       const filePart = readMention(mention.path, mention.token, this.directory, mention.lineRange);
       if (filePart) parts.push(filePart);
     }
-    if (images.length && !model.attachment) {
+    if ((images.length || parts.some((part) => part.type === "image")) && !model.attachment) {
       throw new CodeAgentError("CONFIG", `Model ${model.ref} does not accept image attachments.`, {
         hint: "Choose a vision-capable model, or remove the image.",
       });
@@ -497,6 +633,14 @@ export class AgentRuntime {
       createdAt: Date.now(),
       completedAt: Date.now(),
       deliveryStatus: "sent",
+      ...((input.metadata || input.files || input.agents || input.skills) ? {
+        metadata: {
+          ...(input.metadata ?? {}),
+          ...(input.files ? { files: input.files } : {}),
+          ...(input.agents ? { agents: input.agents } : {}),
+          ...(input.skills ? { skills: input.skills } : {}),
+        },
+      } : {}),
     };
     this.store.appendMessage(userMessage);
 
@@ -620,6 +764,14 @@ export class AgentRuntime {
             const pendingText = typeof pending.payload.text === "string" ? pending.payload.text : "";
             const pendingParts: Part[] = [];
             if (pendingText.trim()) pendingParts.push({ type: "text", text: pendingText });
+            const pendingFiles = Array.isArray(pending.payload.files)
+              ? pending.payload.files as PromptFileAttachment[]
+              : [];
+            const pendingSkills = Array.isArray(pending.payload.skills)
+              ? pending.payload.skills as PromptSkillAttachment[]
+              : [];
+            pendingParts.push(...promptFileParts(pendingFiles, this.directory));
+            pendingParts.push(...promptSkillParts(pendingSkills, this.skills));
             const pendingImages = Array.isArray(pending.payload.images)
               ? pending.payload.images.filter((value: unknown): value is string => typeof value === "string")
               : [];
@@ -644,6 +796,14 @@ export class AgentRuntime {
                 createdAt: pending.createdAt,
                 completedAt: Date.now(),
                 deliveryStatus: "sent",
+                ...((pending.payload.metadata || pendingFiles.length || pending.payload.agents || pendingSkills.length) ? {
+                  metadata: {
+                    ...(pending.payload.metadata && typeof pending.payload.metadata === "object" ? pending.payload.metadata as Record<string, unknown> : {}),
+                    ...(pendingFiles.length ? { files: pendingFiles } : {}),
+                    ...(Array.isArray(pending.payload.agents) ? { agents: pending.payload.agents } : {}),
+                    ...(pendingSkills.length ? { skills: pendingSkills } : {}),
+                  },
+                } : {}),
               });
             }
           }
