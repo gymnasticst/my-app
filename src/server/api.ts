@@ -11,6 +11,7 @@ import { ProviderRegistry } from "../core/providers/registry.js";
 import { VERSION } from "../brand.js";
 import { CodeAgentError, errorMessage, isCodeAgentError } from "../util/errors.js";
 import { createLogger } from "../util/log.js";
+import { newId } from "../util/ids.js";
 import { handleOpenCodeSessionApi } from "./opencode/session-api.js";
 import { handleOpenCodeModelProviderApi } from "./opencode/model-provider-api.js";
 import { handleOpenCodeAgentApi } from "./opencode/agent-api.js";
@@ -130,6 +131,7 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
   const store = options.store ?? new SessionStore();
   const registry = new ProviderRegistry(config);
   const runtimes = new Map<string, Promise<AgentRuntime>>();
+  const activeRuns = new Map<string, AbortController>();
 
   const runtimeFor = (sessionDirectory: string): Promise<AgentRuntime> => {
     let runtime = runtimes.get(sessionDirectory);
@@ -208,10 +210,77 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
       return;
     }
 
+    const promptMatch = /^\\/api\\/session\\/([^/]+)\\/prompt$/.exec(path);
+    const interruptMatch = /^\\/api\\/session\\/([^/]+)\\/interrupt$/.exec(path);
+    if ((req.method === "POST" && promptMatch) || (req.method === "POST" && interruptMatch)) {
+      const sessionId = decodeURIComponent((promptMatch ?? interruptMatch)![1]!);
+      const session = store.getSession(sessionId);
+      if (!session || !isSessionInDirectory(session.directory)) {
+        sendJson(res, 404, { name: "SessionNotFoundError", message: "Session not found" });
+        return;
+      }
+      if (interruptMatch) {
+        activeRuns.get(sessionId)?.abort();
+        res.writeHead(204);
+        res.end();
+        return;
+      }
+      const body = await readBody(req);
+      if (body.resume === false) {
+        sendJson(res, 501, { name: "NotImplementedError", message: "Inbox-only delivery is not implemented yet" });
+        return;
+      }
+      const prompt = typeof body.text === "string" ? body.text : "";
+      if (!prompt.trim()) {
+        sendJson(res, 400, { name: "InvalidRequestError", message: "text is required" });
+        return;
+      }
+      if (activeRuns.has(sessionId)) {
+        sendJson(res, 409, { name: "ConflictError", message: "Session is already running; queue and steer delivery are not implemented yet" });
+        return;
+      }
+      const id = typeof body.id === "string" ? body.id : newId("msg");
+      const delivery = body.delivery === "queue" ? "queue" : "steer";
+      const modelValue = body.model && typeof body.model === "object"
+        ? body.model as { providerID?: unknown; id?: unknown }
+        : undefined;
+      const model = typeof modelValue?.providerID === "string" && typeof modelValue.id === "string"
+        ? modelValue.providerID + "/" + modelValue.id
+        : undefined;
+      const controller = new AbortController();
+      activeRuns.set(sessionId, controller);
+      const runtime = await runtimeFor(directory);
+      const execution = runtime.run({
+        prompt,
+        sessionId,
+        messageId: id,
+        ...(typeof body.agent === "string" ? { agent: body.agent } : {}),
+        ...(model ? { model } : {}),
+        ...(Array.isArray(body.images) ? { images: body.images.filter((item): item is string => typeof item === "string") } : {}),
+        signal: controller.signal,
+      });
+      void execution.catch((error) => {
+        log.warn("OpenCode protocol session prompt failed", { sessionId, error: errorMessage(error) });
+      }).finally(() => {
+        if (activeRuns.get(sessionId) === controller) activeRuns.delete(sessionId);
+      });
+      sendJson(res, 200, {
+        data: {
+          id,
+          sessionID: sessionId,
+          time: { created: Date.now() },
+          type: "user",
+          payload: { text: prompt },
+          delivery,
+        },
+      });
+      return;
+    }
+
     const openCodeResponse = handleOpenCodeSessionApi({
       method: req.method ?? "GET",
       url,
-      ...((req.method === "POST" || req.method === "PATCH") && (url.pathname === "/api/session" || (url.pathname.startsWith("/api/session/") && !url.pathname.slice("/api/session/".length).includes("/"))) ? { body: await readBody(req) } : {}),
+      ...((req.method === "POST" || req.method === "PATCH") && (url.pathname === "/api/session" || url.pathname.startsWith("/api/session/")) ? { body: await readBody(req) } : {}),
       directory,
       serverUrl: url.origin,
       version: VERSION,
@@ -380,6 +449,7 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
     port: actualPort,
     url: `http://${urlHost}:${actualPort}`,
     async close() {
+      for (const controller of activeRuns.values()) controller.abort();
       await new Promise<void>((resolvePromise) => server.close(() => resolvePromise()));
       await Promise.all([...runtimes.values()].map(async (runtime) => (await runtime).close({ store: false }).catch(() => undefined)));
       if (ownsStore) store.close();
