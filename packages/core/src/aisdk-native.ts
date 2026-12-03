@@ -15,9 +15,10 @@ export function packageName(value: string): string;
 export function packageName(value: undefined): undefined;
 export function packageName(value: string | undefined): string | undefined;
 export function packageName(value: string | undefined) {
-  if (value?.startsWith("@opencode-ai/ai/")) return value.replace("@opencode-ai/", "@opencode/");
-  if (value === undefined || !isAISDK(value)) return value;
-  return value.slice(AISDK_PREFIX.length);
+  if (value === undefined) return undefined;
+  const name = isAISDK(value) ? value.slice(AISDK_PREFIX.length) : value;
+  if (name.startsWith("@opencode-ai/ai/")) return name.replace("@opencode-ai/", "@opencode/");
+  return name;
 }
 
 export interface Context {
