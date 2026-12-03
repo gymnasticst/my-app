@@ -26,7 +26,7 @@ export interface Stored {
 export interface AppendBatchInput {
   readonly definition: Event.DurableDefinition;
   readonly data: unknown;
-  readonly options?: { readonly id?: Event.ID; readonly created?: number };
+  readonly options?: { readonly id?: Event.ID; readonly created?: number; readonly ownerID?: string; readonly strictOwner?: boolean };
 }
 
 export interface ReadResult {
@@ -38,7 +38,7 @@ export interface Interface {
   readonly append: <D extends Event.DurableDefinition>(
     definition: D,
     data: Event.Data<D>,
-    options?: { readonly id?: Event.ID; readonly created?: number },
+    options?: { readonly id?: Event.ID; readonly created?: number; readonly ownerID?: string; readonly strictOwner?: boolean },
   ) => Effect.Effect<Event.Payload<D>>;
   readonly appendBatch: (events: ReadonlyArray<AppendBatchInput>) => Effect.Effect<ReadonlyArray<Event.Payload>>;
   /** Captures a stable watermark and returns every event after the cursor through that watermark. */
@@ -120,6 +120,12 @@ export const layer = (options: Options = {}) =>
           if (typeof aggregateID !== "string" || aggregateID.length === 0) {
             throw new Error(`Durable event ${definition.type} requires string aggregate field ${definition.durable.aggregate}`);
           }
+          if (options?.strictOwner) {
+            const owner = db.prepare("SELECT owner_id FROM event_log_owners WHERE aggregate_id = ?").get(aggregateID) as { owner_id: string } | undefined;
+            if (owner && owner.owner_id !== options.ownerID) {
+              throw new Error(`Aggregate ${aggregateID} is owned by ${owner.owner_id}, not ${options.ownerID ?? "an unspecified owner"}`);
+            }
+          }
           const encoded = Schema.encodeUnknownSync(definition.data)(data);
           const id = appendOptions?.id ?? Event.ID.create();
           const created = appendOptions?.created ?? Date.now();
@@ -170,6 +176,12 @@ export const layer = (options: Options = {}) =>
             }
             seq += 1;
             sequences.set(aggregateID, seq);
+            if (item.options?.strictOwner) {
+              const owner = db.prepare("SELECT owner_id FROM event_log_owners WHERE aggregate_id = ?").get(aggregateID) as { owner_id: string } | undefined;
+              if (owner && owner.owner_id !== item.options.ownerID) {
+                throw new Error(`Aggregate ${aggregateID} is owned by ${owner.owner_id}, not ${item.options.ownerID ?? "an unspecified owner"}`);
+              }
+            }
             const id = item.options?.id ?? Event.ID.create();
             const created = item.options?.created ?? Date.now();
             const encoded = Schema.encodeUnknownSync(definition.data)(data);
