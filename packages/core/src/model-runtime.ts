@@ -7,12 +7,13 @@
  */
 import { Context, Effect, Layer, Schema, Stream } from "effect";
 import { Model } from "../../schema/src/model.js";
+import { Provider } from "../../schema/src/provider.js";
 import * as AIRuntime from "./ai-runtime.js";
 import * as ModelResolver from "./model-resolver.js";
 
 export class ModelUnavailableError extends Schema.TaggedError<ModelUnavailableError>()(
   "ModelRuntime.ModelUnavailableError",
-  { providerID: Model.ID, modelID: Model.ID },
+  { providerID: Provider.ID, modelID: Model.ID },
 ) {
   override get message() {
     return `Model is not available: ${this.providerID}/${this.modelID}`;
@@ -45,7 +46,7 @@ export const make = (dependencies: {
     dependencies.resolver.resolve(ref).pipe(
       Effect.flatMap((model) =>
         model === undefined
-          ? Effect.fail(new ModelUnavailableError({ providerID: ref.providerID as Model.ID, modelID: ref.id }))
+          ? Effect.fail(new ModelUnavailableError({ providerID: ref.providerID, modelID: ref.id }))
           : Effect.succeed(model),
       ),
     );
