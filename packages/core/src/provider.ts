@@ -312,12 +312,14 @@ export const loadPackage = Effect.fn("Provider.loadPackage")(function* (
       }),
     });
   } else {
-    const resolved = yield* Effect.try({
-      try: () =>
-        specifier.startsWith("file://") || specifier.startsWith("data:")
+    const resolved = yield* Effect.sync(() => {
+      try {
+        return specifier.startsWith("file://") || specifier.startsWith("data:")
           ? specifier
-          : import.meta.resolve(specifier),
-      catch: () => undefined,
+          : import.meta.resolve(specifier);
+      } catch {
+        return undefined;
+      }
     });
     if (resolved) {
       module = yield* Effect.tryPromise({
