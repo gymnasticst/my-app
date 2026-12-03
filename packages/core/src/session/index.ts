@@ -3,3 +3,4 @@ export * as Event from "./event.js";
 export * as Message from "./message.js";
 export * as Errors from "./error.js";
 export * as Store from "./store.js";
+export * as History from "./history.js";
