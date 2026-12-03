@@ -343,15 +343,25 @@ test("artifact and usage-limit schemas preserve provider accounting boundaries",
 });
 
 test("prompt-input and session-transfer schemas preserve structured context", () => {
-  const input = Schema.decodeUnknownSync(PromptInput.Info)({
+  const input = Schema.decodeUnknownSync(PromptInput.Prompt)({
     text: "Inspect the repository",
-    attachments: [],
-    mentions: [],
+    files: [],
+    agents: [],
+    skills: [],
   });
   assert.equal(input.text, "Inspect the repository");
-  const transfer = Schema.decodeUnknownSync(SessionTransfer.Info)({
-    session: { id: SessionID.create(), directory: "/project", title: "Review" },
+  const now = Date.now();
+  const transfer = Schema.decodeUnknownSync(SessionTransfer.Data)({
+    info: {
+      id: SessionID.create(),
+      projectID: ProjectID.global,
+      cost: Money.USD.zero,
+      tokens: { input: 0, output: 0, reasoning: 0, cache: { read: 0, write: 0 } },
+      time: { created: now, updated: now },
+      location: { directory: "/project" },
+    },
     messages: [],
   });
   assert.equal(transfer.messages.length, 0);
+  assert.equal(transfer.info.projectID, ProjectID.global);
 });
