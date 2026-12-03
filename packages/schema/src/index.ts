@@ -77,3 +77,8 @@ export * as SessionLegacy from "./session-legacy.js";
 export * as DurableEventManifest from "./durable-event-manifest.js";
 export * as EventLog from "./event-log.js";
 export * as EventManifest from "./event-manifest.js";
+
+export * as Goal from "./goal.js";
+export * as PtyTicket from "./pty-ticket.js";
+export * as PermissionV1 from "./permission-v1.js";
+export * as SessionV1 from "./session-v1.js";
