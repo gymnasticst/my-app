@@ -14,9 +14,10 @@ export function RouteHost(props: {
   height: number;
   width: number;
   colors: ThemeColors;
-  homeComposer: (props: { width: number; placeholder: string }) => JSX.Element;
+  homeComposer: (props: { width: number; placeholder: string; onCompletionSelect?: (index: number) => void }) => JSX.Element;
   homeShellMode: boolean;
-  sessionComposer: (props: { width: number }) => JSX.Element;
+  sessionComposer: (props: { width: number; onCompletionSelect?: (index: number) => void }) => JSX.Element;
+  onCompletionSelect: (index: number) => void;
   onSidebarWidthChange: (width: number) => void;
   transcript: Accessor<readonly ViewLine[]>;
   findQuery: string;
@@ -42,14 +43,14 @@ export function RouteHost(props: {
           width={props.width}
           colors={props.colors}
           shellMode={props.homeShellMode}
-          composer={props.homeComposer}
+          composer={(composerProps) => props.homeComposer({ ...composerProps, onCompletionSelect: props.onCompletionSelect })}
         />
       </Match>
       <Match when={route.data.type === "session"}>
         <SessionScreen
           height={props.height}
           width={props.width}
-          composer={props.sessionComposer}
+          composer={(composerProps) => props.sessionComposer({ ...composerProps, onCompletionSelect: props.onCompletionSelect })}
           sidebarWidth={frame().sidebarWidth}
           onSidebarWidthChange={props.onSidebarWidthChange}
           showSidebar={frame().sidebarWidth > 0}
