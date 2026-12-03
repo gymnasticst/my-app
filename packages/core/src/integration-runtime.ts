@@ -99,8 +99,6 @@ type Entry = {
 const connectionKey = (connection: ConnectionSchema.Info) =>
   connection.type === "credential" ? `credential:${connection.id}` : `env:${connection.name}`;
 
-const methodID = (method: Method): string => "id" in method ? method.id : method.type;
-
 export const layer = Layer.effect(
   Service,
   Effect.gen(function* () {
@@ -283,9 +281,9 @@ export const layer = Layer.effect(
   }),
 );
 
-export const live = Layer.provide(
+export const live = (options: CredentialStore.Options = {}) => Layer.provide(
   layer,
-  Layer.mergeAll(CredentialStore.layer(), Bus.layer()),
+  Layer.mergeAll(CredentialStore.layer(options), Bus.layer()),
 );
 
 export * as IntegrationRuntime from "./integration-runtime.js";
