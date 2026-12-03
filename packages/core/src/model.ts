@@ -206,7 +206,7 @@ const layer = Layer.effect(
     });
 
     const merged = new WeakMap<Info, { readonly provider: Provider.Info | undefined; readonly model: Info }>();
-    const read: Effect.Effect<ReadResult> = Effect.fn("ModelCatalog.snapshot")(function* () {
+    const read = Effect.fn("ModelCatalog.snapshot")(function* () {
       while (true) {
         const current = yield* providers.snapshot();
         if (input !== current) {
@@ -267,20 +267,20 @@ const layer = Layer.effect(
     return Service.of({
       transform: (update) => prepare.pipe(Effect.andThen(state.transform(update))),
       reload,
-      get: (providerID, modelID) => read.pipe(Effect.map((value) => value.byProvider.get(providerID)?.get(modelID))),
-      all: () => read.pipe(Effect.map((value) => value.all)),
-      available: (types) => read.pipe(Effect.map((value) => {
+      get: (providerID, modelID) => read().pipe(Effect.map((value) => value.byProvider.get(providerID)?.get(modelID))),
+      all: () => read().pipe(Effect.map((value) => value.all)),
+      available: (types) => read().pipe(Effect.map((value) => {
         if (!types?.length) return value.available;
         return [...new Set(types)].flatMap((type) =>
           type === "chat" ? value.available : (value.other.get(type) ?? []),
         );
       })),
-      default: () => read.pipe(Effect.map((value) => {
+      default: () => read().pipe(Effect.map((value) => {
         const requested = value.data.defaultModel;
         const selected = requested && value.byProvider.get(requested.providerID)?.get(requested.modelID);
         return selected?.enabled ? selected : value.available.find(supportsText);
       })),
-      small: (providerID) => read.pipe(Effect.map((value) => {
+      small: (providerID) => read().pipe(Effect.map((value) => {
         const models = value.available.filter((model) =>
           model.providerID === providerID &&
           model.status === "active" &&
