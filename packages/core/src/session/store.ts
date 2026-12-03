@@ -202,7 +202,10 @@ export const layer = (options: Options = {}) =>
           return { id, aggregateID: input.aggregateID, aggregateVersion, type: input.type, created, data: input.data };
         };
 
-        const recordEvent: Interface["recordEvent"] = (definition, input) =>
+        const recordEvent = <D extends Event.Definition>(
+          definition: D,
+          input: Event.Data<D> & { readonly sessionID: Session.ID },
+        ) =>
           Effect.gen(function* () {
             const data = Schema.decodeUnknownSync(definition.data)(input) as Event.Data<D>;
             const sessionID = (data as { sessionID: Session.ID }).sessionID;
