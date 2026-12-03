@@ -3,6 +3,9 @@ import test from "node:test";
 import { startServer, type RunningServer } from "../src/server/api.js";
 import { ConfigSchema } from "../src/core/config/schema.js";
 import { SessionStore } from "../src/core/session/db.js";
+import { SnapshotStore } from "../src/core/session/snapshots.js";
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { VERSION } from "../src/brand.js";
 import { finishChunk, mockConfig, openSse, sseDone, startMockProvider, tempProject, textChunk } from "./helpers.js";
 
@@ -25,6 +28,7 @@ test("serve: headless API authenticates, runs a prompt and lists sessions", asyn
   t.after(() => provider.close());
 
   const store = new SessionStore(":memory:");
+  const snapshots = new SnapshotStore(store);
   const config = ConfigSchema.parse(mockConfig(provider.baseURL));
   let server: RunningServer | undefined;
   t.after(async () => {
@@ -234,6 +238,22 @@ test("serve: headless API authenticates, runs a prompt and lists sessions", asyn
   const protocolMessageBody = await protocolMessage.json() as { data: { type: string; text: string } };
   assert.equal(protocolMessageBody.data.type, "user");
   assert.equal(protocolMessageBody.data.text, "second protocol prompt");
+
+  const diffFile = join(project.directory, "diff-fixture.ts");
+  writeFileSync(diffFile, "export const value = 1;\\n");
+  const diffSnapshot = snapshots.create(result.sessionId, project.directory, completedProtocolMessagesBody.data[3]?.id);
+  snapshots.backup(diffSnapshot, diffFile);
+  writeFileSync(diffFile, "export const value = 2;\\n");
+  snapshots.finalize(diffSnapshot);
+  const sessionDiff = await fetch(`${server.url}/api/session/${result.sessionId}/diff?from=${completedProtocolMessagesBody.data[2]?.id}&context=0`, { headers: auth });
+  assert.equal(sessionDiff.status, 200);
+  const sessionDiffBody = await sessionDiff.json() as { data: Array<{ file: string; status: string; additions: number; deletions: number; patch: string }> };
+  const diff = sessionDiffBody.data.find((item) => item.file === "diff-fixture.ts");
+  assert.equal(diff?.status, "modified");
+  assert.equal(diff?.additions, 1);
+  assert.equal(diff?.deletions, 1);
+  assert.match(diff?.patch ?? "", /-export const value = 1/);
+  assert.match(diff?.patch ?? "", /\\+export const value = 2/);
 
   const activeSessions = await fetch(`${server.url}/api/session/active`, { headers: auth });
   assert.equal(activeSessions.status, 200);
