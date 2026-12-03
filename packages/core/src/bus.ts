@@ -21,6 +21,12 @@ export interface PublishOptions {
   readonly persisted?: boolean;
 }
 
+export interface PublishInput<D extends Event.Definition = Event.Definition> {
+  readonly definition: D;
+  readonly data: Event.Data<D>;
+  readonly options?: PublishOptions;
+}
+
 export type LogItem = Event.Payload | EventLog.Synced;
 
 export interface Interface {
@@ -29,6 +35,7 @@ export interface Interface {
     data: Event.Data<D>,
     options?: PublishOptions,
   ) => Effect.Effect<Event.Payload<D>>;
+  readonly publishAll: (items: ReadonlyArray<PublishInput>) => Effect.Effect<ReadonlyArray<Event.Payload>>;
   readonly subscribe: <D extends Event.Definition>(
     definition: D,
   ) => Stream.Stream<Event.Payload<D>>;
@@ -82,6 +89,53 @@ export const layer = (options: DurableEventLog.Options = {}) => Layer.provide(
         return payload;
       });
 
+    const publishAll: Interface["publishAll"] = (items) =>
+      Effect.gen(function* () {
+        const existing = new Map<number, Event.Payload>();
+        const durableItems: DurableEventLog.AppendBatchInput[] = [];
+        const durableIndexes: number[] = [];
+        for (const [index, item] of items.entries()) {
+          if (item.definition.durability !== "durable") continue;
+          if (item.options?.persisted) {
+            if (!item.options.id) throw new Error("Publishing a committed durable event requires its event ID");
+            const event = yield* durableLog.getByID(item.options.id);
+            if (!event) throw new Error(`Committed durable event was not found: ${item.options.id}`);
+            if (event.type !== item.definition.type) throw new Error(`Committed event type mismatch: expected ${item.definition.type}, got ${event.type}`);
+            existing.set(index, event);
+            continue;
+          }
+          durableIndexes.push(index);
+          durableItems.push({
+            definition: item.definition as Event.DurableDefinition,
+            data: item.data,
+            options: item.options,
+          });
+        }
+        const committed = yield* durableLog.appendBatch(durableItems);
+        let cursor = 0;
+        const payloads = items.map((item, index) => {
+          if (item.definition.durability === "durable") {
+            const event = existing.get(index) ?? committed[cursor++];
+            if (!event) throw new Error("Durable event batch result is incomplete");
+            return event;
+          }
+          return {
+            id: item.options?.id ?? Event.ID.create(),
+            created: Date.now(),
+            type: item.definition.type,
+            data: Schema.decodeUnknownSync(item.definition.data)(item.data),
+            ...(item.options?.metadata ? { metadata: item.options.metadata } : {}),
+          } as Event.Payload;
+        });
+        for (const payload of payloads) {
+          if ("durable" in payload && payload.durable) {
+            yield* Effect.forEach(durableWakes.get(payload.durable.aggregateID) ?? [], (wake) => PubSub.publish(wake, undefined), { discard: true });
+          }
+          yield* PubSub.publish(events, payload);
+        }
+        return payloads;
+      });
+
     const subscribe: Interface["subscribe"] = (definition) => {
       const filtered = Stream.filter(
         Stream.fromPubSub(events),
@@ -132,7 +186,7 @@ export const layer = (options: DurableEventLog.Options = {}) => Layer.provide(
           }),
         );
 
-      return Service.of({ publish, subscribe, log, readLog });
+      return Service.of({ publish, publishAll, subscribe, log, readLog });
     }),
   ),
   DurableEventLog.layer(options),
