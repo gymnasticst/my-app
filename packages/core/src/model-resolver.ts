@@ -112,7 +112,7 @@ export const fromCatalog = (dependencies: {
   readonly fallback: () => Effect.Effect<Model.Info | undefined>;
   readonly loadPackage?: (specifier: string) => Effect.Effect<ProviderPackage, Provider.LoadError>;
 }): Interface<unknown, ModelPackageMissingError | Provider.LoadError> =>
-  make({
+  make<unknown, ModelPackageMissingError | Provider.LoadError>({
     available: dependencies.available,
     fallback: dependencies.fallback,
     load: (model) => {
