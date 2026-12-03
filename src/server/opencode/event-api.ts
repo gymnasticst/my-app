@@ -97,18 +97,26 @@ export function createOpenCodeEventHub(directory: string) {
     return encoder.encode("data: " + JSON.stringify(event) + "\n\n");
   };
 
-  const publish = (event: AgentEvent) => {
-    const payload = mapEvent(event);
-    if (!payload) return;
-    const bytes = frame(payload.type, payload.data);
+  const broadcast = (type: string, data: Record<string, unknown>) => {
+    const bytes = frame(type, data);
     for (const subscriber of subscribers) {
-      if (subscriber.types && !subscriber.types.has(payload.type)) continue;
+      if (subscriber.types && !subscriber.types.has(type)) continue;
       try {
         subscriber.controller.enqueue(bytes);
       } catch {
         subscribers.delete(subscriber);
       }
     }
+  };
+
+  const publish = (event: AgentEvent) => {
+    const payload = mapEvent(event);
+    if (!payload) return;
+    broadcast(payload.type, payload.data);
+  };
+
+  const publishProtocol = (type: string, data: Record<string, unknown>) => {
+    broadcast(type, data);
   };
 
   const subscribe = (url: URL): Response => {
@@ -148,5 +156,5 @@ export function createOpenCodeEventHub(directory: string) {
     subscribers.clear();
   };
 
-  return { publish, subscribe, close };
+  return { publish, publishProtocol, subscribe, close };
 }
