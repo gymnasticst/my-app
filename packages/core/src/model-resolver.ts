@@ -17,6 +17,16 @@ import * as IntegrationRuntime from "./integration-runtime.js";
 
 export type CatalogError = UnsupportedPackageError | ModelInitializationError;
 
+export interface Resolved {
+  readonly model: unknown;
+  readonly ref: ModelSchema.Ref;
+  readonly providerID: Provider.ID;
+  readonly canonical: Provider.ID;
+  readonly capabilities: Model.Info["capabilities"];
+  readonly cost: Model.Info["cost"];
+  readonly limit: Model.Info["limit"];
+}
+
 export class Service extends Context.Service<Service, Interface<unknown, CatalogError>>()(
   "@codeagent/ModelResolver",
 ) {}
@@ -151,11 +161,11 @@ export const fromCatalog = (dependencies: {
   readonly provider?: (providerID: Provider.ID) => Effect.Effect<Provider.Info | undefined>;
   readonly credential?: (integrationID: Integration.ID) => Effect.Effect<CredentialSchema.Value | undefined>;
   readonly loadPackage?: (specifier: string) => Effect.Effect<ProviderPackage, Provider.LoadError>;
-}): Interface<unknown, UnsupportedPackageError | ModelInitializationError> =>
-  make<unknown, UnsupportedPackageError | ModelInitializationError>({
+}): Interface<Resolved, UnsupportedPackageError | ModelInitializationError> =>
+  make<Resolved, UnsupportedPackageError | ModelInitializationError>({
     available: dependencies.available,
     fallback: dependencies.fallback,
-    load: (model) => Effect.gen(function* () {
+    load: (model, variant) => Effect.gen(function* () {
       const specifier = packageFor(model);
       if (!specifier)
         return yield* new UnsupportedPackageError({
@@ -187,10 +197,23 @@ export const fromCatalog = (dependencies: {
       const providerPackage = yield* load(specifier).pipe(
         Effect.mapError((error) => initialization(model, "load", error)),
       );
-      return yield* Effect.try({
+      const runtimeModel = yield* Effect.try({
         try: () => providerPackage.model(model.modelID ?? model.id, packageSettings),
         catch: (cause) => initialization(model, "construct", cause),
       });
+      return {
+        model: runtimeModel,
+        ref: ModelSchema.Ref.make({
+          providerID: model.providerID,
+          id: model.id,
+          ...(variant === undefined ? {} : { variant }),
+        }),
+        providerID: model.providerID,
+        canonical: model.canonical ?? provider?.canonical ?? model.providerID,
+        capabilities: model.capabilities,
+        cost: model.cost,
+        limit: model.limit,
+      } satisfies Resolved;
     }),
   });
 
