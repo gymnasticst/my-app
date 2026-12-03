@@ -177,3 +177,29 @@ test("bus publishAll rolls back every durable append when one event fails valida
   });
   await Effect.runPromise(Effect.provide(program, BusDomain.layer()));
 });
+
+test("bus enforces aggregate ownership and removes event history with its sequence", async () => {
+  const program = Effect.gen(function* () {
+    const bus = yield* BusDomain.Service;
+    const sessionID = SessionID.create();
+    yield* bus.publish(SessionEvent.Renamed, { sessionID, title: "Owned" });
+    yield* bus.claim(sessionID, "worker-a");
+    assert.equal(yield* bus.owner(sessionID), "worker-a");
+
+    const conflict = yield* Effect.exit(bus.claim(sessionID, "worker-b"));
+    assert.equal(conflict._tag, "Failure");
+    assert.equal(yield* bus.release(sessionID, "worker-b"), false);
+    assert.equal(yield* bus.owner(sessionID), "worker-a");
+    assert.equal(yield* bus.release(sessionID, "worker-a"), true);
+    yield* bus.claim(sessionID, "worker-b");
+
+    yield* bus.remove(sessionID);
+    assert.equal(yield* bus.owner(sessionID), undefined);
+    assert.equal(yield* bus.readLog({ aggregateID: sessionID }).pipe(Effect.map((result) => result.events.length)), 0);
+    yield* bus.publish(SessionEvent.Renamed, { sessionID, title: "Recreated" });
+    const replay = yield* bus.readLog({ aggregateID: sessionID });
+    assert.equal(replay.events.length, 1);
+    assert.equal(replay.events[0]?.durable.seq, 0);
+  });
+  await Effect.runPromise(Effect.provide(program, BusDomain.layer()));
+});
