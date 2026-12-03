@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Effect, Schema } from "effect";
+import { Cause, Effect, Schema } from "effect";
 import { z } from "zod";
 import * as Tool from "../packages/schema/src/tool.js";
 import * as PermissionError from "../packages/core/src/permission/error.js";
@@ -84,7 +84,7 @@ test("tool execution rejects invalid input with a structured Tool.Error", async 
 
   assert.equal(result._tag, "Failure");
   if (result._tag === "Failure") {
-    const error = Effect.Cause.squash(result.cause);
+    const error = Cause.squash(result.cause);
     assert.ok(error instanceof Tool.Error);
     assert.match(error.message, /Invalid arguments for tool "bash"/);
     assert.match(error.message, /command/);
@@ -102,7 +102,7 @@ test("tool execution rejects invalid output and missing declared output", async 
     execute: () => Effect.succeed({ output: { exitCode: "zero" }, content: "bad" }),
   }, { command: "true" }, context)));
   assert.equal(invalid._tag, "Failure");
-  if (invalid._tag === "Failure") assert.match(Effect.Cause.squash(invalid.cause).message, /invalid value for its output schema/i);
+  if (invalid._tag === "Failure") assert.match(Cause.squash(invalid.cause).message, /invalid value for its output schema/i);
 
   const missing = await Effect.runPromise(Effect.exit(ToolRuntime.execute({
     name: "bash",
@@ -112,7 +112,7 @@ test("tool execution rejects invalid output and missing declared output", async 
     execute: () => Effect.succeed({ content: "missing output" }),
   }, { command: "true" }, context)));
   assert.equal(missing._tag, "Failure");
-  if (missing._tag === "Failure") assert.match(Effect.Cause.squash(missing.cause).message, /did not return its declared output/i);
+  if (missing._tag === "Failure") assert.match(Cause.squash(missing.cause).message, /did not return its declared output/i);
 });
 
 test("standard-schema inputs validate and convert to JSON Schema", async () => {
@@ -148,7 +148,7 @@ test("permission denial and correction survive nested Tool.Error wrappers", asyn
     execute: () => Effect.fail(new Tool.Error({ message: "generic wrapper", error: new Tool.Error({ message: "inner", error: blocked }) })),
   }, {}, context)));
   assert.equal(blockedResult._tag, "Failure");
-  if (blockedResult._tag === "Failure") assert.equal(Effect.Cause.squash(blockedResult.cause).message, "Command blocked by policy");
+  if (blockedResult._tag === "Failure") assert.equal(Cause.squash(blockedResult.cause).message, "Command blocked by policy");
 
   const corrected = new PermissionError.CorrectedError({ feedback: "Use a read-only command instead" });
   const correctedResult = await Effect.runPromise(Effect.exit(ToolRuntime.execute({
@@ -158,7 +158,7 @@ test("permission denial and correction survive nested Tool.Error wrappers", asyn
     execute: () => Effect.fail(new Tool.Error({ message: "generic wrapper", error: corrected, metadata: { request: "permission" } })),
   }, {}, context)));
   assert.equal(correctedResult._tag, "Failure");
-  if (correctedResult._tag === "Failure") assert.equal(Effect.Cause.squash(correctedResult.cause).message, "Use a read-only command instead");
+  if (correctedResult._tag === "Failure") assert.equal(Cause.squash(correctedResult.cause).message, "Use a read-only command instead");
 });
 
 test("tool content normalization handles empty output and safe stringification", () => {
