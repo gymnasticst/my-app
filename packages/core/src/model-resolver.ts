@@ -235,7 +235,7 @@ const catalog = Layer.effect(
 
 export const live = Layer.provideMerge(
   catalog,
-  Layer.mergeAll(Model.live, CredentialStore.live),
+  Layer.mergeAll(Model.live, CredentialStore.live()),
 );
 
 export * as ModelResolver from "./model-resolver.js";
