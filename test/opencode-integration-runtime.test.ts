@@ -5,7 +5,9 @@ import { join } from "node:path";
 import test from "node:test";
 import { Cause, Effect } from "effect";
 import * as IntegrationRuntime from "../packages/core/src/integration-runtime.js";
-import { IntegrationID } from "../packages/schema/src/integration-id.js";
+import { IntegrationID, IntegrationMethodID } from "../packages/schema/src/integration-id.js";
+import { Credential as CredentialSchema } from "../packages/schema/src/credential.js";
+import * as OAuthAttemptRuntime from "../packages/core/src/oauth-attempt-runtime.js";
 
 const integrationID = IntegrationID.make("openai");
 
@@ -158,4 +160,79 @@ test("integration runtime validates key method forms before storing credentials"
   }
   assert.equal(result.valid.value.type, "key");
   if (result.valid.value.type === "key") assert.equal(result.valid.value.metadata?.organization, "acme");
+});
+
+test("integration runtime completes OAuth code attempts, refreshes tokens and revokes on removal", async (t) => {
+  const directory = mkdtempSync(join(tmpdir(), "codeagent-oauth-"));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const path = join(directory, "ca.db");
+  const methodID = IntegrationMethodID.make("device-login");
+  let revoked = false;
+
+  const result = await Effect.runPromise(Effect.gen(function* () {
+    const integrations = yield* IntegrationRuntime.Service;
+    const method = { id: methodID, type: "oauth" as const, label: "Device login" };
+    yield* integrations.register({
+      id: integrationID,
+      name: "OpenAI",
+      methods: [method],
+      implementations: [{
+        integrationID,
+        method,
+        authorize: () => Effect.succeed({
+          mode: "code" as const,
+          url: "https://auth.example.test/authorize",
+          instructions: "Enter the device code",
+          callback: (code: string) => Effect.succeed(CredentialSchema.OAuth.make({
+            type: "oauth",
+            methodID,
+            access: `access-${code}`,
+            refresh: "refresh-token",
+            expires: 0,
+          })),
+        }),
+        refresh: (credential) => Effect.succeed(CredentialSchema.OAuth.make({
+          ...credential,
+          access: "refreshed-access",
+          expires: Date.now() + 60 * 60 * 1000,
+        })),
+        revoke: () => Effect.sync(() => { revoked = true; }),
+      }],
+    });
+
+    const attempt = yield* integrations.oauth.connect({ integrationID, methodID });
+    const pending = yield* integrations.oauth.status({ integrationID, attemptID: attempt.attemptID });
+    const missingCode = yield* Effect.exit(integrations.oauth.complete({
+      integrationID,
+      attemptID: attempt.attemptID,
+    }));
+    yield* integrations.oauth.complete({
+      integrationID,
+      attemptID: attempt.attemptID,
+      code: "device-code",
+    });
+    const completed = yield* integrations.oauth.status({ integrationID, attemptID: attempt.attemptID });
+    const connection = yield* integrations.connection.active(integrationID);
+    const credential = connection ? yield* integrations.connection.resolve(connection) : undefined;
+    if (connection?.type === "credential") yield* integrations.connection.remove(connection.id);
+    const afterRemove = yield* integrations.connection.active(integrationID);
+    return { attempt, pending, missingCode, completed, credential, afterRemove };
+  }).pipe(Effect.provide(IntegrationRuntime.live({ path }))));
+
+  assert.equal(result.attempt.mode, "code");
+  assert.equal(result.pending.status, "pending");
+  assert.equal(result.missingCode._tag, "Failure");
+  if (result.missingCode._tag === "Failure") {
+    assert.ok(Cause.squash(result.missingCode.cause) instanceof OAuthAttemptRuntime.CodeRequiredError);
+  }
+  assert.equal(result.completed.status, "complete");
+  assert.deepEqual(result.credential, {
+    type: "oauth",
+    methodID,
+    access: "refreshed-access",
+    refresh: "refresh-token",
+    expires: result.credential?.type === "oauth" ? result.credential.expires : 0,
+  });
+  assert.equal(result.afterRemove, undefined);
+  assert.equal(revoked, true);
 });
