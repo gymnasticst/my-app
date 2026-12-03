@@ -232,7 +232,7 @@ export function handleOpenCodeSessionApi(options: OpenCodeSessionApiOptions): Re
     const rawContext = url.searchParams.get("context");
     let context: number | undefined;
     if (rawContext !== null) {
-      if (!/^\\d+$/.test(rawContext) || !Number.isSafeInteger(Number(rawContext))) {
+      if (!/^\d+$/.test(rawContext) || !Number.isSafeInteger(Number(rawContext))) {
         return json({ name: "InvalidRequestError", message: "context must be a non-negative integer" }, 400);
       }
       context = Number(rawContext);
