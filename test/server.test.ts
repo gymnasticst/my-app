@@ -93,6 +93,12 @@ test("serve: headless API authenticates, runs a prompt and lists sessions", asyn
   assert.match(createdProtocolSessionBody.data.id, /^ses/);
   assert.equal(createdProtocolSessionBody.data.title, "OpenCode protocol session");
 
+  const deletedProtocolSession = await fetch(`${server.url}/api/session/${createdProtocolSessionBody.data.id}`, {
+    method: "DELETE",
+    headers: auth,
+  });
+  assert.equal(deletedProtocolSession.status, 204);
+
 
   const sessions = await fetch(`${server.url}/sessions`, { headers: auth });
   const sessionsBody = (await sessions.json()) as { sessions: Array<{ id: string }> };
