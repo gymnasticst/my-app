@@ -46,6 +46,7 @@ Adapted OpenCode source modules:
 - packages/schema/src/session-transfer.ts
 - packages/schema/src/config.ts
 - packages/schema/src/config/*.ts (20 configuration sub-schemas)
+- packages/schema/src/blob-store.ts, rpc.ts, generate.ts, job.ts, machine.ts, space.ts, push.ts, reference.ts, models-dev.ts, persistent-pty.ts, websearch.ts, permission-saved.ts, credential-legacy.ts, session-legacy.ts, durable-event-manifest.ts, event-log.ts and event-manifest.ts
 - packages/schema/src/integration-id.ts
 - packages/schema/src/credential.ts
 - packages/schema/src/connection.ts
