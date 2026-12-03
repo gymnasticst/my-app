@@ -3,16 +3,13 @@ import test from "node:test";
 import { Effect, Schema } from "effect";
 import { Agent as AgentSchema } from "../packages/schema/src/agent.js";
 import { Model as ModelSchema } from "../packages/schema/src/model.js";
+import { Provider as ProviderSchema } from "../packages/schema/src/provider.js";
 import { Session } from "../packages/schema/src/session.js";
 import * as Agent from "../packages/core/src/agent.js";
 import * as Model from "../packages/core/src/model.js";
 import * as SessionRunnerModel from "../packages/core/src/session/runner/model.js";
 
 const agentID = Agent.ID.make("build");
-const providerID = ModelSchema.Ref.make({
-  providerID: ModelSchema.Info.default as never,
-  id: Model.ID.make("unused"),
-}) as never;
 
 function session(id: string, options: { agent?: Agent.ID; model?: ModelSchema.Ref } = {}): Session.Info {
   return Schema.decodeUnknownSync(Session.Info)({
@@ -39,7 +36,7 @@ function dependencies(input: {
       select: (id?: Agent.ID) => Effect.succeed({ id: id ?? agentID, info: input.agent }),
     } as Pick<Agent.Interface, "select">,
     models: {
-      get: (provider: Model.ID extends never ? never : ModelSchema.Ref["providerID"], id: Model.ID) =>
+      get: (provider: ProviderSchema.ID, id: Model.ID) =>
         Effect.succeed(catalog.get(`${provider}/${id}`)),
       default: () => Effect.succeed(input.fallback),
     } as Pick<Model.Interface, "get" | "default">,
@@ -47,14 +44,15 @@ function dependencies(input: {
 }
 
 test("explicit session model wins and preserves its selected variant", async () => {
+  const sessionProvider = ProviderSchema.ID.make("openai");
+  const agentProvider = ProviderSchema.ID.make("anthropic");
   const sessionModel = ModelSchema.Ref.make({
-    providerID: ModelSchema.Ref.make as never,
+    providerID: sessionProvider,
     id: Model.ID.make("session-model"),
     variant: Model.VariantID.make("fast"),
   });
-  const sessionProvider = ModelSchema.Info.default as never;
-  const model = ModelSchema.Info.default(sessionModel.providerID, sessionModel.id);
-  const preferred = ModelSchema.Info.default(sessionProvider, Model.ID.make("agent-model"));
+  const model = ModelSchema.Info.default(sessionProvider, sessionModel.id);
+  const preferred = ModelSchema.Info.default(agentProvider, Model.ID.make("agent-model"));
   const agent = { ...AgentSchema.Info.default(agentID), model: { providerID: preferred.providerID, id: preferred.id } };
   const selector = SessionRunnerModel.make(dependencies({ agent, models: [model, preferred], fallback: preferred }));
 
@@ -65,7 +63,7 @@ test("explicit session model wins and preserves its selected variant", async () 
 
 test("an unavailable explicit session model fails instead of silently falling back", async () => {
   const missing = ModelSchema.Ref.make({
-    providerID: ModelSchema.Info.default as never,
+    providerID: ProviderSchema.ID.make("openai"),
     id: Model.ID.make("missing-model"),
   });
   const fallback = ModelSchema.Info.default(missing.providerID, Model.ID.make("fallback-model"));
@@ -77,8 +75,8 @@ test("an unavailable explicit session model fails instead of silently falling ba
 });
 
 test("agent preferred model wins when the session has no explicit model", async () => {
-  const preferred = ModelSchema.Info.default(ModelSchema.Info.default as never, Model.ID.make("agent-preferred"));
-  const fallback = ModelSchema.Info.default(preferred.providerID, Model.ID.make("configured-default"));
+  const preferred = ModelSchema.Info.default(ProviderSchema.ID.make("anthropic"), Model.ID.make("agent-preferred"));
+  const fallback = ModelSchema.Info.default(ProviderSchema.ID.make("openai"), Model.ID.make("configured-default"));
   const agent = { ...AgentSchema.Info.default(agentID), model: { providerID: preferred.providerID, id: preferred.id } };
   const selector = SessionRunnerModel.make(dependencies({ agent, models: [preferred, fallback], fallback }));
 
@@ -88,7 +86,7 @@ test("agent preferred model wins when the session has no explicit model", async 
 });
 
 test("configured default is used when the selected agent has no available preference", async () => {
-  const fallback = ModelSchema.Info.default(ModelSchema.Info.default as never, Model.ID.make("configured-default"));
+  const fallback = ModelSchema.Info.default(ProviderSchema.ID.make("openai"), Model.ID.make("configured-default"));
   const selector = SessionRunnerModel.make(dependencies({ fallback }));
 
   const selected = await Effect.runPromise(selector.select(session("ses_model_fallback", { agent: agentID })));
