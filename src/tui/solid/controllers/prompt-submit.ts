@@ -57,7 +57,7 @@ export function createPromptSubmitHandler(deps: PromptSubmitDependencies) {
   const shellMode = deps.shellMode ?? (() => false);
   const setShellMode = deps.setShellMode ?? (() => false);
 
-  const submit = async (value: string, queuedImages?: string[], queuedMessageId?: string): Promise<void> => {
+  const submit = async (value: string, queuedImages?: string[], queuedMessageId?: string, historyValue?: string): Promise<void> => {
     const prompt = value.trim();
     if (!prompt) return;
     if (shellMode()) {
@@ -76,7 +76,7 @@ export function createPromptSubmitHandler(deps: PromptSubmitDependencies) {
         : session.create({ agent: agentName(), model: model() });
       setOpenSessionIds((ids) => ids.includes(target.id) ? ids : [...ids, target.id].slice(-10));
       route.navigate({ type: "session", sessionId: target.id });
-      promptHistory.add(encodePromptHistoryEntry(command, true));
+      promptHistory.add(encodePromptHistoryEntry(historyValue ?? command, true));
       setScrollOffset(0);
       setInput("");
       setCompletion(undefined);
@@ -118,7 +118,7 @@ export function createPromptSubmitHandler(deps: PromptSubmitDependencies) {
         createdAt: Date.now(), deliveryStatus: "queued",
       }]);
       setQueuedPrompts((items) => [...items, { id, prompt, images }]);
-      promptHistory.add(prompt);
+      promptHistory.add(historyValue ?? prompt);
       setInput("");
       setCompletion(undefined);
       setNotice("Prompt queued (" + (queuedPrompts().length + 1) + ").");
@@ -143,7 +143,7 @@ export function createPromptSubmitHandler(deps: PromptSubmitDependencies) {
       : session.create({ agent: agentName(), model: selectedModel });
     setOpenSessionIds((ids) => ids.includes(target.id) ? ids : [...ids, target.id].slice(-10));
     route.navigate({ type: "session", sessionId: target.id });
-    promptHistory.add(prompt);
+    promptHistory.add(historyValue ?? prompt);
     setScrollOffset(0);
     setInput("");
     setCompletion(undefined);
