@@ -2,6 +2,7 @@ import type { AgentEvent, AgentRuntime, RunInput, RunResult, ShellRunInput } fro
 import { createAgentEventQueue } from "./agent-event-queue.js";
 import { executeAgentRun, executeAgentShell } from "./agent-runner.js";
 import { createAgentRunControl } from "./agent-run-control.js";
+import { EventBus } from "../../core/events/bus.js";
 
 export interface AgentControllerHandlers {
   onSuccess: (result: RunResult) => void;
@@ -17,11 +18,15 @@ export interface AgentControllerHandlers {
 export function createAgentController() {
   const control = createAgentRunControl();
   const events = createAgentEventQueue();
-  const listeners = new Set<(event: AgentEvent) => void>();
+  const listeners = new EventBus<AgentEvent>((error) => {
+    process.emitWarning(error instanceof Error ? error : new Error(String(error)), {
+      type: "AgentEventListenerWarning",
+    });
+  });
 
   const publish = (event: AgentEvent) => {
     events.push(event);
-    for (const listener of [...listeners]) listener(event);
+    listeners.publish(event);
   };
 
   return {
@@ -75,8 +80,7 @@ export function createAgentController() {
       publish(event);
     },
     subscribe(listener: (event: AgentEvent) => void): () => void {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
+      return listeners.subscribe(listener);
     },
     takeEvents(): AgentEvent[] {
       return events.take();
