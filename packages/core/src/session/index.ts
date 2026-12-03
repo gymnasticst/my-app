@@ -10,3 +10,4 @@ export * as RunCoordinator from "./run-coordinator.js";
 export * as ExecutionRuntime from "./execution-runtime.js";
 export * as Runner from "./runner/index.js";
 export * as RunnerModel from "./runner/model.js";
+export * as ToLLMMessage from "./runner/to-llm-message.js";
