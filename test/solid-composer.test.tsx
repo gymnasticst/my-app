@@ -3,7 +3,7 @@ import test from "node:test";
 import { createComponent, testRender } from "@opentui/solid";
 import { createSignal } from "solid-js";
 import { getTheme } from "../src/tui/themes.js";
-import { PromptComposer, type PromptComposerHandle } from "../src/tui/solid/components/composer.js";
+import { normalizePromptPaste, PromptComposer, type PromptComposerHandle } from "../src/tui/solid/components/composer.js";
 
 test("prompt composer focuses its textarea after it is mounted", async () => {
   let handle: PromptComposerHandle | undefined;
@@ -74,4 +74,11 @@ test("prompt composer releases focus while disabled and restores it when enabled
   } finally {
     setup.renderer.destroy();
   }
+});
+
+
+test("prompt paste normalizes terminal line endings and preserves UTF-8", () => {
+  const bytes = new TextEncoder().encode("first\r\nsecond\rthird\nчетыре");
+  assert.equal(normalizePromptPaste(bytes), "first\nsecond\nthird\nчетыре");
+  assert.equal(normalizePromptPaste(new Uint8Array()), "");
 });
