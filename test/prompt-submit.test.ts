@@ -10,6 +10,7 @@ import type { AgentContextValue } from "../src/tui/solid/context/agent.js";
 import type { ProviderRegistry } from "../src/core/providers/registry.js";
 import type { SessionMessage } from "../src/core/session/model.js";
 import type { CompletionState } from "../src/tui/solid/controllers/completion.js";
+import type { PromptHistoryEntry } from "../src/tui/controllers/prompt-history.js";
 
 test("prompt submit creates a session, sends attachments and drains state", async () => {
   const store = new SessionStore(":memory:");
@@ -47,7 +48,7 @@ test("prompt submit creates a session, sends attachments and drains state", asyn
     const [model] = createSignal("openai/gpt-4o");
     const [agentName] = createSignal("build");
     let captured: Record<string, unknown> | undefined;
-    const history: string[] = [];
+    const history: PromptHistoryEntry[] = [];
     const agent = {
       run: async (request: Record<string, unknown>, callbacks: { onSuccess(result: { error?: string }): void; onFinally(): void }) => {
         captured = request;
@@ -95,7 +96,8 @@ test("prompt submit creates a session, sends attachments and drains state", asyn
     assert.equal(scrollOffset(), 0);
     assert.equal(busy(), false);
     assert.equal(activity(), "");
-    assert.deepEqual(history, ["Implement the feature"]);
+    assert.deepEqual(history.map((item) => item.text), ["Implement the feature"]);
+    assert.equal(history[0]?.files[0]?.uri, "draft.png");
     assert.equal(error(), undefined);
     assert.equal(notice(), undefined);
     assert.deepEqual(messages(), []);
