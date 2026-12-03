@@ -7,7 +7,7 @@ import { ConfigSchema } from "../src/core/config/schema.js";
 import { readGlobalConfigFile } from "../src/core/config/loader.js";
 import { getStoredCredential } from "../src/core/auth/store.js";
 import { ProviderRegistry } from "../src/core/providers/registry.js";
-import { registerCustomProvider } from "../src/core/providers/custom.js";
+import { discoverCustomProviderModels, registerCustomProvider } from "../src/core/providers/custom.js";
 import { appPaths, resetPathsCache } from "../src/util/paths.js";
 
 function temporaryHome(t: { after(callback: () => void): void }) {
@@ -33,15 +33,24 @@ test("custom provider stores endpoint in config, key in auth store, and discover
       return Response.json({ data: [{ id: "model-z" }, { id: "model-a" }] });
     },
   });
-  const registered = registerCustomProvider(registry, {
+  const input = {
     name: "My Gateway",
     baseURL: "https://gateway.example/v1/",
     apiKey: " private-token ",
+  };
+  const models = await discoverCustomProviderModels(input, async (url, init) => {
+    calls.push(String(url));
+    assert.equal(new Headers(init?.headers).get("authorization"), "Bearer private-token");
+    return Response.json({ data: [{ id: "model-z" }, { id: "model-a" }] });
   });
+  // The endpoint probe is the only network call; registration consumes its
+  // verified catalog and immediately exposes the models to the model picker.
+  calls.length = 0;
+  const registered = registerCustomProvider(registry, input, models);
   assert.deepEqual(registered, { id: "my-gateway", name: "My Gateway", baseURL: "https://gateway.example/v1" });
   assert.equal(registry.info().find((item) => item.id === "my-gateway")?.configured, true);
-  assert.deepEqual(await registry.listModels("my-gateway", { refresh: true }), ["model-a", "model-z"]);
-  assert.deepEqual(calls, ["https://gateway.example/v1/models"]);
+  assert.deepEqual(registry.configuredModels().filter((item) => item.provider === "my-gateway").map((item) => item.id), ["model-a", "model-z"]);
+  assert.deepEqual(calls, []);
   const config = readGlobalConfigFile();
   const provider = (config.provider as Record<string, { options: { baseURL: string; apiKey?: string } }>)["my-gateway"];
   assert.equal(provider.options.baseURL, "https://gateway.example/v1");
@@ -53,7 +62,7 @@ test("custom provider stores endpoint in config, key in auth store, and discover
   const secondRegistry = new ProviderRegistry(ConfigSchema.parse({}));
   assert.throws(() => registerCustomProvider(secondRegistry, {
     name: "MY GATEWAY", baseURL: "https://other.example/v1", apiKey: "replacement-token",
-  }), /already exists/);
+  }, models), /already exists/);
   assert.equal(getStoredCredential("my-gateway"), "private-token");
 });
 
@@ -61,7 +70,37 @@ test("custom provider rejects invalid endpoints and reserved IDs", (t) => {
   temporaryHome(t);
   const registry = new ProviderRegistry(ConfigSchema.parse({}));
   assert.throws(() => registerCustomProvider(registry, { name: "Custom", baseURL: "file:///etc/passwd", apiKey: "secret" }), /HTTP\(S\)/);
-  assert.throws(() => registerCustomProvider(registry, { name: "OpenAI", baseURL: "https://example.com/v1", apiKey: "secret" }), /reserved/);
-  const localized = registerCustomProvider(registry, { name: "Провайдер", baseURL: "https://api.example.com/v1", apiKey: "secret" });
+  assert.throws(() => registerCustomProvider(registry, { name: "OpenAI", baseURL: "https://example.com/v1", apiKey: "secret" }, ["model"]), /reserved/);
+  const localized = registerCustomProvider(registry, { name: "Провайдер", baseURL: "https://api.example.com/v1", apiKey: "secret" }, ["model"]);
   assert.equal(localized.id, "api");
+});
+
+
+test("custom provider discovery rejects an empty model list without persisting config or credentials", async (t) => {
+  temporaryHome(t);
+  const registry = new ProviderRegistry(ConfigSchema.parse({}));
+  const input = { name: "Empty Gateway", baseURL: "https://empty.example/v1", apiKey: "empty-token" };
+  await assert.rejects(
+    discoverCustomProviderModels(input, async () => Response.json({ data: [] })),
+    /returned no models/i,
+  );
+  assert.throws(
+    () => registerCustomProvider(registry, input, []),
+    /without a successfully discovered model catalog/i,
+  );
+  assert.deepEqual(readGlobalConfigFile().provider ?? {}, {});
+  assert.equal(getStoredCredential("empty-gateway"), undefined);
+  assert.equal(existsSync(appPaths().authPath), false);
+});
+
+test("custom provider discovery reports endpoint authorization and HTTP errors", async (t) => {
+  temporaryHome(t);
+  const input = { name: "Broken Gateway", baseURL: "https://broken.example/v1", apiKey: "bad-token" };
+  await assert.rejects(
+    discoverCustomProviderModels(input, async (_url, init) => {
+      assert.equal(new Headers(init?.headers).get("authorization"), "Bearer bad-token");
+      return new Response("unauthorized", { status: 401 });
+    }),
+    /401|unauthorized/i,
+  );
 });
