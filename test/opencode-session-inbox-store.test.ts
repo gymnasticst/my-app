@@ -200,3 +200,30 @@ test("inbox promotion follows steer and queue boundaries and projects visible me
 
   await Effect.runPromise(Effect.provide(program, SessionStore.layer()));
 });
+
+test("concurrent inbox promotions deliver a pending prompt exactly once", async () => {
+  const program = Effect.gen(function* () {
+    const store = yield* SessionStore.Service;
+    const session = yield* store.create(fixture("ses_inbox_concurrent"));
+    const id = SessionMessage.ID.create();
+    const item = Schema.decodeUnknownSync(SessionInbox.Item)({
+      type: "user",
+      delivery: "queue",
+      payload: { text: "deliver once", files: [], agents: [], skills: [] },
+    });
+    yield* store.admitInbox(session.id, id, item);
+
+    const results = yield* Effect.all(
+      [store.promoteInbox(session.id, "input"), store.promoteInbox(session.id, "input")],
+      { concurrency: "unbounded" },
+    );
+    assert.deepEqual([...results].sort(), [0, 1]);
+    const messages = yield* store.messages({ sessionID: session.id, order: "asc" });
+    assert.deepEqual(messages.map((message) => message.id), [id]);
+    const delivered = (yield* store.events(session.id)).filter((event) => event.type === "session.inbox.delivered");
+    assert.equal(delivered.length, 1);
+    yield* store.close();
+  });
+
+  await Effect.runPromise(Effect.provide(program, SessionStore.layer()));
+});
