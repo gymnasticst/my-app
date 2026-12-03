@@ -5,8 +5,6 @@
  * domain state and selection semantics are retained.
  * Copyright (c) 2025 opencode; MIT License. See repository NOTICE.
  */
-export * as Agent from "./agent.js"
-
 import { Array, Context, Effect, Layer, Types } from "effect"
 import { Agent } from "../../schema/src/agent.js"
 import { Bus } from "./bus.js"
