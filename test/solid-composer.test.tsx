@@ -7,16 +7,27 @@ import { normalizePromptPaste, PromptComposer, type PromptComposerHandle } from 
 import { ClipboardProvider } from "../src/tui/solid/context/clipboard.js";
 import { getPromptComposerHeight } from "../src/tui/solid/controllers/prompt-layout.js";
 
-const testClipboard = { read: async () => undefined, write: async () => undefined, dispose: async () => undefined };
+const testClipboard = {
+  read: async () => undefined,
+  write: async () => undefined,
+  dispose: async () => undefined,
+};
+
+function renderComposer(props: Parameters<typeof PromptComposer>[0]) {
+  return createComponent(ClipboardProvider, {
+    value: testClipboard,
+    get children() {
+      return createComponent(PromptComposer, props);
+    },
+  });
+}
 
 test("prompt composer focuses its textarea after it is mounted", async () => {
   let handle: PromptComposerHandle | undefined;
   let changed = "";
   let submitted = "";
   const setup = await testRender(
-    () => createComponent(ClipboardProvider, {
-      value: testClipboard,
-      get children() { return createComponent(PromptComposer, {
+    () => renderComposer({
       height: 4,
       borderColor: getTheme("codeagent").colors.border,
       colors: getTheme("codeagent").colors,
@@ -28,7 +39,7 @@ test("prompt composer focuses its textarea after it is mounted", async () => {
       },
       onSubmit: (value) => {
         submitted = value;
-      }); },
+      },
     }),
     { width: 100, height: 12 },
   );
@@ -55,16 +66,16 @@ test("prompt composer releases focus while disabled and restores it when enabled
   const [disabled, setDisabled] = createSignal(false);
   let handle: PromptComposerHandle | undefined;
   const setup = await testRender(
-    () => createComponent(ClipboardProvider, {
-      value: testClipboard,
-      get children() { return createComponent(PromptComposer, {
+    () => renderComposer({
       height: 4,
       borderColor: getTheme("codeagent").colors.border,
       colors: getTheme("codeagent").colors,
-      get disabled() { return disabled(); },
+      get disabled() {
+        return disabled();
+      },
       onReady: (value) => {
         handle = value;
-      }); },
+      },
     }),
     { width: 100, height: 12 },
   );
@@ -84,13 +95,11 @@ test("prompt composer releases focus while disabled and restores it when enabled
   }
 });
 
-
 test("prompt paste normalizes terminal line endings and preserves UTF-8", () => {
   const bytes = new TextEncoder().encode("first\r\nsecond\rthird\nчетыре");
   assert.equal(normalizePromptPaste(bytes), "first\nsecond\nthird\nчетыре");
   assert.equal(normalizePromptPaste(new Uint8Array()), "");
 });
-
 
 test("prompt composer height grows with multiline input and stays within one third of the terminal", () => {
   assert.equal(getPromptComposerHeight("one line", 30), 4);
