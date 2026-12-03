@@ -1,6 +1,35 @@
 import { walkFiles } from "../../../core/tools/path-utils.js";
 import { parseFileLineRange } from "../../prompt/parse.js";
 
+function fuzzyScore(candidate: string, query: string): number | undefined {
+  const value = candidate.toLowerCase();
+  const needle = query.toLowerCase();
+  if (!needle) return 0;
+  let cursor = 0;
+  let score = 0;
+  let previous = -2;
+  for (const character of needle) {
+    const index = value.indexOf(character, cursor);
+    if (index < 0) return undefined;
+    const gap = index - previous - 1;
+    score += gap * 4;
+    if (index === 0 || /[\\/._-]/.test(value[index - 1] ?? "")) score -= 3;
+    if (index === previous + 1) score -= 2;
+    previous = index;
+    cursor = index + 1;
+  }
+  if (value.startsWith(needle)) score -= 12;
+  return score;
+}
+
+function rankMatches(items: readonly string[], query: string): string[] {
+  return items
+    .map((item) => ({ item, score: fuzzyScore(item, query) }))
+    .filter((entry): entry is { item: string; score: number } => entry.score !== undefined)
+    .sort((left, right) => left.score - right.score || left.item.localeCompare(right.item))
+    .map((entry) => entry.item);
+}
+
 export interface CompletionState {
   start: number;
   end: number;
@@ -44,10 +73,11 @@ export function createCompletionController(
       const lineRangeSuffix = rawQuery.slice(parsed.base.length);
       const items = files()
         .map((file) => "@" + file.relative)
-        .filter((entry) => entry.toLowerCase().includes(query))
+        .filter((entry) => fuzzyScore(entry.slice(1), query) !== undefined)
         .map((entry) => entry + lineRangeSuffix)
         .slice(0, 60);
-      if (items.length) return { start: cursor - token.length, end: cursor, items, index: 0, kind: "file" };
+      const ranked = rankMatches(items, query);
+      if (ranked.length) return { start: cursor - token.length, end: cursor, items: ranked, index: 0, kind: "file" };
     }
 
     const imageArgument = /^\/image\s+([^\s]*)$/.exec(before);
@@ -58,7 +88,7 @@ export function createCompletionController(
         .map((file) => file.relative)
         .filter((path) => /\.(png|jpe?g|gif|webp|bmp)$/i.test(path) && path.toLowerCase().includes(query))
         .slice(0, 60);
-      if (items.length) return { start: cursor - token.length, end: cursor, items, index: 0, kind: "file" };
+      if (ranked.length) return { start: cursor - token.length, end: cursor, items: ranked, index: 0, kind: "file" };
     }
 
     if (value.startsWith("/") && !before.includes(" ")) {
@@ -66,8 +96,8 @@ export function createCompletionController(
         ...SLASH_COMMANDS.map((name) => ({ name })),
         ...fileCommands.map((command) => ({ name: "/" + command.name })),
       ];
-      const items = [...new Set(all.filter((command) => command.name.startsWith(before)).map((command) => command.name))];
-      if (items.length) return { start: 0, end: before.length, items, index: 0, kind: "command" };
+      const items = rankMatches([...new Set(all.map((command) => command.name))], before);
+      if (items.length) return { start: 0, end: before.length, items: items.slice(0, 60), index: 0, kind: "command" };
     }
     return undefined;
   };
