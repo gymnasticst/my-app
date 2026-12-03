@@ -155,5 +155,5 @@ export const layer = (hooks: ResolveHooks) =>
 export const live = (hooks: ResolveHooks) =>
   Layer.provideMerge(
     layer(hooks),
-    Layer.merge(AgentDomain.live, ModelRuntimeDomain.live),
+    Layer.merge(AgentDomain.live, ModelRuntimeDomain.live()),
   );
