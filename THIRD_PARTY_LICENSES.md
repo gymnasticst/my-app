@@ -16,8 +16,18 @@ Portions of the following files are adapted from OpenCode, Copyright (c) 2025 op
 Source revision:
 `0d7474c9f4cbbb155638dc2bcd39d1b85d08c849`
 
-Source file:
-https://github.com/anomalyco/opencode/blob/0d7474c9f4cbbb155638dc2bcd39d1b85d08c849/packages/tui/src/context/session-tabs-model.ts
+Upstream source files:
+- `packages/tui/src/context/session-tabs-model.ts`
+- `packages/schema/src/identifier.ts`
+- `packages/schema/src/schema.ts`
+- `packages/schema/src/project-id.ts`
+- `packages/schema/src/workspace-id.ts`
+- `packages/schema/src/location.ts`
+- `packages/schema/src/event.ts`
+- `packages/schema/src/session-id.ts`
+
+Source repository:
+https://github.com/anomalyco/opencode
 
 MIT License
 
