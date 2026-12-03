@@ -151,46 +151,53 @@ export function CustomProviderDialog(props: {
   const values = [name, baseURL, apiKey];
   const setters = [setName, setBaseURL, setApiKey];
   const labels = ["Provider name", "Base URL (OpenAI-compatible /v1)", "API key"];
+
   const append = (value: string) => {
     if (!value) return;
     setters[field()]!((current) => current + value);
   };
+
   const cancel = () => {
+    setSaving(false);
     props.setNotice(undefined);
     props.onCancel();
   };
-  onCleanup(() => { if (saving()) props.setNotice(undefined); });
+
+  onCleanup(() => {
+    if (saving()) props.setNotice(undefined);
+  });
 
   const save = () => {
     if (saving()) return;
     const requestDialog = dialogs.dialog;
     if (!requestDialog || requestDialog.kind !== "providerAdd") return;
+    if (!name().trim() || !baseURL().trim() || !apiKey().trim()) {
+      props.setError("Provider name, base URL and API key are required.");
+      return;
+    }
+
     setSaving(true);
     props.setError(undefined);
     props.setNotice("Checking endpoint and discovering models…");
     void (async () => {
       try {
-        // Probe first: invalid credentials, unreachable endpoints and empty
-        // model catalogs must never leave a half-registered provider behind.
-        const models = await discoverCustomProviderModels({
-          name: name(),
-          baseURL: baseURL(),
-          apiKey: apiKey(),
-        });
+        // Persist neither provider configuration nor credentials until a live,
+        // non-empty model catalog has been discovered successfully.
+        const input = { name: name(), baseURL: baseURL(), apiKey: apiKey() };
+        const models = await discoverCustomProviderModels(input);
         if (dialogs.dialog !== requestDialog) return;
-        const provider = registerCustomProvider(props.providers, {
-          name: name(),
-          baseURL: baseURL(),
-          apiKey: apiKey(),
-        }, models);
+        const provider = registerCustomProvider(props.providers, input, models);
         props.setNotice(undefined);
         props.setError(undefined);
         dialogs.close();
-        dialogs.open({ kind: "models", query: "", index: 0 }, models.map((id) => ({
-          value: provider.id + "/" + id,
-          label: id,
-          hint: provider.name,
-        })));
+        dialogs.open(
+          { kind: "models", query: "", index: 0 },
+          models.map((id) => ({
+            value: provider.id + "/" + id,
+            label: id,
+            hint: provider.name,
+          })),
+        );
       } catch (cause) {
         if (dialogs.dialog !== requestDialog) return;
         setSaving(false);
@@ -236,7 +243,8 @@ export function CustomProviderDialog(props: {
       else save();
       return;
     }
-    append(printableKeyCharacter(key));
+    if (!key.ctrl && !key.meta && !key.super && !key.hyper && !key.option)
+      append(printableKeyCharacter(key));
   });
 
   return (
@@ -268,7 +276,7 @@ export function CustomProviderDialog(props: {
             </box>
           ))}
           <text fg={props.colors.dim} wrapMode="none">
-            The endpoint is verified and its models loaded before the provider is saved.
+            {saving() ? "Checking endpoint and discovering models…" : "Model discovery runs automatically after saving."}
           </text>
         </box>
       </DialogLayout>
