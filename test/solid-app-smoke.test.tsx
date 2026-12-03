@@ -44,18 +44,22 @@ test("Solid TUI root mounts against the real CodeAgent runtime services", async 
     clipboard: { read: async () => undefined, write: async () => undefined, dispose: async () => undefined },
   };
 
-  const renderApp = async (initialSessionId?: string, width = 120, height = 40) => {
+  const renderApp = async (initialSessionId?: string, width = 120, height = 40, updateCheck?: Promise<{ currentVersion: string; latestVersion: string; updateAvailable: boolean } | undefined>) => {
     const setup = await testRender(
-      () => createComponent(SolidTuiApp, { ...appProps, initialSessionId }),
+      () => createComponent(SolidTuiApp, { ...appProps, initialSessionId, updateCheck }),
       { width, height },
     );
     try {
       await setup.renderOnce();
+      if (updateCheck) {
+        await Promise.resolve();
+        await setup.renderOnce();
+      }
       assert.equal(setup.renderer.isDestroyed, false);
       setup.renderer.currentRenderBuffer.withBuffers((cells) => {
         assert.ok(Array.from(cells.char).some((value) => value > 0));
       });
-      if (!initialSessionId) {
+      if (!initialSessionId && !updateCheck) {
         let homeText = "";
         setup.renderer.currentRenderBuffer.withBuffers((cells) => {
           homeText = Array.from(cells.char, (value) => value > 0 ? String.fromCharCode(value & 0xffff) : " ").join("");
@@ -77,6 +81,15 @@ test("Solid TUI root mounts against the real CodeAgent runtime services", async 
         assert.equal(focused?.focused, true, "focused textarea must be active");
         assert.equal(focused?.isDestroyed, false, "focused textarea must still be mounted");
       }
+      if (updateCheck) {
+        let dialogText = "";
+        setup.renderer.currentRenderBuffer.withBuffers((cells) => {
+          dialogText = Array.from(cells.char, (value) => value > 0 ? String.fromCharCode(value & 0xffff) : " ").join("");
+        });
+        assert.match(dialogText, /Update available/, "an outdated installation must open the update dialog");
+        assert.match(dialogText, /Update now/, "the update dialog must offer an explicit update action");
+        assert.match(dialogText, /Later/, "the update dialog must offer a defer action");
+      }
     } finally {
       setup.renderer.destroy();
     }
@@ -85,6 +98,7 @@ test("Solid TUI root mounts against the real CodeAgent runtime services", async 
   try {
     await renderApp();
     await renderApp(undefined, 40, 20);
+    await renderApp(undefined, 120, 40, Promise.resolve({ currentVersion: "0.20.0", latestVersion: "0.21.0", updateAvailable: true }));
     const session = store.createSession({ directory, title: "Solid route smoke", agent: "build" });
     store.appendMessage({
       id: "smoke-user-message",
