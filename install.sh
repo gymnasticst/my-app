@@ -152,6 +152,8 @@ tar -xzf "$ARCHIVE" --strip-components=1 -C "$SOURCE_DIR" \
   || fail "The downloaded source archive could not be unpacked."
 [[ -f "$SOURCE_DIR/package.json" ]] || fail "Source archive does not contain package.json."
 [[ -f "$SOURCE_DIR/package-lock.json" ]] || fail "Source archive does not contain package-lock.json."
+SOURCE_VERSION="$(CODEAGENT_PACKAGE_JSON="$SOURCE_DIR/package.json" "$NODE_BIN" -e 'console.log(require(process.env.CODEAGENT_PACKAGE_JSON).version)')"
+[[ "$SOURCE_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+([+-].*)?$ ]] || fail "Source package.json contains an invalid version: $SOURCE_VERSION"
 ok "Source archive downloaded and unpacked"
 
 step "Installing build dependencies"
@@ -234,8 +236,9 @@ ok "PATH entry saved to your shell profile"
 note "Activate it now with: $PROFILE_HINT"
 
 step "Verifying installation"
-"$BIN_DIR/ca" --version >/dev/null || fail "The installed CodeAgent executable did not start."
-ok "CodeAgent starts successfully"
+INSTALLED_VERSION="$(("$BIN_DIR/ca" --version) | awk '{print $2}')"
+[[ "$INSTALLED_VERSION" == "$SOURCE_VERSION" ]] || fail "Installed version $INSTALLED_VERSION does not match source package version $SOURCE_VERSION."
+ok "CodeAgent $INSTALLED_VERSION starts successfully"
 
 printf '\n%b' "$C_GREEN"
 cat <<'SUCCESS'
