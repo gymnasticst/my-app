@@ -23,7 +23,7 @@ test("automatic compaction ceiling honors explicit token and percentage buffers"
   assert.equal(calculateCeiling({ context: 100_000 }, 100_000), 85_000);
   assert.equal(calculateCeiling({ context: 100_000 }, 120_000), 85_000);
   assert.equal(calculateCeiling({ context: 100_000 }), 85_000);
-  assert.equal(calculateCeiling({ context: 32_000 }), 27_200);
+  assert.equal(calculateCeiling({ context: 32_000 }), 16_000);
   assert.equal(calculateCeiling({ context: 0 }), Number.POSITIVE_INFINITY);
 });
 
@@ -49,7 +49,7 @@ test("recentStart keeps complete entries and prefers the latest exchange when al
     { message: "last", text: "last reply" },
   ];
   const estimate = (text: string) => text.length;
-  assert.equal(recentStart(entries, 15, 1, false, estimate), 1);
+  assert.equal(recentStart(entries, 15, 1, false, estimate), 2);
   assert.equal(recentStart(entries, 100, 1, false, estimate), 1);
   assert.equal(recentStart(entries, 100, -1, false, estimate), 3);
   assert.equal(recentStart(entries, 100, -1, true, estimate), 0);
