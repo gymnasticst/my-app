@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.17.0] - 2026-12-03
+
+### Added
+- Added strict owner enforcement for single and atomic batch durable appends; claimed aggregates reject writes from a different owner when strict mode is requested.
+- Added durable event location and metadata persistence, including schema migration for existing event-log databases.
+- Added location-scoped Bus subscriptions with exact directory and workspace reference matching.
+- SessionStore now attaches the session's location reference to durable events, including events migrated from the legacy session event table.
+- Added tests for owner enforcement, event location persistence, location matching and shared SessionStore/Bus replay.
+
+### Verification
+- GitHub Actions CI #1789 passed: typecheck, full test suite, build, installer validation, public archive installation and uninstall.
+- Remaining location parity work includes project/workspace ancestry routing, live location changes and the full upstream routing matrix.
+
 ## [0.16.0] - 2026-12-03
 
 ### Added
