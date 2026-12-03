@@ -34,6 +34,10 @@ test("execution start and success are durable, idempotent and replayable", async
     const started = yield* store.startExecution(session.id);
     assert.ok(started?.time.busy);
     assert.equal(started?.outcome, undefined);
+    assert.deepEqual((yield* store.listExecutionClaims()).map((claim) => ({
+      sessionID: claim.sessionID,
+      generation: claim.generation,
+    })), [{ sessionID: session.id, generation: 1 }]);
 
     const repeatedStart = yield* store.startExecution(session.id);
     assert.deepEqual(repeatedStart?.time.busy, started?.time.busy);
@@ -44,6 +48,7 @@ test("execution start and success are durable, idempotent and replayable", async
 
     const repeatedSuccess = yield* store.succeedExecution(session.id);
     assert.equal(repeatedSuccess?.outcome, "succeeded");
+    assert.deepEqual(yield* store.listExecutionClaims(), []);
     const events = yield* store.events(session.id);
     assert.deepEqual(events.map((event) => event.type), [
       SessionEvent.Created.type,
@@ -85,6 +90,7 @@ test("execution failure and interruption settle busy state with explicit outcome
     assert.equal(failed?.outcome, "failed");
     assert.equal(failed?.time.busy, undefined);
     assert.ok(failed?.time.idle);
+    assert.deepEqual(yield* store.listExecutionClaims(), []);
 
     const interruptedSession = yield* store.create(fixture("ses_execution_interrupted"));
     yield* store.startExecution(interruptedSession.id);
@@ -108,6 +114,70 @@ test("execution failure and interruption settle busy state with explicit outcome
       SessionEvent.Execution.Started.type,
       SessionEvent.Execution.Interrupted.type,
     ]);
+    yield* store.close();
+  });
+
+  await Effect.runPromise(Effect.provide(program, SessionStore.layer()));
+});
+
+
+test("shutdown interruption preserves a durable claim across restart and resumes a new generation", async (t) => {
+  const directory = mkdtempSync(join(tmpdir(), "codeagent-session-claim-"));
+  const path = join(directory, "sessions.sqlite");
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+
+  const firstRun = Effect.gen(function* () {
+    const store = yield* SessionStore.Service;
+    const session = yield* store.create(fixture("ses_execution_claim_restart"));
+    yield* store.startExecution(session.id);
+    const interrupted = yield* store.interruptExecution(session.id, "shutdown");
+    assert.equal(interrupted?.outcome, "interrupted");
+    assert.equal(interrupted?.time.busy, undefined);
+    assert.deepEqual((yield* store.listExecutionClaims()).map((claim) => claim.generation), [1]);
+    yield* store.close();
+    return session.id;
+  });
+  const sessionID = await Effect.runPromise(Effect.provide(firstRun, SessionStore.layer({ path })));
+
+  const secondRun = Effect.gen(function* () {
+    const store = yield* SessionStore.Service;
+    const recovered = yield* store.listExecutionClaims();
+    assert.deepEqual(recovered.map((claim) => ({ sessionID: claim.sessionID, generation: claim.generation })), [
+      { sessionID, generation: 1 },
+    ]);
+
+    const resumed = yield* store.startExecution(sessionID);
+    assert.ok(resumed?.time.busy);
+    assert.deepEqual((yield* store.listExecutionClaims()).map((claim) => claim.generation), [2]);
+
+    yield* store.succeedExecution(sessionID);
+    assert.deepEqual(yield* store.listExecutionClaims(), []);
+    const events = yield* store.events(sessionID);
+    assert.deepEqual(events.map((event) => event.type), [
+      SessionEvent.Created.type,
+      SessionEvent.Execution.Started.type,
+      SessionEvent.Execution.Interrupted.type,
+      SessionEvent.Execution.Started.type,
+      SessionEvent.Execution.Succeeded.type,
+    ]);
+    yield* store.close();
+  });
+
+  await Effect.runPromise(Effect.provide(secondRun, SessionStore.layer({ path })));
+});
+
+test("concurrent execution starts create one event and one claim generation", async () => {
+  const program = Effect.gen(function* () {
+    const store = yield* SessionStore.Service;
+    const session = yield* store.create(fixture("ses_execution_concurrent"));
+    yield* Effect.all(
+      [store.startExecution(session.id), store.startExecution(session.id)],
+      { concurrency: "unbounded" },
+    );
+    const claims = yield* store.listExecutionClaims();
+    assert.deepEqual(claims.map((claim) => claim.generation), [1]);
+    const events = yield* store.events(session.id);
+    assert.equal(events.filter((event) => event.type === SessionEvent.Execution.Started.type).length, 1);
     yield* store.close();
   });
 
