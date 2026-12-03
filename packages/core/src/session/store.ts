@@ -43,6 +43,11 @@ export interface MessagesInput {
   };
 }
 
+export interface ExecutionClaim {
+  readonly sessionID: Session.ID;
+  readonly generation: number;
+  readonly claimedAt: number;
+}
 export interface StoredEvent {
   readonly id: string;
   readonly aggregateID: string;
@@ -62,6 +67,7 @@ export interface Interface {
   readonly succeedExecution: (sessionID: Session.ID) => Effect.Effect<Session.Info | undefined>;
   readonly failExecution: (sessionID: Session.ID, error: SessionError.Error) => Effect.Effect<Session.Info | undefined>;
   readonly interruptExecution: (sessionID: Session.ID, reason: "user" | "shutdown" | "superseded" | "inactivity") => Effect.Effect<Session.Info | undefined>;
+  readonly listExecutionClaims: () => Effect.Effect<ExecutionClaim[]>;
   readonly delete: (id: Session.ID) => Effect.Effect<boolean>;
   readonly admitInbox: (sessionID: Session.ID, id: SessionMessage.ID, item: SessionInbox.Item) => Effect.Effect<SessionInbox.Info>;
   readonly listInbox: (sessionID: Session.ID) => Effect.Effect<SessionInbox.Info[]>;
@@ -121,6 +127,12 @@ CREATE TABLE IF NOT EXISTS session_inbox (
   created_at INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS session_inbox_pending ON session_inbox(session_id, delivery, enqueued_seq);
+CREATE TABLE IF NOT EXISTS session_execution_claims (
+  session_id TEXT PRIMARY KEY REFERENCES sessions(id) ON DELETE CASCADE,
+  generation INTEGER NOT NULL,
+  claimed_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS session_execution_claims_claimed ON session_execution_claims(claimed_at);
 CREATE TABLE IF NOT EXISTS session_events (
   id TEXT PRIMARY KEY,
   aggregate_id TEXT NOT NULL,
