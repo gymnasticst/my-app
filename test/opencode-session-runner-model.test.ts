@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Effect, Schema } from "effect";
+import { Cause, Effect, Schema } from "effect";
 import { Agent as AgentSchema } from "../packages/schema/src/agent.js";
 import { Model as ModelSchema } from "../packages/schema/src/model.js";
 import { Provider as ProviderSchema } from "../packages/schema/src/provider.js";
@@ -69,9 +69,9 @@ test("an unavailable explicit session model fails instead of silently falling ba
   const fallback = ModelSchema.Info.default(missing.providerID, Model.ID.make("fallback-model"));
   const selector = SessionRunnerModel.make(dependencies({ fallback }));
 
-  const result = await Effect.runPromise(Effect.either(selector.select(session("ses_model_missing", { model: missing }))));
-  assert.equal(result._tag, "Left");
-  if (result._tag === "Left") assert.ok(result.left instanceof SessionRunnerModel.ModelUnavailableError);
+  const result = await Effect.runPromise(Effect.exit(selector.select(session("ses_model_missing", { model: missing }))));
+  assert.equal(result._tag, "Failure");
+  if (result._tag === "Failure") assert.ok(Cause.squash(result.cause) instanceof SessionRunnerModel.ModelUnavailableError);
 });
 
 test("agent preferred model wins when the session has no explicit model", async () => {
@@ -96,7 +96,7 @@ test("configured default is used when the selected agent has no available prefer
 
 test("model selection fails explicitly when no session, agent or configured model exists", async () => {
   const selector = SessionRunnerModel.make(dependencies({}));
-  const result = await Effect.runPromise(Effect.either(selector.select(session("ses_model_none"))));
-  assert.equal(result._tag, "Left");
-  if (result._tag === "Left") assert.ok(result.left instanceof SessionRunnerModel.ModelNotSelectedError);
+  const result = await Effect.runPromise(Effect.exit(selector.select(session("ses_model_none"))));
+  assert.equal(result._tag, "Failure");
+  if (result._tag === "Failure") assert.ok(Cause.squash(result.cause) instanceof SessionRunnerModel.ModelNotSelectedError);
 });
