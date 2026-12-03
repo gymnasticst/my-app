@@ -6,7 +6,7 @@
  * separate runtime layers and are not claimed as implemented here.
  * Copyright (c) 2025 opencode; MIT License. See repository NOTICE.
  */
-import { Context, Effect, Layer, Schema, Struct, Types } from "effect";
+import { Context, Effect, Layer, Option, Schema, Struct, Types } from "effect";
 import { Model } from "../../schema/src/model.js";
 import { Provider as ProviderSchema } from "../../schema/src/provider.js";
 import * as Bus from "./bus.js";
@@ -126,6 +126,52 @@ const providerOnlyKeys = settingsKeys.filter((key) => !(key in Model.Settings.sc
 /** Settings a model inherits from its provider. */
 export function modelSettings(settings: ProviderSchema.Settings | undefined) {
   return settings && Struct.omit(settings, providerOnlyKeys);
+}
+
+/** Provider-package options: every setting key Core itself interprets is removed. */
+export function nativeSettings(settings: ProviderSchema.Settings) {
+  return Struct.omit(settings, settingsKeys);
+}
+
+const HttpTimeout = Schema.Union([Schema.Finite, Schema.Literal(false)]);
+const decodeTimeout = Schema.decodeUnknownOption(HttpTimeout);
+
+/** Applied to headerTimeout when the provider leaves it unset or invalid. */
+export const DEFAULT_TIMEOUT_MS = 300_000;
+/** Gemini and DeepSeek can spend minutes before sending response headers. */
+export const LONG_HEADER_TIMEOUT_MS = 600_000;
+/** Some providers may stream no data for several minutes while reasoning. */
+export const DEFAULT_CHUNK_TIMEOUT_MS = 900_000;
+
+export function timeout(value: unknown) {
+  return Option.getOrUndefined(decodeTimeout(value));
+}
+
+export function timeouts(settings: Readonly<Record<string, unknown>>, family?: string) {
+  return {
+    timeout: timeout(settings.timeout),
+    headerTimeout:
+      timeout(settings.headerTimeout) ??
+      (["gemini", "deepseek"].some((prefix) => family?.startsWith(prefix))
+        ? LONG_HEADER_TIMEOUT_MS
+        : DEFAULT_TIMEOUT_MS),
+    chunkTimeout: timeout(settings.chunkTimeout) ?? DEFAULT_CHUNK_TIMEOUT_MS,
+  };
+}
+
+const decodeEncoding = Schema.decodeUnknownOption(ProviderSchema.Encoding);
+
+/** Request body encoding from provider/model settings; invalid values are ignored. */
+export function encoding(settings: Readonly<Record<string, unknown>>) {
+  return Option.getOrUndefined(decodeEncoding(settings.encoding));
+}
+
+const decodeTls = Schema.decodeUnknownOption(ProviderSchema.Tls);
+
+/** Client certificate configuration; incomplete certificates are ignored. */
+export function tls(settings: Readonly<Record<string, unknown>>) {
+  const value = Option.getOrUndefined(decodeTls(settings.tls));
+  return value?.cert && value.key ? value : undefined;
 }
 
 export const catalog = Layer.effect(
