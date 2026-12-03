@@ -7,7 +7,7 @@ import { VERSION } from "../src/brand.js";
 import { finishChunk, mockConfig, openSse, sseDone, startMockProvider, tempProject, textChunk } from "./helpers.js";
 
 test("serve: headless API authenticates, runs a prompt and lists sessions", async (t) => {
-  const project = tempProject({ "package.json": '{"name":"fixture"}\n' });
+  const project = tempProject({ "package.json": '{"name":"fixture"}\\n', ".ca/commands/review.md": "---\\ndescription: Review the current changes\\n---\\nReview the current diff and identify risks.\\n" });
   t.after(() => project.cleanup());
   const provider = await startMockProvider((request, res) => {
     openSse(res);
@@ -108,6 +108,25 @@ test("serve: headless API authenticates, runs a prompt and lists sessions", asyn
   assert.equal(protocolInfoBody.pid, process.pid);
   assert.deepEqual(protocolInfoBody.urls, [server.url]);
   assert.ok(protocolInfoBody.paths.tmp.length > 0);
+
+  const protocolLocation = await fetch(`${server.url}/api/location`, { headers: auth });
+  assert.equal(protocolLocation.status, 200);
+  const protocolLocationBody = await protocolLocation.json() as { directory: string; project: { id: string; directory: string; canonical: string } };
+  assert.equal(protocolLocationBody.directory, project.directory);
+  assert.match(protocolLocationBody.project.id, /^prj_/);
+  assert.equal(protocolLocationBody.project.canonical, project.directory);
+
+  const protocolCommands = await fetch(`${server.url}/api/command`, { headers: auth });
+  assert.equal(protocolCommands.status, 200);
+  const protocolCommandsBody = await protocolCommands.json() as { location: { directory: string }; data: Array<{ name: string; description?: string }> };
+  assert.equal(protocolCommandsBody.location.directory, project.directory);
+  assert.deepEqual(protocolCommandsBody.data.find((command) => command.name === "review"), {
+    name: "review",
+    description: "Review the current changes",
+  });
+
+  const foreignLocation = await fetch(`${server.url}/api/location?location%5Bdirectory%5D=%2Ftmp%2Fforeign`, { headers: auth });
+  assert.equal(foreignLocation.status, 404);
 
   const protocolList = await fetch(`${server.url}/api/session`, { headers: auth });
   assert.equal(protocolList.status, 200);
