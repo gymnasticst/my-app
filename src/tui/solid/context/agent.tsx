@@ -27,7 +27,7 @@ const AgentContext = createContext<AgentContextValue>();
  */
 export function AgentProvider(props: ParentProps<{ runtime: AgentRuntime }>) {
   const controller: AgentController = createAgentController();
-  onCleanup(() => controller.abort());
+  onCleanup(() => controller.dispose());
 
   const value: AgentContextValue = {
     run: (request, handlers) => controller.run(props.runtime, request, handlers),
