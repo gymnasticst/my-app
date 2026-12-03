@@ -9,6 +9,7 @@
 import { Context, Effect, Layer, PubSub, Schema, Stream } from "effect";
 import { Event } from "../../schema/src/event.js";
 import { EventLog } from "../../schema/src/event-log.js";
+import { Location } from "../../schema/src/location.js";
 import * as DurableEventLog from "./event-log.js";
 
 export type Subscriber<D extends Event.Definition = Event.Definition> =
@@ -21,6 +22,7 @@ export interface PublishOptions {
   readonly persisted?: boolean;
   readonly ownerID?: string;
   readonly strictOwner?: boolean;
+  readonly location?: Location.Ref;
 }
 
 export interface PublishInput<D extends Event.Definition = Event.Definition> {
@@ -76,7 +78,7 @@ export const layer = (options: DurableEventLog.Options = {}) => Layer.provide(
                 return yield* durableLog.append(
                   definition as Event.DurableDefinition,
                   data as Event.Data<Event.DurableDefinition>,
-                  { ...(options?.id ? { id: options.id } : {}), ...(options?.ownerID ? { ownerID: options.ownerID } : {}), ...(options?.strictOwner !== undefined ? { strictOwner: options.strictOwner } : {}) },
+                  { ...(options?.id ? { id: options.id } : {}), ...(options?.ownerID ? { ownerID: options.ownerID } : {}), ...(options?.strictOwner !== undefined ? { strictOwner: options.strictOwner } : {}), ...(options?.location ? { location: options.location } : {}), ...(options?.metadata ? { metadata: options.metadata } : {}) },
                 );
               })
             : {
@@ -85,6 +87,7 @@ export const layer = (options: DurableEventLog.Options = {}) => Layer.provide(
                 type: definition.type,
                 data: Schema.decodeUnknownSync(definition.data)(data),
                 ...(options?.metadata ? { metadata: options.metadata } : {}),
+                ...(options?.location ? { location: options.location } : {}),
               }
         ) as Event.Payload<typeof definition>;
         if (definition.durability === "durable") {
@@ -131,6 +134,7 @@ export const layer = (options: DurableEventLog.Options = {}) => Layer.provide(
             type: item.definition.type,
             data: Schema.decodeUnknownSync(item.definition.data)(item.data),
             ...(item.options?.metadata ? { metadata: item.options.metadata } : {}),
+            ...(item.options?.location ? { location: item.options.location } : {}),
           } as Event.Payload;
         });
         for (const payload of payloads) {
