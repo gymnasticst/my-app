@@ -4,6 +4,7 @@ import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createCompletionController } from "../src/tui/solid/controllers/completion.js";
+import { parseFileLineRange, stripFileLineRange } from "../src/tui/prompt/parse.js";
 
 test("completion offers built-in slash commands and project commands", () => {
   const directory = mkdtempSync(join(tmpdir(), "codeagent-completion-"));
@@ -30,9 +31,24 @@ test("completion resolves @file mentions and image paths", () => {
     const controller = createCompletionController(directory, []);
     const mention = controller.compute("@src/ma", 7);
     assert.ok(mention?.items.includes("@src/main.ts"));
+    const rangedMention = "@src/ma#12-18";
+    assert.ok(controller.compute(rangedMention, rangedMention.length)?.items.includes("@src/main.ts#12-18"));
     const image = controller.compute("/image assets/lo", 16);
     assert.ok(image?.items.includes("assets/logo.png"));
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }
+});
+
+test("OpenCode prompt parser preserves and strips file line ranges", () => {
+  assert.deepEqual(parseFileLineRange("src/main.ts#12-18"), {
+    base: "src/main.ts",
+    lineRange: { startLine: 12, endLine: 18 },
+  });
+  assert.deepEqual(parseFileLineRange("src/main.ts#12-"), {
+    base: "src/main.ts",
+    lineRange: { startLine: 12, endLine: undefined },
+  });
+  assert.equal(stripFileLineRange("src/main.ts#12-18"), "src/main.ts");
+  assert.equal(stripFileLineRange("src/main.ts#invalid"), "src/main.ts#invalid");
 });
