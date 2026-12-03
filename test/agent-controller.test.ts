@@ -183,3 +183,20 @@ test("dispose aborts work, clears buffered events and closes subscriptions", asy
   await running;
   assert.deepEqual(controller.takeEvents(), []);
 });
+
+test("disposed controller rejects new runs and ignores late enqueued events", async () => {
+  const controller = createAgentController();
+  controller.dispose();
+  controller.dispose();
+
+  controller.enqueue({ type: "idle", sessionId: "s-1" });
+  assert.deepEqual(controller.takeEvents(), []);
+  await assert.rejects(
+    controller.run({} as AgentRuntime, { prompt: "after dispose" }, {
+      onSuccess: () => assert.fail("disposed controller must not run"),
+      onError: () => undefined,
+      onFinally: () => undefined,
+    }),
+    /disposed/,
+  );
+});
