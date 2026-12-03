@@ -1,0 +1,14 @@
+{
+  "name": "@codeagent/schema",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "description": "OpenCode-derived runtime schemas for CodeAgent",
+  "exports": {
+    "./*": "./src/*.js"
+  },
+  "dependencies": {
+    "effect": "4.1.0"
+  }
+}
