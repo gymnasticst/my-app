@@ -490,7 +490,7 @@ export const layer = (options: Options = {}) =>
             db.prepare("DELETE FROM session_inbox WHERE session_id = ?").run(sessionID);
             for (const event of readEvents(db, sessionID)) {
               const data = event.data as Record<string, unknown>;
-              const inboxID = inboxID as SessionMessage.ID;
+              const inboxID = data.inboxID as SessionMessage.ID;
               if (event.type === SessionEvent.InboxEnqueued.type) {
                 const item = decodeInboxItem(data.item);
                 db.prepare(
