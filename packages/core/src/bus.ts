@@ -43,6 +43,10 @@ export interface Interface {
   readonly subscribe: <D extends Event.Definition>(
     definition: D,
   ) => Stream.Stream<Event.Payload<D>>;
+  readonly subscribeLocation: <D extends Event.Definition>(
+    definition: D,
+    location: Location.Ref,
+  ) => Stream.Stream<Event.Payload<D>>;
   /** Durable ordered replay; follow subscribes before the snapshot and then tails committed events. */
   readonly log: (input: { readonly aggregateID: string; readonly after?: number; readonly follow?: boolean }) => Stream.Stream<LogItem>;
   /** Read a durable aggregate snapshot and its replay watermark. */
@@ -154,6 +158,15 @@ export const layer = (options: DurableEventLog.Options = {}) => Layer.provide(
       return filtered as unknown as Stream.Stream<Event.Payload<typeof definition>>;
     };
 
+      const subscribeLocation: Interface["subscribeLocation"] = (definition, location) =>
+        Stream.filter(
+          Stream.fromPubSub(events),
+          (event) =>
+            event.type === definition.type &&
+            event.location?.directory === location.directory &&
+            event.location?.workspaceID === location.workspaceID,
+        ) as unknown as Stream.Stream<Event.Payload<typeof definition>>;
+
       const readLog: Interface["readLog"] = (input) => durableLog.read(input);
       const claim: Interface["claim"] = (aggregateID, ownerID) => durableLog.claim(aggregateID, ownerID);
       const release: Interface["release"] = (aggregateID, ownerID) => durableLog.release(aggregateID, ownerID);
@@ -204,7 +217,7 @@ export const layer = (options: DurableEventLog.Options = {}) => Layer.provide(
           }),
         );
 
-      return Service.of({ publish, publishAll, subscribe, log, readLog, claim, release, owner, remove });
+      return Service.of({ publish, publishAll, subscribe, subscribeLocation, log, readLog, claim, release, owner, remove });
     }),
   ),
   DurableEventLog.layer(options),
