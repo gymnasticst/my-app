@@ -14,6 +14,13 @@ Portions of the following files are adapted from OpenCode, Copyright (c) 2025 op
 - `packages/schema/src/session-id.ts`
 - `packages/schema/src/project.ts`
 - `packages/schema/src/permission.ts`
+- `packages/schema/src/money.ts`
+- `packages/schema/src/token-usage.ts`
+- `packages/schema/src/session-error.ts`
+- `packages/schema/src/shell.ts`
+- `packages/schema/src/skill.ts`
+- `packages/schema/src/model-compatibility.ts`
+- `packages/schema/src/llm.ts`
 
 Source revision:
 `0d7474c9f4cbbb155638dc2bcd39d1b85d08c849`
