@@ -149,9 +149,17 @@ test("catalog resolver loads the mapped native provider package and creates a mo
   ));
   assert.equal(loadedPackage, "@opencode/ai/providers/openai");
   assert.deepEqual(resolved, {
-    id: modelID,
-    settings: {},
-    specifier: "@opencode/ai/providers/openai",
+    model: {
+      id: modelID,
+      settings: {},
+      specifier: "@opencode/ai/providers/openai",
+    },
+    ref: { providerID, id: modelID },
+    providerID,
+    canonical: providerID,
+    capabilities: model.capabilities,
+    cost: model.cost,
+    limit: model.limit,
   });
 });
 
