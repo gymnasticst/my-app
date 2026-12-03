@@ -43,6 +43,10 @@ export interface Interface {
   readonly log: (input: { readonly aggregateID: string; readonly after?: number; readonly follow?: boolean }) => Stream.Stream<LogItem>;
   /** Read a durable aggregate snapshot and its replay watermark. */
   readonly readLog: (input: { readonly aggregateID: string; readonly after?: number }) => Effect.Effect<DurableEventLog.ReadResult>;
+  readonly claim: (aggregateID: string, ownerID: string) => Effect.Effect<void>;
+  readonly release: (aggregateID: string, ownerID?: string) => Effect.Effect<boolean>;
+  readonly owner: (aggregateID: string) => Effect.Effect<string | undefined>;
+  readonly remove: (aggregateID: string) => Effect.Effect<void>;
 }
 
 export class Service extends Context.Service<Service, Interface>()("@codeagent/Bus") {}
@@ -145,6 +149,14 @@ export const layer = (options: DurableEventLog.Options = {}) => Layer.provide(
     };
 
       const readLog: Interface["readLog"] = (input) => durableLog.read(input);
+      const claim: Interface["claim"] = (aggregateID, ownerID) => durableLog.claim(aggregateID, ownerID);
+      const release: Interface["release"] = (aggregateID, ownerID) => durableLog.release(aggregateID, ownerID);
+      const owner: Interface["owner"] = (aggregateID) => durableLog.owner(aggregateID);
+      const remove: Interface["remove"] = (aggregateID) =>
+        Effect.gen(function* () {
+          yield* durableLog.remove(aggregateID);
+          yield* Effect.forEach(durableWakes.get(aggregateID) ?? [], (wake) => PubSub.publish(wake, undefined), { discard: true });
+        });
 
       const subscribeDurable = (aggregateID: string) =>
         Effect.gen(function* () {
@@ -186,7 +198,7 @@ export const layer = (options: DurableEventLog.Options = {}) => Layer.provide(
           }),
         );
 
-      return Service.of({ publish, publishAll, subscribe, log, readLog });
+      return Service.of({ publish, publishAll, subscribe, log, readLog, claim, release, owner, remove });
     }),
   ),
   DurableEventLog.layer(options),
