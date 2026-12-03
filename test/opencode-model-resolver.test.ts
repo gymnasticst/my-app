@@ -3,6 +3,7 @@ import test from "node:test";
 import { Cause, Effect } from "effect";
 import { Model as ModelSchema } from "../packages/schema/src/model.js";
 import { Provider as ProviderSchema } from "../packages/schema/src/provider.js";
+import { Provider as ProviderSchema } from "../packages/schema/src/provider.js";
 import * as Model from "../packages/core/src/model.js";
 import * as ModelResolver from "../packages/core/src/model-resolver.js";
 
@@ -120,4 +121,62 @@ test("model resolver returns undefined for references outside the available cata
   ));
   assert.equal(result, undefined);
   assert.equal(loads, 0);
+});
+
+test("catalog resolver loads the mapped native provider package and creates a model", async () => {
+  const providerID = ProviderSchema.ID.make("openai");
+  const modelID = Model.ID.make("gpt-4o");
+  const model = {
+    ...ModelSchema.Info.default(providerID, modelID),
+    package: "aisdk:@ai-sdk/openai",
+  };
+  let loadedPackage: string | undefined;
+  const resolver = ModelResolver.fromCatalog({
+    available: () => Effect.succeed([model]),
+    fallback: () => Effect.succeed(model),
+    loadPackage: (specifier) => {
+      loadedPackage = specifier;
+      return Effect.succeed({
+        model: (id: string, settings?: Readonly<Record<string, unknown>>) => ({ id, settings, specifier }),
+      });
+    },
+  });
+
+  const resolved = await Effect.runPromise(resolver.resolve(
+    ModelSchema.Ref.make({ providerID, id: modelID }),
+  ));
+  assert.equal(loadedPackage, "@opencode/ai/providers/openai");
+  assert.deepEqual(resolved, {
+    id: modelID,
+    settings: model.settings,
+    specifier: "@opencode/ai/providers/openai",
+  });
+});
+
+test("catalog resolver rejects models without a provider package", async () => {
+  const providerID = ProviderSchema.ID.make("custom");
+  const model = ModelSchema.Info.default(providerID, Model.ID.make("custom-model"));
+  const resolver = ModelResolver.fromCatalog({
+    available: () => Effect.succeed([model]),
+    fallback: () => Effect.succeed(model),
+    loadPackage: () => Effect.die("must not load without a package"),
+  });
+
+  const result = await Effect.runPromise(Effect.exit(resolver.resolve(
+    ModelSchema.Ref.make({ providerID, id: model.id }),
+  )));
+  assert.equal(result._tag, "Failure");
+  if (result._tag === "Failure") {
+    assert.ok(Cause.squash(result.cause) instanceof ModelResolver.ModelPackageMissingError);
+  }
+});
+
+test("packageFor chooses provider-specific protocol routes", () => {
+  const providerID = ProviderSchema.ID.make("azure");
+  const model = {
+    ...ModelSchema.Info.default(providerID, Model.ID.make("gpt-4o")),
+    package: "aisdk:@ai-sdk/azure",
+    settings: { useCompletionUrls: true },
+  };
+  assert.equal(ModelResolver.packageFor(model), "@opencode/ai/providers/azure/chat");
 });
