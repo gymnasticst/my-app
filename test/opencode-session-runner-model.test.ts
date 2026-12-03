@@ -30,13 +30,12 @@ function dependencies(input: {
   readonly models?: readonly Model.Info[];
   readonly fallback?: Model.Info;
 }) {
-  const catalog = new Map((input.models ?? []).map((model) => [`${model.providerID}/${model.id}`, model]));
   return {
     agents: {
       select: (id?: Agent.ID) => Effect.succeed({ id: id ?? agentID, info: input.agent }),
     } as Pick<Agent.Interface, "select">,
     models: {
-      available: () => Effect.succeed(input.models ?? []),
+      available: () => Effect.succeed((input.models ?? []).filter((model) => model.enabled)),
       default: () => Effect.succeed(input.fallback),
     } as Pick<Model.Interface, "available" | "default">,
   };
@@ -98,4 +97,19 @@ test("model selection fails explicitly when no session, agent or configured mode
   const result = await Effect.runPromise(Effect.exit(selector.select(session("ses_model_none"))));
   assert.equal(result._tag, "Failure");
   if (result._tag === "Failure") assert.ok(Cause.squash(result.cause) instanceof SessionRunnerModel.ModelNotSelectedError);
+});
+
+test("disabled explicit models are unavailable even when present in the provider catalog", async () => {
+  const providerID = ProviderSchema.ID.make("openai");
+  const disabled = {
+    ...ModelSchema.Info.default(providerID, Model.ID.make("disabled-model")),
+    enabled: false,
+  };
+  const fallback = ModelSchema.Info.default(providerID, Model.ID.make("fallback-model"));
+  const selector = SessionRunnerModel.make(dependencies({ models: [disabled, fallback], fallback }));
+  const ref = ModelSchema.Ref.make({ providerID, id: disabled.id });
+
+  const result = await Effect.runPromise(Effect.exit(selector.select(session("ses_model_disabled", { model: ref }))));
+  assert.equal(result._tag, "Failure");
+  if (result._tag === "Failure") assert.ok(Cause.squash(result.cause) instanceof SessionRunnerModel.ModelUnavailableError);
 });
