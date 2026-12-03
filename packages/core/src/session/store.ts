@@ -225,6 +225,42 @@ export const layer = (options: Options = {}) =>
         const db = yield* Effect.sync(() => {
           const database = new DatabaseSync(options.path ?? ":memory:");
           database.exec(schema);
+          const legacy = database.prepare(
+            "SELECT 1 AS found FROM sqlite_master WHERE type = 'table' AND name = 'session_events'",
+          ).get();
+          if (legacy) {
+            const rows = database.prepare(
+              "SELECT id, aggregate_id, aggregate_version, type, created, payload FROM session_events ORDER BY aggregate_id, aggregate_version",
+            ).all() as Array<{
+              id: string; aggregate_id: string; aggregate_version: number;
+              type: string; created: number; payload: string;
+            }>;
+            const definitions = [...DurableEventManifest.Durable.values()];
+            database.exec("BEGIN IMMEDIATE");
+            try {
+              for (const row of rows) {
+                const definition = definitions
+                  .filter((candidate) => candidate.type === row.type)
+                  .sort((left, right) => right.durable.version - left.durable.version)[0];
+                if (!definition) throw new Error(`Cannot migrate unregistered session event: ${row.type}`);
+                const decoded = Schema.decodeUnknownSync(definition.data)(JSON.parse(row.payload));
+                const encoded = Schema.encodeUnknownSync(definition.data)(decoded);
+                const seq = Math.max(0, row.aggregate_version - 1);
+                database.prepare(
+                  "INSERT OR IGNORE INTO event_log (id, aggregate_id, seq, type, version, created, payload) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                ).run(row.id, row.aggregate_id, seq, row.type, definition.durable.version, row.created, JSON.stringify(encoded));
+                database.prepare(
+                  "INSERT INTO event_log_sequences (aggregate_id, seq) VALUES (?, ?) ON CONFLICT(aggregate_id) DO UPDATE SET seq = MAX(event_log_sequences.seq, excluded.seq)",
+                ).run(row.aggregate_id, seq);
+              }
+              database.exec("DROP TABLE session_events");
+              database.exec("COMMIT");
+            } catch (cause) {
+              try { database.exec("ROLLBACK"); } catch { /* preserve migration error */ }
+              database.close();
+              throw cause;
+            }
+          }
           return database;
         });
         let closed = false;
