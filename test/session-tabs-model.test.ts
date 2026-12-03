@@ -75,3 +75,16 @@ test("adaptive tab layout always keeps a valid visible range and the active tab"
   assert.equal(layout.widths.length, layout.tabs.length);
   assert.ok(layout.widths.every((width) => width >= 0));
 });
+
+test("adaptive layout keeps the active tab visible across narrow and wide terminals", () => {
+  const tabs = Array.from({ length: 30 }, (_, index) => tab(String(index)));
+  for (const width of [1, 2, 8, 16, 24, 40, 72, 120, 240]) {
+    for (const active of ["0", "14", "29"]) {
+      const layout = adaptiveSessionTabLayout(tabs, active, width);
+      assert.ok(layout.tabs.some((item) => item.sessionID === active), `active ${active} missing at width ${width}`);
+      assert.equal(layout.before + layout.tabs.length + layout.after, tabs.length);
+      assert.equal(layout.widths.length, layout.tabs.length);
+      assert.ok(layout.widths.every((value) => Number.isInteger(value) && value >= 0));
+    }
+  }
+});
