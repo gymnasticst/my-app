@@ -4,12 +4,15 @@ import { Effect, Stream } from "effect";
 import { Model as ModelSchema } from "../packages/schema/src/model.js";
 import { Provider } from "../packages/schema/src/provider.js";
 import * as ModelRuntime from "../packages/core/src/model-runtime.js";
+import * as Model from "../packages/core/src/model.js";
 
 test("model runtime resolves the provider model and attaches it to the upstream AI request", async () => {
   const providerID = Provider.ID.make("openai");
   const modelID = ModelSchema.ID.make("gpt-4o");
   const ref = ModelSchema.Ref.make({ providerID, id: modelID });
   const languageModel = { provider: "openai", modelId: "gpt-4o", route: { endpoint: { baseURL: "https://example.test" } } };
+  const info = ModelSchema.Info.default(providerID, modelID);
+  const resolved = { model: languageModel, ref, providerID, canonical: providerID, capabilities: info.capabilities, cost: info.cost, limit: info.limit };
   let request: unknown;
   const runtime = ModelRuntime.make({
     resolver: {
