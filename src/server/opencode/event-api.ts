@@ -1,6 +1,4 @@
-import { createHash } from "node:crypto";
 import type { AgentEvent } from "../../core/agent/runtime.js";
-import type { Session, SessionMessage, ToolPart } from "../../core/session/model.js";
 import { newId } from "../../util/ids.js";
 
 interface EventPayload {
@@ -13,15 +11,15 @@ interface Subscriber {
   types?: Set<string>;
 }
 
-function projectId(directory: string): string {
-  return "prj_" + createHash("sha1").update(directory).digest("hex").slice(0, 16);
-}
-
 function modelRef(value?: string): { id: string; providerID: string } | undefined {
   if (!value) return undefined;
   const slash = value.indexOf("/");
   if (slash <= 0 || slash === value.length - 1) return undefined;
   return { providerID: value.slice(0, slash), id: value.slice(slash + 1) };
+}
+
+function toolId(messageId: string, partIndex: number): string {
+  return `${messageId}:${partIndex}`;
 }
 
 function toolInput(value: unknown): Record<string, unknown> {
@@ -30,41 +28,16 @@ function toolInput(value: unknown): Record<string, unknown> {
     : { value };
 }
 
-function mapEvent(event: AgentEvent, directory: string, failed: Set<string>): EventPayload | undefined {
+/**
+ * Translate only volatile runtime events here. Durable OpenCode events require
+ * the persisted event-log sequence/version contract and must not be fabricated
+ * from transient callbacks.
+ */
+function mapEvent(event: AgentEvent, failed: Set<string>): EventPayload | undefined {
   const sessionID = event.sessionId;
   switch (event.type) {
-    case "session.created": {
-      const session = event.session;
-      return {
-        type: "session.created",
-        data: {
-          sessionID,
-          projectID: projectId(directory),
-          location: { directory },
-          slug: session.id,
-          ...(session.title ? { title: session.title } : {}),
-          ...(session.parentId ? { parentID: session.parentId } : {}),
-          ...(session.agent ? { agent: session.agent } : {}),
-          ...(modelRef(session.model) ? { model: modelRef(session.model) } : {}),
-          version: "1",
-        },
-      };
-    }
-    case "message.started": {
-      const message = event.message;
-      const model = modelRef(message.model);
-      if (!model) return undefined;
-      return {
-        type: "session.step.started",
-        data: {
-          sessionID,
-          assistantMessageID: message.id,
-          agent: message.agent ?? "build",
-          model,
-          started: message.createdAt,
-        },
-      };
-    }
+    case "message.started":
+      return { type: "session.status", data: { sessionID, status: { type: "busy" } } };
     case "text.delta":
       return {
         type: "session.text.delta",
@@ -77,14 +50,12 @@ function mapEvent(event: AgentEvent, directory: string, failed: Set<string>): Ev
       };
     case "tool.started":
       return {
-        type: "session.tool.called",
+        type: "session.tool.progress",
         data: {
           sessionID,
           assistantMessageID: event.messageId,
-          id: event.part.callId,
-          name: event.part.name,
-          input: toolInput(event.part.input),
-          executed: false,
+          id: toolId(event.messageId, event.partIndex),
+          metadata: { status: "running", name: event.part.name, input: toolInput(event.part.input) },
         },
       };
     case "tool.output":
@@ -93,96 +64,50 @@ function mapEvent(event: AgentEvent, directory: string, failed: Set<string>): Ev
         data: {
           sessionID,
           assistantMessageID: event.messageId,
-          id: toolId(event),
+          id: toolId(event.messageId, event.partIndex),
           metadata: { output: event.delta },
         },
       };
-    case "tool.updated": {
-      const part = event.part;
-      if (part.status === "completed") {
-        return {
-          type: "session.tool.success",
-          data: {
-            sessionID,
-            assistantMessageID: event.messageId,
-            id: part.callId,
-            content: [{ type: "text", text: part.output ?? "" }],
-            ...(part.metadata ? { metadata: part.metadata } : {}),
-            executed: true,
-          },
-        };
-      }
-      if (part.status === "error" || part.status === "denied") {
-        return {
-          type: "session.tool.failed",
-          data: {
-            sessionID,
-            assistantMessageID: event.messageId,
-            id: part.callId,
-            error: { type: part.status === "denied" ? "PermissionDenied" : "ToolError", message: part.error ?? part.output ?? "Tool failed" },
-            content: [{ type: "text", text: part.output ?? "" }],
-            ...(part.metadata ? { metadata: part.metadata } : {}),
-            executed: part.status !== "denied",
-          },
-        };
-      }
-      return undefined;
-    }
-    case "message.completed": {
-      const message = event.message;
-      const usage = message.usage;
+    case "tool.updated":
       return {
-        type: "session.step.ended",
+        type: "session.tool.progress",
         data: {
           sessionID,
-          assistantMessageID: message.id,
-          finish: "stop",
-          cost: 0,
-          tokens: {
-            input: usage?.input ?? 0,
-            output: usage?.output ?? 0,
-            reasoning: 0,
-            cache: { read: usage?.cacheRead ?? 0, write: usage?.cacheWrite ?? 0 },
+          assistantMessageID: event.messageId,
+          id: toolId(event.messageId, event.partIndex),
+          metadata: {
+            status: event.part.status,
+            ...(event.part.output !== undefined ? { output: event.part.output } : {}),
+            ...(event.part.error !== undefined ? { error: event.part.error } : {}),
           },
         },
       };
-    }
     case "error":
       failed.add(sessionID);
-      return {
-        type: "session.execution.failed",
-        data: { sessionID, error: { type: event.code ?? "AgentError", message: event.error } },
-      };
+      return undefined;
     case "idle":
-      if (failed.delete(sessionID)) return undefined;
-      return { type: "session.execution.succeeded", data: { sessionID } };
+      failed.delete(sessionID);
+      return { type: "session.idle", data: { sessionID } };
     default:
       return undefined;
   }
-}
-
-function toolId(event: Extract<AgentEvent, { type: "tool.output" }>): string {
-  return `${event.messageId}:${event.partIndex}`;
 }
 
 /** Volatile OpenCode-compatible SSE event feed for the active project location. */
 export function createOpenCodeEventHub(directory: string) {
   const encoder = new TextEncoder();
   const subscribers = new Set<Subscriber>();
-  const failedSessions = new Set<string>();
 
-  const frame = (type: string, data: Record<string, unknown>) => encoder.encode(
-    "data: " + JSON.stringify({
-      id: newId("evt"),
-      created: Date.now(),
-      type,
-      location: { directory },
-      data,
-    }) + "\n\n",
-  );
+  const frame = (type: string, data: Record<string, unknown>) => {
+    const id = newId("evt");
+    const event = type === "server.connected"
+      ? { id, type, data }
+      : { id, created: Date.now(), type, location: { directory }, data };
+    return encoder.encode("data: " + JSON.stringify(event) + "\n\n");
+  };
 
   const publish = (event: AgentEvent) => {
-    const payload = mapEvent(event, directory, failedSessions);
+    const payload = mapEvent(event, new Set());
     if (!payload) return;
     const bytes = frame(payload.type, payload.data);
     for (const subscriber of subscribers) {
@@ -203,7 +128,7 @@ export function createOpenCodeEventHub(directory: string) {
       start(controller) {
         subscriber = { controller, ...(types ? { types } : {}) };
         subscribers.add(subscriber);
-        controller.enqueue(frame("server.connected", {}));
+        controller.enqueue(frame("server.connected", { stream: newId("stream") }));
       },
       cancel() {
         if (subscriber) subscribers.delete(subscriber);
@@ -216,6 +141,7 @@ export function createOpenCodeEventHub(directory: string) {
         "cache-control": "no-cache, no-transform",
         connection: "keep-alive",
         "x-accel-buffering": "no",
+        "x-content-type-options": "nosniff",
       },
     });
   };
