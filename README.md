@@ -21,7 +21,7 @@ CodeAgent is a terminal-native AI coding agent built with **TypeScript**, **Soli
 
 ## Features
 
-- **Full-screen terminal UI** — SolidJS-powered Home and Session routes with tabs and dialogs
+- **Full-screen terminal UI** — SolidJS-powered Home and Session routes with tabs, dialogs, workspace metadata and a centered composer
 - **Autonomous coding** — implementation tools, subagents, diagnostics, and permission-aware execution
 - **Resumable sessions** — SQLite-backed session history and recovery for interrupted runs
 - **Multiple model providers** — OpenAI-compatible and Anthropic-compatible APIs, provider catalogs, and local endpoints
@@ -352,7 +352,7 @@ packages/
 test/          CLI, session, provider, API, permission, and TUI tests
 ```
 
-The active interface uses separate Home and Session routes with shared providers. Sessions use SQLite, while provider, tool, MCP, plugin, agent, and permission services compose through the application runtime.
+The active interface uses separate Home and Session routes with shared providers. Home shows the installed package version, GitHub repository and active project directory above the composer. Sessions use SQLite, while provider, tool, MCP, plugin, agent, and permission services compose through the application runtime.
 
 ## Development
 
@@ -375,7 +375,7 @@ Useful documentation:
 
 ## Updates
 
-CodeAgent checks GitHub for updates in the background when running in the TUI. Results are cached for 24 hours and an update is never installed without confirmation.
+CodeAgent checks GitHub when the TUI starts. If a newer release is available, the shared dialog offers **Update now** and **Later**. Updating runs the existing upgrade flow; restart CodeAgent after installation to use the new version. A known available release is cached for up to 24 hours, while a previous "up to date" result is checked again on the next launch.
 
 Disable the update check with:
 
