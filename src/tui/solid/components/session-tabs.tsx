@@ -35,25 +35,23 @@ export function SessionTabsBar(props: {
         {(session, index) => (
           <box flexDirection="row" gap={0}>
             <text
+              fg={props.colors.dim}
+              wrapMode="none"
+              onMouseDown={() => setDraggedId(session.id)}
+              onMouseUp={() => {
+                const source = draggedId();
+                setDraggedId(undefined);
+                if (source && source !== session.id) props.onMove?.(source, window().start + index());
+                else props.onSelect(session.id);
+              }}
+            >{String(window().start + index() + 1).padStart(2, " ")}</text>
+            <text
               fg={session.id === props.activeSessionId ? props.colors.accent : props.colors.muted}
               attributes={session.id === props.activeSessionId ? 1 : undefined}
               wrapMode="none"
               truncate
               onMouseUp={() => props.onSelect(session.id)}
-            >
-              <text
-                fg={props.colors.dim}
-                wrapMode="none"
-                onMouseDown={() => setDraggedId(session.id)}
-                onMouseUp={() => {
-                  const source = draggedId();
-                  setDraggedId(undefined);
-                  if (source && source !== session.id) props.onMove?.(source, window().start + index());
-                  else props.onSelect(session.id);
-                }}
-              >{String(window().start + index() + 1).padStart(2, " ")}</text>
-              {session.id === props.activeSessionId ? "› " : "  "}{truncate(session.title, 13)}
-            </text>
+            >{session.id === props.activeSessionId ? "› " : "  "}{truncate(session.title, 13)}</text>
             <text fg={props.colors.dim} wrapMode="none" onMouseUp={() => props.onClose(session.id)}>×</text>
           </box>
         )}
