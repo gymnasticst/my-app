@@ -76,6 +76,11 @@ export function createAgentController() {
     abort(): void {
       control.abort();
     },
+    dispose(): void {
+      control.abort();
+      listeners.close();
+      events.clear();
+    },
     enqueue(event: AgentEvent): void {
       publish(event);
     },
