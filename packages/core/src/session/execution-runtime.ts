@@ -44,7 +44,10 @@ export const make = (options: {
           sessionID,
           at,
           promotable,
-          interruption: () => interruption(sessionID),
+          interruption: () => {
+            const reason = interruption(sessionID);
+            return reason === "user" || reason === "shutdown" ? reason : undefined;
+          },
         }).pipe(
           Effect.flatMap((result) => {
             switch (result._tag) {
