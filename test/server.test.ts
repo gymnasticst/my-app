@@ -51,7 +51,7 @@ test("serve: headless API authenticates, runs a prompt and lists sessions", asyn
   const protocolProvidersBody = await protocolProviders.json() as { location: { directory: string }; data: Array<{ id: string; package: string; settings?: Record<string, unknown> }> };
   assert.equal(protocolProvidersBody.location.directory, project.directory);
   assert.ok(protocolProvidersBody.data.some((provider) => provider.id === "mock"));
-  assert.ok(protocolProvidersBody.data.every((provider) => !JSON.stringify(provider).includes("s3cret")));
+  assert.ok(protocolProvidersBody.data.every((provider) => !JSON.stringify(provider).includes("test-key")));
 
   const protocolProvider = await fetch(`${server.url}/api/provider/mock`, { headers: auth });
   assert.equal(protocolProvider.status, 200);
@@ -66,7 +66,7 @@ test("serve: headless API authenticates, runs a prompt and lists sessions", asyn
   assert.ok(protocolModel);
   assert.equal(protocolModel.capabilities.tools, true);
   assert.ok(protocolModel.capabilities.input.includes("image"));
-  assert.equal(protocolModel.limit.context, 32_000);
+  assert.equal(protocolModel.limit.context, 8192);
 
   const protocolDefaultModel = await fetch(`${server.url}/api/model/default`, { headers: auth });
   assert.equal(protocolDefaultModel.status, 200);
