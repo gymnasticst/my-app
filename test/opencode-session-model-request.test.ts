@@ -184,7 +184,7 @@ test("image budgeting removes the oldest inline images and keeps the recent tail
     },
   });
   const first = { role: "user", content: [image(14 * 1024 * 1024)] };
-  const second = { role: "user", content: [image(14 * 1024 * 1024)] };
+  const second = { role: "user", content: [image(10 * 1024 * 1024)] };
   const result = SessionModelRequest.boundImages(api, [first, second]);
   const firstContent = (result[0] as { content: Array<{ text?: string }> }).content;
   const secondContent = (result[1] as { content: unknown[] }).content;
