@@ -10,6 +10,8 @@ import type {
   SessionMessage,
   TodoItem,
   GoalState,
+  InboxDelivery,
+  SessionInboxItem,
 } from "./model.js";
 import { createLogger } from "../../util/log.js";
 
@@ -41,6 +43,16 @@ CREATE TABLE IF NOT EXISTS messages (
   FOREIGN KEY (session_id) REFERENCES sessions(id) ON DELETE CASCADE
 );
 CREATE INDEX IF NOT EXISTS idx_messages_session ON messages(session_id, seq);
+CREATE TABLE IF NOT EXISTS session_inbox (
+  id TEXT PRIMARY KEY,
+  session_id TEXT NOT NULL,
+  payload TEXT NOT NULL,
+  delivery TEXT NOT NULL CHECK (delivery IN ('steer', 'queue')),
+  enqueued_seq INTEGER NOT NULL,
+  created_at INTEGER NOT NULL,
+  FOREIGN KEY (session_id) REFERENCES sessions(id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS idx_session_inbox_pending ON session_inbox(session_id, delivery, enqueued_seq);
 CREATE TABLE IF NOT EXISTS snapshots (
   id TEXT PRIMARY KEY,
   session_id TEXT NOT NULL,
@@ -92,6 +104,15 @@ export interface SessionTabsState {
 interface SessionTabsRow {
   open_ids: string;
   closed_ids: string;
+}
+
+interface SessionInboxRow {
+  id: string;
+  session_id: string;
+  payload: string;
+  delivery: InboxDelivery;
+  enqueued_seq: number;
+  created_at: number;
 }
 
 export class SessionStore {
@@ -359,6 +380,85 @@ export class SessionStore {
     this.stmt("DELETE FROM messages WHERE id = ?").run(id);
   }
 
+  enqueueInbox(input: {
+    id: string;
+    sessionId: string;
+    payload: Record<string, unknown>;
+    delivery: InboxDelivery;
+  }): SessionInboxItem {
+    this.requireSession(input.sessionId);
+    return this.transaction(() => {
+      const existing = this.stmt("SELECT * FROM session_inbox WHERE id = ?").get(input.id) as SessionInboxRow | undefined;
+      if (existing) {
+        if (existing.session_id !== input.sessionId || existing.payload !== JSON.stringify(input.payload)) {
+          throw new CodeAgentError("SESSION", `Inbox message ID conflict: ${input.id}`);
+        }
+        return rowToInbox(existing);
+      }
+      const message = this.getMessage(input.id);
+      if (message) {
+        if (message.sessionId !== input.sessionId || message.role !== "user") {
+          throw new CodeAgentError("SESSION", `Message ID conflict: ${input.id}`);
+        }
+        return {
+          id: message.id,
+          sessionId: message.sessionId,
+          payload: { text: messageText(message) },
+          delivery: input.delivery,
+          createdAt: message.createdAt,
+        };
+      }
+      const seqRow = this.stmt(
+        "SELECT COALESCE(MAX(enqueued_seq), 0) + 1 AS next FROM session_inbox WHERE session_id = ?",
+      ).get(input.sessionId) as { next: number } | undefined;
+      const createdAt = Date.now();
+      const row: SessionInboxRow = {
+        id: input.id,
+        session_id: input.sessionId,
+        payload: JSON.stringify(input.payload),
+        delivery: input.delivery,
+        enqueued_seq: seqRow?.next ?? 1,
+        created_at: createdAt,
+      };
+      this.stmt(
+        "INSERT INTO session_inbox (id, session_id, payload, delivery, enqueued_seq, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+      ).run(row.id, row.session_id, row.payload, row.delivery, row.enqueued_seq, row.created_at);
+      return rowToInbox(row);
+    });
+  }
+
+  listInbox(sessionId: string): SessionInboxItem[] {
+    this.requireSession(sessionId);
+    const rows = this.stmt(
+      "SELECT * FROM session_inbox WHERE session_id = ? ORDER BY enqueued_seq ASC",
+    ).all(sessionId) as unknown as SessionInboxRow[];
+    return rows.map(rowToInbox);
+  }
+
+  takeInbox(sessionId: string, delivery: InboxDelivery): SessionInboxItem | undefined {
+    return this.transaction(() => {
+      const row = this.stmt(
+        "SELECT * FROM session_inbox WHERE session_id = ? AND delivery = ? ORDER BY enqueued_seq ASC LIMIT 1",
+      ).get(sessionId, delivery) as SessionInboxRow | undefined;
+      if (!row) return undefined;
+      const deleted = this.stmt("DELETE FROM session_inbox WHERE id = ? AND session_id = ?").run(row.id, sessionId);
+      if (Number(deleted.changes) !== 1) return undefined;
+      return rowToInbox(row);
+    });
+  }
+
+  cancelInbox(sessionId: string, inboxId: string): boolean {
+    const result = this.stmt("DELETE FROM session_inbox WHERE id = ? AND session_id = ?").run(inboxId, sessionId);
+    return Number(result.changes) > 0;
+  }
+
+  updateInboxDelivery(sessionId: string, inboxId: string, delivery: InboxDelivery): boolean {
+    const result = this.stmt(
+      "UPDATE session_inbox SET delivery = ? WHERE id = ? AND session_id = ? AND delivery != ?",
+    ).run(delivery, inboxId, sessionId, delivery);
+    return Number(result.changes) > 0;
+  }
+
   getGoal(sessionId: string): GoalState | undefined {
     const row = this.stmt("SELECT objective, status, reason, created_at, updated_at FROM session_goals WHERE session_id = ?")
       .get(sessionId) as { objective: string; status: GoalState["status"]; reason: string | null; created_at: number; updated_at: number } | undefined;
@@ -409,6 +509,22 @@ export class SessionStore {
     } catch {
       // already closed
     }
+  }
+}
+
+function rowToInbox(row: SessionInboxRow): SessionInboxItem {
+  try {
+    const payload: unknown = JSON.parse(row.payload);
+    if (!payload || typeof payload !== "object" || Array.isArray(payload)) throw new Error("Invalid inbox payload");
+    return {
+      id: row.id,
+      sessionId: row.session_id,
+      payload: payload as Record<string, unknown>,
+      delivery: row.delivery,
+      createdAt: row.created_at,
+    };
+  } catch (error) {
+    throw new CodeAgentError("SESSION", `Corrupted inbox item ${row.id} in session ${row.session_id}`, { cause: error });
   }
 }
 
