@@ -5,7 +5,7 @@ import type { ProviderRegistry } from "../../../core/providers/registry.js";
 import type { SessionMessage } from "../../../core/session/model.js";
 import type { QueuedPrompt } from "./types.js";
 import { newId } from "../../../util/ids.js";
-import { decodePromptHistoryEntry, encodePromptHistoryEntry } from "../../controllers/prompt-history.js";
+import type { PromptHistoryEntry } from "../../controllers/prompt-history.js";
 import type { SessionContextValue } from "../context/session.js";
 import type { DialogContextValue } from "../context/dialog.js";
 import type { PermissionContextValue } from "../context/permission.js";
@@ -19,8 +19,8 @@ import { handleSelectionKey, type SelectionRenderer } from "../../selection.js";
 import type { TuiClipboardService } from "../../clipboard.js";
 
 interface PromptHistory {
-  step(direction: number, current: string): string | undefined;
-  add(prompt: string): void;
+  step(direction: -1 | 1, current: PromptHistoryEntry): PromptHistoryEntry | undefined;
+  add(prompt: PromptHistoryEntry): void;
 }
 
 export interface TuiKeyboardDependencies {
@@ -233,23 +233,39 @@ export function registerTuiKeyboard(deps: TuiKeyboardDependencies): void {
       }
     }
     if (composer()?.isFocused() && matches("prompt.history.previous")) {
-      const previous = promptHistory.step(-1, encodePromptHistoryEntry(input(), shellMode()));
+      const previous = promptHistory.step(-1, {
+        text: input(),
+        files: attachments().map((uri) => ({ uri })),
+        agents: [],
+        skills: [],
+        pasted: [...(composer()?.getPastedText() ?? [])],
+        mode: shellMode() ? "shell" : "normal",
+      });
       if (previous !== undefined) {
-        const restored = decodePromptHistoryEntry(previous);
-        historyEcho.value = restored.prompt;
-        setShellMode(restored.shellMode);
-        setInput(restored.prompt);
+        historyEcho.value = previous.text;
+        setShellMode(previous.mode === "shell");
+        setInput(previous.text);
+        setAttachments(previous.files.map((file) => file.uri));
+        composer()?.setText(previous.text, undefined, previous.pasted);
         consume("prompt.history.previous");
       }
       return;
     }
     if (composer()?.isFocused() && matches("prompt.history.next")) {
-      const next = promptHistory.step(1, encodePromptHistoryEntry(input(), shellMode()));
+      const next = promptHistory.step(1, {
+        text: input(),
+        files: attachments().map((uri) => ({ uri })),
+        agents: [],
+        skills: [],
+        pasted: [...(composer()?.getPastedText() ?? [])],
+        mode: shellMode() ? "shell" : "normal",
+      });
       if (next !== undefined) {
-        const restored = decodePromptHistoryEntry(next);
-        historyEcho.value = restored.prompt;
-        setShellMode(restored.shellMode);
-        setInput(restored.prompt);
+        historyEcho.value = next.text;
+        setShellMode(next.mode === "shell");
+        setInput(next.text);
+        setAttachments(next.files.map((file) => file.uri));
+        composer()?.setText(next.text, undefined, next.pasted);
         consume("prompt.history.next");
       }
       return;
@@ -326,7 +342,14 @@ export function registerTuiKeyboard(deps: TuiKeyboardDependencies): void {
           createdAt: Date.now(), deliveryStatus: "queued",
         }]);
         setQueuedPrompts((items) => [...items, { id, prompt: queued, images }]);
-        promptHistory.add(queued);
+        promptHistory.add({
+          text: queued,
+          files: images.map((uri) => ({ uri })),
+          agents: [],
+          skills: [],
+          pasted: [...(composer()?.getPastedText() ?? [])],
+          mode: shellMode() ? "shell" : "normal",
+        });
         setInput("");
         setCompletion(undefined);
         setNotice("Prompt queued (" + (queuedPrompts().length + 1) + ").");
