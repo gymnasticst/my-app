@@ -621,7 +621,7 @@ export class AgentRuntime {
             const pendingParts: Part[] = [];
             if (pendingText.trim()) pendingParts.push({ type: "text", text: pendingText });
             const pendingImages = Array.isArray(pending.payload.images)
-              ? pending.payload.images.filter((value): value is string => typeof value === "string")
+              ? pending.payload.images.filter((value: unknown): value is string => typeof value === "string")
               : [];
             for (const imagePath of pendingImages) {
               const absolute = resolveInDirectory(this.directory, imagePath);
