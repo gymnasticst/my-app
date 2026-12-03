@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Schema } from "effect";
-import { Event, LLM, Location, ModelCompatibility, Money, Permission, Project, ProjectID, SessionError, SessionID, Shell, Skill, TokenUsage, WorkspaceID } from "../packages/schema/src/index.js";
+import { Connection, Credential, Event, Form, Integration, LLM, Location, ModelCompatibility, Money, Permission, Project, ProjectID, Provider, SessionError, SessionID, Shell, Skill, TokenUsage, WorkspaceID } from "../packages/schema/src/index.js";
 
 const SessionCreatedV1 = Event.durable({
   type: "session.created",
@@ -209,4 +209,64 @@ test("model compatibility and LLM finish reasons retain upstream enums", () => {
   assert.equal(compatibility.mediaInput, "assets");
   assert.equal(Schema.decodeUnknownSync(LLM.FinishReason)("tool-calls"), "tool-calls");
   assert.throws(() => Schema.decodeUnknownSync(LLM.FinishReason)("finished"));
+});
+
+test("provider catalog and request settings retain OpenCode identifiers and options", () => {
+  assert.equal(Provider.ID.openrouter, "openrouter");
+  const info = Provider.Info.empty(Provider.ID.openrouter);
+  assert.equal(info.name, "openrouter");
+  assert.equal(info.activation, "auto");
+  const settings = Schema.decodeUnknownSync(Provider.Settings)({
+    timeout: 30000,
+    transport: "websocket",
+    customProviderOption: "preserved",
+  });
+  assert.equal(settings.timeout, 30000);
+  assert.equal(settings.transport, "websocket");
+  assert.equal(settings.customProviderOption, "preserved");
+  assert.equal(Schema.decodeUnknownSync(Provider.Transport)("http"), "http");
+});
+
+test("integration authentication, credential and connection schemas stay aligned", () => {
+  const integrationID = Schema.decodeUnknownSync(Integration.ID)("github");
+  const credentialID = Credential.ID.create();
+  const value = Schema.decodeUnknownSync(Credential.Value)({
+    type: "key",
+    key: "secret-value",
+  });
+  const connection = Schema.decodeUnknownSync(Connection.Info)({
+    type: "credential",
+    id: credentialID,
+    label: "GitHub token",
+    method: "key",
+  });
+  const method = Schema.decodeUnknownSync(Integration.Method)({
+    type: "key",
+    label: "API key",
+  });
+  const integration = Schema.decodeUnknownSync(Integration.Info)({
+    id: integrationID,
+    name: "GitHub",
+    methods: [method],
+    connections: [connection],
+  });
+
+  assert.equal(value.type, "key");
+  assert.equal(integration.id, integrationID);
+  assert.equal(integration.connections[0]?.id, credentialID);
+  assert.equal(Integration.AttemptID.create().startsWith("con_"), true);
+});
+
+test("authentication forms validate typed fields and answer state", () => {
+  const fields = Schema.decodeUnknownSync(Form.Fields)([
+    { type: "string", key: "apiKey", title: "API key", required: true },
+    { type: "boolean", key: "useProxy", default: false },
+  ]);
+  assert.equal(fields.length, 2);
+  const state = Schema.decodeUnknownSync(Form.State)({
+    status: "answered",
+    answer: { apiKey: "token", useProxy: false },
+  });
+  assert.equal(state.status, "answered");
+  assert.equal(Schema.decodeUnknownSync(Form.Value)(["a", "b"]).length, 2);
 });
