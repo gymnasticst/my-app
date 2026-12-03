@@ -73,11 +73,9 @@ export function createCompletionController(
       const query = parsed.base.toLowerCase();
       const lineRangeSuffix = rawQuery.slice(parsed.base.length);
       const items = [
-        ...agentNames.map((name) => "@" + name),
-        ...files().map((file) => "@" + file.relative),
-      ]
-        .filter((entry) => fuzzyScore(entry.slice(1), query) !== undefined)
-        .map((entry) => entry + lineRangeSuffix);
+        ...(lineRangeSuffix ? [] : agentNames.map((name) => "@" + name)),
+        ...files().map((file) => "@" + file.relative + lineRangeSuffix),
+      ].filter((entry) => fuzzyScore(entry.slice(1).split("#", 1)[0] ?? "", query) !== undefined);
       const ranked = rankMatches([...new Set(items)], query).slice(0, 60);
       if (ranked.length) return { start: cursor - token.length, end: cursor, items: ranked, index: 0, kind: "file" };
     }
