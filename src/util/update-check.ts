@@ -66,7 +66,12 @@ export async function checkForUpdates(
   const now = options.now ?? Date.now();
   const cachePath = options.cachePath ?? join(appPaths().cacheDir, "update-check.json");
   const cached = readCache(cachePath);
-  if (cached && cached.checkedAt <= now && now - cached.checkedAt < CACHE_TTL_MS) {
+  if (
+    cached &&
+    cached.checkedAt <= now &&
+    now - cached.checkedAt < CACHE_TTL_MS &&
+    compareVersions(cached.latestVersion, currentVersion) > 0
+  ) {
     return toResult(currentVersion, cached.latestVersion);
   }
 
