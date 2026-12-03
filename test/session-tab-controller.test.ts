@@ -88,6 +88,9 @@ test("session tab controller switches, creates, closes and reopens project sessi
       assert.deepEqual(tabs.openSessionIds(), [first.id, second.id]);
       assert.deepEqual(tabs.closedSessionIds(), []);
       assert.deepEqual(tabs.openTabs().map((tab) => tab.title), ["First", "Second"]);
+      tabs.switchSession("deleted-session");
+      assert.equal(session.activeSession?.id, first.id);
+      assert.deepEqual(tabs.openSessionIds(), [first.id, second.id]);
       tabs.moveSessionTab(second.id, 0);
       assert.deepEqual(tabs.openSessionIds(), [second.id, first.id]);
       tabs.moveSessionTab(second.id, 1);
