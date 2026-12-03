@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Effect, Schema } from "effect";
+import { DateTime, Effect, Schema } from "effect";
 import { Session } from "../packages/schema/src/session.js";
 import { SessionMessage } from "../packages/schema/src/session-message.js";
 import * as SessionStore from "../packages/core/src/session/store.js";
@@ -13,7 +13,7 @@ function fixture(): Session.Info {
     projectID: "global",
     cost: 0,
     tokens: { input: 0, output: 0, reasoning: 0, cache: { read: 0, write: 0 } },
-    time: { created: now, updated: now },
+    time: { created: DateTime.makeUnsafe(now), updated: DateTime.makeUnsafe(now) },
     location: { directory: "/tmp/codeagent-session-store" },
     title: "Initial title",
   });
@@ -27,7 +27,7 @@ test("session store persists validated sessions and ordered messages", async () 
 
     const userMessage = {
       id: SessionMessage.ID.create(),
-      time: { created: now },
+      time: { created: DateTime.makeUnsafe(now) },
       text: "Persist this message",
       files: [],
       agents: [],
