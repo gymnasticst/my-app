@@ -18,6 +18,7 @@ import { RouteHost } from "./route-host.js";
 export interface TuiAppShellProps {
   width: number;
   height: number;
+  directory: string;
   openTabs: Accessor<readonly SessionTabItem[]>;
   transcript: Accessor<readonly ViewLine[]>;
   findQuery: string;
@@ -68,6 +69,7 @@ export function TuiAppShell(props: TuiAppShellProps) {
       <RouteHost
         height={props.contentHeight}
         width={props.width}
+        directory={props.directory}
         colors={colors()}
         homeComposer={props.homeComposer}
         homeShellMode={props.homeShellMode}
