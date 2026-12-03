@@ -8,7 +8,8 @@
  * Copyright (c) 2025 opencode; MIT License. See repository NOTICE.
  */
 import { chmodSync, mkdirSync } from "node:fs";
-import { dirname } from "node:path";
+import { dirname, isAbsolute, join, resolve } from "node:path";
+import { homedir } from "node:os";
 import { DatabaseSync } from "node:sqlite";
 import { Context, Effect, Layer, Schema } from "effect";
 import { Credential as CredentialSchema } from "../../schema/src/credential.js";
@@ -55,7 +56,6 @@ export interface Interface {
   readonly activate: (id: ID) => Effect.Effect<boolean>;
   readonly update: (id: ID, updates: Partial<Pick<Info, "label" | "value">>) => Effect.Effect<boolean>;
   readonly remove: (id: ID) => Effect.Effect<boolean>;
-  readonly close: () => Effect.Effect<void>;
 }
 
 export class Service extends Context.Service<Service, Interface>()("@codeagent/CredentialStore") {}
@@ -112,12 +112,14 @@ const transact = <A>(db: DatabaseSync, run: () => A): A => {
   }
 };
 
-export const layer = (options: Options = {}) => Layer.provide(
-  Layer.effect(
+export const layer = (options: Options = {}) => Layer.effect(
     Service,
     Effect.gen(function* () {
       const bus = yield* Bus.Service;
-      const path = options.path ?? ":memory:";
+      const override = process.env.CODEAGENT_DB?.trim();
+      const dataDir = process.env.CODEAGENT_DATA_DIR?.trim() || join(homedir(), ".local", "share", "ca");
+      const configured = options.path ?? override;
+      const path = configured === ":memory:" ? configured : configured ? (isAbsolute(configured) ? configured : resolve(configured)) : join(dataDir, "ca.db");
       if (path !== ":memory:") mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
       const db = yield* Effect.acquireRelease(
         Effect.sync(() => {
@@ -260,11 +262,10 @@ export const layer = (options: Options = {}) => Layer.provide(
         activate,
         update,
         remove,
-        close: () => Effect.sync(() => db.close()),
       });
     }),
-  ),
-  Bus.layer(),
-);
+  );
+c
+export const live = Layer.provide(layer(), Bus.layer());
 
 export * as CredentialStore from "./credential-store.js";
