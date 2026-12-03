@@ -2,7 +2,7 @@
 import { createMemo, createSignal, For, Show } from "solid-js";
 import type { ThemeColors } from "../../themes.js";
 import { truncate } from "../../../util/text.js";
-import { sessionTabsWindow } from "../../controllers/session-tabs.js";
+import { adaptiveSessionTabLayout } from "../../controllers/session-tabs-model.js";
 
 export interface SessionTabItem {
   id: string;
@@ -13,7 +13,7 @@ export function SessionTabsBar(props: {
   sessions: readonly SessionTabItem[];
   activeSessionId?: string;
   colors: ThemeColors;
-  slots?: number;
+  width?: number;
   onSelect: (id: string) => void;
   onClose: (id: string) => void;
   onMove?: (id: string, index: number) => void;
@@ -22,42 +22,48 @@ export function SessionTabsBar(props: {
   onNew: () => void;
 }) {
   const [draggedId, setDraggedId] = createSignal<string>();
-  const selectedIndex = createMemo(() => Math.max(0, props.sessions.findIndex((session) => session.id === props.activeSessionId)));
-  const window = createMemo(() => sessionTabsWindow(props.sessions.length, selectedIndex(), props.slots ?? 8));
-  const visible = createMemo(() => props.sessions.slice(window().start, window().end));
+  const layout = createMemo(() => adaptiveSessionTabLayout(
+    props.sessions.map((session) => ({ sessionID: session.id, title: session.title })),
+    props.activeSessionId,
+    Math.max(1, (props.width ?? 80) - 9),
+  ));
 
   return (
     <box height={1} flexDirection="row" gap={2} paddingLeft={1} paddingRight={1} overflow="hidden">
-      <Show when={window().before > 0}>
-        <text fg={props.colors.dim} wrapMode="none">‹{window().before}</text>
+      <Show when={layout().before > 0}>
+        <text fg={props.colors.dim} wrapMode="none">‹{layout().before}</text>
       </Show>
-      <For each={visible()}>
-        {(session, index) => (
-          <box flexDirection="row" gap={0}>
-            <text
-              fg={props.colors.dim}
-              wrapMode="none"
-              onMouseDown={() => setDraggedId(session.id)}
-              onMouseUp={() => {
-                const source = draggedId();
-                setDraggedId(undefined);
-                if (source && source !== session.id) props.onMove?.(source, window().start + index());
-                else props.onSelect(session.id);
-              }}
-            >{String(window().start + index() + 1).padStart(2, " ")}</text>
-            <text
-              fg={session.id === props.activeSessionId ? props.colors.accent : props.colors.muted}
-              attributes={session.id === props.activeSessionId ? 1 : undefined}
-              wrapMode="none"
-              truncate
-              onMouseUp={() => props.onSelect(session.id)}
-            >{session.id === props.activeSessionId ? "› " : "  "}{truncate(session.title, 13)}</text>
-            <text fg={props.colors.dim} wrapMode="none" onMouseUp={() => props.onClose(session.id)}>×</text>
-          </box>
-        )}
+      <For each={layout().tabs}>
+        {(session, index) => {
+          const width = () => layout().widths[index()] ?? 8;
+          const active = () => session.sessionID === props.activeSessionId;
+          return (
+            <box width={width()} flexShrink={0} flexDirection="row" gap={0}>
+              <text
+                fg={props.colors.dim}
+                wrapMode="none"
+                onMouseDown={() => setDraggedId(session.sessionID)}
+                onMouseUp={() => {
+                  const source = draggedId();
+                  setDraggedId(undefined);
+                  if (source && source !== session.sessionID) props.onMove?.(source, layout().start + index());
+                  else props.onSelect(session.sessionID);
+                }}
+              >{String(layout().start + index() + 1).padStart(2, " ")}</text>
+              <text
+                fg={active() ? props.colors.accent : props.colors.muted}
+                attributes={active() ? 1 : undefined}
+                wrapMode="none"
+                truncate
+                onMouseUp={() => props.onSelect(session.sessionID)}
+              >{active() ? "› " : "  "}{truncate(session.title ?? "", Math.max(1, width() - 6))}</text>
+              <text fg={props.colors.dim} wrapMode="none" onMouseUp={() => props.onClose(session.sessionID)}>×</text>
+            </box>
+          );
+        }}
       </For>
-      <Show when={window().after > 0}>
-        <text fg={props.colors.dim} wrapMode="none">+{window().after}</text>
+      <Show when={layout().after > 0}>
+        <text fg={props.colors.dim} wrapMode="none">+{layout().after}</text>
       </Show>
       <Show when={props.canReopen}>
         <text fg={props.colors.accent} wrapMode="none" onMouseUp={props.onReopen}>[↶]</text>
