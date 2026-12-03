@@ -67,46 +67,47 @@ function fromLatestBoundary(messages: SessionMessage.Info[], boundary: Boundary)
   return start < 0 ? messages : messages.slice(start);
 }
 
+export const make = (store: Store.Interface): Interface => {
+  const load: Interface["load"] = (sessionID, boundary = "latest") =>
+    Effect.map(store.messages(sessionID), (messages) => fromLatestBoundary(messages, boundary));
+
+  const preview: Interface["preview"] = (sessionID, boundary = "latest") =>
+    Effect.map(load(sessionID, boundary), (messages) => {
+      const unsettled = messages.findIndex(
+        (message) => message.type === "assistant" && message.time.completed === undefined,
+      );
+      return unsettled < 0 ? messages : messages.slice(0, unsettled);
+    });
+
+  const synthetics: Interface["synthetics"] = (sessionID) =>
+    Effect.map(load(sessionID, "latest"), (messages) =>
+      messages.filter((message): message is SessionMessage.Synthetic => message.type === "synthetic"),
+    );
+
+  const incompleteAssistants: Interface["incompleteAssistants"] = (sessionID) =>
+    Effect.map(load(sessionID, "latest"), (messages) =>
+      messages.filter(
+        (message): message is SessionMessage.Assistant =>
+          message.type === "assistant" && message.time.completed === undefined,
+      ),
+    );
+
+  const firstUserMessage: Interface["firstUserMessage"] = (sessionID) =>
+    Effect.map(store.messages(sessionID), (messages) => {
+      const message = messages.find((item): item is SessionMessage.User => item.type === "user");
+      return message ? { id: message.id, text: message.text } : undefined;
+    });
+
+  return { load, preview, synthetics, incompleteAssistants, firstUserMessage };
+};
+
 export const layer = () =>
   Layer.provide(
     Layer.effect(
       Service,
       Effect.gen(function* () {
         const store = yield* Store.Service;
-
-        const load: Interface["load"] = (sessionID, boundary = "latest") =>
-          Effect.map(store.messages(sessionID), (messages) => fromLatestBoundary(messages, boundary));
-
-        const preview: Interface["preview"] = (sessionID, boundary = "latest") =>
-          Effect.map(load(sessionID, boundary), (messages) => {
-            const unsettled = messages.findIndex(
-              (message) => message.type === "assistant" && message.time.completed === undefined,
-            );
-            return unsettled < 0 ? messages : messages.slice(0, unsettled);
-          });
-
-        const synthetics: Interface["synthetics"] = (sessionID) =>
-          Effect.map(load(sessionID, "latest"), (messages) =>
-            messages.filter((message): message is SessionMessage.Synthetic => message.type === "synthetic"),
-          );
-
-        const incompleteAssistants: Interface["incompleteAssistants"] = (sessionID) =>
-          Effect.map(load(sessionID, "latest"), (messages) =>
-            messages.filter(
-              (message): message is SessionMessage.Assistant =>
-                message.type === "assistant" && message.time.completed === undefined,
-            ),
-          );
-
-        const firstUserMessage: Interface["firstUserMessage"] = (sessionID) =>
-          Effect.map(store.messages(sessionID), (messages) => {
-            const message = messages.find(
-              (item): item is SessionMessage.User => item.type === "user",
-            );
-            return message ? { id: message.id, text: message.text } : undefined;
-          });
-
-        return Service.of({ load, preview, synthetics, incompleteAssistants, firstUserMessage });
+        return Service.of(make(store));
       }),
     ),
     Store.layer(),
