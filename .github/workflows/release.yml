@@ -71,7 +71,9 @@ jobs:
         run: npm run build
 
       - name: Check installer shell syntax
-        run: bash -n install.sh
+        run: |
+          bash -n install.sh
+          bash -n scripts/path.sh
 
   publish:
     if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch'
@@ -153,7 +155,9 @@ jobs:
         run: npm run build
       - name: Check installer shell syntax
         if: steps.release.outputs.needed == 'true'
-        run: bash -n install.sh
+        run: |
+          bash -n install.sh
+          bash -n scripts/path.sh
       - name: Publish GitHub Release and create version tag
         if: steps.release.outputs.needed == 'true'
         env:
