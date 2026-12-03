@@ -490,15 +490,16 @@ export const layer = (options: Options = {}) =>
             db.prepare("DELETE FROM session_inbox WHERE session_id = ?").run(sessionID);
             for (const event of readEvents(db, sessionID)) {
               const data = event.data as Record<string, unknown>;
+              const inboxID = inboxID as SessionMessage.ID;
               if (event.type === SessionEvent.InboxEnqueued.type) {
                 const item = decodeInboxItem(data.item);
                 db.prepare(
                   "INSERT OR IGNORE INTO session_inbox (id, session_id, type, payload, delivery, enqueued_seq, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
-                ).run(data.inboxID, sessionID, item.type, JSON.stringify(item.payload), item.delivery, event.aggregateVersion, event.created);
+                ).run(inboxID, sessionID, item.type, JSON.stringify(item.payload), item.delivery, event.aggregateVersion, event.created);
               } else if (event.type === SessionEvent.InboxCancelled.type || event.type === SessionEvent.InboxDelivered.type) {
-                db.prepare("DELETE FROM session_inbox WHERE id = ? AND session_id = ?").run(data.inboxID, sessionID);
+                db.prepare("DELETE FROM session_inbox WHERE id = ? AND session_id = ?").run(inboxID, sessionID);
               } else if (event.type === SessionEvent.InboxDeliveryChanged.type) {
-                db.prepare("UPDATE session_inbox SET delivery = ? WHERE id = ? AND session_id = ?").run(data.delivery, data.inboxID, sessionID);
+                db.prepare("UPDATE session_inbox SET delivery = ? WHERE id = ? AND session_id = ?").run(data.delivery as SessionInbox.Delivery, inboxID, sessionID);
               }
             }
             const rows = db.prepare("SELECT id, session_id, type, payload, delivery, created_at FROM session_inbox WHERE session_id = ? ORDER BY enqueued_seq ASC").all(sessionID) as { id: string; session_id: string; type: string; payload: string; delivery: string; created_at: number }[];
