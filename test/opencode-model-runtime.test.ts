@@ -3,8 +3,6 @@ import test from "node:test";
 import { Effect, Stream } from "effect";
 import { Model as ModelSchema } from "../packages/schema/src/model.js";
 import { Provider } from "../packages/schema/src/provider.js";
-import * as AIRuntime from "../packages/core/src/ai-runtime.js";
-import * as ModelResolver from "../packages/core/src/model-resolver.js";
 import * as ModelRuntime from "../packages/core/src/model-runtime.js";
 
 test("model runtime resolves the provider model and attaches it to the upstream AI request", async () => {
