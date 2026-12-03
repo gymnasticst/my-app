@@ -84,7 +84,9 @@ CREATE INDEX IF NOT EXISTS session_events_aggregate ON session_events(aggregate_
 `;
 
 const decodeSession = Schema.decodeUnknownSync(Session.Info);
+const encodeSession = Schema.encodeSync(Session.Info);
 const decodeMessage = Schema.decodeUnknownSync(SessionMessage.Info);
+const encodeMessage = Schema.encodeSync(SessionMessage.Info);
 
 function slug(value: string | undefined): string {
   return (value ?? "new session")
@@ -171,7 +173,7 @@ export const layer = (options: Options = {}) =>
 
         const create: Interface["create"] = (input) =>
           Effect.gen(function* () {
-            const session = decodeSession(input);
+            const session = decodeSession(encodeSession(input));
             const eventData = {
               sessionID: session.id,
               projectID: session.projectID,
@@ -185,7 +187,7 @@ export const layer = (options: Options = {}) =>
             const event = transaction(() => {
               db.prepare(
                 "INSERT INTO sessions (id, project_id, created_at, updated_at, payload) VALUES (?, ?, ?, ?, ?)",
-              ).run(session.id, session.projectID, DateTime.toEpochMillis(session.time.created), DateTime.toEpochMillis(session.time.updated), JSON.stringify(session));
+              ).run(session.id, session.projectID, DateTime.toEpochMillis(session.time.created), DateTime.toEpochMillis(session.time.updated), JSON.stringify(encodeSession(session)));
               return persistEvent({ aggregateID: session.id, type: SessionEvent.Created.type, data: eventData });
             });
             yield* bus.publish(SessionEvent.Created, eventData, { id: event.id as Event.ID });
@@ -212,15 +214,15 @@ export const layer = (options: Options = {}) =>
             const session = yield* get(id);
             if (!session) return undefined;
             if (session.title === title) return session;
-            const updated = decodeSession({
+            const updated = decodeSession(encodeSession({
               ...session,
               title,
-              time: { ...session.time, updated: Date.now() },
-            });
+              time: { ...session.time, updated: DateTime.unsafeNow() },
+            }));
             const eventData = { sessionID: id, title };
             const event = transaction(() => {
               db.prepare("UPDATE sessions SET updated_at = ?, payload = ? WHERE id = ?")
-                .run(DateTime.toEpochMillis(updated.time.updated), JSON.stringify(updated), id);
+                .run(DateTime.toEpochMillis(updated.time.updated), JSON.stringify(encodeSession(updated)), id);
               return persistEvent({ aggregateID: id, type: SessionEvent.Renamed.type, data: eventData });
             });
             yield* bus.publish(SessionEvent.Renamed, eventData, { id: event.id as Event.ID });
@@ -229,14 +231,14 @@ export const layer = (options: Options = {}) =>
 
         const appendMessage: Interface["appendMessage"] = (sessionID, input) =>
           Effect.sync(() => {
-            const message = decodeMessage(input);
+            const message = decodeMessage(encodeMessage(input));
             const exists = db.prepare("SELECT 1 AS found FROM sessions WHERE id = ?").get(sessionID);
             if (!exists) throw new Error(`Session not found: ${sessionID}`);
             const sequence = db.prepare(
               "SELECT COALESCE(MAX(sequence), 0) + 1 AS sequence FROM session_messages WHERE session_id = ?",
             ).get(sessionID) as { sequence: number };
             db.prepare("INSERT INTO session_messages (id, session_id, sequence, payload) VALUES (?, ?, ?, ?)")
-              .run(message.id, sessionID, sequence.sequence, JSON.stringify(message));
+              .run(message.id, sessionID, sequence.sequence, JSON.stringify(encodeMessage(message)));
             return message;
           });
 
