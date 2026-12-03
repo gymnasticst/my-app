@@ -13,6 +13,7 @@ import { VERSION } from "../brand.js";
 import { CodeAgentError, errorMessage, isCodeAgentError } from "../util/errors.js";
 import { createLogger } from "../util/log.js";
 import { newId } from "../util/ids.js";
+import { findCommand, loadCommands, renderCommand } from "../core/commands/loader.js";
 import { createOpenCodeEventHub } from "./opencode/event-api.js";
 import { handleOpenCodeSessionApi } from "./opencode/session-api.js";
 import { handleOpenCodeModelProviderApi } from "./opencode/model-provider-api.js";
@@ -175,8 +176,15 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
             ...(Array.isArray(payload.files) ? { files: payload.files as PromptFileAttachment[] } : {}),
             ...(Array.isArray(payload.agents) ? { agents: payload.agents as PromptAgentAttachment[] } : {}),
             ...(Array.isArray(payload.skills) ? { skills: payload.skills as PromptSkillAttachment[] } : {}),
-            ...(payload.metadata && typeof payload.metadata === "object" && !Array.isArray(payload.metadata)
-              ? { metadata: payload.metadata as Record<string, unknown> }
+            ...((payload.metadata && typeof payload.metadata === "object" && !Array.isArray(payload.metadata)) || payload.synthetic === true
+              ? {
+                  metadata: {
+                    ...(payload.metadata && typeof payload.metadata === "object" && !Array.isArray(payload.metadata)
+                      ? payload.metadata as Record<string, unknown>
+                      : {}),
+                    ...(payload.synthetic === true ? { synthetic: true, ...(typeof payload.description === "string" ? { description: payload.description } : {}) } : {}),
+                  },
+                }
               : {}),
             signal: controller.signal,
             onEvent: (event) => eventHub.publish(event),
@@ -212,8 +220,14 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
     id: item.id,
     sessionID: item.sessionId,
     time: { created: item.createdAt },
-    type: "user",
-    payload: item.payload,
+    type: item.payload.synthetic === true ? "synthetic" : "user",
+    payload: item.payload.synthetic === true
+      ? {
+          text: item.payload.text,
+          ...(typeof item.payload.description === "string" ? { description: item.payload.description } : {}),
+          ...(item.payload.metadata && typeof item.payload.metadata === "object" ? { metadata: item.payload.metadata } : {}),
+        }
+      : item.payload,
     delivery: item.delivery,
   });
 
@@ -320,6 +334,8 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
 
     const isPromptRequest = isSessionRoute && promptSegments.length === 5 && promptSegments[4] === "prompt";
     const isInterruptRequest = isSessionRoute && promptSegments.length === 5 && promptSegments[4] === "interrupt";
+    const isCommandRequest = isSessionRoute && promptSegments.length === 5 && promptSegments[4] === "command";
+    const isSyntheticRequest = isSessionRoute && promptSegments.length === 5 && promptSegments[4] === "synthetic";
     const isInboxListRequest = isSessionRoute && promptSegments.length === 5 && promptSegments[4] === "inbox";
     const inboxItemMatch = /^\/api\/session\/([^/]+)\/inbox\/([^/]+)$/.exec(path);
     const isInboxItemRequest = Boolean(inboxItemMatch);
@@ -355,6 +371,84 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
       }
       res.writeHead(204);
       res.end();
+      return;
+    }
+
+    if (req.method === "POST" && isCommandRequest) {
+      const body = await readBody(req, 25 * 1024 * 1024);
+      if (typeof body.name !== "string" || typeof body.text !== "string") {
+        sendJson(res, 400, { name: "InvalidRequestError", message: "name and text are required" });
+        return;
+      }
+      const command = findCommand(loadCommands(directory), body.name);
+      if (!command) {
+        sendJson(res, 404, { name: "CommandNotFoundError", message: `Command not found: ${body.name}` });
+        return;
+      }
+      if (body.delivery !== undefined && body.delivery !== null && body.delivery !== "steer" && body.delivery !== "queue") {
+        sendJson(res, 400, { name: "InvalidRequestError", message: "delivery must be steer or queue" });
+        return;
+      }
+      const files = Array.isArray(body.files) ? body.files : [];
+      const agents = Array.isArray(body.agents) ? body.agents : [];
+      const skills = Array.isArray(body.skills) ? body.skills : [];
+      const payload: Record<string, unknown> = {
+        text: renderCommand(command, body.text),
+        ...(command.agent ? { agent: command.agent } : {}),
+        ...(command.model ? { model: command.model } : {}),
+        ...(files.length ? { files } : {}),
+        ...(agents.length ? { agents } : {}),
+        ...(skills.length ? { skills } : {}),
+      };
+      store.enqueueInbox({
+        id: newId("msg"),
+        sessionId,
+        payload,
+        delivery: body.delivery === "queue" ? "queue" : "steer",
+      });
+      const controller = activeRuns.get(sessionId);
+      if (body.resume !== false && !controller) {
+        const nextController = new AbortController();
+        activeRuns.set(sessionId, nextController);
+        void startSessionInbox(sessionId, nextController);
+      }
+      res.writeHead(204);
+      res.end();
+      return;
+    }
+
+    if (req.method === "POST" && isSyntheticRequest) {
+      const body = await readBody(req);
+      if (typeof body.text !== "string" || !body.text.trim()) {
+        sendJson(res, 400, { name: "InvalidRequestError", message: "text is required" });
+        return;
+      }
+      if (body.delivery !== undefined && body.delivery !== null && body.delivery !== "steer" && body.delivery !== "queue") {
+        sendJson(res, 400, { name: "InvalidRequestError", message: "delivery must be steer or queue" });
+        return;
+      }
+      const id = typeof body.id === "string" ? body.id : newId("msg");
+      const metadata = body.metadata && typeof body.metadata === "object" && !Array.isArray(body.metadata)
+        ? body.metadata as Record<string, unknown>
+        : {};
+      const item = store.enqueueInbox({
+        id,
+        sessionId,
+        payload: {
+          text: body.text,
+          synthetic: true,
+          ...(typeof body.description === "string" ? { description: body.description } : {}),
+          ...(Object.keys(metadata).length ? { metadata } : {}),
+        },
+        delivery: body.delivery === "queue" ? "queue" : "steer",
+      });
+      const controller = activeRuns.get(sessionId);
+      if (body.resume !== false && !controller) {
+        const nextController = new AbortController();
+        activeRuns.set(sessionId, nextController);
+        void startSessionInbox(sessionId, nextController);
+      }
+      sendJson(res, 200, { data: protocolInboxItem(item) });
       return;
     }
 
