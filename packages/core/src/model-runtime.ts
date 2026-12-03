@@ -90,7 +90,7 @@ const runtime = Layer.effect(
 /** Production model runtime uses only the OpenCode-derived model/provider and AI layers. */
 export const live = Layer.provideMerge(
   runtime,
-  Layer.mergeAll(ModelResolver.live, AIRuntime.layer()),
+  Layer.mergeAll(ModelResolver.live(), AIRuntime.layer()),
 );
 
 export * as ModelRuntime from "./model-runtime.js";
