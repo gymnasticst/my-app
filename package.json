@@ -43,7 +43,8 @@
     "typescript": "^5.9.2",
     "@babel/core": "^7.29.7",
     "@babel/preset-typescript": "^7.27.1",
-    "babel-preset-solid": "^1.9.16"
+    "babel-preset-solid": "^1.9.16",
+    "@standard-schema/spec": "1.1.0"
   },
   "keywords": [
     "ai",
