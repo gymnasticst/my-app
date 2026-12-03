@@ -229,7 +229,8 @@ test("serve: headless API authenticates, runs a prompt and lists sessions", asyn
   assert.equal(completedProtocolMessagesBody.data[2]?.agents?.[0]?.name, "explore");
   assert.equal(completedProtocolMessagesBody.data[2]?.skills?.[0]?.id, "review");
   const protocolMessage = await fetch(`${server.url}/api/session/${result.sessionId}/message/${completedProtocolMessagesBody.data[2]?.id}`, { headers: auth });
-  assert.equal(protocolMessage.status, 200);
+  const protocolMessageError = await protocolMessage.clone().text();
+  assert.equal(protocolMessage.status, 200, protocolMessageError);
   const protocolMessageBody = await protocolMessage.json() as { data: { type: string; text: string } };
   assert.equal(protocolMessageBody.data.type, "user");
   assert.equal(protocolMessageBody.data.text, "second protocol prompt");
