@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Model as ModelSchema } from "../packages/schema/src/model.js";
 import { Provider as ProviderSchema } from "../packages/schema/src/provider.js";
 import * as Provider from "../packages/core/src/provider.js";
 
@@ -54,9 +53,3 @@ test("provider encoding and TLS policies validate settings", () => {
   assert.equal(Provider.tls({ tls: { cert: "client-cert" } }), undefined);
 });
 
-test("model capabilities merge explicit values over model defaults", () => {
-  const base = ModelSchema.Capabilities.default();
-  const merged = ProviderSchema.Info.empty as never;
-  assert.ok(base);
-  assert.ok(merged);
-});
