@@ -77,8 +77,8 @@ export interface Interface {
       readonly answer?: Form.Answer;
       readonly label?: string;
     }) => Effect.Effect<CredentialStore.StoredInfo, MethodNotFoundError | FormFlowUnavailableError>;
-    readonly activate: (credentialID: CredentialStore.ID) => Effect.Effect<void>;
-    readonly remove: (credentialID: CredentialStore.ID) => Effect.Effect<void | CredentialUnavailableError>;
+    readonly activate: (credentialID: CredentialStore.ID) => Effect.Effect<void, CredentialUnavailableError>;
+    readonly remove: (credentialID: CredentialStore.ID) => Effect.Effect<void, CredentialUnavailableError>;
     readonly status: (input: {
       readonly integrationID: ID;
       readonly connection: ConnectionSchema.Info;
@@ -236,7 +236,7 @@ export const layer = Layer.effect(
         const credential = yield* credentials.get(credentialID);
         if (!credential) return yield* new CredentialUnavailableError({ credentialID });
         yield* credentials.activate(credentialID);
-        yield* notify(credential.integrationID);
+        yield* notify();
       });
 
     const remove: Interface["connection"]["remove"] = (credentialID) =>
@@ -244,7 +244,7 @@ export const layer = Layer.effect(
         const credential = yield* credentials.get(credentialID);
         if (!credential) return yield* new CredentialUnavailableError({ credentialID });
         yield* credentials.remove(credentialID);
-        yield* notify(credential.integrationID);
+        yield* notify();
       });
 
     const status: Interface["connection"]["status"] = (input) =>
@@ -266,7 +266,7 @@ export const layer = Layer.effect(
           ...(input.metadata === undefined ? {} : { metadata: input.metadata }),
           methods,
         });
-        yield* notify(input.id);
+        yield* notify();
       }),
       unregister: Effect.fn("IntegrationRuntime.unregister")(function* (id) {
         if (!integrations.delete(id)) return;
