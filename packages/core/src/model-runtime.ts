@@ -11,7 +11,7 @@ import * as Model from "./model.js";
 import { Provider } from "../../schema/src/provider.js";
 import * as AIRuntime from "./ai-runtime.js";
 import * as ModelResolver from "./model-resolver.js";
-import * as Provider from "./provider.js";
+import * as ProviderDomain from "./provider.js";
 
 export class ModelUnavailableError extends Schema.TaggedError<ModelUnavailableError>()(
   "ModelRuntime.ModelUnavailableError",
@@ -92,7 +92,7 @@ const runtime = Layer.effect(
 export const live = (options: {
   readonly path?: string;
   /** Injectable package boundary for deterministic end-to-end provider tests. */
-  readonly loadPackage?: (specifier: string) => Effect.Effect<Provider.ProviderPackage, Provider.LoadError>;
+  readonly loadPackage?: (specifier: string) => Effect.Effect<ProviderDomain.ProviderPackage, ProviderDomain.LoadError>;
   /** Injectable upstream AI client for deterministic streaming tests. */
   readonly loadAI?: Effect.Effect<AIRuntime.Module, AIRuntime.LoadError>;
 } = {}) => Layer.provideMerge(
