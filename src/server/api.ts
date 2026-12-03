@@ -3,6 +3,7 @@ import { realpathSync } from "node:fs";
 import { timingSafeEqual } from "node:crypto";
 import { resolve } from "node:path";
 import { AgentRuntime, type AgentEvent } from "../core/agent/runtime.js";
+import type { SessionInboxItem } from "../core/session/model.js";
 import { loadConfig, type LoadedConfig } from "../core/config/loader.js";
 import type { Config } from "../core/config/schema.js";
 import { SessionStore } from "../core/session/db.js";
@@ -133,6 +134,9 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
   const registry = new ProviderRegistry(config);
   const runtimes = new Map<string, Promise<AgentRuntime>>();
   const activeRuns = new Map<string, AbortController>();
+  const activeRunPromises = new Map<string, Promise<void>>();
+  const resumeAfterInterrupt = new Set<string>();
+  let shuttingDown = false;
   const eventHub = createOpenCodeEventHub(directory);
 
   const runtimeFor = (sessionDirectory: string): Promise<AgentRuntime> => {
@@ -148,6 +152,60 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
     }
     return runtime;
   };
+
+  const startSessionInbox = (sessionId: string, controller: AbortController): Promise<void> => {
+    let task: Promise<void>;
+    task = (async () => {
+      const runtime = await runtimeFor(directory);
+      let item = store.takeNextInbox(sessionId);
+      while (item && !controller.signal.aborted) {
+        const payload = item.payload;
+        const prompt = typeof payload.text === "string" ? payload.text : "";
+        const images = Array.isArray(payload.images)
+          ? payload.images.filter((value): value is string => typeof value === "string")
+          : [];
+        try {
+          await runtime.run({
+            prompt,
+            sessionId,
+            messageId: item.id,
+            ...(typeof payload.agent === "string" ? { agent: payload.agent } : {}),
+            ...(typeof payload.model === "string" ? { model: payload.model } : {}),
+            ...(images.length ? { images } : {}),
+            signal: controller.signal,
+            onEvent: (event) => eventHub.publish(event),
+            onBeforeModelCall: async () => store.takeInbox(sessionId, "steer"),
+          });
+        } catch (error) {
+          if (!controller.signal.aborted) {
+            log.warn("OpenCode protocol session prompt failed", { sessionId, error: errorMessage(error) });
+          }
+          break;
+        }
+        item = store.takeNextInbox(sessionId);
+      }
+    })().finally(() => {
+      if (activeRuns.get(sessionId) === controller) activeRuns.delete(sessionId);
+      if (activeRunPromises.get(sessionId) === task) activeRunPromises.delete(sessionId);
+      const resume = resumeAfterInterrupt.delete(sessionId);
+      if (!shuttingDown && resume && !activeRuns.has(sessionId) && store.listInbox(sessionId).length > 0) {
+        const nextController = new AbortController();
+        activeRuns.set(sessionId, nextController);
+        void startSessionInbox(sessionId, nextController);
+      }
+    });
+    activeRunPromises.set(sessionId, task);
+    return task;
+  };
+
+  const protocolInboxItem = (item: SessionInboxItem) => ({
+    id: item.id,
+    sessionID: item.sessionId,
+    time: { created: item.createdAt },
+    type: "user",
+    payload: item.payload,
+    delivery: item.delivery,
+  });
 
   const writeSse = (res: ServerResponse, event: AgentEvent | { type: "done"; sessionId?: string; result?: unknown } | { type: "heartbeat" }): void => {
     res.write(`data: ${JSON.stringify(event)}\n\n`);
@@ -242,43 +300,82 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
     }
 
     const promptSegments = path.split("/");
-    const isPromptRequest = promptSegments.length === 5 && promptSegments[1] === "api" && promptSegments[2] === "session" && promptSegments[4] === "prompt";
-    const isInterruptRequest = promptSegments.length === 5 && promptSegments[1] === "api" && promptSegments[2] === "session" && promptSegments[4] === "interrupt";
-    if ((req.method === "POST" && isPromptRequest) || (req.method === "POST" && isInterruptRequest)) {
-      const sessionId = decodeURIComponent(promptSegments[3] ?? "");
-      const session = store.getSession(sessionId);
-      if (!session || !isSessionInDirectory(session.directory)) {
+    const isSessionRoute = promptSegments.length >= 4 && promptSegments[1] === "api" && promptSegments[2] === "session";
+    const sessionId = isSessionRoute ? decodeURIComponent(promptSegments[3] ?? "") : "";
+    const session = isSessionRoute ? store.getSession(sessionId) : undefined;
+    if (isSessionRoute && (!session || !isSessionInDirectory(session.directory))) {
+      sendJson(res, 404, { name: "SessionNotFoundError", message: "Session not found" });
+      return;
+    }
+
+    const isPromptRequest = isSessionRoute && promptSegments.length === 5 && promptSegments[4] === "prompt";
+    const isInterruptRequest = isSessionRoute && promptSegments.length === 5 && promptSegments[4] === "interrupt";
+    const isInboxListRequest = isSessionRoute && promptSegments.length === 5 && promptSegments[4] === "inbox";
+    const isInboxItemRequest = isSessionRoute && promptSegments.length === 6 && promptSegments[4] === "inbox";
+    const isWaitRequest = promptSegments.length === 6 && promptSegments[1] === "api" && promptSegments[2] === "experimental" && promptSegments[3] === "session" && promptSegments[5] === "wait";
+
+    if (req.method === "GET" && isInboxListRequest) {
+      sendJson(res, 200, { data: store.listInbox(sessionId).map(protocolInboxItem) });
+      return;
+    }
+
+    if (isInboxItemRequest && req.method === "DELETE") {
+      store.cancelInbox(sessionId, decodeURIComponent(promptSegments[5] ?? ""));
+      res.writeHead(204);
+      res.end();
+      return;
+    }
+
+    if (isInboxItemRequest && req.method === "PATCH") {
+      const body = await readBody(req);
+      if (body.delivery !== "steer" && body.delivery !== "queue") {
+        sendJson(res, 400, { name: "InvalidRequestError", message: "delivery must be steer or queue" });
+        return;
+      }
+      const changed = store.updateInboxDelivery(sessionId, decodeURIComponent(promptSegments[5] ?? ""), body.delivery);
+      if (!changed) {
+        sendJson(res, 409, { name: "ConflictError", message: "Inbox item is no longer pending or already has that delivery mode" });
+        return;
+      }
+      if (body.delivery === "steer" && !activeRuns.has(sessionId)) {
+        const controller = new AbortController();
+        activeRuns.set(sessionId, controller);
+        void startSessionInbox(sessionId, controller);
+      }
+      res.writeHead(204);
+      res.end();
+      return;
+    }
+
+    if (req.method === "POST" && isWaitRequest) {
+      const waitSessionId = decodeURIComponent(promptSegments[4] ?? "");
+      const waitSession = store.getSession(waitSessionId);
+      if (!waitSession || !isSessionInDirectory(waitSession.directory)) {
         sendJson(res, 404, { name: "SessionNotFoundError", message: "Session not found" });
         return;
       }
-      if (isInterruptRequest) {
-        activeRuns.get(sessionId)?.abort();
-        res.writeHead(204);
-        res.end();
-        return;
-      }
+      await activeRunPromises.get(waitSessionId);
+      res.writeHead(204);
+      res.end();
+      return;
+    }
+
+    if (req.method === "POST" && isInterruptRequest) {
+      const controller = activeRuns.get(sessionId);
+      const interrupted = Boolean(controller && !controller.signal.aborted);
+      controller?.abort();
+      if (url.searchParams.get("resume") === "true") resumeAfterInterrupt.add(sessionId);
+      sendJson(res, 200, { interrupted });
+      return;
+    }
+
+    if (req.method === "POST" && isPromptRequest) {
       const body = await readBody(req);
-      if (body.resume === false) {
-        sendJson(res, 501, { name: "NotImplementedError", message: "Inbox-only delivery is not implemented yet" });
-        return;
-      }
       const prompt = typeof body.text === "string" ? body.text : "";
       if (!prompt.trim()) {
         sendJson(res, 400, { name: "InvalidRequestError", message: "text is required" });
         return;
       }
-      if (activeRuns.has(sessionId)) {
-        sendJson(res, 409, { name: "ConflictError", message: "Session is already running; queue and steer delivery are not implemented yet" });
-        return;
-      }
-      const id = typeof body.id === "string" ? body.id : newId("msg");
-      const delivery = body.delivery === "queue" ? "queue" : "steer";
-      const modelValue = body.model && typeof body.model === "object"
-        ? body.model as { providerID?: unknown; id?: unknown }
-        : undefined;
-      const model = typeof modelValue?.providerID === "string" && typeof modelValue.id === "string"
-        ? modelValue.providerID + "/" + modelValue.id
-        : undefined;
       if (Array.isArray(body.files) && body.files.length) {
         sendJson(res, 501, { name: "NotImplementedError", message: "OpenCode file attachments are not implemented yet" });
         return;
@@ -291,34 +388,43 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
         sendJson(res, 400, { name: "InvalidRequestError", message: "delivery must be steer or queue" });
         return;
       }
-      const runtime = await runtimeFor(directory);
-      const controller = new AbortController();
-      activeRuns.set(sessionId, controller);
-      const execution = runtime.run({
-        prompt,
-        sessionId,
-        messageId: id,
+      const id = typeof body.id === "string" ? body.id : newId("msg");
+      const delivery = body.delivery === "queue" ? "queue" : "steer";
+      const modelValue = body.model && typeof body.model === "object"
+        ? body.model as { providerID?: unknown; id?: unknown }
+        : undefined;
+      const model = typeof modelValue?.providerID === "string" && typeof modelValue.id === "string"
+        ? modelValue.providerID + "/" + modelValue.id
+        : typeof body.model === "string" ? body.model : undefined;
+      const images = Array.isArray(body.images)
+        ? body.images.filter((value): value is string => typeof value === "string")
+        : [];
+      const payload: Record<string, unknown> = {
+        text: prompt,
+        ...(images.length ? { images } : {}),
         ...(typeof body.agent === "string" ? { agent: body.agent } : {}),
         ...(model ? { model } : {}),
-        ...(Array.isArray(body.images) ? { images: body.images.filter((item): item is string => typeof item === "string") } : {}),
-        signal: controller.signal,
-        onEvent: (event) => eventHub.publish(event),
-      });
-      void execution.catch((error) => {
-        log.warn("OpenCode protocol session prompt failed", { sessionId, error: errorMessage(error) });
-      }).finally(() => {
-        if (activeRuns.get(sessionId) === controller) activeRuns.delete(sessionId);
-      });
-      sendJson(res, 200, {
-        data: {
-          id,
-          sessionID: sessionId,
-          time: { created: Date.now() },
-          type: "user",
-          payload: { text: prompt },
-          delivery,
-        },
-      });
+        ...(body.metadata && typeof body.metadata === "object" && !Array.isArray(body.metadata)
+          ? { metadata: body.metadata }
+          : {}),
+      };
+      const admitted = store.enqueueInbox({ id, sessionId, payload, delivery });
+      const controller = activeRuns.get(sessionId);
+      if (body.resume !== false && !controller) {
+        const nextController = new AbortController();
+        activeRuns.set(sessionId, nextController);
+        void startSessionInbox(sessionId, nextController);
+      } else if (controller?.signal.aborted) {
+        const pending = activeRunPromises.get(sessionId);
+        void pending?.finally(() => {
+          if (!shuttingDown && !activeRuns.has(sessionId) && store.listInbox(sessionId).length > 0) {
+            const nextController = new AbortController();
+            activeRuns.set(sessionId, nextController);
+            void startSessionInbox(sessionId, nextController);
+          }
+        });
+      }
+      sendJson(res, 200, { data: protocolInboxItem(admitted) });
       return;
     }
 
@@ -494,9 +600,11 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
     port: actualPort,
     url: `http://${urlHost}:${actualPort}`,
     async close() {
+      shuttingDown = true;
       for (const controller of activeRuns.values()) controller.abort();
       eventHub.close();
       await new Promise<void>((resolvePromise) => server.close(() => resolvePromise()));
+      await Promise.all([...activeRunPromises.values()].map((pending) => pending.catch(() => undefined)));
       await Promise.all([...runtimes.values()].map(async (runtime) => (await runtime).close({ store: false }).catch(() => undefined)));
       if (ownsStore) store.close();
     },
