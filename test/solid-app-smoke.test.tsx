@@ -12,6 +12,7 @@ import { SnapshotStore } from "../src/core/session/snapshots.js";
 import { loadAgents } from "../src/core/agent/agents.js";
 import { createSolidTuiServices } from "../src/tui/solid/bootstrap.js";
 import { SolidTuiApp } from "../src/tui/solid/app.js";
+import { VERSION, BRAND } from "../src/brand.js";
 
 test("Solid TUI root mounts against the real CodeAgent runtime services", async () => {
   const directory = mkdtempSync(join(tmpdir(), "codeagent-solid-tui-"));
@@ -59,7 +60,9 @@ test("Solid TUI root mounts against the real CodeAgent runtime services", async 
         setup.renderer.currentRenderBuffer.withBuffers((cells) => {
           homeText = Array.from(cells.char, (value) => value > 0 ? String.fromCharCode(value & 0xffff) : " ").join("");
         });
-        assert.match(homeText, /CodeAgent/, "Home must render the branded CodeAgent wordmark");
+        assert.match(homeText, new RegExp("CodeAgent\\\\s*·\\\\s*v" + VERSION), "Home must show the actual package version");
+        assert.match(homeText, new RegExp(BRAND.website.replace("https://", "").replace(/[.*+?^${}()|[\\]\\\\]/g, "\\\\assert.match(homeText, /CodeAgent/, "Home must render the branded CodeAgent wordmark");")), "Home must show the source repository");
+        assert.doesNotMatch(homeText, /█▀▀▀|█___|▀▀▀▀/, "Home must not render the legacy ASCII logo");
         assert.doesNotMatch(
           homeText,
           /AI coding agent for your terminal|Start a task/,
