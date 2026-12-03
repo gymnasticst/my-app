@@ -7,7 +7,7 @@ import { VERSION } from "../src/brand.js";
 import { finishChunk, mockConfig, openSse, sseDone, startMockProvider, tempProject, textChunk } from "./helpers.js";
 
 test("serve: headless API authenticates, runs a prompt and lists sessions", async (t) => {
-  const project = tempProject({ "package.json": '{"name":"fixture"}\\n', ".ca/commands/review.md": "---\\ndescription: Review the current changes\\n---\\nReview the current diff and identify risks.\\n" });
+  const project = tempProject({ "package.json": '{"name":"fixture"}\n', ".ca/commands/review.md": "---\ndescription: Review the current changes\n---\nReview the current diff and identify risks.\n" });
   t.after(() => project.cleanup());
   const provider = await startMockProvider((request, res) => {
     openSse(res);
