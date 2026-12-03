@@ -9,6 +9,7 @@ import type { Interface as ToolRegistry } from "../tool.js";
 import * as ReadTool from "./plugin/read.js";
 import * as WriteTool from "./plugin/write.js";
 import * as EditTool from "./plugin/edit.js";
+import * as EditTool from "./plugin/edit.js";
 
 export const registerFilesystem = (registry: Pick<ToolRegistry, "register">, directory: string) =>
   Effect.forEach(
