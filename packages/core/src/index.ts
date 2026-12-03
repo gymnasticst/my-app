@@ -1,3 +1,4 @@
+export * as IntegrationRuntime from "./integration-runtime.js";
 export * as CredentialStore from "./credential-store.js";
 export * as ModelRuntime from "./model-runtime.js";
 export * as AIRuntime from "./ai-runtime.js";
