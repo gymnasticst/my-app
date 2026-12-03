@@ -142,3 +142,38 @@ test("bus log replays to a synced watermark and then follows live durable events
 
   await Effect.runPromise(Effect.provide(program, BusDomain.layer()));
 });
+
+test("bus publishAll commits durable batches atomically with independent aggregate sequences", async () => {
+  const program = Effect.gen(function* () {
+    const bus = yield* BusDomain.Service;
+    const firstSession = SessionID.create();
+    const secondSession = SessionID.create();
+    const published = yield* bus.publishAll([
+      { definition: SessionEvent.Renamed, data: { sessionID: firstSession, title: "First" } },
+      { definition: SessionEvent.Execution.Started, data: { sessionID: firstSession } },
+      { definition: SessionEvent.Renamed, data: { sessionID: secondSession, title: "Other aggregate" } },
+    ]);
+    assert.deepEqual(published.map((event) => event.durable?.seq), [0, 1, 0]);
+    const firstLog = yield* bus.readLog({ aggregateID: firstSession });
+    const secondLog = yield* bus.readLog({ aggregateID: secondSession });
+    assert.equal(firstLog.events.length, 2);
+    assert.equal(secondLog.events.length, 1);
+  });
+  await Effect.runPromise(Effect.provide(program, BusDomain.layer()));
+});
+
+test("bus publishAll rolls back every durable append when one event fails validation", async () => {
+  const program = Effect.gen(function* () {
+    const bus = yield* BusDomain.Service;
+    const sessionID = SessionID.create();
+    const failed = yield* Effect.exit(bus.publishAll([
+      { definition: SessionEvent.Renamed, data: { sessionID, title: "Must roll back" } },
+      { definition: SessionEvent.Execution.Started, data: {} as never },
+    ]));
+    assert.equal(failed._tag, "Failure");
+    const log = yield* bus.readLog({ aggregateID: sessionID });
+    assert.equal(log.events.length, 0);
+    assert.equal(log.synced.seq, undefined);
+  });
+  await Effect.runPromise(Effect.provide(program, BusDomain.layer()));
+});
