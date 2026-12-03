@@ -355,7 +355,7 @@ test("live model resolver is composed with the provider-backed model catalog", a
       const resolver = yield* ModelResolver.Service;
       assert.equal(yield* resolver.fallback(), undefined);
       return yield* resolver.resolve(undefined);
-    })).pipe(Effect.provide(ModelResolver.live)),
+    })).pipe(Effect.provide(ModelResolver.live())),
   );
   assert.equal(result, undefined);
 });
