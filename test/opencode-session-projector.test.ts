@@ -56,8 +56,37 @@ test("session projector rebuilds metadata from ordered durable events without de
       model: { id: "replacement-model", providerID: "test-provider" },
       previous: { id: "test-model", providerID: "test-provider" },
     });
+    yield* store.recordEvent(SessionEvent.MetadataUpdated, {
+      sessionID: session.id,
+      metadata: { source: "test" },
+    });
+    yield* store.recordEvent(SessionEvent.Permissions, {
+      sessionID: session.id,
+      permissions: [{ action: "file.read", resource: "*", effect: "allow" }],
+    });
+    yield* store.recordEvent(SessionEvent.Viewed, {
+      sessionID: session.id,
+      idle: now - 10,
+    });
     yield* store.recordEvent(SessionEvent.Archived, { sessionID: session.id });
     yield* store.recordEvent(SessionEvent.Unarchived, { sessionID: session.id });
+    yield* store.recordEvent(SessionEvent.UsageRecorded, {
+      sessionID: session.id,
+      source: "generate",
+      cost: 0.25,
+      tokens: { input: 12, output: 4, reasoning: 0, cache: { read: 0, write: 0 } },
+    });
+    yield* store.recordEvent(SessionEvent.Moved, {
+      sessionID: session.id,
+      location: { directory: "/tmp/codeagent-moved" },
+      projectID: "global",
+      subpath: "src",
+    });
+    yield* store.recordEvent(SessionEvent.Forked, {
+      sessionID: session.id,
+      parentID: Session.ID.make("ses_parent"),
+      boundary: { type: "through", messageID: user.id },
+    });
     yield* store.close();
     return { sessionID: session.id, messageID: user.id };
   });
@@ -76,6 +105,14 @@ test("session projector rebuilds metadata from ordered durable events without de
     assert.equal(rebuilt?.agent, "reviewer");
     assert.equal(rebuilt?.model?.id, "replacement-model");
     assert.equal(rebuilt?.time.archived, undefined);
+    assert.equal(rebuilt?.metadata?.source, "test");
+    assert.equal(rebuilt?.permissions?.[0]?.effect, "allow");
+    assert.equal(rebuilt?.time.viewed !== undefined, true);
+    assert.equal(rebuilt?.cost, 0.25);
+    assert.equal(rebuilt?.location.directory, "/tmp/codeagent-moved");
+    assert.equal(rebuilt?.subpath, "src");
+    assert.equal(rebuilt?.parentID, "ses_parent");
+    assert.equal(rebuilt?.fork?.boundary.type, "through");
 
     const current = yield* store.get(identifiers.sessionID);
     assert.equal(current?.title, "Renamed projection");
@@ -85,7 +122,7 @@ test("session projector rebuilds metadata from ordered durable events without de
     assert.equal(messages[0]?.id, identifiers.messageID);
 
     const events = yield* store.events(identifiers.sessionID);
-    assert.deepEqual(events.map((event) => event.aggregateVersion), [1, 2, 3, 4, 5, 6]);
+    assert.deepEqual(events.map((event) => event.aggregateVersion), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
     yield* store.close();
   });
 
