@@ -3,7 +3,7 @@ import type { ProviderRegistry } from "../../../core/providers/registry.js";
 import { saveCredential } from "../../../core/auth/store.js";
 import { decodePasteBytes, stripAnsiSequences } from "@opentui/core";
 import { createSignal, onCleanup } from "solid-js";
-import { registerCustomProvider } from "../../../core/providers/custom.js";
+import { discoverCustomProviderModels, registerCustomProvider } from "../../../core/providers/custom.js";
 import { useKeyboard, usePaste, useTerminalDimensions } from "@opentui/solid";
 import { Dialog, DialogLayout } from "./dialog.js";
 import type { ThemeColors } from "../../themes.js";
@@ -159,37 +159,45 @@ export function CustomProviderDialog(props: {
     props.setNotice(undefined);
     props.onCancel();
   };
-  onCleanup(() => { if (saving()) props.setNotice(undefined); });
-  const save = () => {
+  onCleanup(() => { if (saving()) pr  const save = () => {
     if (saving()) return;
     const requestDialog = dialogs.dialog;
     if (!requestDialog || requestDialog.kind !== "providerAdd") return;
     setSaving(true);
-    try {
-      const provider = registerCustomProvider(props.providers, { name: name(), baseURL: baseURL(), apiKey: apiKey() });
-      props.setError(undefined);
-      props.setNotice("Provider " + provider.name + " saved. Discovering models…");
-      void props.providers.listModels(provider.id, { refresh: true }).then((models) => {
+    props.setError(undefined);
+    props.setNotice("Checking endpoint and discovering models…");
+    void (async () => {
+      try {
+        // Do not persist either the provider or its credential until the
+        // endpoint responds with a non-empty live model catalog.
+        const models = await discoverCustomProviderModels({
+          name: name(),
+          baseURL: baseURL(),
+          apiKey: apiKey(),
+        });
         if (dialogs.dialog !== requestDialog) return;
+        const provider = registerCustomProvider(props.providers, {
+          name: name(),
+          baseURL: baseURL(),
+          apiKey: apiKey(),
+        }, models);
         props.setNotice(undefined);
-        if (!models.length) {
-          cancel();
-          props.setError("Provider saved, but " + provider.name + " returned no models from " + provider.baseURL + "/models.");
-          return;
-        }
         props.setError(undefined);
-        cancel();
+        dialogs.close();
         dialogs.open({ kind: "models", query: "", index: 0 }, models.map((id) => ({
-          value: provider.id + "/" + id, label: id, hint: provider.name,
+          value: provider.id + "/" + id,
+          label: id,
+          hint: provider.name,
         })));
-      }).catch((cause) => {
+      } catch (cause) {
         if (dialogs.dialog !== requestDialog) return;
-        cancel();
-        props.setError("Provider saved, but model discovery failed: " + (cause instanceof Error ? cause.message : String(cause)));
-      });
-    } catch (cause) {
-      setSaving(false);
-      props.setError(cause instanceof Error ? cause.message : String(cause));
+        setSaving(false);
+        props.setNotice(undefined);
+        props.setError(cause instanceof Error ? cause.message : String(cause));
+      }
+    })();
+  };
+ : String(cause));
     }
   };
   usePaste((event) => {
