@@ -32,9 +32,50 @@ export interface PublishInput<D extends Event.Definition = Event.Definition> {
   readonly options?: PublishOptions;
 }
 
-export const matchesLocation = (event: Event.Payload, location: Location.Ref): boolean =>
-  event.location?.directory === location.directory &&
-  event.location?.workspaceID === location.workspaceID;
+export const routeEvent = (
+  event: Event.Payload,
+  sessions: Map<string, Location.Ref>,
+): ReadonlyArray<Location.Ref> => {
+  const data = event.data as { readonly sessionID?: string; readonly parentID?: string; readonly location?: Location.Ref };
+  const sessionID = data.sessionID;
+  if (!event.type.startsWith("session.") || !sessionID) return event.location ? [event.location] : [];
+  const unique = (refs: ReadonlyArray<Location.Ref | undefined>) => {
+    const result: Location.Ref[] = [];
+    for (const ref of refs) {
+      if (!ref) continue;
+      if (result.some((item) => item.directory === ref.directory && item.workspaceID === ref.workspaceID)) continue;
+      result.push(ref);
+    }
+    return result;
+  };
+  if (event.type === "session.created") {
+    const location = event.location ?? data.location;
+    if (location) sessions.set(sessionID, location);
+    return unique([location]);
+  }
+  if (event.type === "session.moved") {
+    const previous = sessions.get(sessionID);
+    const next = data.location ?? event.location;
+    if (next) sessions.set(sessionID, next);
+    return unique([previous, next]);
+  }
+  if (event.type === "session.forked") {
+    const inherited = sessions.get(data.parentID ?? "") ?? event.location;
+    if (inherited) sessions.set(sessionID, inherited);
+    return unique([event.location, inherited]);
+  }
+  const location = event.location ?? sessions.get(sessionID);
+  if (location) sessions.set(sessionID, location);
+  if (event.type === "session.deleted") sessions.delete(sessionID);
+  return unique([location]);
+};
+
+export const matchesLocation = (
+  event: Event.Payload,
+  location: Location.Ref,
+  routed: ReadonlyArray<Location.Ref> = event.location ? [event.location] : [],
+): boolean =>
+  routed.some((ref) => ref.directory === location.directory && ref.workspaceID === location.workspaceID);
 
 export type LogItem = Event.Payload | EventLog.Synced;
 
@@ -71,6 +112,9 @@ export const layer = (options: DurableEventLog.Options = {}) => Layer.provide(
       const durableLog = yield* DurableEventLog.Service;
       const events = yield* PubSub.unbounded<Event.Payload>();
       const durableWakes = new Map<string, Set<PubSub.PubSub<void>>>();
+      const sessionLocations = new Map<string, Location.Ref>();
+      const eventRoutes = new WeakMap<Event.Payload, ReadonlyArray<Location.Ref>>();
+      const route = (event: Event.Payload) => eventRoutes.set(event, routeEvent(event, sessionLocations));
 
     const publish: Interface["publish"] = (definition, data, options) =>
       Effect.gen(function* () {
@@ -99,6 +143,7 @@ export const layer = (options: DurableEventLog.Options = {}) => Layer.provide(
                 ...(options?.location ? { location: options.location } : {}),
               }
         ) as Event.Payload<typeof definition>;
+        route(payload);
         if (definition.durability === "durable") {
           const aggregateID = (payload as Event.Payload<Event.DurableDefinition>).durable.aggregateID;
           yield* Effect.forEach(durableWakes.get(aggregateID) ?? [], (wake) => PubSub.publish(wake, undefined), { discard: true });
@@ -147,6 +192,7 @@ export const layer = (options: DurableEventLog.Options = {}) => Layer.provide(
           } as Event.Payload;
         });
         for (const payload of payloads) {
+          route(payload);
           if ("durable" in payload && payload.durable) {
             yield* Effect.forEach(durableWakes.get(payload.durable.aggregateID) ?? [], (wake) => PubSub.publish(wake, undefined), { discard: true });
           }
@@ -166,16 +212,21 @@ export const layer = (options: DurableEventLog.Options = {}) => Layer.provide(
       const subscribeLocation: Interface["subscribeLocation"] = (definition, location) =>
         Stream.filter(
           Stream.fromPubSub(events),
-          (event) => event.type === definition.type && matchesLocation(event, location),
+          (event) => event.type === definition.type && matchesLocation(event, location, eventRoutes.get(event)),
         ) as unknown as Stream.Stream<Event.Payload<typeof definition>>;
 
-      const readLog: Interface["readLog"] = (input) => durableLog.read(input);
+      const readLog: Interface["readLog"] = (input) =>
+        Effect.map(durableLog.read(input), (result) => {
+          for (const event of result.events) route(event);
+          return result;
+        });
       const claim: Interface["claim"] = (aggregateID, ownerID) => durableLog.claim(aggregateID, ownerID);
       const release: Interface["release"] = (aggregateID, ownerID) => durableLog.release(aggregateID, ownerID);
       const owner: Interface["owner"] = (aggregateID) => durableLog.owner(aggregateID);
       const remove: Interface["remove"] = (aggregateID) =>
         Effect.gen(function* () {
           yield* durableLog.remove(aggregateID);
+          sessionLocations.delete(aggregateID);
           yield* Effect.forEach(durableWakes.get(aggregateID) ?? [], (wake) => PubSub.publish(wake, undefined), { discard: true });
         });
 
@@ -204,6 +255,7 @@ export const layer = (options: DurableEventLog.Options = {}) => Layer.provide(
           Effect.gen(function* () {
             const subscription = input.follow ? yield* subscribeDurable(input.aggregateID) : undefined;
             const replay = yield* durableLog.read(input);
+            for (const event of replay.events) route(event);
             const watermark = replay.synced.seq ?? -1;
             let sequence = watermark;
             const initial = Stream.fromIterable([...replay.events, replay.synced] as LogItem[]);
