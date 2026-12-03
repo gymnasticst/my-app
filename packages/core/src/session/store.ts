@@ -15,6 +15,7 @@ import { Event } from "../../../schema/src/event.js";
 import { Session } from "../../../schema/src/session.js";
 import { SessionEvent } from "../../../schema/src/session-event.js";
 import { SessionInbox } from "../../../schema/src/session-inbox.js";
+import { SessionError } from "../../../schema/src/session-error.js";
 import { plan as planInbox, toPromotion, type Boundary as InboxBoundary, type Promotable } from "./inbox.js";
 import { SessionMessage } from "../../../schema/src/session-message.js";
 import * as Bus from "../bus.js";
@@ -57,6 +58,10 @@ export interface Interface {
   readonly list: (options?: ListOptions) => Effect.Effect<Session.Info[]>;
   readonly rename: (id: Session.ID, title: string) => Effect.Effect<Session.Info | undefined>;
   readonly move: (id: Session.ID, input: SessionInbox.MovePayload) => Effect.Effect<Session.Info | undefined>;
+  readonly startExecution: (sessionID: Session.ID) => Effect.Effect<Session.Info | undefined>;
+  readonly succeedExecution: (sessionID: Session.ID) => Effect.Effect<Session.Info | undefined>;
+  readonly failExecution: (sessionID: Session.ID, error: SessionError.Error) => Effect.Effect<Session.Info | undefined>;
+  readonly interruptExecution: (sessionID: Session.ID, reason: "user" | "shutdown" | "superseded" | "inactivity") => Effect.Effect<Session.Info | undefined>;
   readonly delete: (id: Session.ID) => Effect.Effect<boolean>;
   readonly admitInbox: (sessionID: Session.ID, id: SessionMessage.ID, item: SessionInbox.Item) => Effect.Effect<SessionInbox.Info>;
   readonly listInbox: (sessionID: Session.ID) => Effect.Effect<SessionInbox.Info[]>;
@@ -366,6 +371,78 @@ export const layer = (options: Options = {}) =>
               return persistEvent({ aggregateID: id, type: SessionEvent.Moved.type, data: eventData });
             });
             yield* bus.publish(SessionEvent.Moved, eventData, { id: event.id as Event.ID });
+            return updated;
+          });
+        const startExecution: Interface["startExecution"] = (sessionID) =>
+          Effect.gen(function* () {
+            const session = yield* get(sessionID);
+            if (!session || session.time.busy) return session;
+            const now = DateTime.makeUnsafe(Date.now());
+            const { outcome: previousOutcome, ...base } = session;
+            void previousOutcome;
+            const updated = { ...base, time: { ...session.time, busy: now, updated: now } };
+            const eventData = { sessionID };
+            const event = transaction(() => {
+              db.prepare("UPDATE sessions SET updated_at = ?, payload = ? WHERE id = ?")
+                .run(DateTime.toEpochMillis(now), JSON.stringify(encodeSessionForStorage(updated)), sessionID);
+              return persistEvent({ aggregateID: sessionID, type: SessionEvent.Execution.Started.type, data: eventData });
+            });
+            yield* bus.publish(SessionEvent.Execution.Started, eventData, { id: event.id as Event.ID });
+            return updated;
+          });
+
+        const succeedExecution: Interface["succeedExecution"] = (sessionID) =>
+          Effect.gen(function* () {
+            const session = yield* get(sessionID);
+            if (!session || !session.time.busy) return session;
+            const now = DateTime.makeUnsafe(Date.now());
+            const { busy: previousBusy, ...time } = session.time;
+            void previousBusy;
+            const updated = { ...session, outcome: "succeeded" as const, time: { ...time, idle: now, updated: now } };
+            const eventData = { sessionID };
+            const event = transaction(() => {
+              db.prepare("UPDATE sessions SET updated_at = ?, payload = ? WHERE id = ?")
+                .run(DateTime.toEpochMillis(now), JSON.stringify(encodeSessionForStorage(updated)), sessionID);
+              return persistEvent({ aggregateID: sessionID, type: SessionEvent.Execution.Succeeded.type, data: eventData });
+            });
+            yield* bus.publish(SessionEvent.Execution.Succeeded, eventData, { id: event.id as Event.ID });
+            return updated;
+          });
+
+        const failExecution: Interface["failExecution"] = (sessionID, error) =>
+          Effect.gen(function* () {
+            const session = yield* get(sessionID);
+            if (!session || !session.time.busy) return session;
+            const normalized = Schema.decodeUnknownSync(SessionError.Error)(error);
+            const now = DateTime.makeUnsafe(Date.now());
+            const { busy: previousBusy, ...time } = session.time;
+            void previousBusy;
+            const updated = { ...session, outcome: "failed" as const, time: { ...time, idle: now, updated: now } };
+            const eventData = { sessionID, error: normalized };
+            const event = transaction(() => {
+              db.prepare("UPDATE sessions SET updated_at = ?, payload = ? WHERE id = ?")
+                .run(DateTime.toEpochMillis(now), JSON.stringify(encodeSessionForStorage(updated)), sessionID);
+              return persistEvent({ aggregateID: sessionID, type: SessionEvent.Execution.Failed.type, data: eventData });
+            });
+            yield* bus.publish(SessionEvent.Execution.Failed, eventData, { id: event.id as Event.ID });
+            return updated;
+          });
+
+        const interruptExecution: Interface["interruptExecution"] = (sessionID, reason) =>
+          Effect.gen(function* () {
+            const session = yield* get(sessionID);
+            if (!session || !session.time.busy) return session;
+            const now = DateTime.makeUnsafe(Date.now());
+            const { busy: previousBusy, ...time } = session.time;
+            void previousBusy;
+            const updated = { ...session, outcome: "interrupted" as const, time: { ...time, idle: now, updated: now } };
+            const eventData = { sessionID, reason };
+            const event = transaction(() => {
+              db.prepare("UPDATE sessions SET updated_at = ?, payload = ? WHERE id = ?")
+                .run(DateTime.toEpochMillis(now), JSON.stringify(encodeSessionForStorage(updated)), sessionID);
+              return persistEvent({ aggregateID: sessionID, type: SessionEvent.Execution.Interrupted.type, data: eventData });
+            });
+            yield* bus.publish(SessionEvent.Execution.Interrupted, eventData, { id: event.id as Event.ID });
             return updated;
           });
         const remove: Interface["delete"] = (sessionID) =>
@@ -821,7 +898,7 @@ export const layer = (options: Options = {}) =>
             return projection;
           }));
 
-        return Service.of({ create, get, list, rename, move, delete: remove, admitInbox, listInbox, cancelInbox, completeInboxControl, setInboxDelivery, rebuildInbox, inboxBoundary, promoteInbox, appendMessage, messages, events, recordEvent, rebuild, close });
+        return Service.of({ create, get, list, rename, move, startExecution, succeedExecution, failExecution, interruptExecution, delete: remove, admitInbox, listInbox, cancelInbox, completeInboxControl, setInboxDelivery, rebuildInbox, inboxBoundary, promoteInbox, appendMessage, messages, events, recordEvent, rebuild, close });
       }),
     ),
     Bus.layer,
