@@ -16,7 +16,7 @@ Final invariant: one OpenCode-derived application/runtime adapted for CodeAgent 
 | Domain | Upstream source area | CodeAgent destination | Current status | Required evidence |
 | --- | --- | --- | --- | --- |
 | Application/bootstrap | `packages/cli`, `packages/core`, `packages/server` | To be mapped | Missing — full port not started | Entrypoint/runtime graph and lifecycle integration tests |
-| Core schema and event contracts | `packages/schema/src` | `packages/schema/src` | Partial — Event definitions, IDs, Location, Project and Permission schemas ported; provider/model/session/message schemas and full event catalog missing | Effect schema decode/encode tests, event-version inventory tests and package boundary build |
+| Core schema and event contracts | `packages/schema/src` | `packages/schema/src` | Partial — Event, IDs, Location, Project, Permission, Provider, Integration, Credential, Connection, Form, Shell, Skill, Money, TokenUsage and SessionError schemas ported; Model, Agent, Session and Message schemas and full event catalog remain missing | Effect schema decode/encode tests, event-version inventory tests and package boundary build |
 | TUI runtime and routes | `packages/tui/src` | `src/tui/solid` (transitional) | Partial — current SolidJS UI is not 1:1 | Source-to-component map, matching terminal captures, PTY interaction tests |
 | Backend/server/API | `packages/server/src` | `src/server` (legacy) | Missing — replace, do not wrap | Request/event contract tests and end-to-end server tests |
 | Agent loop and context | `packages/core/src/agent*`, session/context modules | `src/core/agent`, `src/core/context` (legacy) | Missing — replace | Streaming/tool-loop, compaction, cancellation and session lifecycle tests |
