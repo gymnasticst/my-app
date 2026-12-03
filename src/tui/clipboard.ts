@@ -2,16 +2,58 @@ import {
   createClipboard,
   createHostClipboard,
   createRendererClipboardAdapter,
+  decodePasteBytes,
+  type ClipboardService as CoreClipboardService,
   type RendererClipboardBoundary,
 } from "@opentui/core";
 
-export function createTuiClipboard(renderer: RendererClipboardBoundary) {
+export type ClipboardContent = Readonly<{ data: string; mime: string }>;
+export type TuiClipboardService = Readonly<{
+  read(): Promise<ClipboardContent | undefined>;
+  write(text: string): Promise<void>;
+  dispose(): Promise<void>;
+}>;
+
+export function createTuiClipboard(renderer: RendererClipboardBoundary): TuiClipboardService {
   const clipboard = createClipboard({
     host: createHostClipboard(),
     terminal: createRendererClipboardAdapter(renderer),
   });
+  return createClipboardAdapter(clipboard);
+}
 
+export function createClipboardAdapter(clipboard: CoreClipboardService): TuiClipboardService {
   return {
+    async read(): Promise<ClipboardContent | undefined> {
+      const result = await clipboard.read({
+        preferredTypes: ["image/png", "text/plain"],
+        selection: "clipboard",
+      });
+      if (result.status !== "read") {
+        if (result.status === "failed") throw result.error;
+        if (result.status === "timed-out") throw new Error("Clipboard read timed out");
+        if (result.status === "unsupported") throw new Error("Clipboard read is not supported on this system");
+        if (result.status === "limit-exceeded") {
+          throw new RangeError("Clipboard content exceeded configured read or image conversion limits");
+        }
+        return undefined;
+      }
+
+      if (result.representation.mimeType === "image/png") {
+        return {
+          data: Buffer.from(result.representation.bytes).toString("base64"),
+          mime: result.representation.mimeType,
+        };
+      }
+      if (result.representation.mimeType === "text/plain") {
+        if (result.representation.bytes.length === 0) return undefined;
+        return {
+          data: decodePasteBytes(result.representation.bytes),
+          mime: result.representation.mimeType,
+        };
+      }
+      throw new Error(`Unexpected clipboard MIME type: ${result.representation.mimeType}`);
+    },
     async write(text: string): Promise<void> {
       const result = await clipboard.writeText(text.replaceAll("\\0", ""), {
         destination: "all-available",
