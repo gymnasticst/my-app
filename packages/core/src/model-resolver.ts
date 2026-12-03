@@ -123,8 +123,17 @@ export const fromCatalog = (dependencies: {
           modelID: model.id,
         }));
       const load = dependencies.loadPackage ?? Provider.loadPackage;
+      const settings = Provider.nativeSettings(
+        (model.settings ?? {}) as ProviderSchema.Settings,
+      );
+      const packageSettings = {
+        ...settings,
+        ...(model.canonical === undefined ? {} : { provider: model.canonical }),
+        ...(model.headers === undefined ? {} : { headers: model.headers }),
+        ...(model.body === undefined ? {} : { body: model.body }),
+      };
       return load(specifier).pipe(
-        Effect.map((providerPackage) => providerPackage.model(model.id, model.settings)),
+        Effect.map((providerPackage) => providerPackage.model(model.modelID ?? model.id, packageSettings)),
       );
     },
   });
