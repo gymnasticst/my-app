@@ -1,5 +1,5 @@
 /** @jsxImportSource @opentui/solid */
-import { TextareaRenderable, type KeyEvent } from "@opentui/core";
+import { decodePasteBytes, TextareaRenderable, type KeyEvent, type PasteEvent } from "@opentui/core";
 import { createEffect, onCleanup } from "solid-js";
 import { recordTuiTestState } from "../../test-state.js";
 import type { ThemeColors } from "../../themes.js";
@@ -105,6 +105,19 @@ export function PromptComposer(props: {
           { name: "kpenter", action: "submit" },
           { name: "kpenter", shift: true, action: "newline" },
         ]}
+        onPaste={(event: PasteEvent) => {
+          if (props.disabled) {
+            event.preventDefault();
+            return;
+          }
+          // Match OpenCode's paste boundary: normalize terminal-specific
+          // CRLF/CR sequences before inserting text into the prompt buffer.
+          const text = decodePasteBytes(event.bytes).replace(/\r\n/g, "\n").replace(/\r/g, "\n");
+          if (event.bytes.byteLength === 0 || !input || text.length === 0) return;
+          event.preventDefault();
+          input.insertText(text);
+          props.onChange?.(input.plainText, input.cursorOffset);
+        }}
         onKeyDown={(event: KeyEvent) => {
           if (event.name === "escape" && props.onInterrupt) {
             event.preventDefault();
