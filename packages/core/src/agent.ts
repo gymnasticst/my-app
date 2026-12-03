@@ -7,7 +7,7 @@
  */
 import { Array, Context, Effect, Layer, Types } from "effect"
 import { Agent } from "../../schema/src/agent.js"
-import { Bus } from "./bus.js"
+import * as Bus from "./bus.js"
 import { State } from "./state.js"
 
 export const ID = Agent.ID
