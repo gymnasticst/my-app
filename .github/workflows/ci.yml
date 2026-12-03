@@ -40,7 +40,9 @@ jobs:
       - name: Build
         run: npm run build
       - name: Check installer shell syntax
-        run: bash -n install.sh
+        run: |
+          bash -n install.sh
+          bash -n scripts/path.sh
       - name: Install CodeAgent from the public source archive
         env:
           CODEAGENT_REF: ${{ github.sha }}
