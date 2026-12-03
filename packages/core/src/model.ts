@@ -295,7 +295,7 @@ const layer = Layer.effect(
   }),
 );
 
-export const live = Layer.provide(layer, Provider.live);
+export const live = Layer.provide(layer, Layer.provideMerge(Provider.catalog, Bus.layer()));
 
 export function supportsText(model: Pick<Info, "capabilities">) {
   return (
