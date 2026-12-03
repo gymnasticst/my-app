@@ -236,3 +236,44 @@ test("integration runtime completes OAuth code attempts, refreshes tokens and re
   assert.equal(result.afterRemove, undefined);
   assert.equal(revoked, true);
 });
+
+test("integration runtime submits pasted redirects for automatic OAuth attempts", async (t) => {
+  const directory = mkdtempSync(join(tmpdir(), "codeagent-oauth-auto-"));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const path = join(directory, "ca.db");
+  const methodID = IntegrationMethodID.make("browser-login");
+  const redirect = "http://localhost:1455/callback?code=authorization-code";
+  let submitted: string | undefined;
+
+  await Effect.runPromise(Effect.gen(function* () {
+    const integrations = yield* IntegrationRuntime.Service;
+    const method = { id: methodID, type: "oauth" as const, label: "Browser login" };
+    yield* integrations.register({
+      id: integrationID,
+      name: "OpenAI",
+      methods: [method],
+      implementations: [{
+        integrationID,
+        method,
+        authorize: () => Effect.succeed({
+          mode: "auto" as const,
+          url: "https://auth.example.test/authorize",
+          instructions: "Open the authorization URL, then paste the localhost redirect here",
+          callback: Effect.never,
+          submit: (value: string) => Effect.sync(() => { submitted = value; }),
+        }),
+      }],
+    });
+
+    const attempt = yield* integrations.oauth.connect({ integrationID, methodID });
+    assert.equal(attempt.mode, "auto");
+    assert.equal(attempt.paste, true);
+    yield* integrations.oauth.complete({
+      integrationID,
+      attemptID: attempt.attemptID,
+      code: redirect,
+    });
+    assert.equal(submitted, redirect);
+    yield* integrations.oauth.cancel({ integrationID, attemptID: attempt.attemptID });
+  }).pipe(Effect.provide(IntegrationRuntime.live({ path }))));
+});
