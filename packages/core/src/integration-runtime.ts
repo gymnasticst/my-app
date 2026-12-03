@@ -14,6 +14,7 @@ import { Integration as IntegrationSchema } from "../../schema/src/integration.j
 import type { Form } from "../../schema/src/form.js";
 import * as Bus from "./bus.js";
 import * as CredentialStore from "./credential-store.js";
+import * as Form from "./form.js";
 
 export const ID = IntegrationSchema.ID;
 export type ID = IntegrationSchema.ID;
@@ -52,6 +53,15 @@ export class CredentialUnavailableError extends Schema.TaggedError<CredentialUna
   }
 }
 
+export class InvalidAnswerError extends Schema.TaggedError<InvalidAnswerError>()(
+  "IntegrationRuntime.InvalidAnswerError",
+  { integrationID: ID, methodID: Schema.String, message: Schema.String },
+) {
+  override get message() {
+    return `Invalid answer for ${this.integrationID}/${this.methodID}: ${this.message}`;
+  }
+}
+
 export interface Interface {
   readonly register: (input: {
     readonly id: ID;
@@ -70,7 +80,7 @@ export interface Interface {
       readonly key: string;
       readonly answer?: Form.Answer;
       readonly label?: string;
-    }) => Effect.Effect<CredentialStore.StoredInfo, MethodNotFoundError | FormFlowUnavailableError>;
+    }) => Effect.Effect<CredentialStore.StoredInfo, MethodNotFoundError | FormFlowUnavailableError | InvalidAnswerError>;
     readonly external: (input: {
       readonly integrationID: ID;
       readonly methodID: MethodID;
@@ -183,10 +193,23 @@ export const layer = Layer.effect(
           integrationID: input.integrationID,
           methodID: "key",
         });
-        if (method.form || (input.answer && Object.keys(input.answer).length > 0)) return yield* new FormFlowUnavailableError({
-          integrationID: input.integrationID,
-          methodID: "key",
-        });
+        if (method.form) {
+          if (!input.answer) return yield* new FormFlowUnavailableError({
+            integrationID: input.integrationID,
+            methodID: "key",
+          });
+          const invalid = Form.validateAnswer(method.form, input.answer);
+          if (invalid) return yield* new InvalidAnswerError({
+            integrationID: input.integrationID,
+            methodID: "key",
+            message: invalid,
+          });
+        } else if (input.answer && Object.keys(input.answer).length > 0) {
+          return yield* new FormFlowUnavailableError({
+            integrationID: input.integrationID,
+            methodID: "key",
+          });
+        }
         if (!input.key.trim()) return yield* new FormFlowUnavailableError({
           integrationID: input.integrationID,
           methodID: "key",
@@ -214,10 +237,23 @@ export const layer = Layer.effect(
           integrationID: input.integrationID,
           methodID: input.methodID,
         });
-        if (method.form || (input.answer && Object.keys(input.answer).length > 0)) return yield* new FormFlowUnavailableError({
-          integrationID: input.integrationID,
-          methodID: input.methodID,
-        });
+        if (method.form) {
+          if (!input.answer) return yield* new FormFlowUnavailableError({
+            integrationID: input.integrationID,
+            methodID: input.methodID,
+          });
+          const invalid = Form.validateAnswer(method.form, input.answer);
+          if (invalid) return yield* new InvalidAnswerError({
+            integrationID: input.integrationID,
+            methodID: input.methodID,
+            message: invalid,
+          });
+        } else if (input.answer && Object.keys(input.answer).length > 0) {
+          return yield* new FormFlowUnavailableError({
+            integrationID: input.integrationID,
+            methodID: input.methodID,
+          });
+        }
         const credential = yield* credentials.create({
           integrationID: input.integrationID,
           label: input.label,
