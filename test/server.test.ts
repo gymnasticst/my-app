@@ -59,6 +59,25 @@ test("serve: headless API authenticates, runs a prompt and lists sessions", asyn
   assert.equal(protocolProviderBody.data.id, "mock");
   assert.equal(protocolProviderBody.data.package, "@opencode/ai/providers/openai-compatible");
 
+  const protocolAgents = await fetch(`${server.url}/api/agent`, { headers: auth });
+  assert.equal(protocolAgents.status, 200);
+  const protocolAgentsBody = await protocolAgents.json() as { location: { directory: string }; data: Array<{ id: string; mode: string; hidden: boolean; request: { settings: object; headers: object; body: object }; permissions: Array<{ action: string; resource: string; effect: string }> }> };
+  assert.equal(protocolAgentsBody.location.directory, project.directory);
+  assert.ok(protocolAgentsBody.data.some((agent) => agent.id === "build" && agent.mode === "primary"));
+  const planAgent = protocolAgentsBody.data.find((agent) => agent.id === "plan");
+  assert.ok(planAgent);
+  assert.equal(planAgent.hidden, false);
+  assert.ok(planAgent.permissions.some((rule) => rule.action === "edit" && rule.effect === "deny"));
+
+  const protocolAgent = await fetch(`${server.url}/api/agent/build`, { headers: auth });
+  assert.equal(protocolAgent.status, 200);
+  const protocolAgentBody = await protocolAgent.json() as { data: { id: string; request: { settings: object; headers: object; body: object } } };
+  assert.equal(protocolAgentBody.data.id, "build");
+  assert.deepEqual(protocolAgentBody.data.request, { settings: {}, headers: {}, body: {} });
+
+  const missingProtocolAgent = await fetch(`${server.url}/api/agent/not-real`, { headers: auth });
+  assert.equal(missingProtocolAgent.status, 404);
+
   const protocolModels = await fetch(`${server.url}/api/model`, { headers: auth });
   assert.equal(protocolModels.status, 200);
   const protocolModelsBody = await protocolModels.json() as { location: { directory: string }; data: Array<{ id: string; providerID: string; capabilities: { tools: boolean; input: string[] }; limit: { context: number; output: number } }> };
