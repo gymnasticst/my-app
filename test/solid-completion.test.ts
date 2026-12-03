@@ -58,3 +58,29 @@ test("OpenCode prompt parser preserves and strips file line ranges", () => {
   assert.equal(stripFileLineRange("src/main.ts#12-18"), "src/main.ts");
   assert.equal(stripFileLineRange("src/main.ts#invalid"), "src/main.ts#invalid");
 });
+
+test("typing a lone slash opens the complete built-in slash command catalogue", () => {
+  const controller = createCompletionController(process.cwd(), []);
+  const result = controller.compute("/", 1);
+  assert.ok(result);
+  assert.equal(result.kind, "command");
+  assert.equal(result.start, 0);
+  assert.equal(result.end, 1);
+  assert.ok(result.items.includes("/model"));
+  assert.ok(result.items.includes("/settings"));
+  assert.ok(result.items.includes("/quit"));
+});
+
+test("slash completion is dismissed after the user starts command arguments", () => {
+  const controller = createCompletionController(process.cwd(), []);
+  assert.equal(controller.compute("/model ", 7), undefined);
+  assert.equal(controller.compute("please /model", 13), undefined);
+});
+
+test("slash completion follows the cursor and does not include text after it", () => {
+  const controller = createCompletionController(process.cwd(), []);
+  const result = controller.compute("/models --fast", 4);
+  assert.ok(result);
+  assert.ok(result.items.includes("/model"));
+  assert.equal(result.end, 3);
+});
