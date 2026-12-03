@@ -36,7 +36,7 @@ export interface TuiKeyboardDependencies {
   setNotice: Setter<string | undefined>;
   composer: Accessor<PromptComposerHandle | undefined>;
   completion: Accessor<CompletionState | undefined>;
-  acceptCompletion(direction?: number, forcedIndex?: number): void;
+  acceptCompletion(forcedIndex?: number): void;
   moveCompletion(direction: -1 | 1): boolean;
   appConfig: Accessor<Config>;
   cancelRun(): void;
@@ -134,7 +134,7 @@ export function registerTuiKeyboard(deps: TuiKeyboardDependencies): void {
     if (eventType === "press" && composer()?.isFocused() && key.name === "tab" && completion()) {
       key.preventDefault();
       key.stopPropagation();
-      acceptCompletion(key.shift ? -1 : 1);
+      acceptCompletion();
       return;
     }
     const typed = key.name;
