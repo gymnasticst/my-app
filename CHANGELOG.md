@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.16.0] - 2026-12-03
+
+### Added
+- Added atomic durable batch append and Bus `publishAll`, preserving per-aggregate sequence allocation and rolling back the complete durable batch when any event fails schema validation.
+- Added durable aggregate ownership claims with exclusive owner checks, owner inspection and owner-scoped release.
+- Added aggregate removal that clears event history, sequence state and ownership, allowing a fresh aggregate lifecycle.
+- Added tests for independent sequence allocation across batch aggregates, transaction rollback, ownership conflicts, safe release and aggregate removal.
+
+### Verification
+- GitHub Actions CI #1771 passed: typecheck, full test suite, build, installer validation, public archive installation and uninstall.
+- Remaining Bus parity work includes location-aware routing, process-wide database ownership, transactional projectors for all aggregate domains, owner-aware append enforcement, batch handling for already-committed mixed events and upstream event routing semantics.
+
 ## [0.15.0] - 2026-12-03
 
 ### Added
