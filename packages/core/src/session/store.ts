@@ -113,6 +113,39 @@ function decodeMessageFromStorage(value: unknown): SessionMessage.Info {
   return decodeMessage(value);
 }
 
+
+function slug(value: string | undefined): string {
+  return (value ?? "new session")
+    .normalize("NFKD")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "")
+    .slice(0, 64) || "new-session";
+}
+
+function readEvents(db: DatabaseSync, sessionID: Session.ID): StoredEvent[] {
+  return db.prepare(
+    "SELECT id, aggregate_id, aggregate_version, type, created, payload FROM session_events WHERE aggregate_id = ? ORDER BY aggregate_version ASC",
+  ).all(sessionID).map((row) => {
+    const value = row as {
+      id: string;
+      aggregate_id: string;
+      aggregate_version: number;
+      type: string;
+      created: number;
+      payload: string;
+    };
+    return {
+      id: value.id,
+      aggregateID: value.aggregate_id,
+      aggregateVersion: value.aggregate_version,
+      type: value.type,
+      created: value.created,
+      data: JSON.parse(value.payload) as unknown,
+    };
+  });
+}
+
 export const layer = (options: Options = {}) =>
   Layer.provide(
     Layer.effect(
