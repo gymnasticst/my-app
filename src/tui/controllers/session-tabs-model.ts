@@ -90,6 +90,7 @@ export function reopenSessionTab(stack: readonly ClosedSessionTab[], tabs: reado
     const index = sessionID ? remaining.findIndex((entry) => entry.tab.sessionID === sessionID) : remaining.length - 1
     if (index === -1) break
     const [entry] = remaining.splice(index, 1)
+    if (!entry) continue
     if (tabs.some((tab) => tab.sessionID === entry.tab.sessionID)) continue
     const next = [...tabs]
     next.splice(Math.min(entry.index, tabs.length), 0, entry.tab)
@@ -102,8 +103,10 @@ export function moveSessionTab(tabs: SessionTab[], sessionID: string, index: num
   const from = tabs.findIndex((tab) => tab.sessionID === sessionID)
   const to = Math.max(0, Math.min(tabs.length - 1, index))
   if (from === -1 || from === to) return tabs
+  const moved = tabs[from]
+  if (!moved) return tabs
   const next = tabs.filter((tab) => tab.sessionID !== sessionID)
-  next.splice(to, 0, tabs[from])
+  next.splice(to, 0, moved)
   return next
 }
 
@@ -119,7 +122,7 @@ export function cycleSessionTab(
   return Array.from(
     { length: tabs.length },
     (_, offset) => tabs[(start + direction * (offset + 1) + tabs.length * 2) % tabs.length],
-  ).find(matches)
+  ).filter((tab): tab is SessionTab => tab !== undefined).find(matches)
 }
 
 // In-memory navigation history is bounded so a long-lived TUI does not accumulate one entry per
