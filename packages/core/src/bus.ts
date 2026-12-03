@@ -64,7 +64,7 @@ export const layer = (options: DurableEventLog.Options = {}) => Layer.provide(
               }
         ) as Event.Payload<typeof definition>;
         if (definition.durability === "durable") {
-          const aggregateID = payload.durable.aggregateID;
+          const aggregateID = (payload as Event.Payload<Event.DurableDefinition>).durable.aggregateID;
           yield* Effect.forEach(durableWakes.get(aggregateID) ?? [], (wake) => PubSub.publish(wake, undefined), { discard: true });
         }
         yield* PubSub.publish(events, payload);
