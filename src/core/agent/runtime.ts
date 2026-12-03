@@ -4,7 +4,7 @@ import type { Config } from "../config/schema.js";
 import { loadConfig, type LoadedConfig } from "../config/loader.js";
 import { SessionStore } from "../session/db.js";
 import { SnapshotStore, type Snapshot } from "../session/snapshots.js";
-import type { FilePart, Part, Session, SessionMessage, TextPart, ToolPart, TodoItem } from "../session/model.js";
+import type { FilePart, Part, Session, SessionInboxItem, SessionMessage, TextPart, ToolPart, TodoItem } from "../session/model.js";
 import { ProviderRegistry, type ResolvedModel } from "../providers/registry.js";
 import type { ProviderToolCall } from "../providers/types.js";
 import { ToolRegistry, type Tool, type ToolContext, type ToolResult } from "../tools/types.js";
