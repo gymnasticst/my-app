@@ -21,7 +21,7 @@ export const Color = Agent.Color
 export const Info = Agent.Info
 export type Info = Agent.Info
 
-export { Event } from "@opencode/schema/agent"
+export { Event } from "../../schema/src/agent.js"
 
 export interface Selection {
   readonly id: ID
