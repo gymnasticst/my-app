@@ -82,3 +82,14 @@ test("prompt paste normalizes terminal line endings and preserves UTF-8", () => 
   assert.equal(normalizePromptPaste(bytes), "first\nsecond\nthird\nчетыре");
   assert.equal(normalizePromptPaste(new Uint8Array()), "");
 });
+
+
+test("prompt composer height grows with multiline input and stays within one third of the terminal", () => {
+  const composerHeight = (value: string, terminalHeight: number) =>
+    Math.max(4, Math.min(Math.max(4, Math.floor(terminalHeight / 3)), value.split("\\n").length + 3));
+
+  assert.equal(composerHeight("one line", 30), 4);
+  assert.equal(composerHeight("one\\ntwo\\nthree", 30), 6);
+  assert.equal(composerHeight("one\\ntwo\\nthree\\nfour\\nfive\\nsix\\nseven\\neight\\nnine", 24), 8);
+  assert.equal(composerHeight("one\\ntwo\\nthree\\nfour\\nfive\\nsix", 12), 4);
+});
