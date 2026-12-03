@@ -148,6 +148,24 @@ test("serve: headless API authenticates, runs a prompt and lists sessions", asyn
   assert.deepEqual(protocolMessagesBody.data.map((message) => message.type), ["user", "assistant"]);
   assert.equal(protocolMessagesBody.cursor.previous, null);
 
+  const protocolPrompt = await fetch(`${server.url}/api/session/${result.sessionId}/prompt`, {
+    method: "POST",
+    headers: { ...auth, "content-type": "application/json" },
+    body: JSON.stringify({ text: "second protocol prompt" }),
+  });
+  assert.equal(protocolPrompt.status, 200);
+  const protocolPromptBody = await protocolPrompt.json() as { data: { id: string; sessionID: string; type: string; payload: { text: string }; delivery: string } };
+  assert.equal(protocolPromptBody.data.sessionID, result.sessionId);
+  assert.equal(protocolPromptBody.data.type, "user");
+  assert.equal(protocolPromptBody.data.payload.text, "second protocol prompt");
+  assert.equal(protocolPromptBody.data.delivery, "steer");
+
+  const protocolInterrupt = await fetch(`${server.url}/api/session/${result.sessionId}/interrupt`, {
+    method: "POST",
+    headers: auth,
+  });
+  assert.equal(protocolInterrupt.status, 204);
+
   const createdProtocolSession = await fetch(`${server.url}/api/session`, {
     method: "POST",
     headers: { ...auth, "content-type": "application/json" },
