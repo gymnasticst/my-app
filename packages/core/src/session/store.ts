@@ -132,6 +132,22 @@ export const layer = (options: Options = {}) =>
           (database) => Effect.sync(() => database.close()),
         );
 
+        const transaction = <A>(run: () => A): A => {
+          db.exec("BEGIN IMMEDIATE");
+          try {
+            const result = run();
+            db.exec("COMMIT");
+            return result;
+          } catch (error) {
+            try {
+              db.exec("ROLLBACK");
+            } catch {
+              // Preserve the original transaction failure.
+            }
+            throw error;
+          }
+        };
+
         const persistEvent = (input: {
           readonly aggregateID: Session.ID;
           readonly type: string;
@@ -162,7 +178,7 @@ export const layer = (options: Options = {}) =>
               ...(session.model ? { model: session.model } : {}),
               version: "0.3.0",
             };
-            const event = db.transaction(() => {
+            const event = transaction(() => {
               db.prepare(
                 "INSERT INTO sessions (id, project_id, created_at, updated_at, payload) VALUES (?, ?, ?, ?, ?)",
               ).run(session.id, session.projectID, session.time.created, session.time.updated, JSON.stringify(session));
