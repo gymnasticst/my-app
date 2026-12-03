@@ -7,6 +7,8 @@ import { loadAgents } from "../../core/agent/agents.js";
 import { newId } from "../../util/ids.js";
 import type { Session, SessionMessage } from "../../core/session/model.js";
 import type { SessionStore } from "../../core/session/db.js";
+import type { SnapshotStore } from "../../core/session/snapshots.js";
+import { createSessionDiff } from "./session-diff.js";
 import { appPaths, ensureDir } from "../../util/paths.js";
 import type { VERSION } from "../../brand.js";
 
@@ -18,6 +20,7 @@ export interface OpenCodeSessionApiOptions {
   serverUrl: string;
   version: typeof VERSION;
   store: SessionStore;
+  snapshots: SnapshotStore;
   providers: ProviderRegistry;
   config: Config;
   activeSessionIds?: string[];
@@ -200,7 +203,7 @@ export function handleOpenCodeSessionApi(options: OpenCodeSessionApiOptions): Re
     return json({ data: sessionInfo(session, options) });
   }
 
-  const sessionMatch = /^\/api\/session\/([^/]+)(?:\/(message)(?:\/([^/]+))?|\/(agent|model|fork|context))?$/.exec(path);
+  const sessionMatch = /^\/api\/session\/([^/]+)(?:\/(message)(?:\/([^/]+))?|\/(agent|model|fork|context|diff))?$/.exec(path);
   if (!sessionMatch) return undefined;
   const id = decodeURIComponent(sessionMatch[1]!);
   const session = store.getSession(id);
@@ -223,6 +226,27 @@ export function handleOpenCodeSessionApi(options: OpenCodeSessionApiOptions): Re
   if (action === "context" && method === "GET") {
     const messages = store.listMessages(id).map((message) => sessionMessage(message, session, options));
     return json({ data: messages });
+  }
+
+  if (action === "diff" && method === "GET") {
+    const rawContext = url.searchParams.get("context");
+    let context: number | undefined;
+    if (rawContext !== null) {
+      if (!/^\\d+$/.test(rawContext) || !Number.isSafeInteger(Number(rawContext))) {
+        return json({ name: "InvalidRequestError", message: "context must be a non-negative integer" }, 400);
+      }
+      context = Number(rawContext);
+    }
+    const result = createSessionDiff({
+      session,
+      messages: store.listMessages(id),
+      snapshots: options.snapshots,
+      from: url.searchParams.get("from") ?? undefined,
+      to: url.searchParams.get("to") ?? undefined,
+      context,
+    });
+    if ("error" in result) return json(result.error, result.error.status);
+    return json({ data: result.data });
   }
   if (action === "agent" && method === "POST") {
     const agent = options.body?.agent;
