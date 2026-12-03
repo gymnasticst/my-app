@@ -86,7 +86,7 @@ export const make = <HookError = never>(dependencies: {
       }),
     );
 
-  const select: Interface<Resolved, ResolverError | HookError>["select"] = (session) =>
+  const select: Interface<HookError>["select"] = (session) =>
     Effect.gen(function* () {
       if (session.model) {
         const selected = yield* find(session.model);
