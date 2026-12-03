@@ -62,6 +62,7 @@ async function compileTree(sourceRoot, outputRoot) {
 await rm(dist, { recursive: true, force: true });
 await mkdir(dist, { recursive: true });
 await compileTree(join(root, "src"), dist);
+await compileTree(join(root, "packages/schema/src"), join(dist, "packages/schema/src"));
 
 if (includeTests) {
   const compiledSource = await listFiles(dist);
