@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Schema } from "effect";
-import { Artifact, Command, Connection, Credential, Event, FileSystem, Form, InstallationEvent, Integration, LLM, Location, LocationEvent, LspEvent, Mcp, McpEvent, ModelCompatibility, Money, Permission, Plugin, Project, ProjectID, PromptInput, Provider, Pty, Question, ServerEvent, SessionError, SessionID, SessionStats, SessionStatusEvent, SessionTransfer, Shell, Skill, TokenUsage, TuiEvent, UsageLimits, Vcs, VcsEvent, Worktree, WorktreeEvent, Workspace, WorkspaceID } from "../packages/schema/src/index.js";
+import { Artifact, Command, Config, Connection, Credential, Event, FileSystem, Form, InstallationEvent, Integration, LLM, Location, LocationEvent, LspEvent, Mcp, McpEvent, ModelCompatibility, Money, Permission, Plugin, Project, ProjectID, PromptInput, Provider, Pty, Question, ServerEvent, SessionError, SessionID, SessionStats, SessionStatusEvent, SessionTransfer, Shell, Skill, TokenUsage, TuiEvent, UsageLimits, Vcs, VcsEvent, Worktree, WorktreeEvent, Workspace, WorkspaceID } from "../packages/schema/src/index.js";
 
 const SessionCreatedV1 = Event.durable({
   type: "session.created",
@@ -364,4 +364,20 @@ test("prompt-input and session-transfer schemas preserve structured context", ()
   });
   assert.equal(transfer.messages.length, 0);
   assert.equal(transfer.info.projectID, ProjectID.global);
+});
+
+test("configuration schema accepts the default empty configuration and typed overrides", () => {
+  const empty = Schema.decodeUnknownSync(Config.Info)({});
+  assert.deepEqual(empty, {});
+  const configured = Schema.decodeUnknownSync(Config.Info)({
+    model: { providerID: "openrouter", modelID: "anthropic/claude-sonnet-4" },
+    default_agent: "build",
+    update: "notify",
+    permissions: [{ action: "read", resource: "*", effect: "allow" }],
+    mcp: {},
+    skills: [".agents/skills"],
+  });
+  assert.equal(configured.default_agent, "build");
+  assert.equal(configured.update, "notify");
+  assert.deepEqual(configured.skills, [".agents/skills"]);
 });
