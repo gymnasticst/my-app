@@ -22,6 +22,7 @@ export interface DialogSelectionServices {
 }
 
 export interface DialogSelectionDependencies {
+  onUpgrade(): void;
   services: DialogSelectionServices;
   dialogs: DialogContextValue;
   session: SessionContextValue;
@@ -73,7 +74,7 @@ export interface DialogSelectionDependencies {
 
 export function createDialogSelectionHandler(deps: DialogSelectionDependencies) {
   const {
-    dialogs, session, route, busy,
+    onUpgrade, dialogs, session, route, busy,
     pendingDeleteSessionId, pendingSnapshotId, pendingSnapshotAction,
     setAttachments, clearQueuedPrompts, cancelRun,
     setOpenSessionIds, setClosedSessionIds, setMessages,
@@ -89,6 +90,11 @@ export function createDialogSelectionHandler(deps: DialogSelectionDependencies) 
   const props = deps.services;
 
   return (state: DialogState, item: DialogItem) => {
+          if (state.kind === "updateAvailable") {
+            dialogs.pop();
+            if (item.value === "update") onUpgrade();
+            return;
+          }
           if (state.kind === "palette") {
             dialogs.close();
             if (item.value === "sessions") openSessionsDialog();
