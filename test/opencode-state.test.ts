@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Effect } from "effect";
-import { State } from "../packages/core/src/state.js";
+import * as State from "../packages/core/src/state.js";
 
 test("scoped transforms rebuild state and are removed when their scope closes", async () => {
   const state = State.create({
