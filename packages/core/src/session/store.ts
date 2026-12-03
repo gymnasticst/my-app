@@ -867,6 +867,32 @@ export const layer = (options: Options = {}) =>
                     time: updatedTime,
                   };
                   break;
+                case SessionEvent.Execution.Started.type: {
+                  const { outcome: previousOutcome, ...base } = projection;
+                  void previousOutcome;
+                  projection = {
+                    ...base,
+                    time: { ...projection.time, busy: DateTime.makeUnsafe(event.created), updated: updatedTime.updated },
+                  };
+                  break;
+                }
+                case SessionEvent.Execution.Succeeded.type:
+                case SessionEvent.Execution.Failed.type:
+                case SessionEvent.Execution.Interrupted.type: {
+                  const { busy: previousBusy, ...time } = projection.time;
+                  void previousBusy;
+                  const outcome = event.type === SessionEvent.Execution.Succeeded.type
+                    ? "succeeded"
+                    : event.type === SessionEvent.Execution.Failed.type
+                      ? "failed"
+                      : "interrupted";
+                  projection = {
+                    ...projection,
+                    outcome,
+                    time: { ...time, idle: DateTime.makeUnsafe(event.created), updated: updatedTime.updated },
+                  };
+                  break;
+                }
                 case SessionEvent.Forked.type:
                   projection = {
                     ...projection,
