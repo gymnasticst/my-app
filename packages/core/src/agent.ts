@@ -116,4 +116,4 @@ const layer = Layer.effect(
   }),
 )
 
-export const live = Layer.provide(layer, Bus.layer)
+export const live = Layer.provide(layer, Bus.layer())
