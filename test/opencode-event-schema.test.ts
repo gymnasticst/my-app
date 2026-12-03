@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Schema } from "effect";
-import { Event, Location, Permission, Project, ProjectID, SessionID, WorkspaceID } from "../packages/schema/src/index.js";
+import { Event, LLM, Location, ModelCompatibility, Money, Permission, Project, ProjectID, SessionError, SessionID, Shell, Skill, TokenUsage, WorkspaceID } from "../packages/schema/src/index.js";
 
 const SessionCreatedV1 = Event.durable({
   type: "session.created",
@@ -149,4 +149,64 @@ test("permission request, replies and rulesets use OpenCode's typed contract", (
     { action: "write", resource: "*.env", effect: "ask" },
   ]);
   assert.throws(() => Schema.decodeUnknownSync(Permission.Reply)("approve"));
+});
+
+test("money and token usage schemas preserve OpenCode accounting fields", () => {
+  assert.equal(Money.USD.zero, 0);
+  const usage = Schema.decodeUnknownSync(TokenUsage.Info)({
+    input: 2,
+    output: 3,
+    reasoning: 1,
+    cache: { read: 4, write: 5 },
+  });
+  assert.equal(TokenUsage.total(usage), 15);
+  assert.throws(() => Schema.decodeUnknownSync(TokenUsage.Info)({
+    input: Number.NaN,
+    output: 0,
+    reasoning: 0,
+    cache: { read: 0, write: 0 },
+  }));
+});
+
+test("session error, shell and skill contracts decode their tagged data", () => {
+  const error = Schema.decodeUnknownSync(SessionError.Error)({
+    type: "provider_error",
+    message: "Rate limited",
+    status: 429,
+    retryAfterMs: 1500,
+  });
+  assert.equal(error.status, 429);
+  assert.equal(error.retryAfterMs, 1500);
+
+  const shellID = Shell.ID.create();
+  const shell = Schema.decodeUnknownSync(Shell.Info)({
+    id: shellID,
+    status: "running",
+    command: "npm test",
+    cwd: "/project",
+    shell: "/bin/bash",
+    file: "/tmp/ca-shell.log",
+    metadata: { sessionID: "ses_test" },
+    time: { started: Date.now() },
+  });
+  assert.equal(shell.id, shellID);
+  assert.equal(shell.status, "running");
+
+  const source = Schema.decodeUnknownSync(Skill.Source)({
+    type: "directory",
+    path: "/project/.agents/skills/review",
+  });
+  assert.equal(source.type, "directory");
+});
+
+test("model compatibility and LLM finish reasons retain upstream enums", () => {
+  const compatibility = Schema.decodeUnknownSync(ModelCompatibility.Compatibility)({
+    supportsPromptCacheKey: true,
+    requireFinishReason: false,
+    mediaInput: "assets",
+  });
+  assert.equal(compatibility.supportsPromptCacheKey, true);
+  assert.equal(compatibility.mediaInput, "assets");
+  assert.equal(Schema.decodeUnknownSync(LLM.FinishReason)("tool-calls"), "tool-calls");
+  assert.throws(() => Schema.decodeUnknownSync(LLM.FinishReason)("finished"));
 });
