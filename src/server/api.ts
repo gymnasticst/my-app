@@ -220,7 +220,7 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
         sendJson(res, 404, { name: "SessionNotFoundError", message: "Session not found" });
         return;
       }
-      if (interruptMatch) {
+      if (isInterruptRequest) {
         activeRuns.get(sessionId)?.abort();
         res.writeHead(204);
         res.end();
