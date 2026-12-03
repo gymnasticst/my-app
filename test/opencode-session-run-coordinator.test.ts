@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Deferred, Effect } from "effect";
+import { Deferred, Effect, Fiber } from "effect";
 import { make } from "../packages/core/src/session/run-coordinator.js";
 
 test("run coordinator coalesces wake scopes and serializes each key independently", async () => {
@@ -114,8 +114,8 @@ test("run forces the initial drain and joins an already active execution", async
     yield* Effect.yieldNow;
     const second = yield* Effect.fork(coordinator.run("session"));
     yield* Deferred.succeed(release, undefined);
-    yield* Effect.join(first);
-    yield* Effect.join(second);
+    yield* Fiber.join(first);
+    yield* Fiber.join(second);
 
     assert.deepEqual(calls, [{ force: true, scope: "input" }]);
     assert.equal(yield* coordinator.isActive("session"), false);
