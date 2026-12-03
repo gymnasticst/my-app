@@ -67,7 +67,7 @@ export interface Interface<HookError = never> {
   readonly resolve: (
     session: Session.Info,
     request: { readonly kind: string; readonly agent: AgentDomain.ID },
-  ) => Effect.Effect<unknown, Error | HookError>;
+  ) => Effect.Effect<ModelResolverDomain.Resolved, Error | HookError>;
 }
 
 export class Service extends Context.Service<Service, Interface>()("@codeagent/SessionRunnerModel") {}
