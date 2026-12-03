@@ -387,76 +387,146 @@ export const layer = (options: Options = {}) =>
           });
         const startExecution: Interface["startExecution"] = (sessionID) =>
           Effect.gen(function* () {
-            const session = yield* get(sessionID);
-            if (!session || session.time.busy) return session;
-            const now = DateTime.makeUnsafe(Date.now());
-            const { outcome: previousOutcome, ...base } = session;
-            void previousOutcome;
-            const updated = { ...base, time: { ...session.time, busy: now, updated: now } };
-            const eventData = { sessionID };
-            const event = transaction(() => {
+            const result = transaction<
+              | { readonly kind: "missing" }
+              | { readonly kind: "existing"; readonly session: Session.Info }
+              | { readonly kind: "started"; readonly session: Session.Info; readonly event: StoredEvent }
+            >(() => {
+              const row = db.prepare("SELECT payload FROM sessions WHERE id = ?").get(sessionID) as { payload: string } | undefined;
+              if (!row) return { kind: "missing" };
+              const session = decodeSessionFromStorage(JSON.parse(row.payload));
+              const claim = db.prepare(
+                "SELECT generation FROM session_execution_claims WHERE session_id = ?",
+              ).get(sessionID) as { generation: number } | undefined;
+              if (session.time.busy) {
+                if (!claim) {
+                  db.prepare("INSERT INTO session_execution_claims (session_id, generation, claimed_at) VALUES (?, ?, ?)")
+                    .run(sessionID, 1, Date.now());
+                }
+                return { kind: "existing", session };
+              }
+              const now = DateTime.makeUnsafe(Date.now());
+              const { outcome: previousOutcome, ...base } = session;
+              void previousOutcome;
+              const updated = { ...base, time: { ...session.time, busy: now, updated: now } };
+              const generation = (claim?.generation ?? 0) + 1;
+              db.prepare(
+                "INSERT INTO session_execution_claims (session_id, generation, claimed_at) VALUES (?, ?, ?) ON CONFLICT(session_id) DO UPDATE SET generation = excluded.generation, claimed_at = excluded.claimed_at",
+              ).run(sessionID, generation, DateTime.toEpochMillis(now));
               db.prepare("UPDATE sessions SET updated_at = ?, payload = ? WHERE id = ?")
                 .run(DateTime.toEpochMillis(now), JSON.stringify(encodeSessionForStorage(updated)), sessionID);
-              return persistEvent({ aggregateID: sessionID, type: SessionEvent.Execution.Started.type, data: eventData });
+              const event = persistEvent({
+                aggregateID: sessionID,
+                type: SessionEvent.Execution.Started.type,
+                data: { sessionID },
+              });
+              return { kind: "started", session: updated, event };
             });
-            yield* bus.publish(SessionEvent.Execution.Started, eventData, { id: event.id as Event.ID });
-            return updated;
+            if (result.kind === "missing") return undefined;
+            if (result.kind === "existing") return result.session;
+            yield* bus.publish(SessionEvent.Execution.Started, { sessionID }, { id: result.event.id as Event.ID });
+            return result.session;
           });
 
         const succeedExecution: Interface["succeedExecution"] = (sessionID) =>
           Effect.gen(function* () {
-            const session = yield* get(sessionID);
-            if (!session || !session.time.busy) return session;
-            const now = DateTime.makeUnsafe(Date.now());
-            const { busy: previousBusy, ...time } = session.time;
-            void previousBusy;
-            const updated = { ...session, outcome: "succeeded" as const, time: { ...time, idle: now, updated: now } };
-            const eventData = { sessionID };
-            const event = transaction(() => {
+            const result = transaction(() => {
+              const row = db.prepare("SELECT payload FROM sessions WHERE id = ?").get(sessionID) as { payload: string } | undefined;
+              if (!row) return { kind: "missing" as const };
+              const session = decodeSessionFromStorage(JSON.parse(row.payload));
+              if (!session.time.busy) return { kind: "existing" as const, session };
+              const now = DateTime.makeUnsafe(Date.now());
+              const { busy: previousBusy, ...time } = session.time;
+              void previousBusy;
+              const updated = { ...session, outcome: "succeeded" as const, time: { ...time, idle: now, updated: now } };
               db.prepare("UPDATE sessions SET updated_at = ?, payload = ? WHERE id = ?")
                 .run(DateTime.toEpochMillis(now), JSON.stringify(encodeSessionForStorage(updated)), sessionID);
-              return persistEvent({ aggregateID: sessionID, type: SessionEvent.Execution.Succeeded.type, data: eventData });
+              const event = persistEvent({
+                aggregateID: sessionID,
+                type: SessionEvent.Execution.Succeeded.type,
+                data: { sessionID },
+              });
+              db.prepare("DELETE FROM session_execution_claims WHERE session_id = ?").run(sessionID);
+              return { kind: "settled" as const, session: updated, event };
             });
-            yield* bus.publish(SessionEvent.Execution.Succeeded, eventData, { id: event.id as Event.ID });
-            return updated;
+            if (result.kind === "missing") return undefined;
+            if (result.kind === "existing") return result.session;
+            yield* bus.publish(SessionEvent.Execution.Succeeded, { sessionID }, { id: result.event.id as Event.ID });
+            return result.session;
           });
 
         const failExecution: Interface["failExecution"] = (sessionID, error) =>
           Effect.gen(function* () {
-            const session = yield* get(sessionID);
-            if (!session || !session.time.busy) return session;
             const normalized = Schema.decodeUnknownSync(SessionError.Error)(error);
-            const now = DateTime.makeUnsafe(Date.now());
-            const { busy: previousBusy, ...time } = session.time;
-            void previousBusy;
-            const updated = { ...session, outcome: "failed" as const, time: { ...time, idle: now, updated: now } };
-            const eventData = { sessionID, error: normalized };
-            const event = transaction(() => {
+            const result = transaction(() => {
+              const row = db.prepare("SELECT payload FROM sessions WHERE id = ?").get(sessionID) as { payload: string } | undefined;
+              if (!row) return { kind: "missing" as const };
+              const session = decodeSessionFromStorage(JSON.parse(row.payload));
+              if (!session.time.busy) return { kind: "existing" as const, session };
+              const now = DateTime.makeUnsafe(Date.now());
+              const { busy: previousBusy, ...time } = session.time;
+              void previousBusy;
+              const updated = { ...session, outcome: "failed" as const, time: { ...time, idle: now, updated: now } };
+              const eventData = { sessionID, error: normalized };
               db.prepare("UPDATE sessions SET updated_at = ?, payload = ? WHERE id = ?")
                 .run(DateTime.toEpochMillis(now), JSON.stringify(encodeSessionForStorage(updated)), sessionID);
-              return persistEvent({ aggregateID: sessionID, type: SessionEvent.Execution.Failed.type, data: eventData });
+              const event = persistEvent({
+                aggregateID: sessionID,
+                type: SessionEvent.Execution.Failed.type,
+                data: eventData,
+              });
+              db.prepare("DELETE FROM session_execution_claims WHERE session_id = ?").run(sessionID);
+              return { kind: "settled" as const, session: updated, event };
             });
-            yield* bus.publish(SessionEvent.Execution.Failed, eventData, { id: event.id as Event.ID });
-            return updated;
+            if (result.kind === "missing") return undefined;
+            if (result.kind === "existing") return result.session;
+            yield* bus.publish(SessionEvent.Execution.Failed, { sessionID, error: normalized }, { id: result.event.id as Event.ID });
+            return result.session;
           });
 
         const interruptExecution: Interface["interruptExecution"] = (sessionID, reason) =>
           Effect.gen(function* () {
-            const session = yield* get(sessionID);
-            if (!session || !session.time.busy) return session;
-            const now = DateTime.makeUnsafe(Date.now());
-            const { busy: previousBusy, ...time } = session.time;
-            void previousBusy;
-            const updated = { ...session, outcome: "interrupted" as const, time: { ...time, idle: now, updated: now } };
-            const eventData = { sessionID, reason };
-            const event = transaction(() => {
+            const result = transaction(() => {
+              const row = db.prepare("SELECT payload FROM sessions WHERE id = ?").get(sessionID) as { payload: string } | undefined;
+              if (!row) return { kind: "missing" as const };
+              const session = decodeSessionFromStorage(JSON.parse(row.payload));
+              if (!session.time.busy) return { kind: "existing" as const, session };
+              const now = DateTime.makeUnsafe(Date.now());
+              const { busy: previousBusy, ...time } = session.time;
+              void previousBusy;
+              const updated = { ...session, outcome: "interrupted" as const, time: { ...time, idle: now, updated: now } };
+              const eventData = { sessionID, reason };
               db.prepare("UPDATE sessions SET updated_at = ?, payload = ? WHERE id = ?")
                 .run(DateTime.toEpochMillis(now), JSON.stringify(encodeSessionForStorage(updated)), sessionID);
-              return persistEvent({ aggregateID: sessionID, type: SessionEvent.Execution.Interrupted.type, data: eventData });
+              const event = persistEvent({
+                aggregateID: sessionID,
+                type: SessionEvent.Execution.Interrupted.type,
+                data: eventData,
+              });
+              if (reason !== "shutdown") {
+                db.prepare("DELETE FROM session_execution_claims WHERE session_id = ?").run(sessionID);
+              }
+              return { kind: "settled" as const, session: updated, event };
             });
-            yield* bus.publish(SessionEvent.Execution.Interrupted, eventData, { id: event.id as Event.ID });
-            return updated;
+            if (result.kind === "missing") return undefined;
+            if (result.kind === "existing") return result.session;
+            yield* bus.publish(SessionEvent.Execution.Interrupted, { sessionID, reason }, { id: result.event.id as Event.ID });
+            return result.session;
           });
+
+        const listExecutionClaims: Interface["listExecutionClaims"] = () =>
+          Effect.sync(() =>
+            (db.prepare("SELECT session_id, generation, claimed_at FROM session_execution_claims ORDER BY claimed_at ASC").all() as {
+              session_id: string;
+              generation: number;
+              claimed_at: number;
+            }[]).map((row) => ({
+              sessionID: row.session_id as Session.ID,
+              generation: row.generation,
+              claimedAt: row.claimed_at,
+            })),
+          );
+
         const remove: Interface["delete"] = (sessionID) =>
           Effect.gen(function* () {
             const event = transaction(() => {
@@ -936,7 +1006,7 @@ export const layer = (options: Options = {}) =>
             return projection;
           }));
 
-        return Service.of({ create, get, list, rename, move, startExecution, succeedExecution, failExecution, interruptExecution, delete: remove, admitInbox, listInbox, cancelInbox, completeInboxControl, setInboxDelivery, rebuildInbox, inboxBoundary, promoteInbox, appendMessage, messages, events, recordEvent, rebuild, close });
+        return Service.of({ create, get, list, rename, move, startExecution, succeedExecution, failExecution, interruptExecution, listExecutionClaims, delete: remove, admitInbox, listInbox, cancelInbox, completeInboxControl, setInboxDelivery, rebuildInbox, inboxBoundary, promoteInbox, appendMessage, messages, events, recordEvent, rebuild, close });
       }),
     ),
     Bus.layer,
