@@ -70,7 +70,7 @@ export interface Interface {
     readonly metadata?: Readonly<Record<string, unknown>>;
     readonly methods: readonly Method[];
     readonly implementations?: readonly OAuthAttemptRuntime.OAuthImplementation[];
-  }) => Effect.Effect<void>;
+  }) => Effect.Effect<void, MethodNotFoundError>;
   readonly unregister: (id: ID) => Effect.Effect<void>;
   readonly get: (id: ID) => Effect.Effect<Info | undefined>;
   readonly list: () => Effect.Effect<Info[]>;
@@ -100,7 +100,7 @@ export interface Interface {
     readonly oauth: {
       readonly connect: (input: OAuthAttemptRuntime.ConnectInput) => Effect.Effect<
         IntegrationSchema.Attempt,
-        OAuthAttemptRuntime.AuthorizationError
+        OAuthAttemptRuntime.AuthorizationError | Form.InvalidAnswerError
       >;
       readonly status: (input: OAuthAttemptRuntime.AttemptInput) => Effect.Effect<
         IntegrationSchema.AttemptStatus,
@@ -372,3 +372,5 @@ export const live = (options: CredentialStore.Options = {}) =>
   Layer.provideMerge(layer, oauth(options));
 
 export * as IntegrationRuntime from "./integration-runtime.js";
+
+export { AuthorizationError } from "./oauth-attempt-runtime.js";
