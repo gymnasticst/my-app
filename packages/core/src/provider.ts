@@ -276,4 +276,36 @@ export const catalog = Layer.effect(
 
 export const live = Layer.provide(catalog, Bus.layer());
 
+
+export interface ProviderPackage {
+  readonly model: (modelID: string, settings?: Readonly<Record<string, unknown>>) => unknown;
+}
+
+export class LoadError extends Schema.TaggedError<LoadError>()(
+  "Provider.LoadError",
+  { package: Schema.String, reason: Schema.String },
+) {
+  override get message() {
+    return `Provider package ${this.package} could not be loaded: ${this.reason}`;
+  }
+}
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null;
+
+/** Loads a provider package already resolvable by Node; package installation is handled by the NPM runtime layer. */
+export const loadPackage = Effect.fn("Provider.loadPackage")(function* (
+  input: string,
+  load: (specifier: string) => Promise<unknown> = (specifier) => import(specifier),
+) {
+  const specifier = packageName(input) ?? input;
+  const module = yield* Effect.tryPromise({
+    try: () => load(specifier),
+    catch: () => new LoadError({ package: specifier, reason: "import_failed_or_package_not_installed" }),
+  });
+  if (!isRecord(module) || typeof module.model !== "function")
+    return yield* new LoadError({ package: specifier, reason: "missing_model_export" });
+  return module as unknown as ProviderPackage;
+});
+
 export { AISDK_PREFIX, aisdk, isAISDK, packageName, native, builtinPackages } from "./aisdk-native.js";
