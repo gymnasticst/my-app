@@ -63,3 +63,28 @@ test("agent selection skips hidden configured defaults", async () => {
 
   await Effect.runPromise(Effect.provide(program, AgentDomain.live));
 });
+
+import { SessionID } from "../packages/schema/src/session-id.js";
+import { SessionEvent } from "../packages/schema/src/session-event.js";
+
+test("event bus persists durable publications and exposes an ordered replay snapshot", async () => {
+  const program = Effect.gen(function* () {
+    const bus = yield* BusDomain.Service;
+    const sessionID = SessionID.create();
+    const first = yield* bus.publish(SessionEvent.Renamed, { sessionID, title: "One" });
+    const second = yield* bus.publish(SessionEvent.Execution.Started, { sessionID });
+
+    assert.equal(first.durable.seq, 0);
+    assert.equal(second.durable.seq, 1);
+    const replay = yield* bus.readLog({ aggregateID: sessionID });
+    assert.deepEqual(replay.events.map((event) => event.type), [
+      SessionEvent.Renamed.type,
+      SessionEvent.Execution.Started.type,
+    ]);
+    assert.deepEqual(replay.events.map((event) => event.durable.seq), [0, 1]);
+    assert.equal(replay.synced.type, "log.synced");
+    assert.equal(replay.synced.seq, 1);
+  });
+
+  await Effect.runPromise(Effect.provide(program, BusDomain.layer));
+});
