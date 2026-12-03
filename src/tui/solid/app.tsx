@@ -184,6 +184,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
     switchSession,
     createNewSession,
     closeSessionTab,
+    moveSessionTab,
     cycleSessionTab,
     reopenSessionTab,
   } = sessionTabs;
@@ -659,6 +660,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
       }}
       onNewSession={createNewSession}
       onCloseSession={closeSessionTab}
+      onMoveSession={moveSessionTab}
       onReopenSession={reopenSessionTab}
       providers={props.providers}
       />
