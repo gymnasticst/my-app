@@ -1,5 +1,5 @@
 /** @jsxImportSource @opentui/solid */
-import { createMemo, For, Show } from "solid-js";
+import { createMemo, createSignal, For, Show } from "solid-js";
 import type { ThemeColors } from "../../themes.js";
 import { truncate } from "../../../util/text.js";
 import { sessionTabsWindow } from "../../controllers/session-tabs.js";
@@ -16,10 +16,12 @@ export function SessionTabsBar(props: {
   slots?: number;
   onSelect: (id: string) => void;
   onClose: (id: string) => void;
+  onMove?: (id: string, index: number) => void;
   canReopen?: boolean;
   onReopen?: () => void;
   onNew: () => void;
 }) {
+  const [draggedId, setDraggedId] = createSignal<string>();
   const selectedIndex = createMemo(() => Math.max(0, props.sessions.findIndex((session) => session.id === props.activeSessionId)));
   const window = createMemo(() => sessionTabsWindow(props.sessions.length, selectedIndex(), props.slots ?? 8));
   const visible = createMemo(() => props.sessions.slice(window().start, window().end));
@@ -39,7 +41,18 @@ export function SessionTabsBar(props: {
               truncate
               onMouseUp={() => props.onSelect(session.id)}
             >
-              {String(window().start + index() + 1).padStart(2, " ")} {session.id === props.activeSessionId ? "› " : "  "}{truncate(session.title, 13)}
+              <text
+                fg={props.colors.dim}
+                wrapMode="none"
+                onMouseDown={() => setDraggedId(session.id)}
+                onMouseUp={() => {
+                  const source = draggedId();
+                  setDraggedId(undefined);
+                  if (source && source !== session.id) props.onMove?.(source, window().start + index());
+                  else props.onSelect(session.id);
+                }}
+              >{String(window().start + index() + 1).padStart(2, " ")}</text>
+              {session.id === props.activeSessionId ? "› " : "  "}{truncate(session.title, 13)}
             </text>
             <text fg={props.colors.dim} wrapMode="none" onMouseUp={() => props.onClose(session.id)}>×</text>
           </box>
