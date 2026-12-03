@@ -254,7 +254,7 @@ test("serve: headless API authenticates, runs a prompt and lists sessions", asyn
   assert.equal(diff?.additions, 1);
   assert.equal(diff?.deletions, 1);
   assert.match(diff?.patch ?? "", /-export const value = 1/);
-  assert.match(diff?.patch ?? "", /\\+export const value = 2/);
+  assert.match(diff?.patch ?? "", /\+export const value = 2/);
 
   const activeSessions = await fetch(`${server.url}/api/session/active`, { headers: auth });
   assert.equal(activeSessions.status, 200);
