@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.10.0] - 2026-12-03
+
+### Added
+- Added the OpenCode session inbox boundary planner for steer and queue delivery, compaction priority and move boundaries.
+- Added durable SQLite inbox admission, ordered listing, idempotent admission, cancellation, delivery changes and event-log recovery.
+- Added transactional prompt promotion into the session transcript with durable delivery events, concurrent promotion protection and retry deduplication after delivery.
+- Added regression coverage for inbox planning, persistence, recovery, control boundaries, promotion, concurrent workers and duplicate retries.
+
+### Verification
+- GitHub Actions CI #1682 passed: typecheck, full test suite, build, installer validation, public archive installation and uninstall.
+- Remaining parity gaps include control execution, native provider-window replay, assistant part/blob hydration, compaction execution, conversation revert, complete session event projection and production runtime integration.
+
 ## [0.9.0] - 2026-12-03
 
 ### Added
