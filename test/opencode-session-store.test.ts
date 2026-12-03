@@ -43,6 +43,7 @@ test("session store persists validated sessions and ordered messages", async () 
     assert.deepEqual(events.map((event) => [event.aggregateVersion, event.type]), [
       [1, "session.created"],
     ]);
+    yield* store.close();
   }));
 
   await Effect.runPromise(Effect.provide(program, SessionStore.layer()));
@@ -60,6 +61,7 @@ test("session store appends aggregate events atomically when a session is rename
       [1, "session.created"],
       [2, "session.renamed"],
     ]);
+    yield* store.close();
   }));
 
   await Effect.runPromise(Effect.provide(program, SessionStore.layer()));
@@ -80,6 +82,7 @@ test("session store returns no session for unknown IDs and rejects orphan messag
       type: "user",
     }));
     assert.equal(failure._tag, "Failure");
+    yield* store.close();
   }));
 
   await Effect.runPromise(Effect.provide(program, SessionStore.layer()));
