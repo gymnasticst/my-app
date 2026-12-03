@@ -225,6 +225,7 @@ test("serve: headless API authenticates, runs a prompt and lists sessions", asyn
     "user", "assistant", "user", "assistant", "user", "assistant",
   ]);
   assert.equal(completedProtocolMessagesBody.data[2]?.files?.[0]?.name, "attachment.txt");
+  assert.equal((completedProtocolMessagesBody.data[2] as { text?: string }).text, "second protocol prompt");
   assert.equal(completedProtocolMessagesBody.data[2]?.agents?.[0]?.name, "explore");
   assert.equal(completedProtocolMessagesBody.data[2]?.skills?.[0]?.id, "review");
 
