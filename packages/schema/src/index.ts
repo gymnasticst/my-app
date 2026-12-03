@@ -59,3 +59,4 @@ export * as VcsEvent from "./vcs-event.js";
 export * as WorktreeEvent from "./worktree-event.js";
 export * as PromptInput from "./prompt-input.js";
 export * as SessionTransfer from "./session-transfer.js";
+export * as Config from "./config.js";
