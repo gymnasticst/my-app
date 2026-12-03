@@ -58,7 +58,38 @@ const loadModule = (): Effect.Effect<Module, LoadError> =>
     });
     if (typeof loaded.make !== "function")
       return yield* Effect.fail(new LoadError("@opencode/ai does not export make()"));
-    return loaded as unknown as Module;
+    const effectEntrypoint = yield* npm.resolve("@opencode/ai/effect", installed.directory).pipe(
+      Effect.mapError((error) => new LoadError(error.message, { cause: error })),
+    );
+    const effectModule = yield* Effect.tryPromise({
+      try: () => import(pathToFileURL(effectEntrypoint).href) as Promise<Record<string, unknown>>,
+      catch: (cause) => new LoadError(
+        cause instanceof Error ? cause.message : String(cause),
+        { cause },
+      ),
+    });
+    const valid = (
+      value: unknown,
+      key: string,
+      method: string,
+    ): boolean => typeof value === "object" && value !== null &&
+      typeof (value as Record<string, unknown>)[key] === "object" &&
+      (value as Record<string, unknown>)[key] !== null &&
+      typeof ((value as Record<string, unknown>)[key] as Record<string, unknown>)[method] === "function";
+    if (
+      !valid(effectModule, "Message", "make") ||
+      !valid(effectModule, "Media", "base64") ||
+      !valid(effectModule, "ToolCallPart", "make") ||
+      !valid(effectModule, "ToolResultPart", "make") ||
+      !valid(effectModule, "TextPart", "make") ||
+      typeof effectModule.ReasoningEfforts !== "object" ||
+      !Array.isArray(effectModule.ReasoningEfforts) ||
+      typeof (effectModule.Message as Record<string, unknown>).tool !== "function" ||
+      typeof (effectModule.Message as Record<string, unknown>).system !== "function" ||
+      typeof (effectModule.Message as Record<string, unknown>).effort !== "function"
+    )
+      return yield* Effect.fail(new LoadError("@opencode/ai/effect does not expose the required message and media API"));
+    return { ...(loaded as unknown as Module), effect: effectModule as unknown as EffectAPI };
   });
 
 /** Loads the pinned upstream AI client once per runtime scope and disposes it with that scope. */
