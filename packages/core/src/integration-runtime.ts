@@ -138,8 +138,7 @@ export const layer = Layer.effect(
         connections: [...savedConnections(saved), ...envConnections(entry)],
       });
 
-    const notify = (integrationID: ID) =>
-      bus.publish(Event.Updated, {}).pipe(Effect.asVoid);
+    const notify = () => bus.publish(Event.Updated, {}).pipe(Effect.asVoid);
 
     const get: Interface["get"] = (id) =>
       Effect.gen(function* () {
@@ -184,7 +183,7 @@ export const layer = Layer.effect(
           integrationID: input.integrationID,
           methodID: "key",
         });
-        if (method.form) return yield* new FormFlowUnavailableError({
+        if (method.form || (input.answer && Object.keys(input.answer).length > 0)) return yield* new FormFlowUnavailableError({
           integrationID: input.integrationID,
           methodID: "key",
         });
@@ -201,7 +200,7 @@ export const layer = Layer.effect(
             ...(input.answer && Object.keys(input.answer).length ? { metadata: input.answer } : {}),
           }),
         });
-        yield* notify(input.integrationID);
+        yield* notify();
         return credential;
       });
 
@@ -215,7 +214,7 @@ export const layer = Layer.effect(
           integrationID: input.integrationID,
           methodID: input.methodID,
         });
-        if (method.form) return yield* new FormFlowUnavailableError({
+        if (method.form || (input.answer && Object.keys(input.answer).length > 0)) return yield* new FormFlowUnavailableError({
           integrationID: input.integrationID,
           methodID: input.methodID,
         });
@@ -228,7 +227,7 @@ export const layer = Layer.effect(
             ...(input.answer && Object.keys(input.answer).length ? { metadata: input.answer } : {}),
           }),
         });
-        yield* notify(input.integrationID);
+        yield* notify();
         return credential;
       });
 
@@ -255,7 +254,7 @@ export const layer = Layer.effect(
         if (JSON.stringify(previous) === JSON.stringify(input.status)) return;
         if (input.status) statuses.set(key, input.status);
         else statuses.delete(key);
-        yield* notify(input.integrationID);
+        yield* notify();
       });
 
     return Service.of({
@@ -272,7 +271,7 @@ export const layer = Layer.effect(
       unregister: Effect.fn("IntegrationRuntime.unregister")(function* (id) {
         if (!integrations.delete(id)) return;
         for (const key of statuses.keys()) if (key.startsWith(`${id}:`)) statuses.delete(key);
-        yield* notify(id);
+        yield* notify();
       }),
       get,
       list,
