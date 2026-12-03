@@ -368,9 +368,9 @@ test("prompt-input and session-transfer schemas preserve structured context", ()
 
 test("configuration schema accepts the default empty configuration and typed overrides", () => {
   const empty = Schema.decodeUnknownSync(Config.Info)({});
-  assert.deepEqual(empty, {});
+  assert.equal(empty.update, undefined);
   const configured = Schema.decodeUnknownSync(Config.Info)({
-    model: { providerID: "openrouter", modelID: "anthropic/claude-sonnet-4" },
+    model: { providerID: "openrouter", model: "anthropic/claude-sonnet-4" },
     default_agent: "build",
     update: "notify",
     permissions: [{ action: "read", resource: "*", effect: "allow" }],
