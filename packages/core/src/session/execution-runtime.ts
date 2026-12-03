@@ -1,13 +1,13 @@
 /**
  * Composes the OpenCode run coordinator with durable session execution state.
- * The provider/agent runner remains injected as the drain implementation.
+ * Session turns are delegated through the OpenCode-compatible runner contract.
  */
 import { Cause, Effect, Exit, Scope } from "effect";
 import { SessionError } from "../../../schema/src/session-error.js";
 import { Session } from "../../../schema/src/session.js";
 import type { ExecutionClaim, Interface as SessionStore } from "./store.js";
 import { make as makeCoordinator, type Coordinator } from "./run-coordinator.js";
-import type { Promotable } from "./inbox.js";
+import * as SessionRunner from "./runner/index.js";
 
 const failureFromCause = (cause: unknown): SessionError.Error | undefined => {
   if (!cause || typeof cause !== "object") return undefined;
@@ -34,15 +34,33 @@ export interface Runtime extends Coordinator<Session.ID, SessionError.Error, Int
  */
 export const make = (options: {
   readonly store: SessionStore;
-  readonly drain: (
-    sessionID: Session.ID,
-    force: boolean,
-    scope: Promotable,
-  ) => Effect.Effect<void, SessionError.Error>;
+  readonly runner: SessionRunner.Interface;
 }): Effect.Effect<Runtime, never, Scope.Scope> =>
   Effect.gen(function* () {
+    let interruption: (sessionID: Session.ID) => InterruptReason | undefined = () => undefined;
+    const drain = (sessionID: Session.ID, force: boolean, promotable: "input" | "steer") => {
+      const continueAt = (at: SessionRunner.Position): Effect.Effect<void, SessionError.Error> =>
+        options.runner.drain({
+          sessionID,
+          at,
+          promotable,
+          interruption: () => interruption(sessionID),
+        }).pipe(
+          Effect.flatMap((result) => {
+            switch (result._tag) {
+              case "Complete":
+                return Effect.void;
+              case "Moved":
+              case "Reloaded":
+                return continueAt(result.at);
+            }
+          }),
+        );
+      return continueAt({ _tag: "Fresh", forced: force });
+    };
+
     const coordinator = yield* makeCoordinator<Session.ID, SessionError.Error, InterruptReason>({
-      drain: options.drain,
+      drain,
       started: (sessionID) =>
         Effect.flatMap(options.store.startExecution(sessionID), (session) =>
           session ? Effect.void : Effect.die(new Error("Cannot start execution for missing session: " + sessionID)),
@@ -61,6 +79,7 @@ export const make = (options: {
         }));
       },
     });
+    interruption = coordinator.interruption;
 
     const claims = options.store.listExecutionClaims();
     const resume = Effect.gen(function* () {
