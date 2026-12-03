@@ -32,6 +32,7 @@ import { createLogger } from "../../util/log.js";
 import { truncateMiddle } from "../../util/text.js";
 import { isAbortError } from "../../util/process.js";
 import { isWithinDirectory, resolveInDirectory } from "../tools/path-utils.js";
+import { EventBus } from "../events/bus.js";
 
 const log = createLogger("agent");
 
@@ -252,6 +253,9 @@ export class AgentRuntime {
   private readonly autoApprove: boolean;
   private readonly approvals: Set<string>;
   private readonly emitEvent?: (event: AgentEvent) => void;
+  private readonly eventBus = new EventBus<AgentEvent>((error) => {
+    log.warn("event subscriber failed", { error: String(error) });
+  });
   private readonly lsp?: LspManager;
   readonly commands: CommandDefinition[];
   readonly skills: SkillDefinition[];
@@ -358,12 +362,18 @@ export class AgentRuntime {
     if (options.store !== false) this.store.close();
   }
 
+  /** Subscribe to runtime events without replacing the bootstrap callback. */
+  subscribe(listener: (event: AgentEvent) => void): () => void {
+    return this.eventBus.subscribe(listener);
+  }
+
   private emit(event: AgentEvent, sink?: (event: AgentEvent) => void): void {
     try {
       this.emitEvent?.(event);
     } catch (error) {
       log.warn("event listener failed", { error: String(error) });
     }
+    this.eventBus.publish(event);
     if (sink && sink !== this.emitEvent) sink(event);
   }
 
