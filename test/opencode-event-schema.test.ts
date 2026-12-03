@@ -1,0 +1,78 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { Schema } from "effect";
+import { Event } from "../packages/schema/src/event.js";
+
+const SessionCreatedV1 = Event.durable({
+  type: "session.created",
+  durable: { version: 1, aggregate: "sessionID" },
+  schema: {
+    sessionID: Schema.String,
+    title: Schema.String,
+  },
+});
+
+const SessionCreatedV2 = Event.durable({
+  type: "session.created",
+  durable: { version: 2, aggregate: "sessionID" },
+  schema: {
+    sessionID: Schema.String,
+    title: Schema.String,
+    source: Schema.String,
+  },
+});
+
+const ProviderUpdated = Event.ephemeral({
+  type: "provider.updated",
+  schema: { providerID: Schema.String },
+});
+
+test("durable event definitions decode typed envelopes and payloads", () => {
+  const decoded = Schema.decodeUnknownSync(SessionCreatedV1)({
+    id: Event.ID.make(),
+    created: Date.now(),
+    type: "session.created",
+    durable: { aggregateID: "ses_01", seq: 0, version: 1 },
+    data: { sessionID: "ses_01", title: "First session" },
+  });
+
+  assert.equal(decoded.type, "session.created");
+  assert.equal(decoded.durable.aggregateID, "ses_01");
+  assert.equal(decoded.durable.version, 1);
+  assert.deepEqual(decoded.data, { sessionID: "ses_01", title: "First session" });
+});
+
+test("durable event schema rejects invalid sequence numbers and aggregate payloads", () => {
+  const decode = Schema.decodeUnknownSync(SessionCreatedV1);
+  const valid = {
+    id: Event.ID.make(),
+    created: Date.now(),
+    type: "session.created",
+    durable: { aggregateID: "ses_01", seq: -1, version: 1 },
+    data: { sessionID: "ses_01", title: "First session" },
+  };
+
+  assert.throws(() => decode(valid));
+  assert.throws(() => decode({
+    ...valid,
+    durable: { aggregateID: "ses_01", seq: 0, version: 1 },
+    data: { title: "Missing aggregate ID" },
+  }));
+});
+
+test("event inventory selects the newest durable version and keeps ephemeral definitions separate", () => {
+  const inventory = Event.inventory(SessionCreatedV1, SessionCreatedV2, ProviderUpdated);
+  const latest = Event.latest(inventory);
+  const durable = Event.durableMap(inventory);
+
+  assert.equal(latest.get("session.created"), SessionCreatedV2);
+  assert.equal(latest.get("provider.updated"), ProviderUpdated);
+  assert.equal(durable.size, 2);
+  assert.equal(durable.get("session.created.1"), SessionCreatedV1);
+  assert.equal(durable.get("session.created.2"), SessionCreatedV2);
+  assert.equal(durable.has("provider.updated.1"), false);
+});
+
+test("event inventory rejects duplicate latest definitions", () => {
+  assert.throws(() => Event.latest([SessionCreatedV1, SessionCreatedV1]), /Duplicate latest event definition/);
+});
