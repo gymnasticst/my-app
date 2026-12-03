@@ -39,6 +39,22 @@ test("serve: headless API authenticates, runs a prompt and lists sessions", asyn
   assert.equal(healthBody.status, "ok");
   assert.equal(healthBody.version, VERSION);
 
+  const models = await fetch(`${server.url}/models`, { headers: auth });
+  assert.equal(models.status, 200);
+  const modelsBody = (await models.json()) as { default: string; models: Array<{ ref: string; attachment: boolean }> };
+  assert.equal(modelsBody.default, "mock/mock-1");
+  assert.equal(modelsBody.models[0]?.ref, "mock/mock-1");
+  assert.equal(modelsBody.models[0]?.attachment, true);
+
+  const run = await fetch(`${server.url}/run`, {
+    method: "POST",
+    headers: { ...auth, "content-type": "application/json", accept: "application/json" },
+    body: JSON.stringify({ prompt: "hello headless", stream: false }),
+  });
+  assert.equal(run.status, 200);
+  const result = (await run.json()) as { sessionId: string; text: string; error?: string };
+  assert.equal(result.error, undefined);
+  assert.match(result.text, /echo:hello headless/);
   const protocolInfo = await fetch(`${server.url}/api/info`, { headers: auth });
   assert.equal(protocolInfo.status, 200);
   const protocolInfoBody = await protocolInfo.json() as { version: string; pid: number; urls: string[]; paths: { tmp: string } };
@@ -77,22 +93,6 @@ test("serve: headless API authenticates, runs a prompt and lists sessions", asyn
   assert.match(createdProtocolSessionBody.data.id, /^ses/);
   assert.equal(createdProtocolSessionBody.data.title, "OpenCode protocol session");
 
-  const models = await fetch(`${server.url}/models`, { headers: auth });
-  assert.equal(models.status, 200);
-  const modelsBody = (await models.json()) as { default: string; models: Array<{ ref: string; attachment: boolean }> };
-  assert.equal(modelsBody.default, "mock/mock-1");
-  assert.equal(modelsBody.models[0]?.ref, "mock/mock-1");
-  assert.equal(modelsBody.models[0]?.attachment, true);
-
-  const run = await fetch(`${server.url}/run`, {
-    method: "POST",
-    headers: { ...auth, "content-type": "application/json", accept: "application/json" },
-    body: JSON.stringify({ prompt: "hello headless", stream: false }),
-  });
-  assert.equal(run.status, 200);
-  const result = (await run.json()) as { sessionId: string; text: string; error?: string };
-  assert.equal(result.error, undefined);
-  assert.match(result.text, /echo:hello headless/);
 
   const sessions = await fetch(`${server.url}/sessions`, { headers: auth });
   const sessionsBody = (await sessions.json()) as { sessions: Array<{ id: string }> };
