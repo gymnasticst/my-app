@@ -1,0 +1,65 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { Effect } from "effect";
+import * as AgentDomain from "../packages/core/src/agent.js";
+import * as BusDomain from "../packages/core/src/bus.js";
+import { Agent as AgentSchema } from "../packages/schema/src/agent.js";
+
+test("event bus publishes validated ephemeral events with event identity", async () => {
+  const program = Effect.gen(function* () {
+    const bus = yield* BusDomain.Service;
+    const event = yield* bus.publish(AgentSchema.Event.Updated, {});
+    assert.equal(event.type, "agent.updated");
+    assert.equal(event.id.startsWith("evt_"), true);
+    assert.deepEqual(event.data, {});
+  });
+
+  await Effect.runPromise(Effect.provide(program, BusDomain.layer));
+});
+
+test("agent service resolves defaults and prioritizes configured agent", async () => {
+  const program = Effect.scoped(Effect.gen(function* () {
+    const service = yield* AgentDomain.Service;
+    const reviewer = AgentDomain.ID.make("reviewer");
+
+    yield* service.transform((editor) => editor.update(reviewer, (agent) => {
+      agent.name = AgentDomain.Name.make("Reviewer");
+    }));
+    yield* service.transform((editor) => editor.update(AgentDomain.defaultID, (agent) => {
+      agent.name = AgentDomain.Name.make("Build");
+    }));
+
+    const defaultSelection = yield* service.select();
+    assert.equal(defaultSelection.id, AgentDomain.defaultID);
+
+    yield* service.transform((editor) => editor.default(reviewer));
+    const selected = yield* service.select();
+    assert.equal(selected.id, reviewer);
+
+    const resolved = yield* service.resolve("reviewer");
+    assert.equal(resolved?.name, "Reviewer");
+
+    const list = yield* service.list();
+    assert.equal(list[0]?.id, reviewer);
+  }));
+
+  await Effect.runPromise(Effect.provide(program, AgentDomain.live));
+});
+
+test("agent selection skips hidden configured defaults", async () => {
+  const program = Effect.scoped(Effect.gen(function* () {
+    const service = yield* AgentDomain.Service;
+    const hidden = AgentDomain.ID.make("hidden-agent");
+
+    yield* service.transform((editor) => editor.update(AgentDomain.defaultID, () => undefined));
+    yield* service.transform((editor) => editor.update(hidden, (agent) => {
+      agent.hidden = true;
+    }));
+    yield* service.transform((editor) => editor.default(hidden));
+
+    const selected = yield* service.select();
+    assert.equal(selected.id, AgentDomain.defaultID);
+  }));
+
+  await Effect.runPromise(Effect.provide(program, AgentDomain.live));
+});
