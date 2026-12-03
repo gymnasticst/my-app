@@ -63,6 +63,30 @@ export interface Usage {
   cacheWrite?: number;
 }
 
+export interface PromptMention {
+  start: number;
+  end: number;
+  text: string;
+}
+
+export interface SessionFileAttachment {
+  uri: string;
+  name?: string;
+  description?: string;
+  source?: { type: "inline" } | { type: "uri"; uri: string };
+  mention?: PromptMention;
+}
+
+export interface SessionAgentAttachment {
+  name: string;
+  mention?: PromptMention;
+}
+
+export interface SessionSkillAttachment {
+  id: string;
+  mention?: PromptMention;
+}
+
 export interface SessionMessage {
   id: string;
   sessionId: string;
@@ -73,6 +97,9 @@ export interface SessionMessage {
   createdAt: number;
   completedAt?: number;
   deliveryStatus?: DeliveryStatus;
+  files?: SessionFileAttachment[];
+  agents?: SessionAgentAttachment[];
+  skills?: SessionSkillAttachment[];
   metadata?: Record<string, unknown>;
   error?: string;
   usage?: Usage;
