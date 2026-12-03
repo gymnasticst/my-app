@@ -128,3 +128,43 @@ test("session projector rebuilds metadata from ordered durable events without de
 
   await Effect.runPromise(Effect.provide(replay, SessionStore.layer({ path })));
 });
+
+test("session deletion is durable, cascades messages, and replays into an absent projection", async (t) => {
+  const directory = mkdtempSync(join(tmpdir(), "codeagent-session-delete-"));
+  const path = join(directory, "sessions.sqlite");
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+
+  const program = Effect.gen(function* () {
+    const store = yield* SessionStore.Service;
+    const session = yield* store.create(fixture());
+    const user = Schema.decodeUnknownSync(SessionMessage.User)({
+      id: SessionMessage.ID.create(),
+      time: { created: now },
+      text: "This message must be removed with its session",
+      files: [],
+      agents: [],
+      skills: [],
+      type: "user",
+    });
+    yield* store.appendMessage(session.id, user);
+
+    assert.equal(yield* store.delete(session.id), true);
+    assert.equal(yield* store.delete(session.id), false);
+    assert.equal(yield* store.get(session.id), undefined);
+    assert.deepEqual(yield* store.messages(session.id), []);
+
+    const events = yield* store.events(session.id);
+    assert.deepEqual(events.map((event) => event.type), [
+      SessionEvent.Created.type,
+      SessionEvent.Deleted.type,
+    ]);
+    assert.deepEqual(events.map((event) => event.aggregateVersion), [1, 2]);
+
+    const projector = SessionProjector.make(store);
+    assert.equal(yield* projector.rebuild(session.id), undefined);
+    assert.equal(yield* store.get(session.id), undefined);
+    yield* store.close();
+  });
+
+  await Effect.runPromise(Effect.provide(program, SessionStore.layer({ path })));
+});
