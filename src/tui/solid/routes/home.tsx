@@ -12,7 +12,7 @@ export function HomeScreen(props: {
   width: number;
   colors: ThemeColors;
   shellMode: boolean;
-  composer: (props: { width: number; placeholder: string }) => JSX.Element;
+  composer: (props: { width: number; placeholder: string; onCompletionSelect?: (index: number) => void }) => JSX.Element;
 }) {
   const composerWidth = () => Math.max(1, Math.min(75, props.width - 4));
   const Composer = props.composer;
