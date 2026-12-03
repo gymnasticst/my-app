@@ -24,7 +24,8 @@ interface MediaAsset {
   readonly source:
     | { readonly type: "base64"; readonly data: string }
     | { readonly type: "bytes"; readonly data: { readonly byteLength: number } }
-    | { readonly type: string };
+    | { readonly type: "url"; readonly url: string }
+    | { readonly type: "uri"; readonly uri: string };
 }
 interface MediaPart {
   readonly type: "media";
@@ -35,7 +36,8 @@ interface ToolResultPart {
   readonly type: "tool-result";
   readonly result:
     | { readonly type: "content"; readonly value: ReadonlyArray<Record<string, unknown>> }
-    | { readonly type: string; readonly [key: string]: unknown };
+    | { readonly type: "text"; readonly value: string }
+    | { readonly type: "error"; readonly value: unknown };
 }
 interface LLMMessage {
   readonly role: string;
@@ -117,7 +119,7 @@ const replaceMedia = (
         );
         return sameParts(content, message.content)
           ? message
-          : api.Message.make({ ...message, content });
+          : api.Message.make({ ...message, content }) as LLMMessage;
       }
       case "assistant": {
         const content = message.content.map((part) => {
@@ -127,18 +129,18 @@ const replaceMedia = (
         });
         return sameParts(content, message.content)
           ? message
-          : api.Message.make({ ...message, content });
+          : api.Message.make({ ...message, content }) as LLMMessage;
       }
       case "tool": {
         const content = message.content.map((part) => toolResult(part as ToolResultPart));
         return sameParts(content, message.content)
           ? message
-          : api.Message.make({ ...message, content });
+          : api.Message.make({ ...message, content }) as LLMMessage;
       }
       default:
         return message;
     }
-  });
+  }) as ReadonlyArray<LLMMessage>;
 };
 
 /** Replaces media the selected model cannot consume with an explicit user-visible explanation. */
