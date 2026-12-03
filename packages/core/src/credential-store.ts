@@ -260,7 +260,7 @@ export const layer = (options: Options = {}) => Layer.provide(
         activate,
         update,
         remove,
-        close: Effect.sync(() => db.close()),
+        close: () => Effect.sync(() => db.close()),
       });
     }),
   ),
