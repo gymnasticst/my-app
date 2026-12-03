@@ -1,5 +1,7 @@
 # CodeAgent — product roadmap and release plan
 
+Release/versioning requirements: [docs/RELEASE_POLICY.md](docs/RELEASE_POLICY.md). Versioned releases are required for every substantial architecture or user-visible milestone; see the gated publisher in `.github/workflows/release.yml`.
+
 Audit date: 2026-12-01  
 Product: **CodeAgent**  
 CLI command: **ca**  
