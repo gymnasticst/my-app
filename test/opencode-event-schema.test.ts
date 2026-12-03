@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { Schema } from "effect";
 import { Event } from "../packages/schema/src/event.js";
+import { SessionID } from "../packages/schema/src/session-id.js";
 
 const SessionCreatedV1 = Event.durable({
   type: "session.created",
@@ -84,4 +85,12 @@ test("event inventory selects the newest durable version and keeps ephemeral def
 
 test("event inventory rejects duplicate latest definitions", () => {
   assert.throws(() => Event.latest([SessionCreatedV1, SessionCreatedV1Duplicate]), /Duplicate latest event definition/);
+});
+
+test("session identifiers use OpenCode's prefixed descending identifiers", () => {
+  const first = SessionID.create();
+  const second = SessionID.create();
+  assert.match(first, /^ses_/);
+  assert.match(second, /^ses_/);
+  assert.ok(first >= second);
 });
