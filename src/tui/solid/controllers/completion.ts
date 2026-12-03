@@ -50,6 +50,7 @@ export const SLASH_COMMANDS = [
 export function createCompletionController(
   directory: string,
   fileCommands: readonly { name: string }[],
+  agentNames: readonly string[] = [],
 ) {
   let fileCache: ReturnType<typeof walkFiles> | undefined;
 
@@ -71,12 +72,13 @@ export function createCompletionController(
       const parsed = parseFileLineRange(rawQuery);
       const query = parsed.base.toLowerCase();
       const lineRangeSuffix = rawQuery.slice(parsed.base.length);
-      const items = files()
-        .map((file) => "@" + file.relative)
+      const items = [
+        ...agentNames.map((name) => "@" + name),
+        ...files().map((file) => "@" + file.relative),
+      ]
         .filter((entry) => fuzzyScore(entry.slice(1), query) !== undefined)
-        .map((entry) => entry + lineRangeSuffix)
-        .slice(0, 60);
-      const ranked = rankMatches(items, query);
+        .map((entry) => entry + lineRangeSuffix);
+      const ranked = rankMatches([...new Set(items)], query).slice(0, 60);
       if (ranked.length) return { start: cursor - token.length, end: cursor, items: ranked, index: 0, kind: "file" };
     }
 
