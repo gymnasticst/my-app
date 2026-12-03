@@ -1,5 +1,6 @@
 import { createContext, useContext, type JSX } from "solid-js";
 import type { TuiClipboardService } from "../../clipboard.js";
+export type { ClipboardContent } from "../../clipboard.js";
 
 const ClipboardContext = createContext<TuiClipboardService>();
 
