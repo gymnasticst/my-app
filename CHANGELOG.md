@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.12.0] - 2026-12-03
+
+### Added
+- Ported the OpenCode per-session RunCoordinator with one active execution per key and independent concurrency across keys.
+- Added coalesced wake doorbells with input/steer priority, forced initial runs, active-run joining, interruption, await-idle and successor execution for wakes received during settlement.
+- Added regression coverage for per-key serialization, cross-key concurrency, wake coalescing, interruption, late wake handling and run joining.
+
+### Verification
+- GitHub Actions CI #1710 passed: typecheck, full test suite, build, installer validation, public archive installation and uninstall.
+- Remaining parity gaps include RunCoordinator integration with SessionStore/provider execution, automatic claim recovery scheduling, control execution, native provider-window replay, assistant part/blob hydration, compaction execution, conversation revert and production application integration.
+
 ## [0.11.0] - 2026-12-03
 
 ### Added
