@@ -191,7 +191,7 @@ test("serve: headless API authenticates, runs a prompt and lists sessions", asyn
   const session = await fetch(`${server.url}/sessions/${result.sessionId}`, { headers: auth });
   const sessionBody = (await session.json()) as { session: { title: string }; messages: Array<{ role: string }> };
   assert.equal(sessionBody.session.title, "hello headless");
-  assert.deepEqual(sessionBody.messages.map((message) => message.role), ["user", "assistant"]);
+  assert.deepEqual(sessionBody.messages.map((message) => message.role), ["user", "assistant", "user", "assistant"]);
 
   const markdown = await fetch(`${server.url}/sessions/${result.sessionId}/export`, { headers: auth });
   assert.equal(markdown.status, 200);
