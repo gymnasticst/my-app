@@ -204,9 +204,13 @@ append_profile_block() {
 }
 
 step "Adding CodeAgent to PATH"
-[[ ":$PATH:" == *":$BIN_DIR:"* ]] || export PATH="$BIN_DIR:$PATH"
+[[ -f "$SOURCE_DIR/scripts/path.sh" ]] || fail "Source archive is missing the PATH helper."
+# Keep the CodeAgent launcher ahead of older global installations, even when
+# BIN_DIR was already present later in PATH.
+source "$SOURCE_DIR/scripts/path.sh"
+prepend_path "$BIN_DIR"
 printf -v PROFILE_BIN_DIR '%q' "$BIN_DIR"
-PATH_LINE="case \":\$PATH:\" in *\":$BIN_DIR:\"*) ;; *) export PATH=$PROFILE_BIN_DIR:\"\$PATH\" ;; esac"
+PATH_LINE="case \"\$PATH\" in $PROFILE_BIN_DIR|$PROFILE_BIN_DIR:*) ;; *) PATH=$PROFILE_BIN_DIR:\"\$PATH\" ;; esac; export PATH"
 SHELL_NAME="${SHELL##*/}"
 case "$SHELL_NAME" in
   zsh)
@@ -238,7 +242,10 @@ note "Activate it now with: $PROFILE_HINT"
 step "Verifying installation"
 INSTALLED_VERSION="$("$BIN_DIR/ca" --version | awk '{print $2}')"
 [[ "$INSTALLED_VERSION" == "$SOURCE_VERSION" ]] || fail "Installed version $INSTALLED_VERSION does not match source package version $SOURCE_VERSION."
+RESOLVED_CA="$(command -v ca || true)"
+[[ "$RESOLVED_CA" == "$BIN_DIR/ca" ]] || fail "The shell resolves ca to $RESOLVED_CA instead of the newly installed $BIN_DIR/ca. Reload your shell PATH."
 ok "CodeAgent $INSTALLED_VERSION starts successfully"
+ok "The ca command resolves to $RESOLVED_CA"
 
 printf '\n%b' "$C_GREEN"
 cat <<'SUCCESS'
