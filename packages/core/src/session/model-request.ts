@@ -5,10 +5,10 @@
  * Tool snapshots, media budgeting and request execution are separate follow-up slices.
  * Copyright (c) 2025 opencode; MIT License. See repository NOTICE.
  */
-import type { Model as ModelSchema } from "../../../../schema/src/model.js";
-import type { SessionMessage } from "../../../../schema/src/session-message.js";
-import type { AIRuntime } from "../../ai-runtime.js";
-import * as SessionToLLMMessage from "./to-llm-message.js";
+import type { Model as ModelSchema } from "../../../schema/src/model.js";
+import type { SessionMessage } from "../../../schema/src/session-message.js";
+import type { AIRuntime } from "../ai-runtime.js";
+import * as SessionToLLMMessage from "./runner/to-llm-message.js";
 
 const OUTPUT_TOKEN_FALLBACK = 32_000;
 const OUTPUT_TOKEN_MAX = 256_000;
