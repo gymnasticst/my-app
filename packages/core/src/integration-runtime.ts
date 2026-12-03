@@ -280,9 +280,9 @@ export const layer = Layer.effect(
   }),
 );
 
-export const live = (options: CredentialStore.Options = {}) => Layer.provide(
+export const live = (options: CredentialStore.Options = {}) => Layer.provideMerge(
   layer,
-  Layer.mergeAll(CredentialStore.layer(options), Bus.layer()),
+  Layer.mergeAll(CredentialStore.live(options), Bus.layer()),
 );
 
 export * as IntegrationRuntime from "./integration-runtime.js";
