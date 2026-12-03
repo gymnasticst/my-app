@@ -217,7 +217,7 @@ export const layer = (options: Options = {}) =>
             const updated = decodeSession(encodeSession({
               ...session,
               title,
-              time: { ...session.time, updated: DateTime.unsafeNow() },
+              time: { ...session.time, updated: DateTime.makeUnsafe(Date.now()) },
             }));
             const eventData = { sessionID: id, title };
             const event = transaction(() => {
