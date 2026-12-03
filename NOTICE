@@ -4,6 +4,8 @@ maintainers. OpenCode is a separate project.
 
 Adapted OpenCode source modules:
 - packages/core/src/state.ts
+- packages/core/src/bus.ts
+- packages/core/src/agent.ts
 - src/tui/controllers/session-tabs-model.ts
 - packages/schema/src/identifier.ts
 - packages/schema/src/schema.ts
