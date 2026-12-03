@@ -64,11 +64,21 @@ function decodePromptDataURL(uri: string): { bytes: Buffer; mediaType: string } 
   const mediaType = metadata.split(";")[0] || "text/plain";
   const payload = uri.slice(comma + 1);
   if (metadata.split(";").some((part) => part.toLowerCase() === "base64")) {
-    const bytes = Buffer.from(payload, "base64");
-    if (bytes.toString("base64") !== payload) throw new CodeAgentError("USAGE", "Invalid base64 attachment");
+    const normalized = payload.replace(/-/g, "+").replace(/_/g, "/");
+    if (!/^[A-Za-z0-9+/]*={0,2}$/.test(normalized)) {
+      throw new CodeAgentError("USAGE", "Invalid base64 attachment");
+    }
+    const bytes = Buffer.from(normalized, "base64");
+    if (bytes.toString("base64").replace(/=+$/, "") !== normalized.replace(/=+$/, "")) {
+      throw new CodeAgentError("USAGE", "Invalid base64 attachment");
+    }
     return { bytes, mediaType };
   }
-  return { bytes: Buffer.from(decodeURIComponent(payload)), mediaType };
+  try {
+    return { bytes: Buffer.from(decodeURIComponent(payload)), mediaType };
+  } catch {
+    throw new CodeAgentError("USAGE", "Invalid percent-encoded data URL attachment");
+  }
 }
 
 function positiveLine(value: string | null): number | undefined {
