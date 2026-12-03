@@ -15,6 +15,177 @@ const OUTPUT_TOKEN_MAX = 256_000;
 const ESTIMATE_ERROR = 0.15;
 const OUTPUT_TOKEN_MIN = 1_024;
 
+const IMAGE_BYTES_TRIGGER = 25 * 1024 * 1024;
+const IMAGE_BYTES_TARGET = 15 * 1024 * 1024;
+export const IMAGE_REMOVED =
+  "[This image was removed to reduce the request size and is no longer visible. Do not make claims about its contents from memory. If needed, retrieve it again with an available tool or ask the user to attach it again.]";
+
+interface MediaAsset {
+  readonly source:
+    | { readonly type: "base64"; readonly data: string }
+    | { readonly type: "bytes"; readonly data: { readonly byteLength: number } }
+    | { readonly type: string };
+}
+interface MediaPart {
+  readonly type: "media";
+  readonly media: { readonly mediaType: string } & MediaAsset;
+  readonly filename?: string;
+}
+interface ToolResultPart {
+  readonly type: "tool-result";
+  readonly result:
+    | { readonly type: "content"; readonly value: ReadonlyArray<Record<string, unknown>> }
+    | { readonly type: string; readonly [key: string]: unknown };
+}
+interface LLMMessage {
+  readonly role: string;
+  readonly content: ReadonlyArray<unknown>;
+  readonly [key: string]: unknown;
+}
+
+const mimeToModality = (mime: string) => {
+  if (mime.startsWith("image/")) return "image";
+  if (mime.startsWith("audio/")) return "audio";
+  if (mime.startsWith("video/")) return "video";
+  if (mime === "application/pdf") return "pdf";
+};
+
+const XAI_IMAGE_MIMES = new Set(["image/png", "image/jpeg", "image/webp"]);
+
+const unsupportedMedia = (
+  mime: string,
+  name: string | undefined,
+  capabilities: ModelSchema.Capabilities,
+  provider: string | undefined,
+) => {
+  const modality = mimeToModality(mime);
+  if (!modality) return;
+  const unsupported = !capabilities.input.some((item) => item.startsWith(modality))
+    ? modality
+    : provider === "xai" && modality === "image" && !XAI_IMAGE_MIMES.has(mime.toLowerCase())
+      ? mime
+      : undefined;
+  if (!unsupported) return;
+  return `ERROR: Cannot read ${name ? `"${name}"` : modality} (this model does not support ${unsupported} input). Inform the user.`;
+};
+
+const mediaBytes = (media: MediaAsset) => {
+  if (media.source.type === "base64") return media.source.data.length;
+  if (media.source.type === "bytes") return Math.ceil(media.source.data.byteLength / 3) * 4;
+  return 0;
+};
+
+const sameParts = (next: ReadonlyArray<unknown>, previous: ReadonlyArray<unknown>) =>
+  next.every((part, index) => part === previous[index]);
+
+const replaceMedia = (
+  api: AIRuntime.EffectAPI,
+  messages: ReadonlyArray<LLMMessage>,
+  replace: (media: { readonly mime: string; readonly name: string | undefined; readonly bytes: () => number }) => string | undefined,
+) => {
+  const media = (part: MediaPart) => {
+    const text = replace({
+      mime: part.media.mediaType,
+      name: part.filename,
+      bytes: () => mediaBytes(part.media),
+    });
+    return text === undefined ? part : api.TextPart.make(text);
+  };
+  const toolResult = (part: ToolResultPart) => {
+    if (part.result.type !== "content") return part;
+    const result = part.result;
+    const value = result.value.map((item) => {
+      if (item.type !== "file") return item;
+      const text = replace({
+        mime: String(item.mime),
+        name: typeof item.name === "string" ? item.name : undefined,
+        bytes: () => typeof item.uri === "string" ? item.uri.length : 0,
+      });
+      return text === undefined ? item : { type: "text", text };
+    });
+    return sameParts(value, result.value)
+      ? part
+      : api.ToolResultPart.make({ ...part, result: { ...result, value } }) as ToolResultPart;
+  };
+  return messages.map((message) => {
+    switch (message.role) {
+      case "system":
+        return message;
+      case "user": {
+        const content = message.content.map((part) =>
+          (part as { type?: string }).type === "media" ? media(part as MediaPart) : part,
+        );
+        return sameParts(content, message.content)
+          ? message
+          : api.Message.make({ ...message, content });
+      }
+      case "assistant": {
+        const content = message.content.map((part) => {
+          const value = part as { type?: string };
+          if (value.type === "media") return media(part as MediaPart);
+          return value.type === "tool-result" ? toolResult(part as ToolResultPart) : part;
+        });
+        return sameParts(content, message.content)
+          ? message
+          : api.Message.make({ ...message, content });
+      }
+      case "tool": {
+        const content = message.content.map((part) => toolResult(part as ToolResultPart));
+        return sameParts(content, message.content)
+          ? message
+          : api.Message.make({ ...message, content });
+      }
+      default:
+        return message;
+    }
+  });
+};
+
+/** Replaces media the selected model cannot consume with an explicit user-visible explanation. */
+export const unsupportedParts = (
+  api: AIRuntime.EffectAPI,
+  messages: ReadonlyArray<LLMMessage>,
+  capabilities: ModelSchema.Capabilities,
+  provider?: string,
+) =>
+  replaceMedia(api, messages, (media) =>
+    unsupportedMedia(media.mime, media.name, capabilities, provider),
+  );
+
+/** Bounds inline image payloads while preserving a stable prefix for provider prompt caching. */
+export const boundImages = (
+  api: AIRuntime.EffectAPI,
+  messages: ReadonlyArray<LLMMessage>,
+) => {
+  const isImage = (mime: string) => mime.toLowerCase().startsWith("image/");
+  const sizes = messages.flatMap((message) =>
+    message.content.flatMap((part) => {
+      const value = part as { type?: string; media?: MediaPart["media"]; result?: ToolResultPart["result"] };
+      if (value.type === "media" && value.media && isImage(value.media.mediaType))
+        return [mediaBytes(value.media)];
+      if (value.type !== "tool-result" || value.result?.type !== "content") return [];
+      return value.result.value.flatMap((item) =>
+        item.type === "file" && typeof item.mime === "string" && isImage(item.mime)
+          ? [typeof item.uri === "string" ? item.uri.length : 0]
+          : [],
+      );
+    }),
+  );
+  let cut = 0;
+  let kept = 0;
+  for (const size of sizes) {
+    kept += size;
+    if (kept <= IMAGE_BYTES_TRIGGER) continue;
+    while (kept > IMAGE_BYTES_TARGET) kept -= sizes[cut++]!;
+  }
+  if (cut === 0) return messages;
+  let index = 0;
+  return replaceMedia(api, messages, (media) => {
+    if (!isImage(media.mime)) return;
+    return index++ < cut ? IMAGE_REMOVED : undefined;
+  });
+};
+
 export interface InputTokens {
   readonly measured: number;
   readonly estimated: number;
