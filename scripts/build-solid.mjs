@@ -63,6 +63,7 @@ await rm(dist, { recursive: true, force: true });
 await mkdir(dist, { recursive: true });
 await compileTree(join(root, "src"), dist);
 await compileTree(join(root, "packages/schema/src"), join(dist, "packages/schema/src"));
+await copyFile(join(root, "packages/schema/package.json"), join(dist, "packages/schema/package.json"));
 
 if (includeTests) {
   const compiledSource = await listFiles(dist);
