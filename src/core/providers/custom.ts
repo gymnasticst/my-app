@@ -33,7 +33,7 @@ function normalizeCustomProvider(input: CustomProviderInput) {
   if (!["http:", "https:"].includes(endpoint.protocol) || endpoint.username || endpoint.password || endpoint.search || endpoint.hash) {
     throw new CodeAgentError("USAGE", "Base URL must use HTTP(S) and must not contain credentials, query parameters or a fragment.");
   }
-  const baseURL = endpoint.toString().replace(/\\/+$/, "");
+  const baseURL = endpoint.toString().replace(/\/+$/, "");
   const nameSlug = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
   const hostSlug = endpoint.hostname.toLowerCase().split(".")[0]?.replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
   const id = nameSlug || hostSlug || "custom-provider";
