@@ -226,13 +226,13 @@ test("integration runtime completes OAuth code attempts, refreshes tokens and re
     assert.ok(Cause.squash(result.missingCode.cause) instanceof OAuthAttemptRuntime.CodeRequiredError);
   }
   assert.equal(result.completed.status, "complete");
-  assert.deepEqual(result.credential, {
-    type: "oauth",
-    methodID,
-    access: "refreshed-access",
-    refresh: "refresh-token",
-    expires: result.credential?.type === "oauth" ? result.credential.expires : 0,
-  });
+  assert.equal(result.credential?.type, "oauth");
+  if (result.credential?.type === "oauth") {
+    assert.equal(result.credential.methodID, methodID);
+    assert.equal(result.credential.access, "refreshed-access");
+    assert.equal(result.credential.refresh, "refresh-token");
+    assert.ok(result.credential.expires > Date.now());
+  }
   assert.equal(result.afterRemove, undefined);
   assert.equal(revoked, true);
 });
