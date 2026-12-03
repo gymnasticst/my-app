@@ -208,7 +208,56 @@ test("catalog resolver rejects models without a provider package", async () => {
   )));
   assert.equal(result._tag, "Failure");
   if (result._tag === "Failure") {
-    assert.ok(Cause.squash(result.cause) instanceof ModelResolver.ModelPackageMissingError);
+    assert.ok(Cause.squash(result.cause) instanceof ModelResolver.UnsupportedPackageError);
+  }
+});
+
+test("catalog resolver wraps provider package load failures with initialization phase", async () => {
+  const providerID = ProviderSchema.ID.make("openai");
+  const model = {
+    ...ModelSchema.Info.default(providerID, Model.ID.make("load-failure")),
+    package: "aisdk:@ai-sdk/openai",
+  };
+  const resolver = ModelResolver.fromCatalog({
+    available: () => Effect.succeed([model]),
+    fallback: () => Effect.succeed(model),
+    loadPackage: () => Effect.fail(new (ProviderSchema as never)()),
+  });
+  const result = await Effect.runPromise(Effect.exit(resolver.resolve(
+    ModelSchema.Ref.make({ providerID, id: model.id }),
+  )));
+  assert.equal(result._tag, "Failure");
+  if (result._tag === "Failure") {
+    const error = Cause.squash(result.cause);
+    assert.ok(error instanceof ModelResolver.ModelInitializationError);
+    assert.equal((error as ModelResolver.ModelInitializationError).phase, "load");
+  }
+});
+
+test("catalog resolver wraps provider factory throws as construction failures", async () => {
+  const providerID = ProviderSchema.ID.make("openai");
+  const model = {
+    ...ModelSchema.Info.default(providerID, Model.ID.make("construct-failure")),
+    package: "aisdk:@ai-sdk/openai",
+  };
+  const resolver = ModelResolver.fromCatalog({
+    available: () => Effect.succeed([model]),
+    fallback: () => Effect.succeed(model),
+    loadPackage: () => Effect.succeed({
+      model: () => {
+        throw new Error("invalid endpoint configuration");
+      },
+    }),
+  });
+  const result = await Effect.runPromise(Effect.exit(resolver.resolve(
+    ModelSchema.Ref.make({ providerID, id: model.id }),
+  )));
+  assert.equal(result._tag, "Failure");
+  if (result._tag === "Failure") {
+    const error = Cause.squash(result.cause);
+    assert.ok(error instanceof ModelResolver.ModelInitializationError);
+    assert.equal((error as ModelResolver.ModelInitializationError).phase, "construct");
+    assert.match((error as Error).message, /invalid endpoint configuration/);
   }
 });
 
