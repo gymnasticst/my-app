@@ -148,6 +148,16 @@ test("serve: headless API authenticates, runs a prompt and lists sessions", asyn
   assert.deepEqual(protocolMessagesBody.data.map((message) => message.type), ["user", "assistant"]);
   assert.equal(protocolMessagesBody.cursor.previous, null);
 
+  const eventResponse = await fetch(`${server.url}/api/event?types=session.text.delta`, {
+    headers: { ...auth, accept: "text/event-stream" },
+  });
+  assert.equal(eventResponse.status, 200);
+  assert.match(eventResponse.headers.get("content-type") ?? "", /text\/event-stream/);
+  const eventReader = eventResponse.body!.getReader();
+  const decoder = new TextDecoder();
+  const connected = await eventReader.read();
+  assert.match(decoder.decode(connected.value), /"type":"server.connected"/);
+
   const protocolPrompt = await fetch(`${server.url}/api/session/${result.sessionId}/prompt`, {
     method: "POST",
     headers: { ...auth, "content-type": "application/json" },
@@ -159,6 +169,19 @@ test("serve: headless API authenticates, runs a prompt and lists sessions", asyn
   assert.equal(protocolPromptBody.data.type, "user");
   assert.equal(protocolPromptBody.data.payload.text, "second protocol prompt");
   assert.equal(protocolPromptBody.data.delivery, "steer");
+
+  let receivedProtocolText = false;
+  for (let index = 0; index < 20 && !receivedProtocolText; index += 1) {
+    const item = await eventReader.read();
+    if (item.done) break;
+    for (const line of decoder.decode(item.value).split("\\n")) {
+      if (!line.startsWith("data: ")) continue;
+      const event = JSON.parse(line.slice(6)) as { type: string; data?: { sessionID?: string } };
+      if (event.type === "session.text.delta" && event.data?.sessionID === result.sessionId) receivedProtocolText = true;
+    }
+  }
+  assert.equal(receivedProtocolText, true);
+  await eventReader.cancel();
 
   const protocolInterrupt = await fetch(`${server.url}/api/session/${result.sessionId}/interrupt`, {
     method: "POST",
