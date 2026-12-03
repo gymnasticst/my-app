@@ -5,8 +5,6 @@
  * aggregate sequencing, replay and location routing remain separate porting work.
  * Copyright (c) 2025 opencode; MIT License. See repository NOTICE.
  */
-export * as Bus from "./bus.js";
-
 import { Context, Effect, Layer, PubSub, Schema, Stream } from "effect";
 import { Event } from "../../schema/src/event.js";
 
@@ -49,10 +47,13 @@ export const layer = Layer.effect(
         return payload;
       });
 
-    const subscribe: Interface["subscribe"] = (definition) =>
-      Stream.fromPubSub(events).pipe(
-        Stream.filter((event) => event.type === definition.type),
-      ) as Stream.Stream<Event.Payload<typeof definition>>;
+    const subscribe: Interface["subscribe"] = (definition) => {
+      const filtered = Stream.filter(
+        Stream.fromPubSub(events),
+        (event) => event.type === definition.type,
+      );
+      return filtered as unknown as Stream.Stream<Event.Payload<typeof definition>>;
+    };
 
     return Service.of({ publish, subscribe });
   }),
