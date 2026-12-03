@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.20.0] - 2026-12-03
+
+### Added
+- Added the scoped upstream `@opencode/ai` client runtime, isolated npm-backed loading, Effect stream adaptation, typed stream failures and scope-bound client disposal.
+- Added `ModelRuntime` to resolve catalog references into provider LanguageModels and forward prepared requests to the upstream AI client.
+- Connected session model selection to `ModelRuntime`; explicit session models, agent preferences, configured fallback and the same-provider model-resolution hook now reach provider package construction.
+- Added typed provider model initialization errors that distinguish package loading from model construction failures, with session-to-provider integration coverage.
+
+### Verification
+- GitHub Actions CI #1902 passed: typecheck, 434 tests (433 passed, 1 skipped, 0 failed), build, installer syntax, public archive installation, CLI smoke/upgrade dry-run and uninstall.
+- Release qualification runs the same typecheck, test, build and installer checks before publishing the version tag.
+
+### Remaining
+- Credential and integration lifecycle, provider activation and persistent configuration.
+- Durable session prompt/history preparation and the production OpenCode SessionRunner drain.
+- Tool execution, retry policy, compaction, cancellation and full session streaming lifecycle.
+- Media, image, decision and other non-text model operations.
+- Complete upstream NPM behavior and removal of all legacy provider/backend execution paths.
+
 ## [0.19.0] - 2026-12-03
 
 ### Added
