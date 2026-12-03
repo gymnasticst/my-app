@@ -31,6 +31,10 @@ export interface PublishInput<D extends Event.Definition = Event.Definition> {
   readonly options?: PublishOptions;
 }
 
+export const matchesLocation = (event: Event.Payload, location: Location.Ref): boolean =>
+  event.location?.directory === location.directory &&
+  event.location?.workspaceID === location.workspaceID;
+
 export type LogItem = Event.Payload | EventLog.Synced;
 
 export interface Interface {
@@ -161,10 +165,7 @@ export const layer = (options: DurableEventLog.Options = {}) => Layer.provide(
       const subscribeLocation: Interface["subscribeLocation"] = (definition, location) =>
         Stream.filter(
           Stream.fromPubSub(events),
-          (event) =>
-            event.type === definition.type &&
-            event.location?.directory === location.directory &&
-            event.location?.workspaceID === location.workspaceID,
+          (event) => event.type === definition.type && matchesLocation(event, location),
         ) as unknown as Stream.Stream<Event.Payload<typeof definition>>;
 
       const readLog: Interface["readLog"] = (input) => durableLog.read(input);
