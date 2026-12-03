@@ -11,6 +11,7 @@ import { Model as ModelSchema } from "../../schema/src/model.js";
 import { Provider as ProviderSchema } from "../../schema/src/provider.js";
 import * as Model from "./model.js";
 import * as Provider from "./provider.js";
+import type { ProviderPackage } from "./provider.js";
 
 export class VariantUnavailableError extends Schema.TaggedError<VariantUnavailableError>()(
   "SessionRunnerModel.VariantUnavailableError",
@@ -81,5 +82,51 @@ export const withVariant = (
     body: Provider.mergeOverlay(model.body, variant.body),
   });
 };
+
+
+export class ModelPackageMissingError extends Schema.TaggedError<ModelPackageMissingError>()(
+  "ModelResolver.ModelPackageMissingError",
+  { providerID: Provider.ID, modelID: Model.ID },
+) {
+  override get message() {
+    return `No provider package is configured for ${this.providerID}/${this.modelID}`;
+  }
+}
+
+export function packageFor(model: Model.Info): string | undefined {
+  const npm = Provider.packageName(model.package);
+  if (!npm) return undefined;
+  const settings = model.settings as ProviderSchema.Settings | undefined;
+  return Provider.native(npm, {
+    providerID: model.providerID,
+    canonical: model.canonical,
+    modelID: model.id,
+    shape: settings?.useCompletionUrls === true ? "completions" : undefined,
+    settings,
+  }) ?? npm;
+}
+
+/** Builds the catalog-to-provider-package resolver; package installation is intentionally delegated to the NPM layer. */
+export const fromCatalog = (dependencies: {
+  readonly available: () => Effect.Effect<readonly Model.Info[]>;
+  readonly fallback: () => Effect.Effect<Model.Info | undefined>;
+  readonly loadPackage?: (specifier: string) => Effect.Effect<ProviderPackage, Provider.LoadError>;
+}): Interface<unknown, ModelPackageMissingError | Provider.LoadError> =>
+  make({
+    available: dependencies.available,
+    fallback: dependencies.fallback,
+    load: (model) => {
+      const specifier = packageFor(model);
+      if (!specifier)
+        return Effect.fail(new ModelPackageMissingError({
+          providerID: model.providerID,
+          modelID: model.id,
+        }));
+      const load = dependencies.loadPackage ?? Provider.loadPackage;
+      return load(specifier).pipe(
+        Effect.map((providerPackage) => providerPackage.model(model.id, model.settings)),
+      );
+    },
+  });
 
 export * as ModelResolver from "./model-resolver.js";
