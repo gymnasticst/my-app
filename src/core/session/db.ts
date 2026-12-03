@@ -13,6 +13,7 @@ import type {
   InboxDelivery,
   SessionInboxItem,
 } from "./model.js";
+import { messageText } from "./model.js";
 import { createLogger } from "../../util/log.js";
 
 const log = createLogger("session.db");
