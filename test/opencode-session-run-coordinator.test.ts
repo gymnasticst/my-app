@@ -111,7 +111,7 @@ test("run forces the initial drain and joins an already active execution", async
     });
 
     const first = yield* Effect.fork(coordinator.run("session"));
-    yield* Effect.yieldNow;
+    yield* Effect.yieldNow();
     const second = yield* Effect.fork(coordinator.run("session"));
     yield* Deferred.succeed(release, undefined);
     yield* Fiber.join(first);
