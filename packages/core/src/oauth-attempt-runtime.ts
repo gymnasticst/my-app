@@ -343,13 +343,13 @@ export const layer = Layer.effect(
         });
         if (!attempt) return yield* new AttemptNotFoundError(input);
         if (attempt.status !== "pending") return;
-        if (attempt.completing) return yield* new AlreadyCompletingError({ attemptID: input.attemptID });
         if (attempt.authorization.mode === "auto") {
           if (attempt.authorization.submit && input.code !== undefined) {
             yield* authorize(attempt.authorization.submit(input.code));
           }
           return;
         }
+        if (attempt.completing) return yield* new AlreadyCompletingError({ attemptID: input.attemptID });
         if (input.code === undefined) return yield* new CodeRequiredError({ attemptID: input.attemptID });
         const exit = yield* authorize(attempt.authorization.callback(input.code)).pipe(Effect.exit);
         yield* settle(input.attemptID, exit);
