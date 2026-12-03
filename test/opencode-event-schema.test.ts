@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Schema } from "effect";
-import { Event, Location, Project, ProjectID, SessionID, WorkspaceID } from "../packages/schema/src/index.js";
+import { Event, Location, Permission, Project, ProjectID, SessionID, WorkspaceID } from "../packages/schema/src/index.js";
 
 const SessionCreatedV1 = Event.durable({
   type: "session.created",
@@ -126,4 +126,27 @@ test("project schema validates canonical location and lifecycle timestamps", () 
     time: { created: -1, updated: 0, active: 0 },
     sandboxes: [],
   }));
+});
+
+test("permission request, replies and rulesets use OpenCode's typed contract", () => {
+  const sessionID = SessionID.create();
+  const request = Schema.decodeUnknownSync(Permission.Request)({
+    id: Permission.ID.create(),
+    sessionID,
+    action: "file.write",
+    resources: ["/project/src/index.ts"],
+    message: "Write a file",
+  });
+
+  assert.equal(request.sessionID, sessionID);
+  assert.deepEqual(request.resources, ["/project/src/index.ts"]);
+  assert.equal(Schema.decodeUnknownSync(Permission.Reply)("always"), "always");
+  assert.deepEqual(Schema.decodeUnknownSync(Permission.Ruleset)([
+    { action: "read", resource: "*", effect: "allow" },
+    { action: "write", resource: "*.env", effect: "ask" },
+  ]), [
+    { action: "read", resource: "*", effect: "allow" },
+    { action: "write", resource: "*.env", effect: "ask" },
+  ]);
+  assert.throws(() => Schema.decodeUnknownSync(Permission.Reply)("approve"));
 });
