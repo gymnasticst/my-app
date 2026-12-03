@@ -19,6 +19,7 @@ export interface PromptComposerHandle {
   getCursorOffset(): number;
   setText(value: string, cursorOffset?: number, pasted?: readonly PastedTextEntry[]): void;
   getPastedText(): readonly PastedTextEntry[];
+  expandText(value: string): string;
   insertText(value: string): void;
   isFocused(): boolean;
 }
@@ -77,13 +78,17 @@ export function PromptComposer(props: {
       if (input && cursorOffset !== undefined) input.cursorOffset = Math.max(0, Math.min(value.length, cursorOffset));
     },
     getPastedText: () => pastedText.map((entry) => ({ ...entry })),
+    expandText: (value) => expandPastedText(value),
     insertText: (value) => input?.insertText(value),
     isFocused: () => input?.focused ?? false,
   };
 
   createEffect(() => {
     const value = props.value;
-    if (input && value !== undefined && input.plainText !== value) input.setText(value);
+    if (input && value !== undefined) {
+      if (input.plainText !== value) input.setText(value);
+      if (!value) pastedText.length = 0;
+    }
     recordTuiTestState("composer-props", { textareaId: String(input?.id ?? ""), valueLength: value?.length ?? 0, cursor: input?.cursorOffset ?? 0 });
   });
 
