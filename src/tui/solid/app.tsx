@@ -525,6 +525,14 @@ function SolidTuiContent(props: SolidTuiAppProps) {
       onReady={setComposer}
       onSubmit={(value) => void submit(value)}
       onInterrupt={() => shellMode() ? setShellMode(false) : cancelRun()}
+      onClipboardPaste={(content) => {
+        if (content.mime !== "image/png") {
+          setError("Unsupported clipboard content type: " + content.mime);
+          return;
+        }
+        setAttachments((items) => [...items, `data:${content.mime};base64,${content.data}`]);
+      }}
+      onPasteError={(error) => setError(error instanceof Error ? error.message : String(error))}
     />
   );
 
