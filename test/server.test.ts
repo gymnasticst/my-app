@@ -311,6 +311,44 @@ test("serve: headless API authenticates, runs a prompt and lists sessions", asyn
   assert.equal(cancelInbox.status, 204);
   assert.equal(store.listMessages(createdProtocolSessionBody.data.id).length, 0);
 
+  const protocolCommand = await fetch(`${server.url}/api/session/${createdProtocolSessionBody.data.id}/command`, {
+    method: "POST",
+    headers: { ...auth, "content-type": "application/json" },
+    body: JSON.stringify({ name: "review", text: "current diff" }),
+  });
+  assert.equal(protocolCommand.status, 204);
+
+  const commandWait = await fetch(`${server.url}/api/experimental/session/${createdProtocolSessionBody.data.id}/wait`, {
+    method: "POST",
+    headers: auth,
+  });
+  assert.equal(commandWait.status, 204);
+
+  const syntheticPrompt = await fetch(`${server.url}/api/session/${createdProtocolSessionBody.data.id}/synthetic`, {
+    method: "POST",
+    headers: { ...auth, "content-type": "application/json" },
+    body: JSON.stringify({ text: "A build notification arrived", description: "Build status", metadata: { source: "test" } }),
+  });
+  assert.equal(syntheticPrompt.status, 200);
+  const syntheticPromptBody = await syntheticPrompt.json() as { data: { id: string; type: string; payload: { text: string } } };
+  assert.equal(syntheticPromptBody.data.type, "synthetic");
+  assert.equal(syntheticPromptBody.data.payload.text, "A build notification arrived");
+
+  const syntheticWait = await fetch(`${server.url}/api/experimental/session/${createdProtocolSessionBody.data.id}/wait`, {
+    method: "POST",
+    headers: auth,
+  });
+  assert.equal(syntheticWait.status, 204);
+
+  const protocolContext = await fetch(`${server.url}/api/session/${createdProtocolSessionBody.data.id}/context`, { headers: auth });
+  assert.equal(protocolContext.status, 200);
+  const protocolContextBody = await protocolContext.json() as { data: Array<{ type: string; text?: string; description?: string; metadata?: { source?: string } }> };
+  assert.equal(protocolContextBody.data.length, 4);
+  assert.equal(protocolContextBody.data[2]?.type, "synthetic");
+  assert.equal(protocolContextBody.data[2]?.text, "A build notification arrived");
+  assert.equal(protocolContextBody.data[2]?.description, "Build status");
+  assert.equal(protocolContextBody.data[2]?.metadata?.source, "test");
+
   const deletedProtocolSession = await fetch(`${server.url}/api/session/${createdProtocolSessionBody.data.id}`, {
     method: "DELETE",
     headers: auth,
