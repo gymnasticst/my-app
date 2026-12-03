@@ -1,17 +1,19 @@
 /**
  * Adapted from OpenCode packages/core/src/model-resolver.ts.
  * Upstream revision: 0d7474c9f4cbbb155638dc2bcd39d1b85d08c849.
- * This slice ports request-local variant overlays and unavailable-variant errors.
- * Provider package loading, credentials and LanguageModel construction remain
- * separate runtime integration work.
+ * This slice ports request-local variant overlays, package construction and
+ * native credential projection. Full OAuth/integration discovery and media routes remain open.
  * Copyright (c) 2025 opencode; MIT License. See repository NOTICE.
  */
 import { Context, Effect, Layer, Schema, Struct } from "effect";
 import { Model as ModelSchema } from "../../schema/src/model.js";
 import { Provider as ProviderSchema } from "../../schema/src/provider.js";
+import { Credential as CredentialSchema } from "../../schema/src/credential.js";
+import { Integration } from "../../schema/src/integration.js";
 import * as Model from "./model.js";
 import * as Provider from "./provider.js";
 import type { ProviderPackage } from "./provider.js";
+import * as CredentialStore from "./credential-store.js";
 
 export type CatalogError = UnsupportedPackageError | ModelInitializationError;
 
@@ -142,57 +144,98 @@ export function packageFor(model: Model.Info): string | undefined {
   }) ?? npm;
 }
 
-/** Builds the catalog-to-provider-package resolver; package installation is intentionally delegated to the NPM layer. */
+/** Builds the catalog-to-provider-package resolver with the selected integration credential. */
 export const fromCatalog = (dependencies: {
   readonly available: () => Effect.Effect<readonly Model.Info[]>;
   readonly fallback: () => Effect.Effect<Model.Info | undefined>;
+  readonly provider?: (providerID: Provider.ID) => Effect.Effect<Provider.Info | undefined>;
+  readonly credential?: (integrationID: Integration.ID) => Effect.Effect<CredentialSchema.Value | undefined>;
   readonly loadPackage?: (specifier: string) => Effect.Effect<ProviderPackage, Provider.LoadError>;
 }): Interface<unknown, UnsupportedPackageError | ModelInitializationError> =>
   make<unknown, UnsupportedPackageError | ModelInitializationError>({
     available: dependencies.available,
     fallback: dependencies.fallback,
-    load: (model) => {
+    load: (model) => Effect.gen(function* () {
       const specifier = packageFor(model);
       if (!specifier)
-        return Effect.fail(new UnsupportedPackageError({
+        return yield* new UnsupportedPackageError({
           providerID: model.providerID,
           modelID: model.id,
           package: model.package ?? "unknown",
-        }));
-      const load = dependencies.loadPackage ?? Provider.loadPackage;
-      const settings = Provider.nativeSettings(
+        });
+      const provider = dependencies.provider
+        ? yield* dependencies.provider(model.providerID)
+        : undefined;
+      const integrationID = Integration.ID.make(provider?.integrationID ?? model.providerID);
+      const credential = dependencies.credential
+        ? yield* dependencies.credential(integrationID)
+        : undefined;
+      const configured = Provider.nativeSettings(
         (model.settings ?? {}) as ProviderSchema.Settings,
       );
+      const settings = credential
+        ? Struct.omit(configured, ["apiKey", "accessToken", "authToken"])
+        : configured;
       const packageSettings = {
         ...settings,
+        ...nativeCredentialSettings(model, specifier, credential),
         ...(model.canonical === undefined ? {} : { provider: model.canonical }),
         ...(model.headers === undefined ? {} : { headers: model.headers }),
         ...(model.body === undefined ? {} : { body: model.body }),
       };
-      return load(specifier).pipe(
+      const load = dependencies.loadPackage ?? Provider.loadPackage;
+      const providerPackage = yield* load(specifier).pipe(
         Effect.mapError((error) => initialization(model, "load", error)),
-        Effect.flatMap((providerPackage) =>
-          Effect.try({
-            try: () => providerPackage.model(model.modelID ?? model.id, packageSettings),
-            catch: (cause) => initialization(model, "construct", cause),
-          }),
-        ),
       );
-    },
+      return yield* Effect.try({
+        try: () => providerPackage.model(model.modelID ?? model.id, packageSettings),
+        catch: (cause) => initialization(model, "construct", cause),
+      });
+    }),
   });
+
+/** Project stored credentials into the native option expected by each upstream provider route. */
+export function nativeCredentialSettings(
+  model: Model.Info,
+  specifier: string,
+  credential: CredentialSchema.Value | undefined,
+): Readonly<Record<string, unknown>> {
+  if (!credential) return {};
+  if (credential.type === "key") return { apiKey: credential.key };
+  if (credential.type === "oauth") {
+    if (specifier === "@opencode/ai/providers/anthropic" || specifier === "@opencode/ai/providers/anthropic-compatible")
+      return { authToken: credential.access };
+    if (specifier === "@opencode/ai/providers/google-vertex" || specifier.startsWith("@opencode/ai/providers/google-vertex/"))
+      return { accessToken: credential.access };
+    return { apiKey: credential.access };
+  }
+  if (specifier.startsWith("@opencode/ai/providers/amazon-bedrock")) return { auth: "sigv4" };
+  if (model.providerID === Provider.ID.make("azure")) return { apiKey: "azure-cli" };
+  return {};
+}
 
 /** Production resolver bound to the live provider-backed model catalog. */
 const catalog = Layer.effect(
   Service,
   Effect.gen(function* () {
     const models = yield* Model.Service;
+    const providers = yield* Provider.Service;
+    const credentials = yield* CredentialStore.Service;
     return Service.of(fromCatalog({
       available: () => models.available(),
       fallback: () => models.default(),
+      provider: providers.get,
+      credential: (integrationID) => Effect.map(
+        credentials.active(integrationID),
+        (stored) => stored?.value,
+      ),
     }));
   }),
 );
 
-export const live = Layer.provideMerge(catalog, Model.live);
+export const live = Layer.provideMerge(
+  catalog,
+  Layer.mergeAll(Model.live, CredentialStore.live),
+);
 
 export * as ModelResolver from "./model-resolver.js";
