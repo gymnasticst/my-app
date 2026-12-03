@@ -521,6 +521,8 @@ function SolidTuiContent(props: SolidTuiAppProps) {
 
   const promptComposerHeight = () => getPromptComposerHeight(input(), dimensions().height);
 
+  const visibleCompletions = createMemo(() => getVisibleCompletions(completion()));
+
   const PromptComposerSlot = (props: { width: number; placeholder?: string }) => (
     <PromptComposer
       width={props.width}
@@ -539,6 +541,8 @@ function SolidTuiContent(props: SolidTuiAppProps) {
         }
         setCompletion(computeCompletion(value, cursorOffset ?? value.length));
       }}
+      completionItems={visibleCompletions()}
+      selectedCompletionIndex={completion()?.index ?? -1}
       onReady={setComposer}
       onSubmit={(value, displayValue, pasted) => void submit(value, undefined, undefined, displayValue, pasted)}
       onInterrupt={() => shellMode() ? setShellMode(false) : cancelRun()}
@@ -553,7 +557,6 @@ function SolidTuiContent(props: SolidTuiAppProps) {
     />
   );
 
-  const visibleCompletions = createMemo(() => getVisibleCompletions(completion()));
   const openTabs = createMemo(() => sessionTabs.openTabs());
 
   registerTuiKeyboard({
@@ -621,7 +624,6 @@ function SolidTuiContent(props: SolidTuiAppProps) {
       transcript={transcript}
       findQuery={findQuery()}
       shellMode={shellMode()}
-      visibleCompletions={visibleCompletions}
       permissionRequest={() => permission.pending}
       homeComposer={PromptComposerSlot}
       homeShellMode={shellMode()}
