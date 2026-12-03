@@ -31,7 +31,7 @@ export function PromptComposer(props: {
   disabled?: boolean;
   placeholder?: string;
   onChange?: (value: string, cursorOffset?: number) => void;
-  onSubmit?: (value: string) => void;
+  onSubmit?: (value: string, displayValue?: string) => void;
   onInterrupt?: () => void;
   onClipboardPaste?: (content: ClipboardContent) => void;
   onPasteError?: (error: unknown) => void;
@@ -187,7 +187,8 @@ export function PromptComposer(props: {
               imeSubmitTimer = undefined;
               if (disposed || props.disabled) return;
               const committedValue = input?.plainText ?? "";
-              props.onSubmit?.(expandPastedText(committedValue || afterFirstDeferral || eventValue));
+              const visibleValue = committedValue || afterFirstDeferral || eventValue;
+              props.onSubmit?.(expandPastedText(visibleValue), visibleValue);
             }, 0);
           }, 0);
         }}
