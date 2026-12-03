@@ -11,7 +11,6 @@ export * as EditTool from "./edit.js";
 import { randomUUID } from "node:crypto";
 import { readFile, rename, stat, unlink, writeFile } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
-import { Buffer } from "node:buffer";
 import { Effect, Schema } from "effect";
 import * as Tool from "../../../../schema/src/tool.js";
 import * as PermissionError from "../../permission/error.js";
@@ -116,8 +115,8 @@ const alignLines = (before: string[], after: string[]) => {
     for (let j = after.length - 1; j >= 0; j--)
       table[i * width + j] =
         before[i] === after[j]
-          ? table[(i + 1) * width + j + 1] + 1
-          : Math.max(table[(i + 1) * width + j], table[i * width + j + 1]);
+          ? table[(i + 1) * width + j + 1]! + 1
+          : Math.max(table[(i + 1) * width + j]!, table[i * width + j + 1]!);
   const result: (number | undefined)[] = [];
   const gap = { before: [] as number[], after: [] as number[] };
   const flush = () => {
