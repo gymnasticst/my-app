@@ -12,6 +12,7 @@
 import { DatabaseSync } from "node:sqlite";
 import { Context, DateTime, Effect, Layer, Schema } from "effect";
 import { Event } from "../../../schema/src/event.js";
+import { DurableEventManifest } from "../../../schema/src/durable-event-manifest.js";
 import { Session } from "../../../schema/src/session.js";
 import { SessionEvent } from "../../../schema/src/session-event.js";
 import { SessionInbox } from "../../../schema/src/session-inbox.js";
@@ -133,16 +134,21 @@ CREATE TABLE IF NOT EXISTS session_execution_claims (
   claimed_at INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS session_execution_claims_claimed ON session_execution_claims(claimed_at);
-CREATE TABLE IF NOT EXISTS session_events (
+CREATE TABLE IF NOT EXISTS event_log_sequences (
+  aggregate_id TEXT PRIMARY KEY,
+  seq INTEGER NOT NULL CHECK (seq >= 0)
+);
+CREATE TABLE IF NOT EXISTS event_log (
   id TEXT PRIMARY KEY,
   aggregate_id TEXT NOT NULL,
-  aggregate_version INTEGER NOT NULL,
+  seq INTEGER NOT NULL CHECK (seq >= 0),
   type TEXT NOT NULL,
+  version INTEGER NOT NULL CHECK (version >= 1),
   created INTEGER NOT NULL,
   payload TEXT NOT NULL,
-  UNIQUE(aggregate_id, aggregate_version)
+  UNIQUE (aggregate_id, seq)
 );
-CREATE INDEX IF NOT EXISTS session_events_aggregate ON session_events(aggregate_id, aggregate_version);
+CREATE INDEX IF NOT EXISTS event_log_aggregate_sequence ON event_log(aggregate_id, seq);
 `;
 
 const decodeSession = Schema.decodeUnknownSync(Session.Info);
@@ -189,12 +195,12 @@ function slug(value: string | undefined): string {
 
 function readEvents(db: DatabaseSync, sessionID: Session.ID): StoredEvent[] {
   return db.prepare(
-    "SELECT id, aggregate_id, aggregate_version, type, created, payload FROM session_events WHERE aggregate_id = ? ORDER BY aggregate_version ASC",
+    "SELECT id, aggregate_id, seq, type, created, payload FROM event_log WHERE aggregate_id = ? ORDER BY seq ASC",
   ).all(sessionID).map((row) => {
     const value = row as {
       id: string;
       aggregate_id: string;
-      aggregate_version: number;
+      seq: number;
       type: string;
       created: number;
       payload: string;
@@ -202,7 +208,7 @@ function readEvents(db: DatabaseSync, sessionID: Session.ID): StoredEvent[] {
     return {
       id: value.id,
       aggregateID: value.aggregate_id,
-      aggregateVersion: value.aggregate_version,
+      aggregateVersion: value.seq + 1,
       type: value.type,
       created: value.created,
       data: JSON.parse(value.payload) as unknown,
@@ -249,17 +255,31 @@ export const layer = (options: Options = {}) =>
           readonly type: string;
           readonly data: unknown;
         }) => {
+          const definition = [...DurableEventManifest.Durable.values()]
+            .filter((candidate) => candidate.type === input.type)
+            .sort((left, right) => right.durable.version - left.durable.version)[0];
+          if (!definition) throw new Error(`Session event is not registered as durable: ${input.type}`);
+          const data = Schema.decodeUnknownSync(definition.data)(input.data);
+          const encoded = Schema.encodeUnknownSync(definition.data)(data);
           const id = Event.ID.create();
           const created = Date.now();
           const current = db.prepare(
-            "SELECT COALESCE(MAX(aggregate_version), 0) AS version FROM session_events WHERE aggregate_id = ?",
-          ).get(input.aggregateID) as { version: number };
-          const aggregateVersion = current.version + 1;
+            "SELECT seq FROM event_log_sequences WHERE aggregate_id = ?",
+          ).get(input.aggregateID) as { seq: number } | undefined;
+          const seq = (current?.seq ?? -1) + 1;
           db.prepare(
-            "INSERT INTO session_events (id, aggregate_id, aggregate_version, type, created, payload) VALUES (?, ?, ?, ?, ?, ?)",
-          ).run(id, input.aggregateID, aggregateVersion, input.type, created, JSON.stringify(input.data));
-          return { id, aggregateID: input.aggregateID, aggregateVersion, type: input.type, created, data: input.data };
+            "INSERT INTO event_log (id, aggregate_id, seq, type, version, created, payload) VALUES (?, ?, ?, ?, ?, ?, ?)",
+          ).run(id, input.aggregateID, seq, input.type, definition.durable.version, created, JSON.stringify(encoded));
+          db.prepare(
+            "INSERT INTO event_log_sequences (aggregate_id, seq) VALUES (?, ?) ON CONFLICT(aggregate_id) DO UPDATE SET seq = excluded.seq",
+          ).run(input.aggregateID, seq);
+          return { id, aggregateID: input.aggregateID, aggregateVersion: seq + 1, type: input.type, created, data };
         };
+
+        const publishOptions = (event: StoredEvent) => ({
+          id: event.id as Event.ID,
+          ...(options.path ? { persisted: true } : {}),
+        });
 
         const recordEvent = <D extends Event.Definition>(
           definition: D,
