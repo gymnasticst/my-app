@@ -219,6 +219,7 @@ test("session store and bus share one durable event log without duplicate append
     assert.equal(result.events.length, 1);
     assert.equal(result.events[0]?.type, SessionEvent.Created.type);
     assert.equal(result.events[0]?.durable.seq, 0);
+    assert.equal(result.events[0]?.location?.directory, "/tmp/codeagent-session-store");
     assert.equal(result.synced.seq, 0);
     yield* log.close();
   });
