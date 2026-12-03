@@ -33,6 +33,17 @@ Adapted OpenCode source modules:
 - packages/schema/src/plugin.ts
 - packages/schema/src/usage-limits.ts
 - packages/schema/src/worktree.ts
+- packages/schema/src/server-event.ts
+- packages/schema/src/mcp-event.ts
+- packages/schema/src/vcs-event.ts
+- packages/schema/src/worktree-event.ts
+- packages/schema/src/location-event.ts
+- packages/schema/src/lsp-event.ts
+- packages/schema/src/installation-event.ts
+- packages/schema/src/session-status-event.ts
+- packages/schema/src/tui-event.ts
+- packages/schema/src/prompt-input.ts
+- packages/schema/src/session-transfer.ts
 - packages/schema/src/integration-id.ts
 - packages/schema/src/credential.ts
 - packages/schema/src/connection.ts
