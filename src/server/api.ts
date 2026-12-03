@@ -2,7 +2,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import { realpathSync } from "node:fs";
 import { timingSafeEqual } from "node:crypto";
 import { resolve } from "node:path";
-import { AgentRuntime, type AgentEvent } from "../core/agent/runtime.js";
+import { AgentRuntime, type AgentEvent, type PromptAgentAttachment, type PromptFileAttachment, type PromptSkillAttachment } from "../core/agent/runtime.js";
 import type { SessionInboxItem } from "../core/session/model.js";
 import { loadConfig, type LoadedConfig } from "../core/config/loader.js";
 import type { Config } from "../core/config/schema.js";
@@ -172,6 +172,12 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
             ...(typeof payload.agent === "string" ? { agent: payload.agent } : {}),
             ...(typeof payload.model === "string" ? { model: payload.model } : {}),
             ...(images.length ? { images } : {}),
+            ...(Array.isArray(payload.files) ? { files: payload.files as PromptFileAttachment[] } : {}),
+            ...(Array.isArray(payload.agents) ? { agents: payload.agents as PromptAgentAttachment[] } : {}),
+            ...(Array.isArray(payload.skills) ? { skills: payload.skills as PromptSkillAttachment[] } : {}),
+            ...(payload.metadata && typeof payload.metadata === "object" && !Array.isArray(payload.metadata)
+              ? { metadata: payload.metadata as Record<string, unknown> }
+              : {}),
             signal: controller.signal,
             onEvent: (event) => eventHub.publish(event),
             onBeforeModelCall: async () => store.takeInbox(sessionId, "steer"),
@@ -380,12 +386,19 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
         sendJson(res, 400, { name: "InvalidRequestError", message: "text is required" });
         return;
       }
-      if (Array.isArray(body.files) && body.files.length) {
-        sendJson(res, 501, { name: "NotImplementedError", message: "OpenCode file attachments are not implemented yet" });
+      const files = Array.isArray(body.files) ? body.files : [];
+      const agents = Array.isArray(body.agents) ? body.agents : [];
+      const skills = Array.isArray(body.skills) ? body.skills : [];
+      if (files.some((item) => !item || typeof item !== "object" || typeof (item as { uri?: unknown }).uri !== "string")) {
+        sendJson(res, 400, { name: "InvalidRequestError", message: "Each file attachment must include a uri" });
         return;
       }
-      if ((Array.isArray(body.agents) && body.agents.length) || (Array.isArray(body.skills) && body.skills.length)) {
-        sendJson(res, 501, { name: "NotImplementedError", message: "Prompt agent and skill attachments are not implemented yet" });
+      if (agents.some((item) => !item || typeof item !== "object" || typeof (item as { name?: unknown }).name !== "string")) {
+        sendJson(res, 400, { name: "InvalidRequestError", message: "Each agent attachment must include a name" });
+        return;
+      }
+      if (skills.some((item) => !item || typeof item !== "object" || typeof (item as { id?: unknown }).id !== "string")) {
+        sendJson(res, 400, { name: "InvalidRequestError", message: "Each skill attachment must include an id" });
         return;
       }
       if (body.delivery !== undefined && body.delivery !== "steer" && body.delivery !== "queue") {
@@ -408,6 +421,9 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
         ...(images.length ? { images } : {}),
         ...(typeof body.agent === "string" ? { agent: body.agent } : {}),
         ...(model ? { model } : {}),
+        ...(files.length ? { files } : {}),
+        ...(agents.length ? { agents } : {}),
+        ...(skills.length ? { skills } : {}),
         ...(body.metadata && typeof body.metadata === "object" && !Array.isArray(body.metadata)
           ? { metadata: body.metadata }
           : {}),
