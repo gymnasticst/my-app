@@ -14,6 +14,7 @@ import { Context, DateTime, Effect, Layer, Schema } from "effect";
 import { Event } from "../../../schema/src/event.js";
 import { Session } from "../../../schema/src/session.js";
 import { SessionEvent } from "../../../schema/src/session-event.js";
+import { SessionInbox } from "../../../schema/src/session-inbox.js";
 import { SessionMessage } from "../../../schema/src/session-message.js";
 import * as Bus from "../bus.js";
 
@@ -55,6 +56,8 @@ export interface Interface {
   readonly list: (options?: ListOptions) => Effect.Effect<Session.Info[]>;
   readonly rename: (id: Session.ID, title: string) => Effect.Effect<Session.Info | undefined>;
   readonly delete: (id: Session.ID) => Effect.Effect<boolean>;
+  readonly admitInbox: (sessionID: Session.ID, id: SessionMessage.ID, item: SessionInbox.Item) => Effect.Effect<SessionInbox.Info>;
+  readonly listInbox: (sessionID: Session.ID) => Effect.Effect<SessionInbox.Info[]>;
   readonly appendMessage: (
     sessionID: Session.ID,
     message: SessionMessage.Info,
@@ -95,6 +98,16 @@ CREATE TABLE IF NOT EXISTS session_messages (
   UNIQUE(session_id, sequence)
 );
 CREATE INDEX IF NOT EXISTS session_messages_order ON session_messages(session_id, sequence);
+CREATE TABLE IF NOT EXISTS session_inbox (
+  id TEXT PRIMARY KEY,
+  session_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
+  type TEXT NOT NULL,
+  payload TEXT NOT NULL,
+  delivery TEXT NOT NULL CHECK (delivery IN ('steer', 'queue')),
+  enqueued_seq INTEGER NOT NULL,
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS session_inbox_pending ON session_inbox(session_id, delivery, enqueued_seq);
 CREATE TABLE IF NOT EXISTS session_events (
   id TEXT PRIMARY KEY,
   aggregate_id TEXT NOT NULL,
@@ -109,6 +122,8 @@ CREATE INDEX IF NOT EXISTS session_events_aggregate ON session_events(aggregate_
 
 const decodeSession = Schema.decodeUnknownSync(Session.Info);
 const decodeMessage = Schema.decodeUnknownSync(SessionMessage.Info);
+const decodeInboxItem = Schema.decodeUnknownSync(SessionInbox.Item);
+const decodeInboxInfo = Schema.decodeUnknownSync(SessionInbox.Info);
 
 function encodeSessionForStorage(session: Session.Info) {
   const time = session.time;
@@ -339,6 +354,89 @@ export const layer = (options: Options = {}) =>
             return true;
           });
 
+        const admitInbox: Interface["admitInbox"] = (sessionID, id, input) =>
+          Effect.gen(function* () {
+            const item = decodeInboxItem(input);
+            const result = transaction(() => {
+              const session = db.prepare("SELECT 1 AS found FROM sessions WHERE id = ?").get(sessionID);
+              if (!session) throw new Error(`Session not found: ${sessionID}`);
+              const existing = db.prepare(
+                "SELECT id, session_id, type, payload, delivery, created_at FROM session_inbox WHERE id = ?",
+              ).get(id) as {
+                id: string;
+                session_id: string;
+                type: string;
+                payload: string;
+                delivery: string;
+                created_at: number;
+              } | undefined;
+              if (existing) {
+                if (existing.session_id !== sessionID || existing.type !== item.type) {
+                  throw new Error(`Inbox item ID conflict: ${id}`);
+                }
+                const stored = decodeInboxItem({
+                  type: existing.type,
+                  payload: JSON.parse(existing.payload),
+                  delivery: existing.delivery,
+                });
+                return { existing: decodeInboxInfo({
+                  id: existing.id,
+                  sessionID: existing.session_id,
+                  time: { created: existing.created_at },
+                  ...stored,
+                }) };
+              }
+              const data = { sessionID, inboxID: id, item };
+              const event = persistEvent({
+                aggregateID: sessionID,
+                type: SessionEvent.InboxEnqueued.type,
+                data,
+              });
+              db.prepare(
+                "INSERT INTO session_inbox (id, session_id, type, payload, delivery, enqueued_seq, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+              ).run(id, sessionID, item.type, JSON.stringify(item.payload), item.delivery, event.aggregateVersion, event.created);
+              return {
+                event,
+                info: decodeInboxInfo({
+                  id,
+                  sessionID,
+                  time: { created: event.created },
+                  ...item,
+                }),
+              };
+            });
+            if ("existing" in result) return result.existing;
+            yield* bus.publish(SessionEvent.InboxEnqueued, { sessionID, inboxID: id, item }, { id: result.event.id as Event.ID });
+            return result.info;
+          });
+
+        const listInbox: Interface["listInbox"] = (sessionID) =>
+          Effect.sync(() => {
+            const rows = db.prepare(
+              "SELECT id, session_id, type, payload, delivery, created_at FROM session_inbox WHERE session_id = ? ORDER BY enqueued_seq ASC",
+            ).all(sessionID) as {
+              id: string;
+              session_id: string;
+              type: string;
+              payload: string;
+              delivery: string;
+              created_at: number;
+            }[];
+            return rows.map((row) => {
+              const item = decodeInboxItem({
+                type: row.type,
+                payload: JSON.parse(row.payload),
+                delivery: row.delivery,
+              });
+              return decodeInboxInfo({
+                id: row.id,
+                sessionID: row.session_id,
+                time: { created: row.created_at },
+                ...item,
+              });
+            });
+          });
+
         const appendMessage: Interface["appendMessage"] = (sessionID, input) =>
           Effect.sync(() => {
             const message = input;
@@ -485,7 +583,7 @@ export const layer = (options: Options = {}) =>
             return projection;
           }));
 
-        return Service.of({ create, get, list, rename, delete: remove, appendMessage, messages, events, recordEvent, rebuild, close });
+        return Service.of({ create, get, list, rename, delete: remove, admitInbox, listInbox, appendMessage, messages, events, recordEvent, rebuild, close });
       }),
     ),
     Bus.layer,
