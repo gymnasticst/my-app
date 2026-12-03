@@ -1,8 +1,14 @@
 import assert from "node:assert/strict";
+import { DatabaseSync } from "node:sqlite";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import test from "node:test";
 import { DateTime, Effect, Schema } from "effect";
 import { Session } from "../packages/schema/src/session.js";
 import { SessionMessage } from "../packages/schema/src/session-message.js";
+import { SessionEvent } from "../packages/schema/src/session-event.js";
+import * as DurableEventLog from "../packages/core/src/event-log.js";
 import * as SessionStore from "../packages/core/src/session/store.js";
 
 const now = Date.now();
@@ -188,4 +194,86 @@ test("session listing supports stable filtered cursor pagination", async () => {
   }));
 
   await Effect.runPromise(Effect.provide(program, SessionStore.layer()));
+});
+
+test("session store and bus share one durable event log without duplicate appends", async (t) => {
+  const directory = mkdtempSync(join(tmpdir(), "codeagent-session-shared-log-"));
+  const path = join(directory, "sessions.sqlite");
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const sessionID = Session.ID.make("ses_shared_log");
+
+  const create = Effect.gen(function* () {
+    const store = yield* SessionStore.Service;
+    yield* store.create({ ...fixture(), id: sessionID });
+    const events = yield* store.events(sessionID);
+    assert.deepEqual(events.map((event) => [event.aggregateVersion, event.type]), [
+      [1, SessionEvent.Created.type],
+    ]);
+    yield* store.close();
+  });
+  await Effect.runPromise(Effect.provide(create, SessionStore.layer({ path })));
+
+  const replay = Effect.gen(function* () {
+    const log = yield* DurableEventLog.Service;
+    const result = yield* log.read({ aggregateID: sessionID });
+    assert.equal(result.events.length, 1);
+    assert.equal(result.events[0]?.type, SessionEvent.Created.type);
+    assert.equal(result.events[0]?.durable.seq, 0);
+    assert.equal(result.synced.seq, 0);
+    yield* log.close();
+  });
+  await Effect.runPromise(Effect.provide(replay, DurableEventLog.layer({ path })));
+});
+
+test("session store migrates legacy session_events into the shared versioned event log", async (t) => {
+  const directory = mkdtempSync(join(tmpdir(), "codeagent-session-event-migration-"));
+  const path = join(directory, "sessions.sqlite");
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const sessionID = Session.ID.make("ses_legacy_migration");
+  const legacy = new DatabaseSync(path);
+  legacy.exec(`
+    CREATE TABLE session_events (
+      id TEXT PRIMARY KEY,
+      aggregate_id TEXT NOT NULL,
+      aggregate_version INTEGER NOT NULL,
+      type TEXT NOT NULL,
+      created INTEGER NOT NULL,
+      payload TEXT NOT NULL,
+      UNIQUE(aggregate_id, aggregate_version)
+    );
+  `);
+  legacy.prepare(
+    "INSERT INTO session_events (id, aggregate_id, aggregate_version, type, created, payload) VALUES (?, ?, ?, ?, ?, ?)",
+  ).run("evt_legacy_rename", sessionID, 1, SessionEvent.Renamed.type, 1234, JSON.stringify({
+    sessionID,
+    title: "Migrated title",
+  }));
+  legacy.close();
+
+  const migrate = Effect.gen(function* () {
+    const store = yield* SessionStore.Service;
+    const events = yield* store.events(sessionID);
+    assert.equal(events.length, 1);
+    assert.equal(events[0]?.aggregateVersion, 1);
+    assert.equal(events[0]?.data.title, "Migrated title");
+    yield* store.close();
+  });
+  await Effect.runPromise(Effect.provide(migrate, SessionStore.layer({ path })));
+
+  const database = new DatabaseSync(path);
+  const oldTable = database.prepare(
+    "SELECT 1 AS found FROM sqlite_master WHERE type = 'table' AND name = 'session_events'",
+  ).get();
+  assert.equal(oldTable, undefined);
+  database.close();
+
+  const replay = Effect.gen(function* () {
+    const log = yield* DurableEventLog.Service;
+    const result = yield* log.read({ aggregateID: sessionID });
+    assert.equal(result.events.length, 1);
+    assert.equal(result.events[0]?.id, "evt_legacy_rename");
+    assert.equal(result.events[0]?.durable.seq, 0);
+    yield* log.close();
+  });
+  await Effect.runPromise(Effect.provide(replay, DurableEventLog.layer({ path })));
 });
