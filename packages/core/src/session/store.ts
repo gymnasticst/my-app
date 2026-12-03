@@ -334,6 +334,10 @@ export const layer = (options: Options = {}) =>
                 continue;
               }
               if (!projection) continue;
+              if (event.type === SessionEvent.Deleted.type) {
+                projection = undefined;
+                continue;
+              }
               const updatedTime = { ...projection.time, updated: DateTime.makeUnsafe(event.created) };
               switch (event.type) {
                 case SessionEvent.Renamed.type:
@@ -393,7 +397,10 @@ export const layer = (options: Options = {}) =>
                   break;
               }
             }
-            if (!projection) return undefined;
+            if (!projection) {
+              db.prepare("DELETE FROM sessions WHERE id = ?").run(sessionID);
+              return undefined;
+            }
             const created = DateTime.toEpochMillis(projection.time.created);
             const updated = DateTime.toEpochMillis(projection.time.updated);
             const payload = JSON.stringify(encodeSessionForStorage(projection));
