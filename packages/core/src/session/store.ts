@@ -42,6 +42,10 @@ export interface Interface {
   ) => Effect.Effect<SessionMessage.Info>;
   readonly messages: (sessionID: Session.ID) => Effect.Effect<SessionMessage.Info[]>;
   readonly events: (sessionID: Session.ID) => Effect.Effect<StoredEvent[]>;
+  readonly recordEvent: <D extends Event.Definition>(
+    definition: D,
+    data: Event.Data<D> & { readonly sessionID: Session.ID },
+  ) => Effect.Effect<StoredEvent>;
   readonly rebuild: (sessionID: Session.ID) => Effect.Effect<Session.Info | undefined>;
   readonly close: () => Effect.Effect<void>;
 }
@@ -198,6 +202,17 @@ export const layer = (options: Options = {}) =>
           return { id, aggregateID: input.aggregateID, aggregateVersion, type: input.type, created, data: input.data };
         };
 
+        const recordEvent: Interface["recordEvent"] = (definition, input) =>
+          Effect.gen(function* () {
+            const data = Schema.decodeUnknownSync(definition.data)(input);
+            const sessionID = (data as { sessionID: Session.ID }).sessionID;
+            const event = transaction(() =>
+              persistEvent({ aggregateID: sessionID, type: definition.type, data }),
+            );
+            yield* bus.publish(definition, data, { id: event.id as Event.ID });
+            return event;
+          });
+
         const create: Interface["create"] = (input) =>
           Effect.gen(function* () {
             const session = input;
@@ -296,12 +311,55 @@ export const layer = (options: Options = {}) =>
                 });
                 continue;
               }
-              if (event.type === SessionEvent.Renamed.type && projection && typeof data.title === "string") {
-                projection = {
-                  ...projection,
-                  title: data.title,
-                  time: { ...projection.time, updated: DateTime.makeUnsafe(event.created) },
-                };
+              if (!projection) continue;
+              const updatedTime = { ...projection.time, updated: DateTime.makeUnsafe(event.created) };
+              switch (event.type) {
+                case SessionEvent.Renamed.type:
+                  if (typeof data.title === "string") projection = { ...projection, title: data.title, time: updatedTime };
+                  break;
+                case SessionEvent.AgentSelected.type:
+                  projection = { ...projection, agent: data.agent as Session.Info["agent"], time: updatedTime };
+                  break;
+                case SessionEvent.ModelSelected.type:
+                  projection = { ...projection, model: data.model as Session.Info["model"], time: updatedTime };
+                  break;
+                case SessionEvent.MetadataUpdated.type:
+                  projection = { ...projection, metadata: data.metadata as Session.Info["metadata"], time: updatedTime };
+                  break;
+                case SessionEvent.Permissions.type:
+                  projection = { ...projection, permissions: data.permissions as Session.Info["permissions"], time: updatedTime };
+                  break;
+                case SessionEvent.Viewed.type:
+                  projection = {
+                    ...projection,
+                    time: { ...updatedTime, viewed: DateTime.makeUnsafe(Number(data.idle)) },
+                  };
+                  break;
+                case SessionEvent.Archived.type:
+                  projection = { ...projection, time: { ...updatedTime, archived: DateTime.makeUnsafe(event.created) } };
+                  break;
+                case SessionEvent.Unarchived.type:
+                  projection = { ...projection, time: { ...updatedTime, archived: undefined } };
+                  break;
+                case SessionEvent.UsageRecorded.type:
+                  projection = {
+                    ...projection,
+                    cost: data.cost as Session.Info["cost"],
+                    tokens: data.tokens as Session.Info["tokens"],
+                    time: updatedTime,
+                  };
+                  break;
+                case SessionEvent.Forked.type:
+                  projection = {
+                    ...projection,
+                    parentID: data.parentID as Session.Info["parentID"],
+                    fork: {
+                      sessionID: data.parentID as Session.ID,
+                      boundary: data.boundary as Session.ForkBoundary,
+                    },
+                    time: updatedTime,
+                  };
+                  break;
               }
             }
             if (!projection) return undefined;
@@ -319,7 +377,7 @@ export const layer = (options: Options = {}) =>
             return projection;
           }));
 
-        return Service.of({ create, get, list, rename, appendMessage, messages, events, rebuild, close });
+        return Service.of({ create, get, list, rename, appendMessage, messages, events, recordEvent, rebuild, close });
       }),
     ),
     Bus.layer,
