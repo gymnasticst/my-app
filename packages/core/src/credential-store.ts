@@ -266,6 +266,6 @@ export const layer = (options: Options = {}) => Layer.effect(
     }),
   );
 
-export const live = Layer.provide(layer(), Bus.layer());
+export const live = (options: Options = {}) => Layer.provide(layer(options), Bus.layer());
 
 export * as CredentialStore from "./credential-store.js";
