@@ -159,7 +159,9 @@ export function CustomProviderDialog(props: {
     props.setNotice(undefined);
     props.onCancel();
   };
-  onCleanup(() => { if (saving()) pr  const save = () => {
+  onCleanup(() => { if (saving()) props.setNotice(undefined); });
+
+  const save = () => {
     if (saving()) return;
     const requestDialog = dialogs.dialog;
     if (!requestDialog || requestDialog.kind !== "providerAdd") return;
@@ -168,8 +170,8 @@ export function CustomProviderDialog(props: {
     props.setNotice("Checking endpoint and discovering models…");
     void (async () => {
       try {
-        // Do not persist either the provider or its credential until the
-        // endpoint responds with a non-empty live model catalog.
+        // Probe first: invalid credentials, unreachable endpoints and empty
+        // model catalogs must never leave a half-registered provider behind.
         const models = await discoverCustomProviderModels({
           name: name(),
           baseURL: baseURL(),
@@ -197,9 +199,7 @@ export function CustomProviderDialog(props: {
       }
     })();
   };
- : String(cause));
-    }
-  };
+
   usePaste((event) => {
     if (saving()) return;
     const pasted = sanitizePastedSecret(stripAnsiSequences(decodePasteBytes(event.bytes)));
@@ -208,6 +208,7 @@ export function CustomProviderDialog(props: {
     event.stopPropagation();
     append(pasted);
   });
+
   useKeyboard((key) => {
     if (key.eventType === "release") return;
     key.preventDefault();
@@ -218,26 +219,57 @@ export function CustomProviderDialog(props: {
       setField((current) => (current + (key.shift ? 2 : 1)) % 3);
       return;
     }
-    if (key.name === "up") { setField((current) => (current + 2) % 3); return; }
-    if (key.name === "backspace") { setters[field()]!((current) => current.slice(0, -1)); return; }
-    if (key.ctrl && key.name === "u") { setters[field()]!(""); return; }
-    if (key.name === "return") { if (field() < 2) setField((current) => current + 1); else save(); return; }
-    if (!key.ctrl && !key.meta && !key.super && !key.hyper && !key.option) {
-      const character = key.sequence.length === 1 ? key.sequence : key.name === "space" ? " " : "";
-      if (character && character >= " ") append(character);
+    if (key.name === "up") {
+      setField((current) => (current + 2) % 3);
+      return;
     }
+    if (key.name === "backspace") {
+      setters[field()]!((current) => current.slice(0, -1));
+      return;
+    }
+    if (key.ctrl && key.name === "u") {
+      setters[field()]!("");
+      return;
+    }
+    if (key.name === "return") {
+      if (field() < 2) setField((current) => current + 1);
+      else save();
+      return;
+    }
+    append(printableKeyCharacter(key));
   });
+
   return (
-    <Dialog width={78} height={Math.max(1, Math.min(15, dimensions().height - 2))} backgroundColor={props.colors.bg} borderColor={props.colors.accent} onClose={cancel}>
-      <DialogLayout title="Add custom provider" description="OpenAI-compatible endpoint. The API key is stored separately in the protected auth store." footer="Tab/↑↓: field · Enter: next/save · Ctrl+U: clear field · Esc: cancel · paste supported" accentColor={props.colors.accent} mutedColor={props.colors.dim} onClose={cancel}>
+    <Dialog
+      width={78}
+      height={Math.max(1, Math.min(15, dimensions().height - 2))}
+      backgroundColor={props.colors.bg}
+      borderColor={props.colors.accent}
+      onClose={cancel}
+    >
+      <DialogLayout
+        title="Add custom provider"
+        description="OpenAI-compatible endpoint. The API key is stored separately in the protected auth store."
+        footer="Tab/↑↓: field · Enter: next/save · Ctrl+U: clear field · Esc: cancel · paste supported"
+        accentColor={props.colors.accent}
+        mutedColor={props.colors.dim}
+        onClose={cancel}
+      >
         <box flexDirection="column" gap={1}>
           {labels.map((label, index) => (
             <box flexDirection="column" gap={0}>
-              <text fg={field() === index ? props.colors.accent : props.colors.muted} wrapMode="none">{field() === index ? "› " : "  "}{label}</text>
-              <text fg={props.colors.text} wrapMode="none" truncate>{index === 2 ? "•".repeat(values[index]!().length) : values[index]!() || " "}{field() === index ? "▌" : ""}</text>
+              <text fg={field() === index ? props.colors.accent : props.colors.muted} wrapMode="none">
+                {field() === index ? "› " : "  "}{label}
+              </text>
+              <text fg={props.colors.text} wrapMode="none" truncate>
+                {index === 2 ? "•".repeat(values[index]!().length) : values[index]!() || " "}
+                {field() === index ? "▌" : ""}
+              </text>
             </box>
           ))}
-          <text fg={props.colors.dim} wrapMode="none">Model discovery runs automatically after saving.</text>
+          <text fg={props.colors.dim} wrapMode="none">
+            The endpoint is verified and its models loaded before the provider is saved.
+          </text>
         </box>
       </DialogLayout>
     </Dialog>
