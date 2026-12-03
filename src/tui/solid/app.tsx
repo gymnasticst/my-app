@@ -143,7 +143,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
   });
   const [transcriptHeight, setTranscriptHeight] = createSignal(0);
   const fileCommands = loadCommands(props.directory);
-  const completionController = createCompletionController(props.directory, fileCommands);
+  const completionController = createCompletionController(props.directory, fileCommands, [...props.agents.keys()]);
   const computeCompletion = completionController.compute;
   const promptHistory = createPromptHistoryController(50, join(appPaths().stateDir, "prompt-history.jsonl"));
   const historyEcho = { value: undefined as string | undefined };
