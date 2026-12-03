@@ -70,6 +70,7 @@ test("agent selection skips hidden configured defaults", async () => {
 import { SessionID } from "../packages/schema/src/session-id.js";
 import { SessionEvent } from "../packages/schema/src/session-event.js";
 import { Location } from "../packages/schema/src/location.js";
+import { Project } from "../packages/schema/src/project.js";
 import { Schema } from "effect";
 
 test("event bus persists durable publications and exposes an ordered replay snapshot", async () => {
@@ -261,6 +262,43 @@ test("bus location matching isolates directory and workspace references", async 
     assert.equal(BusDomain.matchesLocation(event, locationB), false);
     const replay = yield* bus.readLog({ aggregateID: sessionID });
     assert.equal(replay.events[0]?.location?.directory, locationA.directory);
+  });
+  await Effect.runPromise(Effect.provide(program, BusDomain.layer()));
+});
+
+test("bus location routing delivers session moves to both old and new locations", async () => {
+  const program = Effect.gen(function* () {
+    const bus = yield* BusDomain.Service;
+    const sessionID = SessionID.create();
+    const locationA = Schema.decodeUnknownSync(Location.Ref)({ directory: "/tmp/codeagent-route-a" });
+    const locationB = Schema.decodeUnknownSync(Location.Ref)({ directory: "/tmp/codeagent-route-b" });
+    const projectID = Schema.decodeUnknownSync(Project.ID)("project_route");
+    const sessions = new Map<string, Location.Ref>();
+
+    const before = yield* bus.publish(
+      SessionEvent.Renamed,
+      { sessionID, title: "Before move" },
+      { location: locationA },
+    );
+    assert.equal(BusDomain.matchesLocation(before, locationA, BusDomain.routeEvent(before, sessions)), true);
+
+    const moved = yield* bus.publish(
+      SessionEvent.Moved,
+      { sessionID, location: locationB, projectID },
+      { location: locationB },
+    );
+    const movedRoutes = BusDomain.routeEvent(moved, sessions);
+    assert.equal(BusDomain.matchesLocation(moved, locationA, movedRoutes), true);
+    assert.equal(BusDomain.matchesLocation(moved, locationB, movedRoutes), true);
+
+    const after = yield* bus.publish(
+      SessionEvent.Renamed,
+      { sessionID, title: "After move" },
+      { location: locationB },
+    );
+    const afterRoutes = BusDomain.routeEvent(after, sessions);
+    assert.equal(BusDomain.matchesLocation(after, locationA, afterRoutes), false);
+    assert.equal(BusDomain.matchesLocation(after, locationB, afterRoutes), true);
   });
   await Effect.runPromise(Effect.provide(program, BusDomain.layer()));
 });
