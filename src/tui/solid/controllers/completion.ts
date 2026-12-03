@@ -80,13 +80,13 @@ export function createCompletionController(
       if (ranked.length) return { start: cursor - token.length, end: cursor, items: ranked, index: 0, kind: "file" };
     }
 
-    const imageArgument = /^\\/image\\s+([^\\s]*)$/.exec(before);
+    const imageArgument = /^\/image\s+([^\s]*)$/.exec(before);
     if (imageArgument) {
       const token = imageArgument[1] ?? "";
       const query = token.toLowerCase();
       const items = files()
         .map((file) => file.relative)
-        .filter((path) => /\\.(png|jpe?g|gif|webp|bmp)$/i.test(path));
+        .filter((path) => /\.(png|jpe?g|gif|webp|bmp)$/i.test(path));
       const ranked = rankMatches(items, query).slice(0, 60);
       if (ranked.length) return { start: cursor - token.length, end: cursor, items: ranked, index: 0, kind: "file" };
     }
