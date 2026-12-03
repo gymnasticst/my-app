@@ -4,14 +4,19 @@ import { createComponent, testRender } from "@opentui/solid";
 import { createSignal } from "solid-js";
 import { getTheme } from "../src/tui/themes.js";
 import { normalizePromptPaste, PromptComposer, type PromptComposerHandle } from "../src/tui/solid/components/composer.js";
+import { ClipboardProvider } from "../src/tui/solid/context/clipboard.js";
 import { getPromptComposerHeight } from "../src/tui/solid/controllers/prompt-layout.js";
+
+const testClipboard = { read: async () => undefined, write: async () => undefined, dispose: async () => undefined };
 
 test("prompt composer focuses its textarea after it is mounted", async () => {
   let handle: PromptComposerHandle | undefined;
   let changed = "";
   let submitted = "";
   const setup = await testRender(
-    () => createComponent(PromptComposer, {
+    () => createComponent(ClipboardProvider, {
+      value: testClipboard,
+      get children() { return createComponent(PromptComposer, {
       height: 4,
       borderColor: getTheme("codeagent").colors.border,
       colors: getTheme("codeagent").colors,
@@ -23,7 +28,7 @@ test("prompt composer focuses its textarea after it is mounted", async () => {
       },
       onSubmit: (value) => {
         submitted = value;
-      },
+      }); },
     }),
     { width: 100, height: 12 },
   );
@@ -50,14 +55,16 @@ test("prompt composer releases focus while disabled and restores it when enabled
   const [disabled, setDisabled] = createSignal(false);
   let handle: PromptComposerHandle | undefined;
   const setup = await testRender(
-    () => createComponent(PromptComposer, {
+    () => createComponent(ClipboardProvider, {
+      value: testClipboard,
+      get children() { return createComponent(PromptComposer, {
       height: 4,
       borderColor: getTheme("codeagent").colors.border,
       colors: getTheme("codeagent").colors,
       get disabled() { return disabled(); },
       onReady: (value) => {
         handle = value;
-      },
+      }); },
     }),
     { width: 100, height: 12 },
   );
