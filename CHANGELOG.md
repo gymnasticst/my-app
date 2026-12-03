@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.13.0] - 2026-12-03
+
+### Added
+- Added SessionExecutionRuntime composition connecting the OpenCode RunCoordinator to durable SessionStore execution transitions.
+- Added automatic started/succeeded/failed/interrupted persistence around an injected runner, including typed provider errors and explicit interruption reasons.
+- Added startup resume of retained execution claims, concurrent per-session recovery and terminal claim release.
+- Added regression coverage for successful runs, typed failures, shutdown interruption, process restart and resumed completion.
+
+### Verification
+- GitHub Actions CI #1722 passed: typecheck, full test suite, build, installer validation, public archive installation and uninstall.
+- The provider/agent drain is still injected; production integration with the CodeAgent provider and tool runtime remains outstanding, along with control execution, native provider-window replay, assistant part/blob hydration, compaction execution, conversation revert and full application integration.
+
 ## [0.12.0] - 2026-12-03
 
 ### Added
