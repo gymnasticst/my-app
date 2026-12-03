@@ -18,6 +18,7 @@ export interface AgentControllerHandlers {
 export function createAgentController() {
   const control = createAgentRunControl();
   const events = createAgentEventQueue();
+  let disposed = false;
   const listeners = new EventBus<AgentEvent>((error) => {
     process.emitWarning(error instanceof Error ? error : new Error(String(error)), {
       type: "AgentEventListenerWarning",
@@ -25,12 +26,14 @@ export function createAgentController() {
   });
 
   const publish = (event: AgentEvent) => {
+    if (disposed) return;
     events.push(event);
     listeners.publish(event);
   };
 
   return {
     run(runtime: AgentRuntime, request: RunInput, handlers: AgentControllerHandlers): Promise<void> {
+      if (disposed) return Promise.reject(new Error("Agent controller has been disposed."));
       const token = control.begin();
       return executeAgentRun(runtime, {
         ...request,
@@ -51,6 +54,7 @@ export function createAgentController() {
       });
     },
     runShell(runtime: AgentRuntime, request: ShellRunInput, handlers: AgentControllerHandlers): Promise<void> {
+      if (disposed) return Promise.reject(new Error("Agent controller has been disposed."));
       const token = control.begin();
       return executeAgentShell(runtime, {
         ...request,
@@ -77,6 +81,8 @@ export function createAgentController() {
       control.abort();
     },
     dispose(): void {
+      if (disposed) return;
+      disposed = true;
       control.abort();
       listeners.close();
       events.clear();
