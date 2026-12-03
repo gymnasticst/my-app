@@ -11,6 +11,7 @@ import { Model } from "../../schema/src/model.js";
 import { Provider as ProviderSchema } from "../../schema/src/provider.js";
 import * as Bus from "./bus.js";
 import * as State from "./state.js";
+import { packageName } from "./aisdk-native.js";
 
 export const ID = ProviderSchema.ID;
 export type ID = ProviderSchema.ID;
@@ -290,7 +291,7 @@ export class LoadError extends Schema.TaggedError<LoadError>()(
   }
 }
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
+const isModuleRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null;
 
 /** Loads a provider package already resolvable by Node; package installation is handled by the NPM runtime layer. */
@@ -303,7 +304,7 @@ export const loadPackage = Effect.fn("Provider.loadPackage")(function* (
     try: () => load(specifier),
     catch: () => new LoadError({ package: specifier, reason: "import_failed_or_package_not_installed" }),
   });
-  if (!isRecord(module) || typeof module.model !== "function")
+  if (!isModuleRecord(module) || typeof module.model !== "function")
     return yield* new LoadError({ package: specifier, reason: "missing_model_export" });
   return module as unknown as ProviderPackage;
 });
