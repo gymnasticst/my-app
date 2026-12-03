@@ -11,6 +11,7 @@ import { ProviderRegistry } from "../core/providers/registry.js";
 import { VERSION } from "../brand.js";
 import { CodeAgentError, errorMessage, isCodeAgentError } from "../util/errors.js";
 import { createLogger } from "../util/log.js";
+import { handleOpenCodeSessionApi } from "./opencode/session-api.js";
 
 const log = createLogger("server");
 const BODY_LIMIT = 2 * 1024 * 1024;
@@ -77,6 +78,11 @@ async function readBody(req: IncomingMessage): Promise<Record<string, unknown>> 
     if (error instanceof CodeAgentError) throw error;
     throw new CodeAgentError("USAGE", "Request body is not valid JSON");
   }
+}
+
+function urlHostForProtocol(host: string): string {
+  const display = host === "0.0.0.0" || host === "::" ? "127.0.0.1" : host;
+  return display.includes(":") ? "[" + display + "]" : display;
 }
 
 function statusFor(error: unknown): number {
@@ -156,6 +162,24 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
         sendJson(res, 401, { error: "Unauthorized", code: "AUTH" });
         return;
       }
+    }
+
+    const openCodeResponse = handleOpenCodeSessionApi({
+      method: req.method ?? "GET",
+      url,
+      ...(req.method === "POST" || req.method === "PATCH" ? { body: await readBody(req) } : {}),
+      directory,
+      serverUrl: `http://${urlHostForProtocol(host)}:${options.port ?? 4096}`,
+      version: VERSION,
+      store,
+      providers: registry,
+      config,
+    });
+    if (openCodeResponse) {
+      res.writeHead(openCodeResponse.status, Object.fromEntries(openCodeResponse.headers.entries()));
+      if (openCodeResponse.status === 204) res.end();
+      else res.end(Buffer.from(await openCodeResponse.arrayBuffer()));
+      return;
     }
 
     if (req.method === "GET" && (path === "/health" || path === "/")) {
