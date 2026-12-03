@@ -7,7 +7,6 @@ import test from "node:test";
 import { Effect, Schema } from "effect";
 import { Session } from "../packages/schema/src/session.js";
 import { SessionEvent } from "../packages/schema/src/session-event.js";
-import { SessionMessage } from "../packages/schema/src/session-message.js";
 import * as SessionStore from "../packages/core/src/session/store.js";
 
 const now = Date.now();
