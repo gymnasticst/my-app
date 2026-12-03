@@ -2,7 +2,7 @@
  * Composes the OpenCode run coordinator with durable session execution state.
  * The provider/agent runner remains injected as the drain implementation.
  */
-import { Cause, Effect, Scope } from "effect";
+import { Cause, Effect, Exit, Scope } from "effect";
 import { SessionError } from "../../../schema/src/session-error.js";
 import { Session } from "../../../schema/src/session.js";
 import type { ExecutionClaim, Interface as SessionStore } from "./store.js";
@@ -65,9 +65,14 @@ export const make = (options: {
     const claims = options.store.listExecutionClaims();
     const resume = Effect.gen(function* () {
       const pending = yield* claims;
-      yield* Effect.all(pending.map((claim) => coordinator.run(claim.sessionID)), {
-        concurrency: "unbounded",
-      });
+      // Capture each exit so one failed session cannot interrupt recovery of
+      // unrelated sessions. Every claim gets a terminal durable transition.
+      const exits = yield* Effect.all(
+        pending.map((claim) => Effect.exit(coordinator.run(claim.sessionID))),
+        { concurrency: "unbounded" },
+      );
+      const failed = exits.find(Exit.isFailure);
+      if (failed) return yield* Effect.failCause(failed.cause);
       return pending.length;
     });
 
