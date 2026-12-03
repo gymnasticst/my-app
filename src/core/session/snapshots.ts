@@ -374,14 +374,14 @@ export class SnapshotStore {
       return existsSync(path) ? readFileSync(path, "utf8") : undefined;
     }
     if (side === "before") return entry.existed ? undefined : "";
-    if (snapshot.finalizedAt) return "";
+    if (snapshot.finalizedAt) return undefined;
     const requested = resolve(snapshot.directory, entry.path);
     try {
       const actual = resolveInDirectory(snapshot.directory, requested);
-      if (!isWithinDirectory(snapshot.directory, actual) || !existsSync(actual) || !lstatSync(actual).isFile()) return "";
+      if (!isWithinDirectory(snapshot.directory, actual) || !existsSync(actual) || !lstatSync(actual).isFile()) return undefined;
       return readFileSync(actual, "utf8");
     } catch {
-      return "";
+      return undefined;
     }
   }
 
