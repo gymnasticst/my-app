@@ -6,6 +6,7 @@ import type { ThemeColors } from "../../themes.js";
 import type { ClipboardContent } from "../context/clipboard.js";
 import { useClipboard } from "../context/clipboard.js";
 import { expandPastedTextPlaceholders, summarizePastedText, type PastedTextEntry } from "../../prompt/paste.js";
+import { CompletionList, type CompletionListItem } from "./completion-list.js";
 
 export function normalizePromptPaste(bytes: Uint8Array): string {
   return decodePasteBytes(bytes).replace(/\r\n/g, "\n").replace(/\r/g, "\n");
@@ -37,6 +38,9 @@ export function PromptComposer(props: {
   onInterrupt?: () => void;
   onClipboardPaste?: (content: ClipboardContent) => void;
   onPasteError?: (error: unknown) => void;
+  completionItems?: readonly CompletionListItem[];
+  selectedCompletionIndex?: number;
+  onCompletionSelect?: (index: number) => void;
   onReady?: (handle: PromptComposerHandle | undefined) => void;
 }) {
   const clipboard = useClipboard();
@@ -218,6 +222,20 @@ export function PromptComposer(props: {
           });
         }}
       />
+      <box
+        position="absolute"
+        top={-(Math.min(props.completionItems?.length ?? 0, 5) + 1)}
+        left={0}
+        width={Math.max(1, props.width)}
+        zIndex={100}
+      >
+        <CompletionList
+          items={props.completionItems ?? []}
+          selectedIndex={props.selectedCompletionIndex ?? -1}
+          colors={props.colors}
+          onSelect={(index) => props.onCompletionSelect?.(index)}
+        />
+      </box>
     </box>
   );
 }
