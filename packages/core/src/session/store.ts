@@ -84,9 +84,49 @@ CREATE INDEX IF NOT EXISTS session_events_aggregate ON session_events(aggregate_
 `;
 
 const decodeSession = Schema.decodeUnknownSync(Session.Info);
-const encodeSession = Schema.encodeSync(Session.Info);
 const decodeMessage = Schema.decodeUnknownSync(SessionMessage.Info);
-const encodeMessage = Schema.encodeSync(SessionMessage.Info);
+
+function encodeSessionForStorage(session: Session.Info) {
+  const time = session.time;
+  return {
+    ...session,
+    time: {
+      created: DateTime.toEpochMillis(time.created),
+      updated: DateTime.toEpochMillis(time.updated),
+      ...(time.busy ? { busy: DateTime.toEpochMillis(time.busy) } : {}),
+      ...(time.idle ? { idle: DateTime.toEpochMillis(time.idle) } : {}),
+      ...(time.viewed ? { viewed: DateTime.toEpochMillis(time.viewed) } : {}),
+      ...(time.archived ? { archived: DateTime.toEpochMillis(time.archived) } : {}),
+    },
+  };
+}
+
+function decodeSessionFromStorage(value: unknown): Session.Info {
+  const session = value as ReturnType<typeof encodeSessionForStorage>;
+  return decodeSession({
+    ...session,
+    time: {
+      created: DateTime.makeUnsafe(session.time.created),
+      updated: DateTime.makeUnsafe(session.time.updated),
+      ...(session.time.busy ? { busy: DateTime.makeUnsafe(session.time.busy) } : {}),
+      ...(session.time.idle ? { idle: DateTime.makeUnsafe(session.time.idle) } : {}),
+      ...(session.time.viewed ? { viewed: DateTime.makeUnsafe(session.time.viewed) } : {}),
+      ...(session.time.archived ? { archived: DateTime.makeUnsafe(session.time.archived) } : {}),
+    },
+  });
+}
+
+function encodeMessageForStorage(message: SessionMessage.Info) {
+  return { ...message, time: { created: DateTime.toEpochMillis(message.time.created) } };
+}
+
+function decodeMessageFromStorage(value: unknown): SessionMessage.Info {
+  const message = value as ReturnType<typeof encodeMessageForStorage>;
+  return decodeMessage({
+    ...message,
+    time: { created: DateTime.makeUnsafe(message.time.created) },
+  });
+}
 
 function slug(value: string | undefined): string {
   return (value ?? "new session")
@@ -173,7 +213,7 @@ export const layer = (options: Options = {}) =>
 
         const create: Interface["create"] = (input) =>
           Effect.gen(function* () {
-            const session = decodeSession(encodeSession(input));
+            const session = decodeSession(input);
             const eventData = {
               sessionID: session.id,
               projectID: session.projectID,
@@ -187,7 +227,7 @@ export const layer = (options: Options = {}) =>
             const event = transaction(() => {
               db.prepare(
                 "INSERT INTO sessions (id, project_id, created_at, updated_at, payload) VALUES (?, ?, ?, ?, ?)",
-              ).run(session.id, session.projectID, DateTime.toEpochMillis(session.time.created), DateTime.toEpochMillis(session.time.updated), JSON.stringify(encodeSession(session)));
+              ).run(session.id, session.projectID, DateTime.toEpochMillis(session.time.created), DateTime.toEpochMillis(session.time.updated), JSON.stringify(encodeSessionForStorage(session)));
               return persistEvent({ aggregateID: session.id, type: SessionEvent.Created.type, data: eventData });
             });
             yield* bus.publish(SessionEvent.Created, eventData, { id: event.id as Event.ID });
@@ -197,7 +237,7 @@ export const layer = (options: Options = {}) =>
         const get: Interface["get"] = (id) =>
           Effect.sync(() => {
             const row = db.prepare("SELECT payload FROM sessions WHERE id = ?").get(id) as { payload: string } | undefined;
-            return row ? decodeSession(JSON.parse(row.payload)) : undefined;
+            return row ? decodeSessionFromStorage(JSON.parse(row.payload)) : undefined;
           });
 
         const list: Interface["list"] = (input = {}) =>
@@ -214,15 +254,15 @@ export const layer = (options: Options = {}) =>
             const session = yield* get(id);
             if (!session) return undefined;
             if (session.title === title) return session;
-            const updated = decodeSession(encodeSession({
+            const updated = decodeSession({
               ...session,
               title,
               time: { ...session.time, updated: DateTime.makeUnsafe(Date.now()) },
-            }));
+            });
             const eventData = { sessionID: id, title };
             const event = transaction(() => {
               db.prepare("UPDATE sessions SET updated_at = ?, payload = ? WHERE id = ?")
-                .run(DateTime.toEpochMillis(updated.time.updated), JSON.stringify(encodeSession(updated)), id);
+                .run(DateTime.toEpochMillis(updated.time.updated), JSON.stringify(encodeSessionForStorage(updated)), id);
               return persistEvent({ aggregateID: id, type: SessionEvent.Renamed.type, data: eventData });
             });
             yield* bus.publish(SessionEvent.Renamed, eventData, { id: event.id as Event.ID });
@@ -231,21 +271,21 @@ export const layer = (options: Options = {}) =>
 
         const appendMessage: Interface["appendMessage"] = (sessionID, input) =>
           Effect.sync(() => {
-            const message = decodeMessage(encodeMessage(input));
+            const message = decodeMessage(input);
             const exists = db.prepare("SELECT 1 AS found FROM sessions WHERE id = ?").get(sessionID);
             if (!exists) throw new Error(`Session not found: ${sessionID}`);
             const sequence = db.prepare(
               "SELECT COALESCE(MAX(sequence), 0) + 1 AS sequence FROM session_messages WHERE session_id = ?",
             ).get(sessionID) as { sequence: number };
             db.prepare("INSERT INTO session_messages (id, session_id, sequence, payload) VALUES (?, ?, ?, ?)")
-              .run(message.id, sessionID, sequence.sequence, JSON.stringify(encodeMessage(message)));
+              .run(message.id, sessionID, sequence.sequence, JSON.stringify(encodeMessageForStorage(message)));
             return message;
           });
 
         const messages: Interface["messages"] = (sessionID) =>
           Effect.sync(() => db.prepare(
             "SELECT payload FROM session_messages WHERE session_id = ? ORDER BY sequence ASC",
-          ).all(sessionID).map((row) => decodeMessage(JSON.parse((row as { payload: string }).payload))));
+          ).all(sessionID).map((row) => decodeMessageFromStorage(JSON.parse((row as { payload: string }).payload))));
 
         const events: Interface["events"] = (sessionID) =>
           Effect.sync(() => readEvents(db, sessionID));
