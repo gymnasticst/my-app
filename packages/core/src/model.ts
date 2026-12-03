@@ -93,46 +93,6 @@ const freeze = <T>(value: T): T => {
   return value;
 };
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
-
-const mergeRecord = (
-  base: Readonly<Record<string, unknown>> | undefined,
-  overlay: Readonly<Record<string, unknown>> | undefined,
-): Record<string, unknown> | undefined => {
-  if (base === undefined) return overlay ? { ...overlay } : undefined;
-  if (overlay === undefined) return { ...base };
-  const result: Record<string, unknown> = { ...base };
-  for (const [key, value] of Object.entries(overlay)) {
-    if (value === undefined) continue;
-    result[key] = isRecord(result[key]) && isRecord(value)
-      ? mergeRecord(result[key] as Record<string, unknown>, value)
-      : value;
-  }
-  return result;
-};
-
-const mergeHeaders = (
-  base: Readonly<Record<string, string>> | undefined,
-  overlay: Readonly<Record<string, string>> | undefined,
-): Record<string, string> | undefined => {
-  if (base === undefined) return overlay ? { ...overlay } : undefined;
-  if (overlay === undefined) return { ...base };
-  const result = new Map<string, [string, string]>();
-  for (const entry of [...Object.entries(base), ...Object.entries(overlay)]) result.set(entry[0].toLowerCase(), entry);
-  return Object.fromEntries(result.values());
-};
-
-const inheritedModelSettings = (settings: ProviderSchema.Settings | undefined) => {
-  if (!settings) return undefined;
-  const { compaction, cache, encoding } = settings;
-  return {
-    ...(compaction === undefined ? {} : { compaction }),
-    ...(cache === undefined ? {} : { cache }),
-    ...(encoding === undefined ? {} : { encoding }),
-  };
-};
-
 const layer = Layer.effect(
   Service,
   Effect.gen(function* () {
@@ -229,9 +189,12 @@ const layer = Layer.effect(
               compatibility: provider?.compatibility === undefined
                 ? model.compatibility
                 : { ...provider.compatibility, ...model.compatibility },
-              settings: mergeRecord(inheritedModelSettings(provider?.settings), model.settings) as Info["settings"],
-              headers: mergeHeaders(provider?.headers, model.headers),
-              body: mergeRecord(provider?.body, model.body),
+              settings: Provider.mergeOverlay(
+                Provider.modelSettings(provider?.settings),
+                Provider.modelSettings(model.settings as ProviderSchema.Settings | undefined),
+              ) as Info["settings"],
+              headers: Provider.mergeHeaders(provider?.headers, model.headers),
+              body: Provider.mergeOverlay(provider?.body, model.body),
             } satisfies Info);
             if (!previous || previous.provider !== provider) merged.set(model, { provider, model: value });
             const type = value.type ?? "chat";
