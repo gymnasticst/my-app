@@ -1,10 +1,11 @@
 /** @jsxImportSource @opentui/solid */
-import { decodePasteBytes, TextareaRenderable, type KeyEvent, type PasteEvent } from "@opentui/core";
+import { decodePasteBytes, stripAnsiSequences, TextareaRenderable, type KeyEvent, type PasteEvent } from "@opentui/core";
 import { createEffect, onCleanup } from "solid-js";
 import { recordTuiTestState } from "../../test-state.js";
 import type { ThemeColors } from "../../themes.js";
 import type { ClipboardContent } from "../context/clipboard.js";
 import { useClipboard } from "../context/clipboard.js";
+import { expandPastedTextPlaceholders, summarizePastedText, type PastedTextEntry } from "../../prompt/paste.js";
 
 export function normalizePromptPaste(bytes: Uint8Array): string {
   return decodePasteBytes(bytes).replace(/\r\n/g, "\n").replace(/\r/g, "\n");
@@ -38,20 +39,38 @@ export function PromptComposer(props: {
 }) {
   const clipboard = useClipboard();
   let input: TextareaRenderable | undefined;
+  const pastedText: PastedTextEntry[] = [];
   let disposed = false;
   let submitTimer: ReturnType<typeof setTimeout> | undefined;
   let imeSubmitTimer: ReturnType<typeof setTimeout> | undefined;
+
+  const expandPastedText = (value: string) => expandPastedTextPlaceholders(value, pastedText);
+  const insertPastedText = (rawText: string) => {
+    if (!input) return;
+    const normalized = stripAnsiSequences(rawText).replace(/\r\n?/g, "\n");
+    const content = normalized.trim();
+    const placeholder = summarizePastedText(content);
+    if (placeholder) {
+      pastedText.push({ placeholder, text: content });
+      input.insertText(placeholder);
+    } else {
+      input.insertText(normalized);
+    }
+    props.onChange?.(input.plainText, input.cursorOffset);
+  };
 
   const handle: PromptComposerHandle = {
     focus: () => input?.focus(),
     blur: () => input?.blur(),
     clear: () => {
       input?.setText("");
+      pastedText.length = 0;
       props.onChange?.("");
     },
     getText: () => input?.plainText ?? props.value ?? "",
     getCursorOffset: () => input?.cursorOffset ?? 0,
     setText: (value, cursorOffset) => {
+      pastedText.length = 0;
       input?.setText(value);
       if (input && cursorOffset !== undefined) input.cursorOffset = Math.max(0, Math.min(value.length, cursorOffset));
     },
@@ -130,8 +149,7 @@ export function PromptComposer(props: {
             void clipboard.read().then((content) => {
               if (!content || disposed || props.disabled) return;
               if (content.mime === "text/plain") {
-                input?.insertText(content.data);
-                props.onChange?.(input?.plainText ?? "", input?.cursorOffset ?? 0);
+                insertPastedText(content.data);
                 return;
               }
               props.onClipboardPaste?.(content);
@@ -143,8 +161,7 @@ export function PromptComposer(props: {
           const text = normalizePromptPaste(event.bytes);
           if (!input || text.length === 0) return;
           event.preventDefault();
-          input.insertText(text);
-          props.onChange?.(input.plainText, input.cursorOffset);
+          insertPastedText(text);
         }}
         onKeyDown={(event: KeyEvent) => {
           if (event.name === "escape" && props.onInterrupt) {
@@ -170,12 +187,15 @@ export function PromptComposer(props: {
               imeSubmitTimer = undefined;
               if (disposed || props.disabled) return;
               const committedValue = input?.plainText ?? "";
-              props.onSubmit?.(committedValue || afterFirstDeferral || eventValue);
+              props.onSubmit?.(expandPastedText(committedValue || afterFirstDeferral || eventValue));
             }, 0);
           }, 0);
         }}
         ref={(renderable: TextareaRenderable) => {
           input = renderable;
+          Object.assign(renderable, {
+            getClipboardText: (text: string) => expandPastedText(text),
+          });
           const value = props.value ?? "";
           if (renderable.plainText !== value) renderable.setText(value);
           recordTuiTestState("textarea-mounted", { id: String(renderable.id ?? ""), width: renderable.width, height: renderable.height });
