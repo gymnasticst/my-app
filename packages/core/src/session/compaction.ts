@@ -109,7 +109,7 @@ export const make = (dependencies: {
     });
 
   const compact: Interface["compact"] = (input) =>
-    Effect.suspend<Result>(() => {
+    Effect.suspend<Result, never, never>(() => {
       if (active.has(input.sessionID)) return Effect.succeed({ status: "skipped", reason: "busy" } as const);
       active.add(input.sessionID);
       const run = Effect.gen(function* () {
