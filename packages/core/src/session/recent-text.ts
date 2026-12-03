@@ -20,14 +20,14 @@ export const messageToText = (message: SessionMessage.Info): string => {
     case "user": {
       const skills =
         message.skills?.flatMap((skill) =>
-          skill.text === undefined ? [] : [`[Skill activated: ${skill.name}]\\n${skill.text}`],
+          skill.text === undefined ? [] : [`[Skill activated: ${skill.name}]\n${skill.text}`],
         ) ?? [];
       const files =
         message.files?.map((file) => {
           const name = file.name ?? (file.source.type === "uri" ? file.source.uri : "inline attachment");
           return `[Attached ${file.mime}: ${name}]`;
         }) ?? [];
-      return [...skills, `[User]: ${message.text}`, ...files].join("\\n");
+      return [...skills, `[User]: ${message.text}`, ...files].join("\n");
     }
     case "location-switched":
       return `[User]: The working directory has been changed to ${message.location.directory}.`;
@@ -44,14 +44,14 @@ export const messageToText = (message: SessionMessage.Info): string => {
           if (part.state.status === "error") return [call, `[Tool error]: ${part.state.error.message}`];
           return [call];
         })
-        .join("\\n");
+        .join("\n");
     case "synthetic":
       return `[Synthetic context]: ${message.text}`;
     case "skill":
-      return `[Skill activated: ${message.name}]\\n${message.text}`;
+      return `[Skill activated: ${message.name}]\n${message.text}`;
     case "shell":
       if (message.metadata?.background === true) return "";
-      return `[Shell]: ${message.command}\\n${truncateToolOutput(message.output?.output ?? "")}`;
+      return `[Shell]: ${message.command}\n${truncateToolOutput(message.output?.output ?? "")}`;
     default:
       return "";
   }
@@ -67,7 +67,7 @@ export const truncateToolOutput = (value: string) => {
     end += char.length;
     kept++;
   }
-  return `${value.slice(0, end)}\\n[truncated]`;
+  return `${value.slice(0, end)}\n[truncated]`;
 };
 
 export const serializeToolContent = (
@@ -78,4 +78,4 @@ export const serializeToolContent = (
       if (item.type === "text") return item.text;
       return `[Attached ${item.mime}${item.name === undefined ? "" : `: ${item.name}`}]`;
     })
-    .join("\\n");
+    .join("\n");
