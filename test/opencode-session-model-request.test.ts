@@ -106,3 +106,89 @@ test("base transcript uses the model provider when no route metadata key exists"
   assert.deepEqual(transcript.system, [{ type: "text", text: "Agent system" }]);
   assert.deepEqual(transcript.messages, []);
 });
+
+test("unsupported model media is replaced with an explicit user-facing explanation", () => {
+  const message = {
+    role: "user",
+    content: [{
+      type: "media",
+      media: {
+        mediaType: "image/png",
+        source: { type: "base64", data: "aGVsbG8=" },
+      },
+      filename: "diagram.png",
+    }],
+  };
+  const result = SessionModelRequest.unsupportedParts(
+    api,
+    [message],
+    { input: [] } as ModelSchema.Capabilities,
+    "openai",
+  );
+  assert.deepEqual((result[0] as { content: unknown[] }).content, [{
+    type: "text",
+    text: 'ERROR: Cannot read "diagram.png" (this model does not support image input). Inform the user.',
+  }]);
+});
+
+test("xAI image compatibility rejects GIF even when image input is supported", () => {
+  const message = {
+    role: "user",
+    content: [{
+      type: "media",
+      media: {
+        mediaType: "image/gif",
+        source: { type: "base64", data: "R0lGODlh" },
+      },
+    }],
+  };
+  const result = SessionModelRequest.unsupportedParts(
+    api,
+    [message],
+    { input: ["image"] } as ModelSchema.Capabilities,
+    "xai",
+  );
+  const text = ((result[0] as { content: Array<{ text?: string }> }).content[0])?.text;
+  assert.match(text ?? "", /does not support image\/gif input/);
+});
+
+test("unsupported file media inside tool results becomes a text explanation", () => {
+  const message = {
+    role: "tool",
+    content: [{
+      type: "tool-result",
+      result: {
+        type: "content",
+        value: [{ type: "file", mime: "application/pdf", name: "report.pdf", uri: "/tmp/report.pdf" }],
+      },
+    }],
+  };
+  const result = SessionModelRequest.unsupportedParts(
+    api,
+    [message],
+    { input: ["text"] } as ModelSchema.Capabilities,
+  );
+  const tool = (result[0] as { content: Array<{ result: { value: unknown[] } }> }).content[0];
+  assert.deepEqual(tool?.result.value, [{
+    type: "text",
+    text: 'ERROR: Cannot read "report.pdf" (this model does not support pdf input). Inform the user.',
+  }]);
+});
+
+test("image budgeting removes the oldest inline images and keeps the recent tail", () => {
+  const image = (byteLength: number) => ({
+    type: "media",
+    media: {
+      mediaType: "image/png",
+      source: { type: "bytes", data: { byteLength } },
+    },
+  });
+  const first = { role: "user", content: [image(14 * 1024 * 1024)] };
+  const second = { role: "user", content: [image(14 * 1024 * 1024)] };
+  const result = SessionModelRequest.boundImages(api, [first, second]);
+  const firstContent = (result[0] as { content: Array<{ text?: string }> }).content;
+  const secondContent = (result[1] as { content: unknown[] }).content;
+  assert.equal(firstContent[0]?.text, SessionModelRequest.IMAGE_REMOVED);
+  assert.deepEqual(secondContent, second.content);
+});
+
