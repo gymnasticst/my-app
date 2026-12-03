@@ -299,7 +299,6 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
       directory,
       providers: registry,
       config,
-      activeSessionIds: [...activeRuns.entries()].filter(([, controller]) => !controller.signal.aborted).map(([sessionId]) => sessionId),
     });
     if (modelProviderResponse) {
       res.writeHead(modelProviderResponse.status, {
@@ -463,6 +462,7 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
       store,
       providers: registry,
       config,
+      activeSessionIds: [...activeRuns.entries()].filter(([, controller]) => !controller.signal.aborted).map(([sessionId]) => sessionId),
     });
     if (openCodeResponse) {
       res.writeHead(openCodeResponse.status, {
