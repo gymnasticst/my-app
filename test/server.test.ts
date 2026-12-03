@@ -297,7 +297,8 @@ test("serve: headless API authenticates, runs a prompt and lists sessions", asyn
     headers: { ...auth, "content-type": "application/json" },
     body: JSON.stringify({ delivery: "queue" }),
   });
-  assert.equal(changeInboxDelivery.status, 204);
+  const changeInboxBody = await changeInboxDelivery.text();
+  assert.equal(changeInboxDelivery.status, 204, changeInboxBody);
 
   const queuedInbox = await fetch(`${server.url}/api/session/${createdProtocolSessionBody.data.id}/inbox`, { headers: auth });
   const queuedInboxBody = await queuedInbox.json() as { data: Array<{ delivery: string }> };
