@@ -141,3 +141,51 @@ test("session messages support stable forward and backward cursor pagination", a
 
   await Effect.runPromise(Effect.provide(program, SessionStore.layer()));
 });
+
+test("session listing supports stable filtered cursor pagination", async () => {
+  const program = Effect.scoped(Effect.gen(function* () {
+    const store = yield* SessionStore.Service;
+    const ids: Session.ID[] = [];
+    for (const [index, title] of ["First session", "Second session", "Third session", "Fourth session"].entries()) {
+      const timestamp = now + index;
+      const session = yield* store.create({
+        ...fixture(),
+        id: Session.ID.make(`ses_list_page_${index}`),
+        title,
+        time: { created: DateTime.makeUnsafe(timestamp), updated: DateTime.makeUnsafe(timestamp) },
+      });
+      ids.push(session.id);
+    }
+
+    const firstPage = yield* store.list({ order: "asc", limit: 2 });
+    assert.deepEqual(firstPage.map((session) => session.id), ids.slice(0, 2));
+
+    const nextPage = yield* store.list({
+      order: "asc",
+      limit: 2,
+      anchor: {
+        id: firstPage[1]!.id,
+        time: DateTime.toEpochMillis(firstPage[1]!.time.updated),
+        direction: "next",
+      },
+    });
+    assert.deepEqual(nextPage.map((session) => session.id), ids.slice(2));
+
+    const previousPage = yield* store.list({
+      order: "asc",
+      limit: 2,
+      anchor: {
+        id: nextPage[0]!.id,
+        time: DateTime.toEpochMillis(nextPage[0]!.time.updated),
+        direction: "previous",
+      },
+    });
+    assert.deepEqual(previousPage.map((session) => session.id), ids.slice(0, 2));
+
+    const filtered = yield* store.list({ search: "third", projectID: "global" });
+    assert.deepEqual(filtered.map((session) => session.id), [ids[2]]);
+    yield* store.close();
+  }));
+
+  await Effect.runPromise(Effect.provide(program, SessionStore.layer()));
+});
