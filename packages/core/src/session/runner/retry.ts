@@ -13,7 +13,7 @@ import type { Model } from "../../../../schema/src/model.js";
 import type { Session } from "../../../../schema/src/session.js";
 import type { SessionError } from "../../../../schema/src/session-error.js";
 import type { SessionMessage } from "../../../../schema/src/session-message.js";
-import type { Bus } from "../../bus.js";
+import type * as Bus from "../../bus.js";
 import { SessionEvent } from "../event.js";
 import * as ModelRetry from "../../model-retry.js";
 
