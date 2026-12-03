@@ -210,10 +210,11 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
       return;
     }
 
-    const promptMatch = /^\\/api\\/session\\/([^/]+)\\/prompt$/.exec(path);
-    const interruptMatch = /^\\/api\\/session\\/([^/]+)\\/interrupt$/.exec(path);
-    if ((req.method === "POST" && promptMatch) || (req.method === "POST" && interruptMatch)) {
-      const sessionId = decodeURIComponent((promptMatch ?? interruptMatch)![1]!);
+    const promptSegments = path.split("/");
+    const isPromptRequest = promptSegments.length === 5 && promptSegments[1] === "api" && promptSegments[2] === "session" && promptSegments[4] === "prompt";
+    const isInterruptRequest = promptSegments.length === 5 && promptSegments[1] === "api" && promptSegments[2] === "session" && promptSegments[4] === "interrupt";
+    if ((req.method === "POST" && isPromptRequest) || (req.method === "POST" && isInterruptRequest)) {
+      const sessionId = decodeURIComponent(promptSegments[3] ?? "");
       const session = store.getSession(sessionId);
       if (!session || !isSessionInDirectory(session.directory)) {
         sendJson(res, 404, { name: "SessionNotFoundError", message: "Session not found" });
@@ -247,9 +248,21 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
       const model = typeof modelValue?.providerID === "string" && typeof modelValue.id === "string"
         ? modelValue.providerID + "/" + modelValue.id
         : undefined;
+      if (Array.isArray(body.files) && body.files.length) {
+        sendJson(res, 501, { name: "NotImplementedError", message: "OpenCode file attachments are not implemented yet" });
+        return;
+      }
+      if ((Array.isArray(body.agents) && body.agents.length) || (Array.isArray(body.skills) && body.skills.length)) {
+        sendJson(res, 501, { name: "NotImplementedError", message: "Prompt agent and skill attachments are not implemented yet" });
+        return;
+      }
+      if (body.delivery !== undefined && body.delivery !== "steer" && body.delivery !== "queue") {
+        sendJson(res, 400, { name: "InvalidRequestError", message: "delivery must be steer or queue" });
+        return;
+      }
+      const runtime = await runtimeFor(directory);
       const controller = new AbortController();
       activeRuns.set(sessionId, controller);
-      const runtime = await runtimeFor(directory);
       const execution = runtime.run({
         prompt,
         sessionId,
