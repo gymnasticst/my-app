@@ -12,3 +12,8 @@ export * as Shell from "./shell.js";
 export * as Skill from "./skill.js";
 export * as ModelCompatibility from "./model-compatibility.js";
 export * as LLM from "./llm.js";
+export * as Integration from "./integration.js";
+export * as Provider from "./provider.js";
+export * as Credential from "./credential.js";
+export * as Connection from "./connection.js";
+export * as Form from "./form.js";
