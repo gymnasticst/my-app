@@ -203,3 +203,43 @@ test("bus enforces aggregate ownership and removes event history with its sequen
   });
   await Effect.runPromise(Effect.provide(program, BusDomain.layer()));
 });
+
+test("bus enforces strict owner identity for single and batched durable appends", async () => {
+  const program = Effect.gen(function* () {
+    const bus = yield* BusDomain.Service;
+    const sessionID = SessionID.create();
+    yield* bus.claim(sessionID, "owner-a");
+
+    yield* bus.publish(
+      SessionEvent.Renamed,
+      { sessionID, title: "Owned append" },
+      { ownerID: "owner-a", strictOwner: true },
+    );
+    const rejected = yield* Effect.exit(bus.publish(
+      SessionEvent.Execution.Started,
+      { sessionID },
+      { ownerID: "owner-b", strictOwner: true },
+    ));
+    assert.equal(rejected._tag, "Failure");
+
+    const batchRejected = yield* Effect.exit(bus.publishAll([
+      {
+        definition: SessionEvent.Execution.Started,
+        data: { sessionID },
+        options: { ownerID: "owner-a", strictOwner: true },
+      },
+      {
+        definition: SessionEvent.Renamed,
+        data: { sessionID, title: "Wrong owner" },
+        options: { ownerID: "owner-b", strictOwner: true },
+      },
+    ]));
+    assert.equal(batchRejected._tag, "Failure");
+
+    const log = yield* bus.readLog({ aggregateID: sessionID });
+    assert.equal(log.events.length, 1);
+    assert.equal(log.events[0]?.type, SessionEvent.Renamed.type);
+    assert.equal(log.synced.seq, 0);
+  });
+  await Effect.runPromise(Effect.provide(program, BusDomain.layer()));
+});
