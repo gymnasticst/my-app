@@ -64,13 +64,13 @@ function tokenMatches(expected: string, received: string | undefined): boolean {
   return timingSafeEqual(a, b);
 }
 
-async function readBody(req: IncomingMessage): Promise<Record<string, unknown>> {
+async function readBody(req: IncomingMessage, limit = BODY_LIMIT): Promise<Record<string, unknown>> {
   const chunks: Buffer[] = [];
   let size = 0;
   for await (const chunk of req) {
     const buffer = chunk as Buffer;
     size += buffer.length;
-    if (size > BODY_LIMIT) throw new CodeAgentError("USAGE", "Request body is too large", { exitCode: 413 });
+    if (size > limit) throw new CodeAgentError("USAGE", "Request body is too large", { exitCode: 413 });
     chunks.push(buffer);
   }
   if (!size) return {};
@@ -384,7 +384,7 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
     }
 
     if (req.method === "POST" && isPromptRequest) {
-      const body = await readBody(req);
+      const body = await readBody(req, 25 * 1024 * 1024);
       const prompt = typeof body.text === "string" ? body.text : "";
       if (!prompt.trim()) {
         sendJson(res, 400, { name: "InvalidRequestError", message: "text is required" });
