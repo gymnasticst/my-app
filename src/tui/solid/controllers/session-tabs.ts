@@ -48,9 +48,9 @@ export function createSessionTabController(options: SessionTabControllerOptions)
       ? persisted.openIds
       : [...persisted.openIds, options.initialSessionId])
     : persisted.openIds;
-  const [openSessionIds, setOpenSessionIds] = createSignal<string[]>(initialOpenIds);
+  const [openSessionIds, setOpenSessionIds] = createSignal<string[]>([...new Set(initialOpenIds)]);
   const [closedSessionIds, setClosedSessionIds] = createSignal<string[]>(
-    persisted.closedIds.filter((id) => !initialOpenIds.includes(id)),
+    [...new Set(persisted.closedIds.filter((id) => !initialOpenIds.includes(id)))],
   );
   let closedTabs: ClosedSessionTab[] = [];
   let history: SessionTabHistory = { entries: [], index: -1 };
