@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.9.0] - 2026-12-03
+
+### Added
+- Added OpenCode-style cursor pagination for session listings and message history, including stable ordering, forward/backward cursors, session filters and message-type filtering.
+- Added idempotent session deletion with a durable aggregate event, transactional projection removal, transcript cascade and delete-event replay.
+- Added regression coverage for message pagination, session-list pagination, durable deletion, event ordering and projection recovery.
+
+### Verification
+- GitHub Actions CI #1659 passed: typecheck, full test suite, build, installer validation, public archive installation and uninstall.
+- Remaining parity gaps include native provider-window replay, assistant part/blob hydration, compaction execution, conversation revert, complete session event projection and production runtime integration.
+
 ## [0.8.0] - 2026-12-03
 
 ### Added
