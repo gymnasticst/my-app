@@ -73,6 +73,7 @@ export interface SessionMessage {
   createdAt: number;
   completedAt?: number;
   deliveryStatus?: DeliveryStatus;
+  metadata?: Record<string, unknown>;
   error?: string;
   usage?: Usage;
 }
