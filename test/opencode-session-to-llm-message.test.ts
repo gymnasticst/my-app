@@ -27,7 +27,7 @@ const created = new Date("2026-12-03T12:00:00.000Z");
 
 test("session transcript converts user text, skill context and text attachments", () => {
   const message = {
-    id: SessionMessage.ID.make(),
+    id: SessionMessage.ID.create(),
     type: "user",
     text: "Review this file",
     files: [{
@@ -58,7 +58,7 @@ test("session transcript converts user text, skill context and text attachments"
 
 test("assistant tool calls preserve provider metadata only within the producing model", () => {
   const message = {
-    id: SessionMessage.ID.make(),
+    id: SessionMessage.ID.create(),
     type: "assistant",
     agent: "build",
     model: { providerID, id: modelID },
@@ -115,7 +115,7 @@ test("assistant tool calls preserve provider metadata only within the producing 
 
 test("model selection history emits effort changes only within the same model", () => {
   const message = {
-    id: SessionMessage.ID.make(),
+    id: SessionMessage.ID.create(),
     type: "model-switched",
     model: { providerID, id: modelID, variant: "high" },
     previous: { providerID, id: modelID, variant: "low" },
@@ -129,7 +129,7 @@ test("model selection history emits effort changes only within the same model", 
 
 test("completed compaction restores summary, recent text, subagents and background work", () => {
   const message = {
-    id: SessionMessage.ID.make(),
+    id: SessionMessage.ID.create(),
     type: "compaction",
     status: "completed",
     reason: "auto",
@@ -160,7 +160,7 @@ test("completed compaction restores summary, recent text, subagents and backgrou
 test("native compaction replays its provider message window without rewriting it", () => {
   const window = [{ role: "user", content: [{ type: "text", text: "retained provider context" }] }];
   const message = {
-    id: SessionMessage.ID.make(),
+    id: SessionMessage.ID.create(),
     type: "compaction",
     status: "completed",
     reason: "auto",
