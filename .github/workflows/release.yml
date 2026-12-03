@@ -115,9 +115,13 @@ jobs:
         run: |
           set -euo pipefail
           VERSION="$(node -p "require('./package.json').version")"
+          LOCK_VERSION="$(node -p "require('./package-lock.json').packages[''].version")"
           TAG="v${VERSION}"
           echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
-          if gh release view "$TAG" >/dev/null 2>&1; then
+          if [[ "$VERSION" != "$LOCK_VERSION" ]] || ! grep -Fq "## [${VERSION}]" CHANGELOG.md; then
+            echo "needed=false" >> "$GITHUB_OUTPUT"
+            echo "Package, lockfile and changelog are not aligned for ${TAG}; skipping this intermediate commit."
+          elif gh release view "$TAG" >/dev/null 2>&1; then
             echo "needed=false" >> "$GITHUB_OUTPUT"
             echo "Release ${TAG} already exists; skipping."
           else
