@@ -29,7 +29,7 @@ export interface Input {
 export interface Interface {
   readonly fallback: () => Effect.Effect<Model.Info | undefined>;
   readonly resolveCatalog: (ref?: ModelSchema.Ref) => Effect.Effect<
-    unknown | undefined,
+    ModelResolver.Resolved | undefined,
     ModelResolver.VariantUnavailableError | ModelResolver.CatalogError
   >;
   readonly resolveModel: (
@@ -37,7 +37,7 @@ export interface Interface {
     variant?: Model.VariantID,
    ) => Effect.Effect<ModelResolver.Resolved, ModelResolver.VariantUnavailableError | ModelResolver.CatalogError>;
   readonly resolve: (ref: ModelSchema.Ref) => Effect.Effect<
-    unknown,
+    ModelResolver.Resolved,
     ModelResolver.VariantUnavailableError | ModelResolver.CatalogError | ModelUnavailableError
   >;
   readonly stream: (input: Input) => Stream.Stream<
