@@ -89,7 +89,7 @@ function sessionMessage(message: SessionMessage, session: Session, options: Open
       id: message.id,
       time: { created: message.createdAt },
       type: "user",
-      text: message.parts.filter((part) => part.type === "text").map((part) => part.text).join("\n"),
+      text: message.text ?? message.parts.filter((part) => part.type === "text").map((part) => part.text).join("\n"),
       ...(message.files?.length ? { files: message.files } : {}),
       ...(message.agents?.length ? { agents: message.agents } : {}),
       ...(message.skills?.length ? { skills: message.skills } : {}),
