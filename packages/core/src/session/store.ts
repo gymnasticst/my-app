@@ -1009,5 +1009,5 @@ export const layer = (options: Options = {}) =>
         return Service.of({ create, get, list, rename, move, startExecution, succeedExecution, failExecution, interruptExecution, listExecutionClaims, delete: remove, admitInbox, listInbox, cancelInbox, completeInboxControl, setInboxDelivery, rebuildInbox, inboxBoundary, promoteInbox, appendMessage, messages, events, recordEvent, rebuild, close });
       }),
     ),
-    Bus.layer,
+    Bus.layer({ path: options.path }),
   );
