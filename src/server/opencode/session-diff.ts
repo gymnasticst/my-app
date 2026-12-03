@@ -11,7 +11,7 @@ export interface SessionFileDiff {
   status: "added" | "deleted" | "modified";
 }
 
-export type SessionDiffError = {
+export type SessionDiffFailure = {
   name: "MessageNotFoundError" | "InvalidRequestError";
   message: string;
   status: 400 | 404;
@@ -19,7 +19,7 @@ export type SessionDiffError = {
 
 export type SessionDiffResult =
   | { data: SessionFileDiff[] }
-  | { error: SessionDiffError };
+  | { error: SessionDiffFailure };
 
 interface FileState {
   before: string;
