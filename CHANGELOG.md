@@ -1,5 +1,29 @@
 # Changelog
 
+## [0.22.0] - 2026-12-03
+
+### Added
+- Added the OpenCode-derived tool runtime with Effect/Standard Schema/JSON Schema input validation, output validation, normalized content, provider-facing definitions and preserved permission settlement errors.
+- Added a direct Tool Registry with stable namespaced definitions, registration validation, hidden/deny filtering, immutable execution snapshots and a mandatory authorization callback before execution.
+- Added workspace-safe filesystem built-ins: `read`, `write`, `edit`, `glob` and `grep`.
+- Added symlink-aware workspace path validation, bounded numbered reads, atomic file writes, exact/replace-all edits with Unicode and trailing-whitespace matching, LF/CRLF preservation, recursive glob matching and bounded regex/literal content search.
+
+### Fixed
+- Installer now moves its selected `ca` binary directory to the front of PATH even when that directory was already present later in PATH; duplicate entries are removed in the active installer process.
+- Installer verifies that `command -v ca` resolves to the newly installed binary, preventing an older global `ca` from silently taking precedence.
+- Home metadata explicitly labels the GitHub repository; the displayed version continues to come from the package manifest.
+
+### Verification
+- GitHub Actions CI #2079 passed: typecheck, full tests, build, installer syntax, public archive installation, CLI smoke/upgrade dry-run and uninstall.
+- GitHub Actions CI #2087 passed: typecheck, full tests, build, installer and PATH helper syntax, public archive installation and uninstall.
+- Release qualification reruns typecheck, the full test suite, build and installer checks against the versioned commit before publishing.
+
+### Remaining
+- Interactive permission service, saved approvals and the complete upstream permission lifecycle.
+- Code Mode execution/catalogs, plugin hooks, nested tool calls and the rest of the OpenCode built-in tool catalog, including sandboxed bash/task tools.
+- SessionRunner integration of the new registry, file snapshots/diffs/undo, LSP diagnostics and external-directory access.
+- Complete OpenCode TUI route/dialog/composer parity and removal of every legacy UI/backend execution path. This release does not claim full parity.
+
 ## [0.21.0] - 2026-12-03
 
 ### Added
