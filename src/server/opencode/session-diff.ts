@@ -102,7 +102,7 @@ export function createSessionDiff(input: {
     }
   }
 
-  const context = input.context ?? Number.MAX_SAFE_INTEGER;
+  const context = input.context ?? Math.max(1, ...[...files.values()].flatMap((state) => [state.before.split("\n").length, state.after.split("\n").length]));
   const data: SessionFileDiff[] = [];
   for (const [file, state] of files) {
     if (state.beforeExists === state.afterExists && state.before === state.after) continue;
