@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.18.0] - 2026-12-03
+
+### Added
+- Added session-aware event routing with an in-memory location projection reconstructed from durable replay and maintained as events publish.
+- Session-created events establish routing ownership; ordinary session events follow the current location; forks inherit their parent's location.
+- Session-moved events are routed to both the previous and destination locations, while subsequent events use only the destination.
+- Session-deleted events reach the current location and clear the routing projection.
+- Added tests for old/new move delivery semantics, post-move routing and deletion cleanup.
+
+### Verification
+- GitHub Actions CI #1798 passed: typecheck, full test suite, build, installer validation, public archive installation and uninstall.
+- Remaining location parity work includes ambient Location.Service defaults, global event fanout, project/workspace ancestry routing, startup location hydration for subscriptions that do not replay, and the complete upstream route matrix.
+
 ## [0.17.0] - 2026-12-03
 
 ### Added
