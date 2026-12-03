@@ -1,0 +1,16 @@
+{
+  "name": "@codeagent/core",
+  "version": "0.3.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "description": "OpenCode-derived application runtime primitives for CodeAgent",
+  "exports": {
+    ".": "./src/index.js",
+    "./*": "./src/*.js"
+  },
+  "dependencies": {
+    "@codeagent/schema": "0.3.0",
+    "effect": "4.1.0"
+  }
+}
