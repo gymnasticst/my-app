@@ -121,15 +121,16 @@ test("bus log replays to a synced watermark and then follows live durable events
     yield* bus.publish(SessionEvent.Renamed, { sessionID, title: "Before subscribe" });
 
     const synced = yield* Deferred.make<void>();
+    const items: Array<{ readonly type: string; readonly seq?: number; readonly durable?: { readonly seq: number } }> = [];
     const stream = bus.log({ aggregateID: sessionID, follow: true }).pipe(
       Stream.tap((item) => item.type === "log.synced" ? Deferred.succeed(synced, undefined) : Effect.void),
+      Stream.tap((item) => Effect.sync(() => { items.push(item); })),
       Stream.take(3),
     );
-    const fiber = yield* Effect.fork(Stream.runCollect(stream));
+    const fiber = yield* Effect.fork(Stream.runDrain(stream));
     yield* Deferred.await(synced);
     yield* bus.publish(SessionEvent.Execution.Started, { sessionID });
-
-    const items = Array.from(yield* Fiber.join(fiber));
+    yield* Fiber.join(fiber);
     assert.deepEqual(items.map((item) => item.type), [
       SessionEvent.Renamed.type,
       "log.synced",
