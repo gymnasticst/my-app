@@ -13,6 +13,7 @@ import { SessionScreen } from "../routes/session.js";
 export function RouteHost(props: {
   height: number;
   width: number;
+  directory: string;
   colors: ThemeColors;
   homeComposer: (props: { width: number; placeholder: string; onCompletionSelect?: (index: number) => void }) => JSX.Element;
   homeShellMode: boolean;
@@ -41,6 +42,7 @@ export function RouteHost(props: {
         <HomeScreen
           height={props.height}
           width={props.width}
+          directory={props.directory}
           colors={props.colors}
           shellMode={props.homeShellMode}
           composer={(composerProps) => props.homeComposer({ ...composerProps, onCompletionSelect: props.onCompletionSelect })}
