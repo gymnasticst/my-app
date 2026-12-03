@@ -19,7 +19,7 @@ export interface TuiPromptActionsOptions {
 }
 
 export function createTuiPromptActions(options: TuiPromptActionsOptions) {
-  const acceptCompletion = (direction = 1, forcedIndex?: number) => {
+  const acceptCompletion = (forcedIndex?: number) => {
     const current = options.completion();
     const state = current ?? options.computeCompletion(
       options.input(),
