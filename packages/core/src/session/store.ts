@@ -102,18 +102,7 @@ function encodeSessionForStorage(session: Session.Info) {
 }
 
 function decodeSessionFromStorage(value: unknown): Session.Info {
-  const session = value as ReturnType<typeof encodeSessionForStorage>;
-  return decodeSession({
-    ...session,
-    time: {
-      created: DateTime.makeUnsafe(session.time.created),
-      updated: DateTime.makeUnsafe(session.time.updated),
-      ...(session.time.busy ? { busy: DateTime.makeUnsafe(session.time.busy) } : {}),
-      ...(session.time.idle ? { idle: DateTime.makeUnsafe(session.time.idle) } : {}),
-      ...(session.time.viewed ? { viewed: DateTime.makeUnsafe(session.time.viewed) } : {}),
-      ...(session.time.archived ? { archived: DateTime.makeUnsafe(session.time.archived) } : {}),
-    },
-  });
+  return decodeSession(value);
 }
 
 function encodeMessageForStorage(message: SessionMessage.Info) {
@@ -121,43 +110,7 @@ function encodeMessageForStorage(message: SessionMessage.Info) {
 }
 
 function decodeMessageFromStorage(value: unknown): SessionMessage.Info {
-  const message = value as ReturnType<typeof encodeMessageForStorage>;
-  return decodeMessage({
-    ...message,
-    time: { created: DateTime.makeUnsafe(message.time.created) },
-  });
-}
-
-function slug(value: string | undefined): string {
-  return (value ?? "new session")
-    .normalize("NFKD")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-|-$/g, "")
-    .slice(0, 64) || "new-session";
-}
-
-function readEvents(db: DatabaseSync, sessionID: Session.ID): StoredEvent[] {
-  return db.prepare(
-    "SELECT id, aggregate_id, aggregate_version, type, created, payload FROM session_events WHERE aggregate_id = ? ORDER BY aggregate_version ASC",
-  ).all(sessionID).map((row) => {
-    const value = row as {
-      id: string;
-      aggregate_id: string;
-      aggregate_version: number;
-      type: string;
-      created: number;
-      payload: string;
-    };
-    return {
-      id: value.id,
-      aggregateID: value.aggregate_id,
-      aggregateVersion: value.aggregate_version,
-      type: value.type,
-      created: value.created,
-      data: JSON.parse(value.payload) as unknown,
-    };
-  });
+  return decodeMessage(value);
 }
 
 export const layer = (options: Options = {}) =>
@@ -213,7 +166,7 @@ export const layer = (options: Options = {}) =>
 
         const create: Interface["create"] = (input) =>
           Effect.gen(function* () {
-            const session = decodeSession(input);
+            const session = input;
             const eventData = {
               sessionID: session.id,
               projectID: session.projectID,
@@ -254,11 +207,11 @@ export const layer = (options: Options = {}) =>
             const session = yield* get(id);
             if (!session) return undefined;
             if (session.title === title) return session;
-            const updated = decodeSession({
+            const updated = {
               ...session,
               title,
               time: { ...session.time, updated: DateTime.makeUnsafe(Date.now()) },
-            });
+            };
             const eventData = { sessionID: id, title };
             const event = transaction(() => {
               db.prepare("UPDATE sessions SET updated_at = ?, payload = ? WHERE id = ?")
@@ -271,7 +224,7 @@ export const layer = (options: Options = {}) =>
 
         const appendMessage: Interface["appendMessage"] = (sessionID, input) =>
           Effect.sync(() => {
-            const message = decodeMessage(input);
+            const message = input;
             const exists = db.prepare("SELECT 1 AS found FROM sessions WHERE id = ?").get(sessionID);
             if (!exists) throw new Error(`Session not found: ${sessionID}`);
             const sequence = db.prepare(
