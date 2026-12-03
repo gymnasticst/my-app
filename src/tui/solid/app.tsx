@@ -1,10 +1,12 @@
 /** @jsxImportSource @opentui/solid */
 import { createMemo, createSignal, type JSX } from "solid-js";
+import { join } from "node:path";
 import { createComponent } from "@opentui/solid";
 import { useRenderer, useTerminalDimensions } from "@opentui/solid";
 import type { AgentRuntime } from "../../core/agent/runtime.js";
 import { loadCommands } from "../../core/commands/loader.js";
 import { readGlobalConfigFile, writeGlobalConfig } from "../../core/config/loader.js";
+import { appPaths } from "../../util/paths.js";
 import { createCompletionController } from "./controllers/completion.js";
 import type { PermissionQueue } from "../controllers/permission-queue.js";
 import { createSessionViewModel } from "./controllers/session-view.js";
@@ -118,7 +120,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
   const fileCommands = loadCommands(props.directory);
   const completionController = createCompletionController(props.directory, fileCommands);
   const computeCompletion = completionController.compute;
-  const promptHistory = createPromptHistoryController();
+  const promptHistory = createPromptHistoryController(50, join(appPaths().stateDir, "prompt-history.jsonl"));
   const historyEcho = { value: undefined as string | undefined };
   const [shellMode, setShellMode] = createSignal(false);
 
