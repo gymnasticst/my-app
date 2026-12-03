@@ -34,6 +34,7 @@ export function PromptComposer(props: {
   let input: TextareaRenderable | undefined;
   let disposed = false;
   let submitTimer: ReturnType<typeof setTimeout> | undefined;
+  let imeSubmitTimer: ReturnType<typeof setTimeout> | undefined;
 
   const handle: PromptComposerHandle = {
     focus: () => input?.focus(),
@@ -71,6 +72,7 @@ export function PromptComposer(props: {
   onCleanup(() => {
     disposed = true;
     if (submitTimer !== undefined) clearTimeout(submitTimer);
+    if (imeSubmitTimer !== undefined) clearTimeout(imeSubmitTimer);
     props.onReady?.(undefined);
   });
 
@@ -132,13 +134,17 @@ export function PromptComposer(props: {
         }}
         onSubmit={() => {
           if (props.disabled) return;
-          // OpenTUI may clear the textarea as part of submit. Capture the
-          // committed value before deferring application-level submission.
-          const value = input?.plainText ?? "";
+          // Match OpenCode's IME boundary: defer twice so the terminal has
+          // committed the final composed character before reading plainText.
           if (submitTimer !== undefined) clearTimeout(submitTimer);
+          if (imeSubmitTimer !== undefined) clearTimeout(imeSubmitTimer);
           submitTimer = setTimeout(() => {
             submitTimer = undefined;
-            if (!disposed && !props.disabled) props.onSubmit?.(value);
+            imeSubmitTimer = setTimeout(() => {
+              imeSubmitTimer = undefined;
+              if (disposed || props.disabled) return;
+              props.onSubmit?.(input?.plainText ?? props.value ?? "");
+            }, 0);
           }, 0);
         }}
         ref={(renderable: TextareaRenderable) => {
