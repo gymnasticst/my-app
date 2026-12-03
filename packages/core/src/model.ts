@@ -222,7 +222,7 @@ const layer = Layer.effect(
           const catalog = new Map<ID, Info>();
           for (const [modelID, model] of models) {
             const previous = merged.get(model);
-            const value = previous?.provider === provider ? previous.model : freeze({
+            const value = previous && previous.provider === provider ? previous.model : freeze({
               ...model,
               ...(provider?.canonical === undefined ? {} : { canonical: provider.canonical }),
               package: model.package ?? provider?.package,
@@ -233,7 +233,7 @@ const layer = Layer.effect(
               headers: mergeHeaders(provider?.headers, model.headers),
               body: mergeRecord(provider?.body, model.body),
             } satisfies Info);
-            if (previous?.provider !== provider) merged.set(model, { provider, model: value });
+            if (!previous || previous.provider !== provider) merged.set(model, { provider, model: value });
             const type = value.type ?? "chat";
             if (type !== "chat") {
               if (value.enabled) other.set(type, [...(other.get(type) ?? []), value]);
