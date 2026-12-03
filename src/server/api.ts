@@ -80,11 +80,6 @@ async function readBody(req: IncomingMessage): Promise<Record<string, unknown>> 
   }
 }
 
-function urlHostForProtocol(host: string): string {
-  const display = host === "0.0.0.0" || host === "::" ? "127.0.0.1" : host;
-  return display.includes(":") ? "[" + display + "]" : display;
-}
-
 function statusFor(error: unknown): number {
   if (!isCodeAgentError(error)) return 500;
   if (error.exitCode === 413) return 413;
