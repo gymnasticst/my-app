@@ -1,0 +1,72 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { Cause, Effect } from "effect";
+import { Model as ModelSchema } from "../packages/schema/src/model.js";
+import { Provider as ProviderSchema } from "../packages/schema/src/provider.js";
+import * as Model from "../packages/core/src/model.js";
+import * as ModelResolver from "../packages/core/src/model-resolver.js";
+
+test("model variants merge request overlays without changing prompt-cache policy", async () => {
+  const providerID = ProviderSchema.ID.make("openai");
+  const modelID = Model.ID.make("gpt-4o");
+  const variantID = Model.VariantID.make("fast");
+  const base = {
+    ...ModelSchema.Info.default(providerID, modelID),
+    settings: {
+      cache: { ttl: "5m" },
+      reasoningEffort: "low",
+      nested: { base: true, shared: "base" },
+    },
+    headers: { Authorization: "base-token", "x-base": "base" },
+    body: { nested: { base: true, shared: "base" } },
+    variants: [{
+      id: variantID,
+      settings: {
+        cache: { ttl: "1h" },
+        reasoningEffort: "high",
+        nested: { variant: true, shared: "variant" },
+      },
+      headers: { authorization: "variant-token", "x-variant": "variant" },
+      body: { nested: { variant: true, shared: "variant" } },
+    }],
+  } as Model.Info;
+
+  const resolved = await Effect.runPromise(ModelResolver.withVariant(base, variantID));
+  assert.deepEqual(resolved.settings, {
+    cache: { ttl: "5m" },
+    reasoningEffort: "high",
+    nested: { base: true, shared: "variant", variant: true },
+  });
+  assert.deepEqual(resolved.headers, {
+    authorization: "variant-token",
+    "x-base": "base",
+    "x-variant": "variant",
+  });
+  assert.deepEqual(resolved.body, {
+    nested: { base: true, shared: "variant", variant: true },
+  });
+  assert.deepEqual(base.settings, {
+    cache: { ttl: "5m" },
+    reasoningEffort: "low",
+    nested: { base: true, shared: "base" },
+  });
+});
+
+test("unknown model variants fail with a typed unavailable-variant error", async () => {
+  const providerID = ProviderSchema.ID.make("anthropic");
+  const model = ModelSchema.Info.default(providerID, Model.ID.make("claude-sonnet"));
+  const result = await Effect.runPromise(Effect.exit(
+    ModelResolver.withVariant(model, Model.VariantID.make("missing")),
+  ));
+  assert.equal(result._tag, "Failure");
+  if (result._tag === "Failure") {
+    assert.ok(Cause.squash(result.cause) instanceof ModelResolver.VariantUnavailableError);
+  }
+});
+
+test("the default variant leaves the catalog model unchanged", async () => {
+  const providerID = ProviderSchema.ID.make("google");
+  const model = ModelSchema.Info.default(providerID, Model.ID.make("gemini-flash"));
+  const resolved = await Effect.runPromise(ModelResolver.withVariant(model, Model.VariantID.make("default")));
+  assert.equal(resolved, model);
+});
