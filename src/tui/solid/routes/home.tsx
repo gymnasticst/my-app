@@ -33,8 +33,11 @@ export function HomeScreen(props: {
     >
       <box flexGrow={1} minHeight={0} />
       <box width={metadataWidth()} flexShrink={0} alignItems="center" gap={1}>
-        <text fg={props.colors.text} attributes={1} selectable={false} wrapMode="none" truncate>
-          CodeAgent · v{VERSION} · {BRAND.website.replace("https://", "")}
+        <text fg={props.colors.text} attributes={1} selectable={false}>
+          CodeAgent · v{VERSION}
+        </text>
+        <text fg={props.colors.muted} selectable={false}>
+          {BRAND.website.replace("https://", "")}
         </text>
         <Show when={props.width >= 48}>
           <text fg={props.colors.dim} selectable={false} wrapMode="none" truncate>
