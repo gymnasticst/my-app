@@ -5,6 +5,8 @@
 Portions of the following files are adapted from OpenCode, Copyright (c) 2025 opencode:
 
 - `packages/core/src/state.ts`
+- `packages/core/src/bus.ts`
+- `packages/core/src/agent.ts`
 - `src/tui/controllers/session-tabs-model.ts`
 - `packages/schema/src/identifier.ts`
 - `packages/schema/src/schema.ts`
