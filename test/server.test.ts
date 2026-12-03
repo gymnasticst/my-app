@@ -220,7 +220,7 @@ test("serve: headless API authenticates, runs a prompt and lists sessions", asyn
   assert.equal(typeof protocolInterruptBody.interrupted, "boolean");
 
   const completedProtocolMessages = await fetch(`${server.url}/api/session/${result.sessionId}/message`, { headers: auth });
-  const completedProtocolMessagesBody = await completedProtocolMessages.json() as { data: Array<{ type: string; files?: Array<{ name?: string }>; agents?: Array<{ name: string }>; skills?: Array<{ id: string }> }> };
+  const completedProtocolMessagesBody = await completedProtocolMessages.json() as { data: Array<{ id: string; type: string; text?: string; files?: Array<{ name?: string }>; agents?: Array<{ name: string }>; skills?: Array<{ id: string }> }> };
   assert.deepEqual(completedProtocolMessagesBody.data.map((message) => message.type), [
     "user", "assistant", "user", "assistant", "user", "assistant",
   ]);
@@ -228,6 +228,45 @@ test("serve: headless API authenticates, runs a prompt and lists sessions", asyn
   assert.equal((completedProtocolMessagesBody.data[2] as { text?: string }).text, "second protocol prompt");
   assert.equal(completedProtocolMessagesBody.data[2]?.agents?.[0]?.name, "explore");
   assert.equal(completedProtocolMessagesBody.data[2]?.skills?.[0]?.id, "review");
+  const protocolMessage = await fetch(`${server.url}/api/session/${result.sessionId}/message/${completedProtocolMessagesBody.data[2]?.id}`, { headers: auth });
+  assert.equal(protocolMessage.status, 200);
+  const protocolMessageBody = await protocolMessage.json() as { data: { type: string; text: string } };
+  assert.equal(protocolMessageBody.data.type, "user");
+  assert.equal(protocolMessageBody.data.text, "second protocol prompt");
+
+  const activeSessions = await fetch(`${server.url}/api/session/active`, { headers: auth });
+  assert.equal(activeSessions.status, 200);
+  assert.ok((await activeSessions.json() as { data: Record<string, { type: string }> }).data);
+
+  const switchAgent = await fetch(`${server.url}/api/session/${result.sessionId}/agent`, {
+    method: "POST",
+    headers: { ...auth, "content-type": "application/json" },
+    body: JSON.stringify({ agent: "plan" }),
+  });
+  assert.equal(switchAgent.status, 204);
+
+  const switchModel = await fetch(`${server.url}/api/session/${result.sessionId}/model`, {
+    method: "POST",
+    headers: { ...auth, "content-type": "application/json" },
+    body: JSON.stringify({ model: { providerID: "mock", id: "mock-1" } }),
+  });
+  assert.equal(switchModel.status, 204);
+
+  const forkedSession = await fetch(`${server.url}/api/session/${result.sessionId}/fork`, {
+    method: "POST",
+    headers: { ...auth, "content-type": "application/json" },
+    body: JSON.stringify({ before: null }),
+  });
+  assert.equal(forkedSession.status, 200);
+  const forkedSessionBody = await forkedSession.json() as { data: { id: string; parentID: string } };
+  assert.equal(forkedSessionBody.data.parentID, result.sessionId);
+
+  const forkedMessages = await fetch(`${server.url}/api/session/${forkedSessionBody.data.id}/message`, { headers: auth });
+  const forkedMessagesBody = await forkedMessages.json() as { data: Array<{ type: string }> };
+  assert.equal(forkedMessagesBody.data.length, 6);
+
+  const removeFork = await fetch(`${server.url}/api/session/${forkedSessionBody.data.id}`, { method: "DELETE", headers: auth });
+  assert.equal(removeFork.status, 204);
 
   const createdProtocolSession = await fetch(`${server.url}/api/session`, {
     method: "POST",
