@@ -1,5 +1,5 @@
 # CodeAgent
-[![CI](https://github.com/gymnasticst/my-app/actions/workflows/ci.yml/badge.svg)](https://github.com/gymnasticst/my-app/actions/workflows/ci.yml)
+[![CI](https://github.com/gymnasticst/my-app/actions/workflows/ci.yml/badge.svg)](https://github.com/gymnasticst/my-app/actions/workflows/ci.yml)[![CodeQL](https://github.com/gymnasticst/my-app/actions/workflows/github-code-scanning/codeql/badge.svg)](https://github.com/gymnasticst/my-app/actions/workflows/github-code-scanning/codeql)
 
 
 CodeAgent is an AI coding agent for the terminal. It combines a full-screen TUI,
