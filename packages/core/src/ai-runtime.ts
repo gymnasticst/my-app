@@ -34,6 +34,9 @@ export interface EffectAPI {
   readonly TextPart: {
     readonly make: (text: string) => unknown;
   };
+  readonly SystemPart: {
+    readonly make: (text: string, options?: Record<string, unknown>) => unknown;
+  };
 }
 
 export interface Module {
@@ -106,6 +109,7 @@ const loadModule = (): Effect.Effect<Module, LoadError> =>
       !valid(effectModule, "ToolCallPart", "make") ||
       !valid(effectModule, "ToolResultPart", "make") ||
       !valid(effectModule, "TextPart", "make") ||
+      !valid(effectModule, "SystemPart", "make") ||
       typeof effectModule.ReasoningEfforts !== "object" ||
       !Array.isArray(effectModule.ReasoningEfforts) ||
       typeof (effectModule.Message as Record<string, unknown>).tool !== "function" ||
