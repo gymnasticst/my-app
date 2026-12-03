@@ -44,7 +44,11 @@ export interface Interface {
   /** Captures a stable watermark and returns every event after the cursor through that watermark. */
   readonly read: (input: { readonly aggregateID: string; readonly after?: number }) => Effect.Effect<ReadResult>;
   readonly latest: (aggregateID: string) => Effect.Effect<number>;
-  readonly getByID: (id: Event.ID) => Effect.Effect<Event.Payload | undefined>;\n  readonly claim: (aggregateID: string, ownerID: string) => Effect.Effect<void>;\n  readonly release: (aggregateID: string, ownerID?: string) => Effect.Effect<boolean>;\n  readonly owner: (aggregateID: string) => Effect.Effect<string | undefined>;\n  readonly remove: (aggregateID: string) => Effect.Effect<void>;
+  readonly getByID: (id: Event.ID) => Effect.Effect<Event.Payload | undefined>;
+  readonly claim: (aggregateID: string, ownerID: string) => Effect.Effect<void>;
+  readonly release: (aggregateID: string, ownerID?: string) => Effect.Effect<boolean>;
+  readonly owner: (aggregateID: string) => Effect.Effect<string | undefined>;
+  readonly remove: (aggregateID: string) => Effect.Effect<void>;
   readonly close: () => Effect.Effect<void>;
 }
 
