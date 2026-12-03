@@ -51,23 +51,9 @@ export type AgentEvent =
   | { type: "error"; sessionId: string; error: string; code?: string }
   | { type: "idle"; sessionId: string };
 
-export interface PromptFileAttachment {
-  uri: string;
-  name?: string;
-  description?: string;
-  source?: { type: "inline" } | { type: "uri"; uri: string };
-  mention?: { start: number; end: number; text: string };
-}
-
-export interface PromptAgentAttachment {
-  name: string;
-  mention?: { start: number; end: number; text: string };
-}
-
-export interface PromptSkillAttachment {
-  id: string;
-  mention?: { start: number; end: number; text: string };
-}
+export type PromptFileAttachment = SessionFileAttachment;
+export type PromptAgentAttachment = SessionAgentAttachment;
+export type PromptSkillAttachment = SessionSkillAttachment;
 
 const MAX_PROMPT_ATTACHMENT_BYTES = 20 * 1024 * 1024;
 
@@ -633,14 +619,10 @@ export class AgentRuntime {
       createdAt: Date.now(),
       completedAt: Date.now(),
       deliveryStatus: "sent",
-      ...((input.metadata || input.files || input.agents || input.skills) ? {
-        metadata: {
-          ...(input.metadata ?? {}),
-          ...(input.files ? { files: input.files } : {}),
-          ...(input.agents ? { agents: input.agents } : {}),
-          ...(input.skills ? { skills: input.skills } : {}),
-        },
-      } : {}),
+      ...(input.files?.length ? { files: input.files } : {}),
+      ...(input.agents?.length ? { agents: input.agents } : {}),
+      ...(input.skills?.length ? { skills: input.skills } : {}),
+      ...(input.metadata ? { metadata: input.metadata } : {}),
     };
     this.store.appendMessage(userMessage);
 
@@ -796,14 +778,12 @@ export class AgentRuntime {
                 createdAt: pending.createdAt,
                 completedAt: Date.now(),
                 deliveryStatus: "sent",
-                ...((pending.payload.metadata || pendingFiles.length || pending.payload.agents || pendingSkills.length) ? {
-                  metadata: {
-                    ...(pending.payload.metadata && typeof pending.payload.metadata === "object" ? pending.payload.metadata as Record<string, unknown> : {}),
-                    ...(pendingFiles.length ? { files: pendingFiles } : {}),
-                    ...(Array.isArray(pending.payload.agents) ? { agents: pending.payload.agents } : {}),
-                    ...(pendingSkills.length ? { skills: pendingSkills } : {}),
-                  },
-                } : {}),
+                ...(pendingFiles.length ? { files: pendingFiles } : {}),
+                ...(Array.isArray(pending.payload.agents) ? { agents: pending.payload.agents as PromptAgentAttachment[] } : {}),
+                ...(pendingSkills.length ? { skills: pendingSkills } : {}),
+                ...(pending.payload.metadata && typeof pending.payload.metadata === "object"
+                  ? { metadata: pending.payload.metadata as Record<string, unknown> }
+                  : {}),
               });
             }
           }
