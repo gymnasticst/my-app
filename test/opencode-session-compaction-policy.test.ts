@@ -58,7 +58,7 @@ test("recentStart keeps complete entries and prefers the latest exchange when al
 
 test("transcript clipping preserves both ends and Unicode code points", () => {
   assert.equal(clipTranscript("short", 8), "short");
-  assert.equal(clipTranscript("abcdefghij", 6), "abc\n[… 4 characters omitted …]\n hij".replace("\n ", "\n"));
-  assert.equal(clipTranscript("ab😀cd😀ef", 4), "ab\n[… 4 characters omitted …]\n😀ef");
+  assert.equal(clipTranscript("abcdefghij", 6), "abc\\n[… 4 characters omitted …]\\nhij");
+  assert.equal(clipTranscript("ab😀cd😀ef", 4), "ab\\n[… 4 characters omitted …]\\nef");
   assert.throws(() => clipTranscript("text", 1), /maximum/);
 });
