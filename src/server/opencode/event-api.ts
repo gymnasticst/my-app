@@ -198,16 +198,15 @@ export function createOpenCodeEventHub(directory: string) {
   const subscribe = (url: URL): Response => {
     const requested = url.searchParams.getAll("types");
     const types = requested.length ? new Set(requested) : undefined;
+    let subscriber: Subscriber | undefined;
     const stream = new ReadableStream<Uint8Array>({
       start(controller) {
-        const subscriber: Subscriber = { controller, ...(types ? { types } : {}) };
+        subscriber = { controller, ...(types ? { types } : {}) };
         subscribers.add(subscriber);
         controller.enqueue(frame("server.connected", {}));
       },
       cancel() {
-        for (const subscriber of subscribers) {
-          if (subscriber.controller === this) subscribers.delete(subscriber);
-        }
+        if (subscriber) subscribers.delete(subscriber);
       },
     });
     return new Response(stream, {
