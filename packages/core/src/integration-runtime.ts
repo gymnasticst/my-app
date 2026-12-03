@@ -11,7 +11,7 @@ import { Context, Effect, Layer, Schema } from "effect";
 import { Connection as ConnectionSchema } from "../../schema/src/connection.js";
 import { Credential as CredentialSchema } from "../../schema/src/credential.js";
 import { Integration as IntegrationSchema } from "../../schema/src/integration.js";
-import type { Form } from "../../schema/src/form.js";
+import type { Form as FormSchema } from "../../schema/src/form.js";
 import * as Bus from "./bus.js";
 import * as CredentialStore from "./credential-store.js";
 import * as Form from "./form.js";
@@ -55,10 +55,10 @@ export class CredentialUnavailableError extends Schema.TaggedError<CredentialUna
 
 export class InvalidAnswerError extends Schema.TaggedError<InvalidAnswerError>()(
   "IntegrationRuntime.InvalidAnswerError",
-  { integrationID: ID, methodID: Schema.String, message: Schema.String },
+  { integrationID: ID, methodID: Schema.String, detail: Schema.String },
 ) {
   override get message() {
-    return `Invalid answer for ${this.integrationID}/${this.methodID}: ${this.message}`;
+    return `Invalid answer for ${this.integrationID}/${this.methodID}: ${this.detail}`;
   }
 }
 
@@ -78,7 +78,7 @@ export interface Interface {
     readonly key: (input: {
       readonly integrationID: ID;
       readonly key: string;
-      readonly answer?: Form.Answer;
+      readonly answer?: FormSchema.Answer;
       readonly label?: string;
     }) => Effect.Effect<CredentialStore.StoredInfo, MethodNotFoundError | FormFlowUnavailableError | InvalidAnswerError>;
     readonly external: (input: {
@@ -202,7 +202,7 @@ export const layer = Layer.effect(
           if (invalid) return yield* new InvalidAnswerError({
             integrationID: input.integrationID,
             methodID: "key",
-            message: invalid,
+            detail: invalid,
           });
         } else if (input.answer && Object.keys(input.answer).length > 0) {
           return yield* new FormFlowUnavailableError({
