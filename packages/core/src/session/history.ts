@@ -9,13 +9,21 @@
  *
  * Copyright (c) 2025 opencode; MIT License. See repository NOTICE.
  */
-import { Context, Effect, Layer } from "effect";
+import { Context, Effect, Layer, Schema } from "effect";
 import type { Model } from "../../../schema/src/model.js";
 import type { Session } from "../../../schema/src/session.js";
 import type { SessionMessage } from "../../../schema/src/session-message.js";
 import * as Store from "./store.js";
 
 export type Boundary = "latest" | "local" | Model.Ref;
+
+/**
+ * JSON provider-native transcript window stored on a completed compaction.
+ * The full upstream AI Message codec is supplied by @opencode/ai/effect at runtime;
+ * this storage boundary validates the array envelope without dropping provider metadata.
+ */
+export const NativeWindow = Schema.Array(Schema.Unknown);
+
 
 export interface FirstUserMessage {
   readonly id: SessionMessage.ID;
