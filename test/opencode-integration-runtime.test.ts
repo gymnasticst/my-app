@@ -123,3 +123,39 @@ test("integration runtime refuses key methods whose form flow is not implemented
     assert.ok(Cause.squash(result.cause) instanceof IntegrationRuntime.FormFlowUnavailableError);
   }
 });
+
+test("integration runtime validates key method forms before storing credentials", async (t) => {
+  const directory = mkdtempSync(join(tmpdir(), "codeagent-integration-"));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const path = join(directory, "ca.db");
+
+  const result = await Effect.runPromise(Effect.gen(function* () {
+    const integrations = yield* IntegrationRuntime.Service;
+    yield* integrations.register({
+      id: integrationID,
+      name: "OpenAI",
+      methods: [{
+        type: "key",
+        form: [{ key: "organization", type: "string", required: true, minLength: 3 }],
+      }],
+    });
+    const invalid = yield* Effect.exit(integrations.connection.key({
+      integrationID,
+      key: "stored-key",
+      answer: { organization: "x" },
+    }));
+    const valid = yield* integrations.connection.key({
+      integrationID,
+      key: "stored-key",
+      answer: { organization: "acme" },
+    });
+    return { invalid, valid };
+  }).pipe(Effect.provide(IntegrationRuntime.live({ path }))));
+
+  assert.equal(result.invalid._tag, "Failure");
+  if (result.invalid._tag === "Failure") {
+    assert.ok(Cause.squash(result.invalid.cause) instanceof IntegrationRuntime.InvalidAnswerError);
+  }
+  assert.equal(result.valid.value.type, "key");
+  if (result.valid.value.type === "key") assert.equal(result.valid.value.metadata?.organization, "acme");
+});
