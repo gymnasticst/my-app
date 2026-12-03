@@ -523,7 +523,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
 
   const visibleCompletions = createMemo(() => getVisibleCompletions(completion()));
 
-  const PromptComposerSlot = (props: { width: number; placeholder?: string }) => (
+  const PromptComposerSlot = (props: { width: number; placeholder?: string; onCompletionSelect?: (index: number) => void }) => (
     <PromptComposer
       width={props.width}
       height={promptComposerHeight()}
@@ -543,6 +543,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
       }}
       completionItems={visibleCompletions()}
       selectedCompletionIndex={completion()?.index ?? -1}
+      onCompletionSelect={props.onCompletionSelect}
       onReady={setComposer}
       onSubmit={(value, displayValue, pasted) => void submit(value, undefined, undefined, displayValue, pasted)}
       onInterrupt={() => shellMode() ? setShellMode(false) : cancelRun()}
