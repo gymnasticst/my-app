@@ -321,7 +321,8 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
     const isPromptRequest = isSessionRoute && promptSegments.length === 5 && promptSegments[4] === "prompt";
     const isInterruptRequest = isSessionRoute && promptSegments.length === 5 && promptSegments[4] === "interrupt";
     const isInboxListRequest = isSessionRoute && promptSegments.length === 5 && promptSegments[4] === "inbox";
-    const isInboxItemRequest = isSessionRoute && promptSegments.length === 6 && promptSegments[4] === "inbox";
+    const inboxItemMatch = /^\/api\/session\/([^/]+)\/inbox\/([^/]+)$/.exec(path);
+    const isInboxItemRequest = Boolean(inboxItemMatch);
     const isWaitRequest = promptSegments.length === 6 && promptSegments[1] === "api" && promptSegments[2] === "experimental" && promptSegments[3] === "session" && promptSegments[5] === "wait";
 
     if (req.method === "GET" && isInboxListRequest) {
@@ -330,7 +331,7 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
     }
 
     if (isInboxItemRequest && req.method === "DELETE") {
-      store.cancelInbox(sessionId, decodeURIComponent(promptSegments[5] ?? ""));
+      store.cancelInbox(decodeURIComponent(inboxItemMatch?.[1] ?? sessionId), decodeURIComponent(inboxItemMatch?.[2] ?? ""));
       res.writeHead(204);
       res.end();
       return;
@@ -342,7 +343,7 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
         sendJson(res, 400, { name: "InvalidRequestError", message: "delivery must be steer or queue" });
         return;
       }
-      const changed = store.updateInboxDelivery(sessionId, decodeURIComponent(promptSegments[5] ?? ""), body.delivery);
+      const changed = store.updateInboxDelivery(decodeURIComponent(inboxItemMatch?.[1] ?? sessionId), decodeURIComponent(inboxItemMatch?.[2] ?? ""), body.delivery);
       if (!changed) {
         sendJson(res, 409, { name: "ConflictError", message: "Inbox item is no longer pending or already has that delivery mode" });
         return;
