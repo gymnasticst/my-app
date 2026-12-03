@@ -41,7 +41,7 @@ test("isolates subscriber failures and continues delivery", () => {
 test("uses a stable listener snapshot during dispatch", () => {
   const bus = new EventBus<number>();
   const received: string[] = [];
-  let unsubscribeSecond = () => undefined;
+  let unsubscribeSecond: () => void = () => undefined;
   bus.subscribe(() => {
     received.push("first");
     unsubscribeSecond();
@@ -50,9 +50,9 @@ test("uses a stable listener snapshot during dispatch", () => {
   unsubscribeSecond = bus.subscribe(() => received.push("second"));
 
   bus.publish(1);
-  assert.deepEqual(received, ["first"]);
+  assert.deepEqual(received, ["first", "second"]);
   bus.publish(2);
-  assert.deepEqual(received, ["first", "first", "late"]);
+  assert.deepEqual(received, ["first", "second", "first", "late"]);
 });
 
 test("close clears subscribers and rejects new subscriptions", () => {
