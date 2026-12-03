@@ -201,12 +201,20 @@ export const layer = (options: Options = {}) => Layer.provide(
               | undefined;
             if (!current) return undefined;
             if (updates.label === undefined && updates.value === undefined) return undefined;
-            db.prepare("UPDATE credential SET label = ?, value = ?, time_updated = ? WHERE id = ?").run(
-              updates.label ?? current.label,
-              updates.value === undefined ? undefined : JSON.stringify(decodeValue(updates.value)),
-              Date.now(),
-              id,
-            );
+            if (updates.value === undefined) {
+              db.prepare("UPDATE credential SET label = ?, time_updated = ? WHERE id = ?").run(
+                updates.label ?? current.label,
+                Date.now(),
+                id,
+              );
+            } else {
+              db.prepare("UPDATE credential SET label = ?, value = ?, time_updated = ? WHERE id = ?").run(
+                updates.label ?? current.label,
+                JSON.stringify(decodeValue(updates.value)),
+                Date.now(),
+                id,
+              );
+            }
             return Integration.ID.make(current.integration_id);
           });
           if (!result) return false;
