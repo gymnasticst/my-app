@@ -159,14 +159,16 @@ export function createPromptSubmitHandler(deps: PromptSubmitDependencies) {
     setOpenSessionIds((ids) => ids.includes(target.id) ? ids : [...ids, target.id].slice(-10));
     route.navigate({ type: "session", sessionId: target.id });
     const images = queuedImages ?? attachments();
-    promptHistory.add({
-      text: historyValue ?? prompt,
-      files: images.map((uri) => ({ uri })),
-      agents: [],
-      skills: [],
-      pasted: [...(pastedHistory ?? [])],
-      mode: "normal",
-    });
+    if (!queuedMessageId) {
+      promptHistory.add({
+        text: historyValue ?? prompt,
+        files: images.map((uri) => ({ uri })),
+        agents: [],
+        skills: [],
+        pasted: [...(pastedHistory ?? [])],
+        mode: "normal",
+      });
+    }
     setScrollOffset(0);
     setInput("");
     setCompletion(undefined);
