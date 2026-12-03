@@ -152,6 +152,48 @@ test("catalog resolver loads the mapped native provider package and creates a mo
   });
 });
 
+test("catalog resolver passes canonical identity and merged request options to provider packages", async () => {
+  const providerID = ProviderSchema.ID.make("custom-openai");
+  const modelID = Model.ID.make("catalog-model");
+  const model = {
+    ...ModelSchema.Info.default(providerID, modelID),
+    modelID: Model.ID.make("api-model"),
+    canonical: ProviderSchema.ID.make("openai"),
+    package: "aisdk:@ai-sdk/openai",
+    settings: {
+      apiKey: "test-key",
+      baseURL: "https://api.example.test/v1",
+      timeout: 12_000,
+      reasoningEffort: "high",
+      cache: { ttl: "5m" },
+    },
+    headers: { "x-model": "model-header" },
+    body: { stream_options: { include_usage: true } },
+  } as Model.Info;
+  let received: { id: string; settings?: Readonly<Record<string, unknown>> } | undefined;
+  const resolver = ModelResolver.fromCatalog({
+    available: () => Effect.succeed([model]),
+    fallback: () => Effect.succeed(model),
+    loadPackage: () => Effect.succeed({
+      model: (id: string, settings?: Readonly<Record<string, unknown>>) => {
+        received = { id, settings };
+        return { id, settings };
+      },
+    }),
+  });
+
+  await Effect.runPromise(resolver.resolve(ModelSchema.Ref.make({ providerID, id: modelID })));
+  assert.equal(received?.id, "api-model");
+  assert.deepEqual(received?.settings, {
+    apiKey: "test-key",
+    baseURL: "https://api.example.test/v1",
+    reasoningEffort: "high",
+    provider: "openai",
+    headers: { "x-model": "model-header" },
+    body: { stream_options: { include_usage: true } },
+  });
+});
+
 test("catalog resolver rejects models without a provider package", async () => {
   const providerID = ProviderSchema.ID.make("custom");
   const model = ModelSchema.Info.default(providerID, Model.ID.make("custom-model"));
