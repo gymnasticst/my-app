@@ -140,7 +140,10 @@ export const catalog = Layer.effect(
       ),
     });
 
+    let cachedSnapshot: { readonly revision: number; readonly value: Snapshot } | undefined;
     const snapshot: Interface["snapshot"] = () => Effect.sync(() => {
+      const revision = state.revision();
+      if (cachedSnapshot?.revision === revision) return cachedSnapshot.value;
       const records = new Map<ID, Definition>();
       for (const [id, record] of state.get()) {
         records.set(id, freeze({
@@ -148,10 +151,12 @@ export const catalog = Layer.effect(
           models: new Map(record.models),
         }));
       }
-      return freeze({
+      const value = freeze({
         records,
         providers: Array.from(records.values(), (record) => record.provider),
       });
+      cachedSnapshot = { revision, value };
+      return value;
     });
 
     return Service.of({
