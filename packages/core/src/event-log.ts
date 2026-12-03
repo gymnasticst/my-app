@@ -120,17 +120,17 @@ export const layer = (options: Options = {}) =>
           if (typeof aggregateID !== "string" || aggregateID.length === 0) {
             throw new Error(`Durable event ${definition.type} requires string aggregate field ${definition.durable.aggregate}`);
           }
-          if (options?.strictOwner) {
-            const owner = db.prepare("SELECT owner_id FROM event_log_owners WHERE aggregate_id = ?").get(aggregateID) as { owner_id: string } | undefined;
-            if (owner && owner.owner_id !== options.ownerID) {
-              throw new Error(`Aggregate ${aggregateID} is owned by ${owner.owner_id}, not ${options.ownerID ?? "an unspecified owner"}`);
-            }
-          }
           const encoded = Schema.encodeUnknownSync(definition.data)(data);
           const id = appendOptions?.id ?? Event.ID.create();
           const created = appendOptions?.created ?? Date.now();
           const version = Event.Version.make(definition.durable.version);
           const result = transaction(() => {
+            if (appendOptions?.strictOwner) {
+              const owner = db.prepare("SELECT owner_id FROM event_log_owners WHERE aggregate_id = ?").get(aggregateID) as { owner_id: string } | undefined;
+              if (owner && owner.owner_id !== appendOptions.ownerID) {
+                throw new Error(`Aggregate ${aggregateID} is owned by ${owner.owner_id}, not ${appendOptions.ownerID ?? "an unspecified owner"}`);
+              }
+            }
             const row = db.prepare("SELECT seq FROM event_log_sequences WHERE aggregate_id = ?").get(aggregateID) as { seq: number } | undefined;
             const seq = (row?.seq ?? -1) + 1;
             db.prepare(
