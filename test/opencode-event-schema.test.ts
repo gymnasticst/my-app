@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Schema } from "effect";
-import { Connection, Credential, Event, Form, Integration, LLM, Location, ModelCompatibility, Money, Permission, Project, ProjectID, Provider, SessionError, SessionID, Shell, Skill, TokenUsage, WorkspaceID } from "../packages/schema/src/index.js";
+import { Artifact, Command, Connection, Credential, Event, FileSystem, Form, Integration, LLM, Location, Mcp, ModelCompatibility, Money, Permission, Plugin, Project, ProjectID, Provider, Pty, Question, SessionError, SessionID, SessionStats, Shell, Skill, TokenUsage, UsageLimits, Vcs, Worktree, Workspace, WorkspaceID } from "../packages/schema/src/index.js";
 
 const SessionCreatedV1 = Event.durable({
   type: "session.created",
@@ -269,4 +269,75 @@ test("authentication forms validate typed fields and answer state", () => {
   });
   assert.equal(state.status, "answered");
   assert.equal(Schema.decodeUnknownSync(Form.Value)(["a", "b"]).length, 2);
+});
+
+test("filesystem, question and VCS contracts validate typed interaction data", () => {
+  const prompt = Schema.decodeUnknownSync(Question.Prompt)({
+    question: "Which test suite should run?",
+    header: "Test suite",
+    options: [{ label: "Unit", description: "Run unit tests" }],
+    multiple: false,
+  });
+  assert.equal(prompt.options[0]?.label, "Unit");
+  assert.equal(Schema.decodeUnknownSync(Question.Answer)(["Unit"])[0], "Unit");
+
+  const entry = Schema.decodeUnknownSync(FileSystem.Entry)({ path: "src/index.ts", type: "file" });
+  assert.equal(entry.path, "src/index.ts");
+  assert.equal(Schema.decodeUnknownSync(Vcs.Mode)("working"), "working");
+  assert.throws(() => Schema.decodeUnknownSync(Vcs.Mode)("staged"));
+});
+
+test("MCP, plugin and command schemas preserve integration configuration", () => {
+  const config = Schema.decodeUnknownSync(Mcp.LocalConfig)({
+    type: "local",
+    command: ["npx", "-y", "example-mcp"],
+    environment: { NODE_ENV: "test" },
+    disabled: false,
+  });
+  assert.deepEqual(config.command, ["npx", "-y", "example-mcp"]);
+  assert.equal(Schema.decodeUnknownSync(Mcp.Protocol)("auto"), "auto");
+
+  const plugin = Schema.decodeUnknownSync(Plugin.Info)({
+    source: { type: "builtin" },
+    features: { server: true, tui: true },
+    state: { status: "active" },
+  });
+  assert.equal(plugin.state.status, "active");
+  assert.equal(Schema.decodeUnknownSync(Command.Info)({ name: "review", description: "Review changes" }).name, "review");
+});
+
+test("workspace, worktree and PTY schemas validate runtime lifecycle payloads", () => {
+  assert.deepEqual(Schema.decodeUnknownSync(Workspace.DestroyResult)({ destroyed: true }), { destroyed: true });
+  const worktree = Schema.decodeUnknownSync(Worktree.Info)({ directory: "/project/.worktrees/feature" });
+  assert.equal(worktree.directory, "/project/.worktrees/feature");
+
+  const ptyID = Pty.ID.create();
+  const pty = Schema.decodeUnknownSync(Pty.Info)({
+    id: ptyID,
+    title: "Test shell",
+    command: "bash",
+    args: [],
+    cwd: "/project",
+    status: "running",
+    pid: 123,
+  });
+  assert.equal(pty.id, ptyID);
+  assert.equal(pty.status, "running");
+});
+
+test("artifact and usage-limit schemas preserve provider accounting boundaries", () => {
+  const artifactID = Artifact.ID.create();
+  assert.match(artifactID, /^art_/);
+  assert.equal(Schema.decodeUnknownSync(Artifact.Capability)("static"), "static");
+  const meter = Schema.decodeUnknownSync(UsageLimits.Meter)({
+    percent: 25,
+    limited: false,
+    resetsAt: Date.now(),
+  });
+  assert.equal(meter.percent, 25);
+  assert.throws(() => Schema.decodeUnknownSync(UsageLimits.Meter)({
+    percent: 101,
+    limited: false,
+    resetsAt: Date.now(),
+  }));
 });
