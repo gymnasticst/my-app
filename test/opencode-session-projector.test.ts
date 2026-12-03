@@ -1,0 +1,79 @@
+import assert from "node:assert/strict";
+import { DatabaseSync } from "node:sqlite";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import test from "node:test";
+import { Effect, Schema } from "effect";
+import { Session } from "../packages/schema/src/session.js";
+import { SessionMessage } from "../packages/schema/src/session-message.js";
+import * as SessionStore from "../packages/core/src/session/store.js";
+import * as SessionProjector from "../packages/core/src/session/projector.js";
+
+const now = Date.now();
+
+function fixture(): Session.Info {
+  return Schema.decodeUnknownSync(Session.Info)({
+    id: Session.ID.make("ses_projector_test"),
+    projectID: "global",
+    cost: 0,
+    tokens: { input: 0, output: 0, reasoning: 0, cache: { read: 0, write: 0 } },
+    time: { created: now, updated: now },
+    location: { directory: "/tmp/codeagent-session-projector" },
+    title: "Initial projection",
+    agent: "build",
+    model: { id: "test-model", providerID: "test-provider" },
+  });
+}
+
+test("session projector rebuilds metadata from ordered durable events without deleting messages", async (t) => {
+  const directory = mkdtempSync(join(tmpdir(), "codeagent-session-projector-"));
+  const path = join(directory, "sessions.sqlite");
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+
+  const setup = Effect.gen(function* () {
+    const store = yield* SessionStore.Service;
+    const session = yield* store.create(fixture());
+    const user = Schema.decodeUnknownSync(SessionMessage.User)({
+      id: SessionMessage.ID.create(),
+      time: { created: now },
+      text: "Message survives projection rebuild",
+      files: [],
+      agents: [],
+      skills: [],
+      type: "user",
+    });
+    yield* store.appendMessage(session.id, user);
+    yield* store.rename(session.id, "Renamed projection");
+    yield* store.close();
+    return { sessionID: session.id, messageID: user.id };
+  });
+
+  const identifiers = await Effect.runPromise(Effect.provide(setup, SessionStore.layer({ path })));
+
+  const corrupt = new DatabaseSync(path);
+  corrupt.prepare("UPDATE sessions SET payload = ? WHERE id = ?").run("{}", identifiers.sessionID);
+  corrupt.close();
+
+  const replay = Effect.gen(function* () {
+    const store = yield* SessionStore.Service;
+    const projector = SessionProjector.make(store);
+    const rebuilt = yield* projector.rebuild(identifiers.sessionID);
+    assert.equal(rebuilt?.title, "Renamed projection");
+    assert.equal(rebuilt?.agent, "build");
+    assert.equal(rebuilt?.model?.id, "test-model");
+
+    const current = yield* store.get(identifiers.sessionID);
+    assert.equal(current?.title, "Renamed projection");
+
+    const messages = yield* store.messages(identifiers.sessionID);
+    assert.equal(messages.length, 1);
+    assert.equal(messages[0]?.id, identifiers.messageID);
+
+    const events = yield* store.events(identifiers.sessionID);
+    assert.deepEqual(events.map((event) => event.aggregateVersion), [1, 2]);
+    yield* store.close();
+  });
+
+  await Effect.runPromise(Effect.provide(replay, SessionStore.layer({ path })));
+});
