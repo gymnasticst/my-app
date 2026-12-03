@@ -214,7 +214,7 @@ export const layer = (options: Options = {}) =>
               time: { ...session.time, updated: Date.now() },
             });
             const eventData = { sessionID: id, title };
-            const event = db.transaction(() => {
+            const event = transaction(() => {
               db.prepare("UPDATE sessions SET updated_at = ?, payload = ? WHERE id = ?")
                 .run(updated.time.updated, JSON.stringify(updated), id);
               return persistEvent({ aggregateID: id, type: SessionEvent.Renamed.type, data: eventData });
