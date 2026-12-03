@@ -15,6 +15,7 @@ import { Event } from "../../../schema/src/event.js";
 import { Session } from "../../../schema/src/session.js";
 import { SessionEvent } from "../../../schema/src/session-event.js";
 import { SessionInbox } from "../../../schema/src/session-inbox.js";
+import { plan as planInbox, toPromotion, type Boundary as InboxBoundary, type Promotable } from "./inbox.js";
 import { SessionMessage } from "../../../schema/src/session-message.js";
 import * as Bus from "../bus.js";
 
@@ -61,6 +62,8 @@ export interface Interface {
   readonly cancelInbox: (sessionID: Session.ID, id: SessionMessage.ID) => Effect.Effect<boolean>;
   readonly setInboxDelivery: (sessionID: Session.ID, id: SessionMessage.ID, delivery: SessionInbox.Delivery) => Effect.Effect<boolean>;
   readonly rebuildInbox: (sessionID: Session.ID) => Effect.Effect<SessionInbox.Info[]>;
+  readonly inboxBoundary: (sessionID: Session.ID, reach: Promotable | "control") => Effect.Effect<InboxBoundary>;
+  readonly promoteInbox: (sessionID: Session.ID, scope: Promotable) => Effect.Effect<number | undefined>;
   readonly appendMessage: (
     sessionID: Session.ID,
     message: SessionMessage.Info,
@@ -508,6 +511,60 @@ export const layer = (options: Options = {}) =>
               return decodeInboxInfo({ id: row.id, sessionID: row.session_id, time: { created: row.created_at }, ...item });
             });
           }));
+        const inboxBoundary: Interface["inboxBoundary"] = (sessionID, reach) =>
+          Effect.map(listInbox(sessionID), (items) => planInbox(items.map(toPromotion), reach));
+
+        const promoteInbox: Interface["promoteInbox"] = (sessionID, scope) =>
+          Effect.gen(function* () {
+            const boundary = yield* inboxBoundary(sessionID, scope);
+            if (boundary._tag === "Control") return undefined;
+            if (boundary._tag !== "Promote") return 0;
+            const promoted = transaction(() => {
+              const delivered: { readonly inboxID: SessionMessage.ID; readonly event: StoredEvent }[] = [];
+              for (const pending of boundary.items) {
+                const row = db.prepare("SELECT id, session_id, type, payload, delivery, created_at FROM session_inbox WHERE id = ? AND session_id = ?").get(pending.id, sessionID) as { id: string; session_id: string; type: string; payload: string; delivery: string; created_at: number } | undefined;
+                if (!row) throw new Error(`Inbox item not found during promotion: ${pending.id}`);
+                const item = decodeInboxItem({ type: row.type, payload: JSON.parse(row.payload), delivery: row.delivery });
+                if (item.type !== "user" && item.type !== "synthetic") throw new Error(`Inbox control cannot be promoted: ${item.type}`);
+                const event = persistEvent({
+                  aggregateID: sessionID,
+                  type: SessionEvent.InboxDelivered.type,
+                  data: { sessionID, inboxID: pending.id },
+                });
+                db.prepare("DELETE FROM session_inbox WHERE id = ? AND session_id = ?").run(pending.id, sessionID);
+                const message = item.type === "user"
+                  ? decodeMessage({
+                      id: pending.id,
+                      time: { created: row.created_at },
+                      type: "user",
+                      text: item.payload.text,
+                      files: item.payload.files ?? [],
+                      agents: item.payload.agents ?? [],
+                      skills: item.payload.skills ?? [],
+                      ...(item.payload.metadata ? { metadata: item.payload.metadata } : {}),
+                    })
+                  : decodeMessage({
+                      id: pending.id,
+                      time: { created: row.created_at },
+                      type: "synthetic",
+                      text: item.payload.text,
+                      ...(item.payload.description ? { description: item.payload.description } : {}),
+                      ...(item.payload.metadata ? { metadata: item.payload.metadata } : {}),
+                    });
+                const sequence = db.prepare(
+                  "SELECT COALESCE(MAX(sequence), 0) + 1 AS sequence FROM session_messages WHERE session_id = ?",
+                ).get(sessionID) as { sequence: number };
+                db.prepare("INSERT INTO session_messages (id, session_id, sequence, payload) VALUES (?, ?, ?, ?)")
+                  .run(message.id, sessionID, sequence.sequence, JSON.stringify(encodeMessageForStorage(message)));
+                delivered.push({ inboxID: pending.id, event });
+              }
+              return delivered;
+            });
+            for (const item of promoted) {
+              yield* bus.publish(SessionEvent.InboxDelivered, { sessionID, inboxID: item.inboxID }, { id: item.event.id as Event.ID });
+            }
+            return promoted.length;
+          });
         const appendMessage: Interface["appendMessage"] = (sessionID, input) =>
           Effect.sync(() => {
             const message = input;
@@ -654,7 +711,7 @@ export const layer = (options: Options = {}) =>
             return projection;
           }));
 
-        return Service.of({ create, get, list, rename, delete: remove, admitInbox, listInbox, cancelInbox, setInboxDelivery, rebuildInbox, appendMessage, messages, events, recordEvent, rebuild, close });
+        return Service.of({ create, get, list, rename, delete: remove, admitInbox, listInbox, cancelInbox, setInboxDelivery, rebuildInbox, inboxBoundary, promoteInbox, appendMessage, messages, events, recordEvent, rebuild, close });
       }),
     ),
     Bus.layer,
