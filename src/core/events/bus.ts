@@ -24,7 +24,6 @@ export class EventBus<Event> {
   publish(event: Event): void {
     if (this.closed) return;
     for (const listener of [...this.listeners]) {
-      if (!this.listeners.has(listener)) continue;
       try {
         listener(event);
       } catch (error) {
