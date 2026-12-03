@@ -9,6 +9,7 @@ import type { ThemeColors } from "../../themes.js";
 import { useDialog } from "../context/dialog.js";
 
 const DIALOG_TITLES: Record<DialogKind, string> = {
+  updateAvailable: "Update available",
   palette: "Command palette",
   sessions: "Sessions",
   sessionFind: "Find in session",
@@ -132,8 +133,10 @@ export function SelectionDialog(props: {
     >
       <DialogLayout
         title={DIALOG_TITLES[state().kind]}
-        description={state().query ? `Filter: ${state().query}` : "Type to filter · ↑↓ select · enter confirm · esc back"}
-        footer="↑↓ navigate · enter select · esc close"
+        description={state().kind === "updateAvailable"
+          ? `Installed ${state().category ?? "current version"} · a newer release is ready`
+          : state().query ? `Filter: ${state().query}` : "Type to filter · ↑↓ select · enter confirm · esc back"}
+        footer={state().kind === "updateAvailable" ? "↑↓ choose · enter confirm · esc later" : "↑↓ navigate · enter select · esc close"}
         accentColor={props.colors.accent}
         mutedColor={props.colors.dim}
         onClose={() => dialog.pop()}
