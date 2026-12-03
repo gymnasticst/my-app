@@ -14,7 +14,7 @@ test("session tab controller switches, creates, closes and reopens project sessi
   try {
     const first = store.createSession({ directory: "/project", title: "First" });
     const second = store.createSession({ directory: "/project", title: "Second" });
-    store.saveSessionTabs("/project", { openIds: [first.id, second.id], closedIds: [] });
+    store.saveSessionTabs("/project", { openIds: [first.id, second.id, "deleted-session"], closedIds: ["deleted-session"] });
 
     const sessions = createSessionController(store, "/project", first.id);
     const session: SessionContextValue = {
@@ -86,6 +86,7 @@ test("session tab controller switches, creates, closes and reopens project sessi
 
     try {
       assert.deepEqual(tabs.openSessionIds(), [first.id, second.id]);
+      assert.deepEqual(tabs.closedSessionIds(), []);
       assert.deepEqual(tabs.openTabs().map((tab) => tab.title), ["First", "Second"]);
       tabs.moveSessionTab(second.id, 0);
       assert.deepEqual(tabs.openSessionIds(), [second.id, first.id]);
