@@ -6,7 +6,8 @@
  * Copyright (c) 2025 opencode; MIT License. See repository NOTICE.
  */
 import { Context, Effect, Layer, Schema, Stream } from "effect";
-import { Model } from "../../schema/src/model.js";
+import { Model as ModelSchema } from "../../schema/src/model.js";
+import * as Model from "./model.js";
 import { Provider } from "../../schema/src/provider.js";
 import * as AIRuntime from "./ai-runtime.js";
 import * as ModelResolver from "./model-resolver.js";
@@ -26,7 +27,16 @@ export interface Input {
 }
 
 export interface Interface {
-  readonly resolve: (ref: Model.Ref) => Effect.Effect<
+  readonly fallback: () => Effect.Effect<Model.Info | undefined>;
+  readonly resolveCatalog: (ref?: ModelSchema.Ref) => Effect.Effect<
+    unknown | undefined,
+    ModelResolver.VariantUnavailableError | ModelResolver.CatalogError
+  >;
+  readonly resolveModel: (
+    model: Model.Info,
+    variant?: Model.VariantID,
+  ) => Effect.Effect<unknown, ModelResolver.VariantUnavailableError | ModelResolver.CatalogError>;
+  readonly resolve: (ref: ModelSchema.Ref) => Effect.Effect<
     unknown,
     ModelResolver.VariantUnavailableError | ModelResolver.CatalogError | ModelUnavailableError
   >;
@@ -42,8 +52,11 @@ export const make = (dependencies: {
   readonly resolver: ModelResolver.Interface<unknown, ModelResolver.CatalogError>;
   readonly ai: AIRuntime.Interface;
 }): Interface => {
+  const fallback: Interface["fallback"] = dependencies.resolver.fallback;
+  const resolveCatalog: Interface["resolveCatalog"] = dependencies.resolver.resolve;
+  const resolveModel: Interface["resolveModel"] = dependencies.resolver.resolveModel;
   const resolve: Interface["resolve"] = (ref) =>
-    dependencies.resolver.resolve(ref).pipe(
+    resolveCatalog(ref).pipe(
       Effect.flatMap((model) =>
         model === undefined
           ? Effect.fail(new ModelUnavailableError({ providerID: ref.providerID, modelID: ref.id }))
@@ -52,6 +65,9 @@ export const make = (dependencies: {
     );
 
   return {
+    fallback,
+    resolveCatalog,
+    resolveModel,
     resolve,
     stream: (input) =>
       Stream.unwrap(
