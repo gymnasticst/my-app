@@ -357,6 +357,7 @@ export class AgentRuntime {
   }
 
   async close(options: { store?: boolean } = {}): Promise<void> {
+    this.eventBus.close();
     await this.mcpManager?.close().catch(() => undefined);
     await this.lsp?.close().catch(() => undefined);
     if (options.store !== false) this.store.close();
