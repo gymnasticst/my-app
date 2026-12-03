@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Effect, Schema } from "effect";
+import { Cause, Effect, Schema } from "effect";
 import { Permission } from "../packages/schema/src/permission.js";
 import * as ToolSchema from "../packages/schema/src/tool.js";
 import * as PermissionError from "../packages/core/src/permission/error.js";
@@ -52,11 +52,11 @@ test("tool registry rejects duplicate IDs and invalid namespace names", async ()
 
   assert.equal(result.duplicate._tag, "Failure");
   if (result.duplicate._tag === "Failure") {
-    assert.ok(Effect.Cause.squash(result.duplicate.cause) instanceof ToolRegistry.RegistrationError);
+    assert.ok(Cause.squash(result.duplicate.cause) instanceof ToolRegistry.RegistrationError);
   }
   assert.equal(result.invalidNamespace._tag, "Failure");
   if (result.invalidNamespace._tag === "Failure") {
-    assert.ok(Effect.Cause.squash(result.invalidNamespace.cause) instanceof ToolRegistry.RegistrationError);
+    assert.ok(Cause.squash(result.invalidNamespace.cause) instanceof ToolRegistry.RegistrationError);
   }
 });
 
@@ -110,8 +110,8 @@ test("tool snapshot refuses execution when the permission callback denies it", a
 
   assert.equal(result._tag, "Failure");
   if (result._tag === "Failure") {
-    assert.ok(Effect.Cause.squash(result.cause) instanceof PermissionError.BlockedError);
-    assert.equal(Effect.Cause.squash(result.cause).message, "Denied by policy");
+    assert.ok(Cause.squash(result.cause) instanceof PermissionError.BlockedError);
+    assert.equal(Cause.squash(result.cause).message, "Denied by policy");
   }
 });
 
@@ -124,7 +124,7 @@ test("tool snapshot returns a structured error for names outside its captured re
 
   assert.equal(result._tag, "Failure");
   if (result._tag === "Failure") {
-    assert.ok(Effect.Cause.squash(result.cause) instanceof ToolSchema.Error);
-    assert.match(Effect.Cause.squash(result.cause).message, /not available for this request/);
+    assert.ok(Cause.squash(result.cause) instanceof ToolSchema.Error);
+    assert.match(Cause.squash(result.cause).message, /not available for this request/);
   }
 });
