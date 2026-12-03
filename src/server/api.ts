@@ -171,7 +171,10 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
       config,
     });
     if (openCodeResponse) {
-      res.writeHead(openCodeResponse.status, Object.fromEntries(openCodeResponse.headers.entries()));
+      res.writeHead(openCodeResponse.status, {
+        "content-type": openCodeResponse.headers.get("content-type") ?? "application/json; charset=utf-8",
+        "cache-control": openCodeResponse.headers.get("cache-control") ?? "no-store",
+      });
       if (openCodeResponse.status === 204) res.end();
       else res.end(Buffer.from(await openCodeResponse.arrayBuffer()));
       return;
