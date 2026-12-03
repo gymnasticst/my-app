@@ -2,10 +2,10 @@
  * Adapted from OpenCode packages/core/src/session/store.ts.
  * Upstream revision: 0d7474c9f4cbbb155638dc2bcd39d1b85d08c849
  *
- * This first CodeAgent slice keeps the OpenCode Session.Info and Message.Info
- * contracts and aggregate event ordering while using Node's built-in SQLite
- * driver. The durable event log is committed with the session projection;
- * PubSub delivery is deliberately post-commit and ephemeral.
+ * CodeAgent keeps the OpenCode Session.Info and Message.Info contracts and
+ * stores session aggregates in Node SQLite. Session projection changes and
+ * versioned durable events share one SQLite transaction; Bus notification is
+ * post-commit and resolves the already-persisted event instead of duplicating it.
  *
  * Copyright (c) 2025 opencode; MIT License. See repository NOTICE.
  */
@@ -346,7 +346,7 @@ export const layer = (options: Options = {}) =>
               ...(session.subpath ? { subpath: session.subpath } : {}),
               ...(session.metadata ? { metadata: session.metadata } : {}),
               ...(session.permissions ? { permissions: session.permissions } : {}),
-              version: "0.14.0",
+              version: "0.15.0",
             };
             const event = transaction(() => {
               db.prepare(
