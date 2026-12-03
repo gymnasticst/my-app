@@ -82,5 +82,5 @@ test("slash completion follows the cursor and does not include text after it", (
   const result = controller.compute("/models --fast", 4);
   assert.ok(result);
   assert.ok(result.items.includes("/model"));
-  assert.equal(result.end, 3);
+  assert.equal(result.end, 4);
 });
