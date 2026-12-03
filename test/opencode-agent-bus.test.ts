@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { Effect } from "effect";
+import { Deferred, Effect, Fiber, Stream } from "effect";
 import * as AgentDomain from "../packages/core/src/agent.js";
 import * as BusDomain from "../packages/core/src/bus.js";
 import { Agent as AgentSchema } from "../packages/schema/src/agent.js";
@@ -112,4 +112,32 @@ test("bus durable log survives service-layer restart when configured with a data
     assert.equal(result.synced.seq, 0);
   });
   await Effect.runPromise(Effect.provide(replay, BusDomain.layer({ path })));
+});
+
+test("bus log replays to a synced watermark and then follows live durable events", async () => {
+  const program = Effect.gen(function* () {
+    const bus = yield* BusDomain.Service;
+    const sessionID = SessionID.create();
+    yield* bus.publish(SessionEvent.Renamed, { sessionID, title: "Before subscribe" });
+
+    const synced = yield* Deferred.make<void>();
+    const stream = bus.log({ aggregateID: sessionID, follow: true }).pipe(
+      Stream.tap((item) => item.type === "log.synced" ? Deferred.succeed(synced, undefined) : Effect.void),
+      Stream.take(3),
+    );
+    const fiber = yield* Effect.fork(Stream.runCollect(stream));
+    yield* Deferred.await(synced);
+    yield* bus.publish(SessionEvent.Execution.Started, { sessionID });
+
+    const items = Array.from(yield* Fiber.join(fiber));
+    assert.deepEqual(items.map((item) => item.type), [
+      SessionEvent.Renamed.type,
+      "log.synced",
+      SessionEvent.Execution.Started.type,
+    ]);
+    assert.equal(items[1]?.type === "log.synced" ? items[1].seq : undefined, 0);
+    assert.equal(items[2]?.type === SessionEvent.Execution.Started.type ? items[2].durable.seq : undefined, 1);
+  });
+
+  await Effect.runPromise(Effect.provide(program, BusDomain.layer()));
 });
