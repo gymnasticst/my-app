@@ -14,6 +14,7 @@ import { VERSION } from "../brand.js";
 import { checkForUpdates } from "../util/update-check.js";
 import { createSolidTuiServices } from "./solid/bootstrap.js";
 import { SolidTuiApp } from "./solid/app.js";
+import { createTuiClipboard } from "./clipboard.js";
 
 export interface TuiOptions {
   directory: string;
@@ -66,6 +67,7 @@ export async function runTui(options: TuiOptions): Promise<number> {
 
   let exitCode = 0;
   let renderer: Awaited<ReturnType<typeof createCliRenderer>> | undefined;
+  let clipboard: ReturnType<typeof createTuiClipboard> | undefined;
   let services: Awaited<ReturnType<typeof createSolidTuiServices>> | undefined;
 
   try {
@@ -88,6 +90,7 @@ export async function runTui(options: TuiOptions): Promise<number> {
       targetFps: 30,
       maxFps: 60,
     });
+    clipboard = createTuiClipboard(renderer);
 
     await render(
       () => (
@@ -106,6 +109,7 @@ export async function runTui(options: TuiOptions): Promise<number> {
           updateCheck={updateCheck}
           agentRuntime={initialized.runtime}
           permissionQueue={initialized.permissionQueue}
+          clipboard={clipboard}
         />
       ),
       renderer,
@@ -123,6 +127,7 @@ export async function runTui(options: TuiOptions): Promise<number> {
     process.stderr.write(`TUI failed: ${errorMessage(error)}\n`);
     exitCode = 1;
   } finally {
+    if (clipboard) await clipboard.dispose().catch((error) => process.stderr.write(`Clipboard cleanup failed: ${errorMessage(error)}\\n`));
     if (renderer && !renderer.isDestroyed) renderer.destroy();
     if (renderer) await renderer.closed.catch(() => undefined);
     await services?.dispose();
