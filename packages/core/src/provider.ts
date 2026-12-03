@@ -6,7 +6,7 @@
  * separate runtime layers and are not claimed as implemented here.
  * Copyright (c) 2025 opencode; MIT License. See repository NOTICE.
  */
-import { Context, Effect, Layer, Types } from "effect";
+import { Context, Effect, Layer, Schema, Struct, Types } from "effect";
 import { Model } from "../../schema/src/model.js";
 import { Provider as ProviderSchema } from "../../schema/src/provider.js";
 import * as Bus from "./bus.js";
@@ -71,6 +71,62 @@ const modelIndex = (providerID: ID, models: readonly Model.Info[]) =>
     model.id,
     freeze(model.providerID === providerID ? structuredClone(model) : { ...structuredClone(model), providerID }),
   ]));
+
+type Json = Schema.Schema.Type<typeof Schema.Json>;
+const JsonRecord = Schema.Record(Schema.String, Schema.Json);
+const decodeJsonRecord = Schema.decodeUnknownSync(JsonRecord);
+
+export function mergeOverlay(
+  base: Readonly<Record<string, unknown>> | undefined,
+  overlay: Readonly<Record<string, unknown>> | undefined,
+): Record<string, Json> | undefined {
+  if (base === undefined) return overlay && decodeJsonRecord({ ...overlay });
+  if (overlay === undefined) return decodeJsonRecord({ ...base });
+  return decodeJsonRecord(mergeRecord(base, overlay));
+}
+
+function mergeRecord(
+  base: Readonly<Record<string, unknown>>,
+  overlay: Readonly<Record<string, unknown>>,
+): Record<string, unknown> {
+  return Object.fromEntries(
+    new Set([...Object.keys(base), ...Object.keys(overlay)]).values().map((key): [string, unknown] => {
+      const left = base[key];
+      const right = overlay[key];
+      if (right === undefined) return [key, left];
+      if (isRecord(left) && isRecord(right)) return [key, mergeRecord(left, right)];
+      return [key, right];
+    }),
+  );
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+export function mergeHeaders(
+  base: Readonly<Record<string, string>> | undefined,
+  overlay: Readonly<Record<string, string>> | undefined,
+): Record<string, string> | undefined {
+  if (base === undefined) return overlay && { ...overlay };
+  if (overlay === undefined) return { ...base };
+  return Object.fromEntries(
+    [...Object.entries(base), ...Object.entries(overlay)]
+      .reduce((result, entry) => {
+        result.set(entry[0].toLowerCase(), entry);
+        return result;
+      }, new Map<string, [string, string]>())
+      .values(),
+  );
+}
+
+const settingsKeys = Struct.keys(ProviderSchema.Settings.schema.fields);
+const providerOnlyKeys = settingsKeys.filter((key) => !(key in Model.Settings.schema.fields));
+
+/** Settings a model inherits from its provider. */
+export function modelSettings(settings: ProviderSchema.Settings | undefined) {
+  return settings && Struct.omit(settings, providerOnlyKeys);
+}
 
 export const catalog = Layer.effect(
   Service,
