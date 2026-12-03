@@ -88,15 +88,22 @@ function assistantContent(message: SessionMessage): Array<Record<string, unknown
 
 function sessionMessage(message: SessionMessage, session: Session, options: OpenCodeSessionApiOptions) {
   if (message.role === "user") {
+    const synthetic = message.metadata?.synthetic === true;
+    const metadata = message.metadata ? { ...message.metadata } : undefined;
+    if (metadata) {
+      delete metadata.synthetic;
+      delete metadata.description;
+    }
     return {
       id: message.id,
       time: { created: message.createdAt },
-      type: "user",
+      type: synthetic ? "synthetic" : "user",
       text: message.text ?? message.parts.filter((part) => part.type === "text").map((part) => part.text).join("\n"),
+      ...(synthetic && typeof message.metadata?.description === "string" ? { description: message.metadata.description } : {}),
       ...(message.files?.length ? { files: message.files } : {}),
       ...(message.agents?.length ? { agents: message.agents } : {}),
       ...(message.skills?.length ? { skills: message.skills } : {}),
-      ...(message.metadata ? { metadata: message.metadata } : {}),
+      ...(metadata && Object.keys(metadata).length ? { metadata } : {}),
     };
   }
   const ref = message.model ?? session.model ?? options.config.model;
@@ -193,7 +200,7 @@ export function handleOpenCodeSessionApi(options: OpenCodeSessionApiOptions): Re
     return json({ data: sessionInfo(session, options) });
   }
 
-  const sessionMatch = /^\/api\/session\/([^/]+)(?:\/(message)(?:\/([^/]+))?|\/(agent|model|fork))?$/.exec(path);
+  const sessionMatch = /^\/api\/session\/([^/]+)(?:\/(message)(?:\/([^/]+))?|\/(agent|model|fork|context))?$/.exec(path);
   if (!sessionMatch) return undefined;
   const id = decodeURIComponent(sessionMatch[1]!);
   const session = store.getSession(id);
@@ -213,6 +220,10 @@ export function handleOpenCodeSessionApi(options: OpenCodeSessionApiOptions): Re
   }
 
   const action = sessionMatch[4];
+  if (action === "context" && method === "GET") {
+    const messages = store.listMessages(id).map((message) => sessionMessage(message, session, options));
+    return json({ data: messages });
+  }
   if (action === "agent" && method === "POST") {
     const agent = options.body?.agent;
     if (typeof agent !== "string" || !loadAgents(options.config, directory).has(agent)) {
