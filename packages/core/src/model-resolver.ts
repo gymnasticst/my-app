@@ -161,8 +161,8 @@ export const fromCatalog = (dependencies: {
   readonly provider?: (providerID: Provider.ID) => Effect.Effect<Provider.Info | undefined>;
   readonly credential?: (integrationID: Integration.ID) => Effect.Effect<CredentialSchema.Value | undefined, IntegrationRuntime.AuthorizationError>;
   readonly loadPackage?: (specifier: string) => Effect.Effect<ProviderPackage, Provider.LoadError>;
-}): Interface<Resolved, UnsupportedPackageError | ModelInitializationError> =>
-  make<Resolved, UnsupportedPackageError | ModelInitializationError>({
+}): Interface<Resolved, CatalogError> =>
+  make<Resolved, CatalogError>({
     available: dependencies.available,
     fallback: dependencies.fallback,
     load: (model, variant) => Effect.gen(function* () {
