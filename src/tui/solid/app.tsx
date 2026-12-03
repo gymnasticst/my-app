@@ -304,7 +304,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
     directory: props.directory,
     renderer,
   });
-  const { acceptCompletion, openPromptEditor } = promptActions;
+  const { acceptCompletion, moveCompletion, openPromptEditor } = promptActions;
 
   const sessionActions = createTuiSessionActions({
     session,
@@ -573,6 +573,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
     composer,
     completion,
     acceptCompletion,
+    moveCompletion,
     appConfig,
     cancelRun,
     promptHistory,
@@ -652,7 +653,6 @@ function SolidTuiContent(props: SolidTuiAppProps) {
       onCancel={cancelRun}
       onClearQueue={clearQueuedPrompts}
       onPermissionAnswer={(answer) => permission.answer(answer)}
-      onCompletionSelect={(index) => acceptCompletion(index)}
       onDialogSelect={handleDialogSelection}
       onAuthCancel={() => {
         setSecretInput("");
