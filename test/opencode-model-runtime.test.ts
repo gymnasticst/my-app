@@ -4,7 +4,6 @@ import { Effect, Stream } from "effect";
 import { Model as ModelSchema } from "../packages/schema/src/model.js";
 import { Provider } from "../packages/schema/src/provider.js";
 import * as ModelRuntime from "../packages/core/src/model-runtime.js";
-import * as Model from "../packages/core/src/model.js";
 
 test("model runtime resolves the provider model and attaches it to the upstream AI request", async () => {
   const providerID = Provider.ID.make("openai");
