@@ -10,6 +10,7 @@ const effectAPI: AIRuntime.EffectAPI = {
   ToolCallPart: { make: (input) => ({ type: "tool-call", ...input }) },
   ToolResultPart: { make: (input) => ({ type: "tool-result", ...input }) },
   TextPart: { make: (text) => ({ type: "text", text }) },
+  SystemPart: { make: (text, options = {}) => ({ type: "text", text, ...options }) },
 };
 
 import assert from "node:assert/strict";
