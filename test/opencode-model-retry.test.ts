@@ -8,7 +8,7 @@ import { Session } from "../packages/schema/src/session.js";
 import { SessionError } from "../packages/schema/src/session-error.js";
 import { SessionMessage } from "../packages/schema/src/session-message.js";
 import { SessionEvent } from "../packages/schema/src/session-event.js";
-import type { Bus } from "../packages/core/src/bus.js";
+import type * as Bus from "../packages/core/src/bus.js";
 import * as ModelRetry from "../packages/core/src/model-retry.js";
 import * as SessionRunnerRetry from "../packages/core/src/session/runner/retry.js";
 
