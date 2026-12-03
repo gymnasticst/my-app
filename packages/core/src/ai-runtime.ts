@@ -65,7 +65,7 @@ const loadModule = (): Effect.Effect<Module, LoadError> =>
 export const layer = (options: {
   readonly load?: Effect.Effect<Module, LoadError>;
 } = {}): Layer.Layer<Service, LoadError> =>
-  Layer.scoped(
+  Layer.effect(
     Service,
     Effect.gen(function* () {
       const module = yield* options.load ?? loadModule();
