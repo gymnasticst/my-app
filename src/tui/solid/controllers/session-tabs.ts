@@ -59,7 +59,7 @@ export function createSessionTabController(options: SessionTabControllerOptions)
     sessionID: id,
     title: options.session.sessions.find((item) => item.id === id)?.title,
   }));
-  const initialActive = options.session.activeSession?.id ?? options.initialSessionId;
+  const initialActive = options.session.activeSession?.id ?? (options.initialSessionId && validSession(options.initialSessionId) ? options.initialSessionId : undefined);
   if (initialActive) history = recordSessionTabHistory(history, initialActive);
 
   createEffect(() => {
@@ -75,6 +75,7 @@ export function createSessionTabController(options: SessionTabControllerOptions)
   };
 
   const switchSession = (id: string) => {
+    if (!validSession(id)) return;
     history = recordSessionTabHistory(history, id);
     if (id === options.session.activeSession?.id) {
       setOpenSessionIds((ids) => openSessionTab(modelTabs(ids), { sessionID: id, title: options.session.sessions.find((item) => item.id === id)?.title }).map((tab) => tab.sessionID));
