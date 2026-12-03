@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { mkdtemp, mkdir, readFile, rm, stat, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import test from "node:test";
+import test, { type TestContext } from "node:test";
 import { Cause, Effect } from "effect";
 import * as Tool from "../packages/schema/src/tool.js";
 import * as PermissionError from "../packages/core/src/permission/error.js";
@@ -12,7 +12,7 @@ import * as WriteTool from "../packages/core/src/tool/plugin/write.js";
 
 const context = {} as Tool.Context;
 
-async function workspace(t: test.TestContext) {
+async function workspace(t: TestContext) {
   const root = await mkdtemp(join(tmpdir(), "codeagent-tools-"));
   t.after(() => rm(root, { recursive: true, force: true }));
   return root;
