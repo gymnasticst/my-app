@@ -331,9 +331,11 @@ export function registerTuiKeyboard(deps: TuiKeyboardDependencies): void {
     }
     if (composer()?.isFocused() && matches("prompt.queue")) {
       consume("prompt.queue");
-      const queued = input().trim();
-      if (queued) {
+      const queuedDisplay = input().trim();
+      const queued = composer()?.expandText(queuedDisplay) ?? queuedDisplay;
+      if (queuedDisplay) {
         const images = attachments();
+        const pasted = [...(composer()?.getPastedText() ?? [])];
         setAttachments([]);
         const id = newId("msg");
         const active = session.activeSession;
@@ -343,11 +345,11 @@ export function registerTuiKeyboard(deps: TuiKeyboardDependencies): void {
         }]);
         setQueuedPrompts((items) => [...items, { id, prompt: queued, images }]);
         promptHistory.add({
-          text: queued,
+          text: queuedDisplay,
           files: images.map((uri) => ({ uri })),
           agents: [],
           skills: [],
-          pasted: [...(composer()?.getPastedText() ?? [])],
+          pasted,
           mode: shellMode() ? "shell" : "normal",
         });
         setInput("");
