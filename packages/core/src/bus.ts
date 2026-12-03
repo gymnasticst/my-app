@@ -34,7 +34,7 @@ export interface Interface {
 
 export class Service extends Context.Service<Service, Interface>()("@codeagent/Bus") {}
 
-export const layer = Layer.provide(
+export const layer = (options: DurableEventLog.Options = {}) => Layer.provide(
   Layer.effect(
     Service,
     Effect.gen(function* () {
@@ -75,5 +75,5 @@ export const layer = Layer.provide(
       return Service.of({ publish, subscribe, readLog });
     }),
   ),
-  DurableEventLog.layer(),
+  DurableEventLog.layer(options),
 );
