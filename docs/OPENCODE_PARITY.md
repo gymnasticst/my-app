@@ -11,6 +11,25 @@ Pinned upstream reference:
 
 Final invariant: one OpenCode-derived application/runtime adapted for CodeAgent branding and explicit product requirements. The old CodeAgent TUI and backend must be absent from production execution paths and package contents. No hidden delegation, compatibility facade, fallback, dual provider/session/tool registry or duplicate runtime state is allowed.
 
+## Verified source-port additions — 2026-12-03
+
+These are bounded, tested slices from the pinned upstream revision. They do not
+satisfy the complete provider or session-runner domains.
+
+| Upstream source | CodeAgent implementation | Scope currently implemented | Status / remaining work |
+| --- | --- | --- | --- |
+| `packages/core/src/provider.ts` | `packages/core/src/provider.ts` | Provider/model catalog state, scoped transforms, immutable revision-cached snapshots, settings/header/body overlay utilities | Partial. Credential/integration discovery, provider package loading and activation semantics remain absent. |
+| `packages/core/src/model.ts` | `packages/core/src/model.ts` | Provider-backed model catalog, model settings/headers/body inheritance, availability/type filtering, default and small-model selection | Partial. Location-aware catalog loading, full OpenCode provider activation and persistent config integration remain absent. |
+| `packages/core/src/model-resolver.ts` | `packages/core/src/model-resolver.ts` | Request-local variant overlays, cache-policy protection and typed unavailable-variant errors | Partial. Runtime LanguageModel construction, credentials, provider packages, transport policy and media/decision models remain absent. |
+| `packages/core/src/session/runner/model.ts` | `packages/core/src/session/runner/model.ts` | Session/agent/default model selection precedence and typed unavailable/not-selected errors | Partial. Experimental model-resolution hooks and resolved provider runtime are not yet connected. |
+| `packages/core/src/session/runner/index.ts` | `packages/core/src/session/runner/index.ts` | Runner position, drain result and continuation-boundary contract | Partial. Production LLM/tool runner and complete session execution loop remain absent. |
+
+Verification for these additions: CI run [#1840](https://github.com/gymnasticst/my-app/actions/runs/47174817457), commit `9fae0eac28cc1e48962f7d82c6ce8db21b624367`: typecheck, 405 tests (404 passed, 1 skipped, 0 failed), build, installer syntax, public archive install, CLI smoke/upgrade dry-run and uninstall all passed.
+
+The model resolver file currently contains only variant overlay semantics; it is
+not a provider runtime. No provider/model feature is marked complete on the basis
+of catalog tests alone.
+
 ### Replacement domains
 
 | Domain | Upstream source area | CodeAgent destination | Current status | Required evidence |
