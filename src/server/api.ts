@@ -12,6 +12,7 @@ import { VERSION } from "../brand.js";
 import { CodeAgentError, errorMessage, isCodeAgentError } from "../util/errors.js";
 import { createLogger } from "../util/log.js";
 import { newId } from "../util/ids.js";
+import { createOpenCodeEventHub } from "./opencode/event-api.js";
 import { handleOpenCodeSessionApi } from "./opencode/session-api.js";
 import { handleOpenCodeModelProviderApi } from "./opencode/model-provider-api.js";
 import { handleOpenCodeAgentApi } from "./opencode/agent-api.js";
@@ -132,6 +133,7 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
   const registry = new ProviderRegistry(config);
   const runtimes = new Map<string, Promise<AgentRuntime>>();
   const activeRuns = new Map<string, AbortController>();
+  const eventHub = createOpenCodeEventHub(directory);
 
   const runtimeFor = (sessionDirectory: string): Promise<AgentRuntime> => {
     let runtime = runtimes.get(sessionDirectory);
@@ -162,6 +164,35 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
         sendJson(res, 401, { error: "Unauthorized", code: "AUTH" });
         return;
       }
+    }
+
+    if (req.method === "GET" && path === "/api/event") {
+      const eventResponse = eventHub.subscribe(url);
+      res.writeHead(eventResponse.status, {
+        "content-type": eventResponse.headers.get("content-type") ?? "text/event-stream; charset=utf-8",
+        "cache-control": eventResponse.headers.get("cache-control") ?? "no-cache, no-transform",
+        connection: eventResponse.headers.get("connection") ?? "keep-alive",
+        "x-accel-buffering": eventResponse.headers.get("x-accel-buffering") ?? "no",
+      });
+      const reader = eventResponse.body?.getReader();
+      if (!reader) {
+        res.end();
+        return;
+      }
+      const cancel = () => { void reader.cancel().catch(() => undefined); };
+      res.once("close", cancel);
+      try {
+        while (!res.destroyed) {
+          const item = await reader.read();
+          if (item.done) break;
+          res.write(Buffer.from(item.value));
+        }
+      } finally {
+        res.off("close", cancel);
+        if (!res.destroyed) res.end();
+        reader.releaseLock();
+      }
+      return;
     }
 
     const locationCommandResponse = handleOpenCodeLocationCommandApi({
@@ -271,6 +302,7 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
         ...(model ? { model } : {}),
         ...(Array.isArray(body.images) ? { images: body.images.filter((item): item is string => typeof item === "string") } : {}),
         signal: controller.signal,
+        onEvent: (event) => eventHub.publish(event),
       });
       void execution.catch((error) => {
         log.warn("OpenCode protocol session prompt failed", { sessionId, error: errorMessage(error) });
@@ -463,6 +495,7 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
     url: `http://${urlHost}:${actualPort}`,
     async close() {
       for (const controller of activeRuns.values()) controller.abort();
+      eventHub.close();
       await new Promise<void>((resolvePromise) => server.close(() => resolvePromise()));
       await Promise.all([...runtimes.values()].map(async (runtime) => (await runtime).close({ store: false }).catch(() => undefined)));
       if (ownsStore) store.close();
