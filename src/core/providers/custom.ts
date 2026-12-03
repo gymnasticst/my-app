@@ -2,6 +2,7 @@ import type { ProviderConfig } from "../config/schema.js";
 import { readGlobalConfigFile, writeGlobalConfig } from "../config/loader.js";
 import { saveCredential } from "../auth/store.js";
 import { BUILTIN_PROVIDERS, ProviderRegistry } from "./registry.js";
+import { OpenAIProvider } from "./openai.js";
 import { CodeAgentError } from "../../util/errors.js";
 
 export interface CustomProviderInput {
@@ -16,11 +17,7 @@ export interface CustomProviderResult {
   baseURL: string;
 }
 
-/** Register an OpenAI-compatible endpoint without ever writing its API key to ca.json. */
-export function registerCustomProvider(
-  registry: ProviderRegistry,
-  input: CustomProviderInput,
-): CustomProviderResult {
+function normalizeCustomProvider(input: CustomProviderInput) {
   const name = input.name.trim();
   const apiKey = input.apiKey.trim();
   if (!name) throw new CodeAgentError("USAGE", "Provider name cannot be empty.");
@@ -36,12 +33,55 @@ export function registerCustomProvider(
   if (!["http:", "https:"].includes(endpoint.protocol) || endpoint.username || endpoint.password || endpoint.search || endpoint.hash) {
     throw new CodeAgentError("USAGE", "Base URL must use HTTP(S) and must not contain credentials, query parameters or a fragment.");
   }
-  const baseURL = endpoint.toString().replace(/\/+$/, "");
+  const baseURL = endpoint.toString().replace(/\\/+$/, "");
   const nameSlug = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
   const hostSlug = endpoint.hostname.toLowerCase().split(".")[0]?.replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
   const id = nameSlug || hostSlug || "custom-provider";
   if (BUILTIN_PROVIDERS[id]) {
     throw new CodeAgentError("CONFIG", `Provider ID "${id}" is reserved by a built-in provider.`);
+  }
+  return { name, apiKey, baseURL, id };
+}
+
+/**
+ * Verify the OpenAI-compatible endpoint and fetch its live model catalog before
+ * writing provider configuration or credentials. An empty catalog is rejected.
+ */
+export async function discoverCustomProviderModels(
+  input: CustomProviderInput,
+  fetchImpl?: typeof fetch,
+): Promise<string[]> {
+  const normalized = normalizeCustomProvider(input);
+  const provider = new OpenAIProvider({
+    id: normalized.id,
+    baseURL: normalized.baseURL,
+    apiKey: normalized.apiKey,
+    fetchImpl,
+  });
+  let models: string[];
+  try {
+    models = await provider.listModels(AbortSignal.timeout(15_000));
+  } catch (cause) {
+    if (cause instanceof Error) throw cause;
+    throw new CodeAgentError("PROVIDER", String(cause));
+  }
+  const unique = [...new Set(models.map((model) => model.trim()).filter(Boolean))].sort();
+  if (!unique.length) {
+    throw new CodeAgentError("PROVIDER", `Provider ${normalized.name} returned no models from ${normalized.baseURL}/models.`);
+  }
+  return unique;
+}
+
+/** Register only after a successful, non-empty live model discovery. */
+export function registerCustomProvider(
+  registry: ProviderRegistry,
+  input: CustomProviderInput,
+  discoveredModels: readonly string[],
+): CustomProviderResult {
+  const { name, apiKey, baseURL, id } = normalizeCustomProvider(input);
+  const models = [...new Set(discoveredModels.map((model) => model.trim()).filter(Boolean))].sort();
+  if (!models.length) {
+    throw new CodeAgentError("PROVIDER", "Cannot add a custom provider without a successfully discovered model catalog.");
   }
 
   const global = readGlobalConfigFile();
@@ -55,10 +95,11 @@ export function registerCustomProvider(
     name,
     api: "openai",
     options: { baseURL },
+    models: Object.fromEntries(models.map((model) => [model, {}])),
   };
   writeGlobalConfig({ ...global, provider: { ...globalProviders, [id]: provider } });
 
-  // Credentials stay in the permission-restricted auth store, never in the config file.
+  // Credentials stay in the permission-restricted auth store, never in config.
   saveCredential(id, apiKey);
   registry.config.provider = { ...(registry.config.provider ?? {}), [id]: provider };
   registry.refresh(id);
