@@ -73,6 +73,11 @@ CREATE TABLE IF NOT EXISTS event_log (
 );
 CREATE INDEX IF NOT EXISTS event_log_aggregate_sequence
   ON event_log(aggregate_id, seq);
+CREATE TABLE IF NOT EXISTS event_log_owners (
+  aggregate_id TEXT PRIMARY KEY,
+  owner_id TEXT NOT NULL,
+  claimed_at INTEGER NOT NULL
+);
 `;
 
 const durable = DurableEventManifest.Durable;
