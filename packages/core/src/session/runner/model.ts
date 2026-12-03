@@ -64,7 +64,7 @@ export interface Interface<Resolved = unknown, ResolveError = unknown> {
     request: { readonly kind: string; readonly agent: AgentDomain.ID },
   ) => Effect.Effect<
     Resolved,
-    ModelNotSelectedError | ModelUnavailableError | ModelResolverDomain.VariantUnavailableError | ResolveError
+    ModelNotSelectedError | ModelUnavailableError | ModelResolverDomain.VariantUnavailableError | ModelResolverDomain.CatalogError | ModelRuntimeDomain.ModelUnavailableError | ResolveError
   >;
 }
 
@@ -73,7 +73,7 @@ export class Service extends Context.Service<Service, Interface>()("@codeagent/S
 export const make = <Resolved, ResolverError = never, HookError = never>(dependencies: {
   readonly agents: Pick<AgentDomain.Interface, "select">;
   readonly models: Pick<ModelDomain.Interface, "available">;
-  readonly resolver: ModelResolverDomain.Interface<Resolved, ResolverError>;
+  readonly resolver: ModelRuntimeDomain.Interface;
   readonly hooks: ResolveHooks<HookError>;
 }): Interface<Resolved, ResolverError | HookError> => {
   const find = (ref: ModelSchema.Ref) =>
@@ -128,7 +128,7 @@ export const make = <Resolved, ResolverError = never, HookError = never>(depende
 
       // Same provider only: hidden models may be resolved, but credentials and hooks stay with the selected provider.
       const resolved = model.providerID === ref.providerID
-        ? yield* dependencies.resolver.resolve(model)
+        ? yield* dependencies.resolver.resolveCatalog(model)
         : undefined;
       if (resolved) return resolved;
       return yield* new ModelUnavailableError({ providerID: model.providerID, modelID: model.id });
@@ -144,7 +144,7 @@ export const layer = (hooks: ResolveHooks) =>
     Effect.gen(function* () {
       const agents = yield* AgentDomain.Service;
       const models = yield* ModelDomain.Service;
-      const resolver = yield* ModelResolverDomain.Service;
+      const resolver = yield* ModelRuntimeDomain.Service;
       return Service.of(make({ agents, models, resolver, hooks }));
     }),
   );
@@ -153,5 +153,5 @@ export const layer = (hooks: ResolveHooks) =>
 export const live = (hooks: ResolveHooks) =>
   Layer.provideMerge(
     layer(hooks),
-    Layer.merge(AgentDomain.live, ModelResolverDomain.live),
+    Layer.merge(AgentDomain.live, ModelRuntimeDomain.live),
   );
