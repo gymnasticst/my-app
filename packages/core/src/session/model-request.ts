@@ -21,11 +21,12 @@ export const IMAGE_REMOVED =
   "[This image was removed to reduce the request size and is no longer visible. Do not make claims about its contents from memory. If needed, retrieve it again with an available tool or ask the user to attach it again.]";
 
 interface MediaAsset {
-  readonly source:
-    | { readonly type: "base64"; readonly data: string }
-    | { readonly type: "bytes"; readonly data: { readonly byteLength: number } }
-    | { readonly type: "url"; readonly url: string }
-    | { readonly type: "uri"; readonly uri: string };
+  readonly source: {
+    readonly type: string;
+    readonly data?: unknown;
+    readonly url?: unknown;
+    readonly uri?: unknown;
+  };
 }
 interface MediaPart {
   readonly type: "media";
@@ -34,10 +35,11 @@ interface MediaPart {
 }
 interface ToolResultPart {
   readonly type: "tool-result";
-  readonly result:
-    | { readonly type: "content"; readonly value: ReadonlyArray<Record<string, unknown>> }
-    | { readonly type: "text"; readonly value: string }
-    | { readonly type: "error"; readonly value: unknown };
+  readonly result: {
+    readonly type: string;
+    readonly value?: unknown;
+    readonly [key: string]: unknown;
+  };
 }
 interface LLMMessage {
   readonly role: string;
@@ -72,8 +74,16 @@ const unsupportedMedia = (
 };
 
 const mediaBytes = (media: MediaAsset) => {
-  if (media.source.type === "base64") return media.source.data.length;
-  if (media.source.type === "bytes") return Math.ceil(media.source.data.byteLength / 3) * 4;
+  const source = media.source;
+  if (source.type === "base64" && typeof source.data === "string") return source.data.length;
+  if (
+    source.type === "bytes" &&
+    typeof source.data === "object" &&
+    source.data !== null &&
+    "byteLength" in source.data &&
+    typeof source.data.byteLength === "number"
+  )
+    return Math.ceil(source.data.byteLength / 3) * 4;
   return 0;
 };
 
@@ -94,9 +104,10 @@ const replaceMedia = (
     return text === undefined ? part : api.TextPart.make(text);
   };
   const toolResult = (part: ToolResultPart) => {
-    if (part.result.type !== "content") return part;
+    if (part.result.type !== "content" || !Array.isArray(part.result.value)) return part;
     const result = part.result;
-    const value = result.value.map((item) => {
+    const resultValue = result.value as ReadonlyArray<Record<string, unknown>>;
+    const value = resultValue.map((item) => {
       if (item.type !== "file") return item;
       const text = replace({
         mime: String(item.mime),
@@ -105,7 +116,7 @@ const replaceMedia = (
       });
       return text === undefined ? item : { type: "text", text };
     });
-    return sameParts(value, result.value)
+    return sameParts(value, resultValue)
       ? part
       : api.ToolResultPart.make({ ...part, result: { ...result, value } }) as ToolResultPart;
   };
@@ -165,8 +176,13 @@ export const boundImages = (
       const value = part as { type?: string; media?: MediaPart["media"]; result?: ToolResultPart["result"] };
       if (value.type === "media" && value.media && isImage(value.media.mediaType))
         return [mediaBytes(value.media)];
-      if (value.type !== "tool-result" || value.result?.type !== "content") return [];
-      return value.result.value.flatMap((item) =>
+      if (
+        value.type !== "tool-result" ||
+        !value.result ||
+        value.result.type !== "content" ||
+        !Array.isArray(value.result.value)
+      ) return [];
+      return (value.result.value as ReadonlyArray<Record<string, unknown>>).flatMap((item) =>
         item.type === "file" && typeof item.mime === "string" && isImage(item.mime)
           ? [typeof item.uri === "string" ? item.uri.length : 0]
           : [],
