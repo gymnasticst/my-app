@@ -7,7 +7,6 @@
  * Copyright (c) 2025 opencode; MIT License. See repository NOTICE.
  */
 import { Context, Effect, Schema } from "effect";
-import { Agent } from "../../../../schema/src/agent.js";
 import { Model } from "../../../../schema/src/model.js";
 import { Provider } from "../../../../schema/src/provider.js";
 import { Session } from "../../../../schema/src/session.js";
