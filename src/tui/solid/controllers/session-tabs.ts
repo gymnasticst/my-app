@@ -145,6 +145,10 @@ export function createSessionTabController(options: SessionTabControllerOptions)
 
   const reopenSessionTab = () => {
     const current = modelTabs(openSessionIds());
+    closedTabs = closedTabs.filter((entry) => {
+      const stored = options.store.getSession(entry.tab.sessionID);
+      return stored?.directory === options.directory;
+    });
     const restored = reopenTabModel(closedTabs, current);
     if (restored.tabs && restored.sessionID) {
       closedTabs = [...restored.stack];
