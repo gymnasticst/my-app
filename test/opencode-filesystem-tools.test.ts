@@ -10,6 +10,7 @@ import * as ToolRuntime from "../packages/core/src/tool/runtime.js";
 import * as ReadTool from "../packages/core/src/tool/plugin/read.js";
 import * as WriteTool from "../packages/core/src/tool/plugin/write.js";
 import * as EditTool from "../packages/core/src/tool/plugin/edit.js";
+import * as EditTool from "../packages/core/src/tool/plugin/edit.js";
 
 const context = {} as Tool.Context;
 
@@ -210,4 +211,123 @@ test("edit tool supports explicit replaceAll and blocks external symlink targets
     assert.equal(error.error.permission, "edit");
   }
   assert.equal(await readFile(join(outside, "secret.txt"), "utf8"), "secret");
+});
+
+
+test("edit tool applies one exact replacement and returns before/after metadata", async (t) => {
+  const root = await workspace(t);
+  await writeFile(join(root, "example.ts"), "const value = 1;\n", "utf8");
+  const result = await Effect.runPromise(ToolRuntime.execute(
+    EditTool.make(root),
+    { path: "example.ts", oldString: "const value = 1;", newString: "const value = 2;" },
+    context,
+  ));
+  assert.equal(await readFile(join(root, "example.ts"), "utf8"), "const value = 2;\n");
+  assert.match(result.output, /Edited example\.ts \(1 replacement\)/);
+  assert.deepEqual(result.metadata?.files, [{
+    path: "example.ts",
+    before: "const value = 1;\n",
+    after: "const value = 2;\n",
+  }]);
+});
+
+test("edit tool rejects ambiguous matches unless replaceAll is explicit", async (t) => {
+  const root = await workspace(t);
+  await writeFile(join(root, "repeat.txt"), "same\nsame\n", "utf8");
+  const tool = EditTool.make(root);
+
+  const ambiguous = await Effect.runPromise(Effect.exit(ToolRuntime.execute(
+    tool,
+    { path: "repeat.txt", oldString: "same", newString: "changed" },
+    context,
+  )));
+  assert.equal(ambiguous._tag, "Failure");
+  if (ambiguous._tag === "Failure") assert.match(Cause.squash(ambiguous.cause).message, /Found 2 matches/);
+  assert.equal(await readFile(join(root, "repeat.txt"), "utf8"), "same\nsame\n");
+
+  await Effect.runPromise(ToolRuntime.execute(
+    tool,
+    { path: "repeat.txt", oldString: "same", newString: "changed", replaceAll: true },
+    context,
+  ));
+  assert.equal(await readFile(join(root, "repeat.txt"), "utf8"), "changed\nchanged\n");
+});
+
+test("edit tool tolerates typographic variants and trailing whitespace but preserves CRLF", async (t) => {
+  const root = await workspace(t);
+  const source = "const title = “Hello”;   \r\nnext();\r\n";
+  await writeFile(join(root, "quotes.ts"), source, "utf8");
+
+  await Effect.runPromise(ToolRuntime.execute(
+    EditTool.make(root),
+    {
+      path: "quotes.ts",
+      oldString: 'const title = "Hello";\n',
+      newString: 'const title = "Ready";\n',
+    },
+    context,
+  ));
+
+  assert.equal(await readFile(join(root, "quotes.ts"), "utf8"), "const title = \"Ready\";\r\nnext();\r\n");
+});
+
+test("edit tool changes line endings only when oldString and newString differ only in carriage returns", async (t) => {
+  const root = await workspace(t);
+  await writeFile(join(root, "line-endings.txt"), "one\r\ntwo\r\n", "utf8");
+
+  await Effect.runPromise(ToolRuntime.execute(
+    EditTool.make(root),
+    { path: "line-endings.txt", oldString: "one\r\n", newString: "one\n" },
+    context,
+  ));
+
+  assert.equal(await readFile(join(root, "line-endings.txt"), "utf8"), "one\ntwo\r\n");
+});
+
+test("edit tool rejects empty, identical and missing oldString values without modifying files", async (t) => {
+  const root = await workspace(t);
+  await writeFile(join(root, "target.txt"), "unchanged", "utf8");
+  const tool = EditTool.make(root);
+
+  for (const input of [
+    { path: "target.txt", oldString: "", newString: "new" },
+    { path: "target.txt", oldString: "same", newString: "same" },
+    { path: "target.txt", oldString: "missing", newString: "new" },
+  ]) {
+    const result = await Effect.runPromise(Effect.exit(ToolRuntime.execute(tool, input, context)));
+    assert.equal(result._tag, "Failure");
+  }
+  assert.equal(await readFile(join(root, "target.txt"), "utf8"), "unchanged");
+});
+
+test("edit tool rejects symlink escapes and invalid UTF-8 files", async (t) => {
+  const parent = await workspace(t);
+  const root = join(parent, "workspace");
+  const outside = join(parent, "outside");
+  await mkdir(root);
+  await mkdir(outside);
+  await writeFile(join(outside, "secret.txt"), "secret", "utf8");
+  await symlink(outside, join(root, "external"));
+  await writeFile(join(root, "binary.txt"), Buffer.from([0xff, 0xfe, 0xfd]));
+
+  const tool = EditTool.make(root);
+  const escaped = await Effect.runPromise(Effect.exit(ToolRuntime.execute(
+    tool,
+    { path: "external/secret.txt", oldString: "secret", newString: "changed" },
+    context,
+  )));
+  assert.equal(escaped._tag, "Failure");
+  if (escaped._tag === "Failure") {
+    const error = Cause.squash(escaped.cause);
+    assert.ok(error instanceof Tool.Error);
+    assert.ok(error.error instanceof PermissionError.BlockedError);
+  }
+
+  const invalidUtf8 = await Effect.runPromise(Effect.exit(ToolRuntime.execute(
+    tool,
+    { path: "binary.txt", oldString: "x", newString: "y" },
+    context,
+  )));
+  assert.equal(invalidUtf8._tag, "Failure");
+  if (invalidUtf8._tag === "Failure") assert.match(Cause.squash(invalidUtf8.cause).message, /valid UTF-8/i);
 });
