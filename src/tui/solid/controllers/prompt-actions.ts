@@ -26,15 +26,27 @@ export function createTuiPromptActions(options: TuiPromptActionsOptions) {
       options.composer()?.getCursorOffset() ?? options.input().length,
     );
     if (!state || !state.items.length) return;
-    const index = forcedIndex ?? (current ? (state.index + direction + state.items.length) % state.items.length : 0);
+    const index = forcedIndex ?? current?.index ?? 0;
     const item = state.items[index];
     if (!item) return;
+    const suffix = state.kind === "command" && !/\s$/.test(options.input()) ? " " : "";
     const value = options.input();
-    const next = value.slice(0, state.start) + item + value.slice(state.end);
-    const position = state.start + item.length;
+    const insertion = item + suffix;
+    const next = value.slice(0, state.start) + insertion + value.slice(state.end);
+    const position = state.start + insertion.length;
     options.setCompletion({ ...state, index, end: position });
     options.setInput(next);
     options.composer()?.setText(next, position);
+  };
+
+  const moveCompletion = (direction: -1 | 1) => {
+    const current = options.completion();
+    if (!current || current.items.length < 2) return false;
+    options.setCompletion({
+      ...current,
+      index: (current.index + direction + current.items.length) % current.items.length,
+    });
+    return true;
   };
 
   const openPromptEditor = async () => {
@@ -54,5 +66,5 @@ export function createTuiPromptActions(options: TuiPromptActionsOptions) {
     }
   };
 
-  return { acceptCompletion, openPromptEditor };
+  return { acceptCompletion, moveCompletion, openPromptEditor };
 }
