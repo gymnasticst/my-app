@@ -7,6 +7,7 @@ import test from "node:test";
 import { Effect, Schema } from "effect";
 import { Session } from "../packages/schema/src/session.js";
 import { SessionEvent } from "../packages/schema/src/session-event.js";
+import * as ExecutionRuntime from "../packages/core/src/session/execution-runtime.js";
 import * as SessionStore from "../packages/core/src/session/store.js";
 
 const now = Date.now();
@@ -182,4 +183,42 @@ test("concurrent execution starts create one event and one claim generation", as
   });
 
   await Effect.runPromise(Effect.provide(program, SessionStore.layer()));
+});
+
+test("runtime recovery settles every retained claim even when one session fails", async (t) => {
+  const directory = mkdtempSync(join(tmpdir(), "codeagent-session-runtime-resume-"));
+  const path = join(directory, "sessions.sqlite");
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const failedID = Session.ID.make("ses_runtime_resume_failed");
+  const succeededID = Session.ID.make("ses_runtime_resume_succeeded");
+
+  const firstRun = Effect.gen(function* () {
+    const store = yield* SessionStore.Service;
+    for (const id of [failedID, succeededID]) {
+      yield* store.create(fixture(id));
+      yield* store.startExecution(id);
+      yield* store.interruptExecution(id, "shutdown");
+    }
+    yield* store.close();
+  });
+  await Effect.runPromise(Effect.provide(firstRun, SessionStore.layer({ path })));
+
+  const secondRun = Effect.scoped(Effect.gen(function* () {
+    const store = yield* SessionStore.Service;
+    const runtime = yield* ExecutionRuntime.make({
+      store,
+      drain: (sessionID) =>
+        sessionID === failedID
+          ? Effect.fail({ type: "ProviderError", message: "simulated provider failure", status: 503, retryAfterMs: 0 })
+          : Effect.void,
+    });
+
+    const resumed = yield* Effect.exit(runtime.resume);
+    assert.equal(resumed._tag, "Failure");
+    assert.equal((yield* store.get(failedID))?.outcome, "failed");
+    assert.equal((yield* store.get(succeededID))?.outcome, "succeeded");
+    assert.deepEqual(yield* store.listExecutionClaims(), []);
+    yield* store.close();
+  }));
+  await Effect.runPromise(Effect.provide(secondRun, SessionStore.layer({ path })));
 });
