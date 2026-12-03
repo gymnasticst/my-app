@@ -1,4 +1,5 @@
 import { walkFiles } from "../../../core/tools/path-utils.js";
+import { parseFileLineRange } from "../../prompt/parse.js";
 
 export interface CompletionState {
   start: number;
@@ -37,10 +38,14 @@ export function createCompletionController(
     const mention = /(^|\s)(@[^\s]*)$/.exec(before);
     if (mention) {
       const token = mention[2] ?? "";
-      const query = token.slice(1).toLowerCase();
+      const rawQuery = token.slice(1);
+      const parsed = parseFileLineRange(rawQuery);
+      const query = parsed.base.toLowerCase();
+      const lineRangeSuffix = rawQuery.slice(parsed.base.length);
       const items = files()
         .map((file) => "@" + file.relative)
         .filter((entry) => entry.toLowerCase().includes(query))
+        .map((entry) => entry + lineRangeSuffix)
         .slice(0, 60);
       if (items.length) return { start: cursor - token.length, end: cursor, items, index: 0, kind: "file" };
     }
