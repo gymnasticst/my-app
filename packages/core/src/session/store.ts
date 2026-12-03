@@ -209,7 +209,7 @@ export const layer = (options: Options = {}) =>
               ...(session.title ? { title: session.title } : {}),
               ...(session.agent ? { agent: session.agent } : {}),
               ...(session.model ? { model: session.model } : {}),
-              version: "0.5.0",
+              version: "0.6.0",
             };
             const event = transaction(() => {
               db.prepare(
