@@ -40,6 +40,7 @@ test("Solid TUI root mounts against the real CodeAgent runtime services", async 
     git: { isRepo: false, root: directory, status: "clean", changedFiles: [], recentCommits: [] },
     agentRuntime: services.runtime,
     permissionQueue: services.permissionQueue,
+    clipboard: { read: async () => undefined, write: async () => undefined, dispose: async () => undefined },
   };
 
   const renderApp = async (initialSessionId?: string, width = 120, height = 40) => {
