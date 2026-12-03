@@ -17,7 +17,8 @@ export interface PromptComposerHandle {
   clear(): void;
   getText(): string;
   getCursorOffset(): number;
-  setText(value: string, cursorOffset?: number): void;
+  setText(value: string, cursorOffset?: number, pasted?: readonly PastedTextEntry[]): void;
+  getPastedText(): readonly PastedTextEntry[];
   insertText(value: string): void;
   isFocused(): boolean;
 }
@@ -31,7 +32,7 @@ export function PromptComposer(props: {
   disabled?: boolean;
   placeholder?: string;
   onChange?: (value: string, cursorOffset?: number) => void;
-  onSubmit?: (value: string, displayValue?: string) => void;
+  onSubmit?: (value: string, displayValue?: string, pasted?: readonly PastedTextEntry[]) => void;
   onInterrupt?: () => void;
   onClipboardPaste?: (content: ClipboardContent) => void;
   onPasteError?: (error: unknown) => void;
@@ -69,11 +70,13 @@ export function PromptComposer(props: {
     },
     getText: () => input?.plainText ?? props.value ?? "",
     getCursorOffset: () => input?.cursorOffset ?? 0,
-    setText: (value, cursorOffset) => {
+    setText: (value, cursorOffset, pasted = []) => {
       pastedText.length = 0;
+      pastedText.push(...pasted.map((entry) => ({ ...entry })));
       input?.setText(value);
       if (input && cursorOffset !== undefined) input.cursorOffset = Math.max(0, Math.min(value.length, cursorOffset));
     },
+    getPastedText: () => pastedText.map((entry) => ({ ...entry })),
     insertText: (value) => input?.insertText(value),
     isFocused: () => input?.focused ?? false,
   };
@@ -188,7 +191,7 @@ export function PromptComposer(props: {
               if (disposed || props.disabled) return;
               const committedValue = input?.plainText ?? "";
               const visibleValue = committedValue || afterFirstDeferral || eventValue;
-              props.onSubmit?.(expandPastedText(visibleValue), visibleValue);
+              props.onSubmit?.(expandPastedText(visibleValue), visibleValue, pastedText.map((entry) => ({ ...entry })));
             }, 0);
           }, 0);
         }}
