@@ -127,7 +127,7 @@ test("bus log replays to a synced watermark and then follows live durable events
       Stream.tap((item) => Effect.sync(() => { items.push(item); })),
       Stream.take(3),
     );
-    const fiber = yield* Effect.fork(Stream.runDrain(stream));
+    const fiber = yield* Effect.forkChild(Stream.runDrain(stream));
     yield* Deferred.await(synced);
     yield* bus.publish(SessionEvent.Execution.Started, { sessionID });
     yield* Fiber.join(fiber);
