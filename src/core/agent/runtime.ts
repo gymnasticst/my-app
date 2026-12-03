@@ -63,6 +63,7 @@ export interface RunInput {
   sandboxNetwork?: boolean;
   allowTask?: boolean;
   onEvent?: (event: AgentEvent) => void;
+  onBeforeModelCall?: () => Promise<SessionInboxItem | undefined>;
 }
 
 export interface RunResult {
@@ -613,6 +614,40 @@ export class AgentRuntime {
     try {
       for (let step = 0; step < maxSteps; step++) {
         throwIfAborted(signal);
+        if (step > 0 && input.onBeforeModelCall) {
+          const pending = await input.onBeforeModelCall();
+          if (pending) {
+            const pendingText = typeof pending.payload.text === "string" ? pending.payload.text : "";
+            const pendingParts: Part[] = [];
+            if (pendingText.trim()) pendingParts.push({ type: "text", text: pendingText });
+            const pendingImages = Array.isArray(pending.payload.images)
+              ? pending.payload.images.filter((value): value is string => typeof value === "string")
+              : [];
+            for (const imagePath of pendingImages) {
+              const absolute = resolveInDirectory(this.directory, imagePath);
+              if (!isWithinDirectory(this.directory, absolute)) {
+                throw new CodeAgentError("PERMISSION", `Image path resolves outside the project: ${imagePath}`);
+              }
+              if (!model.attachment) {
+                throw new CodeAgentError("CONFIG", `Model ${model.ref} does not accept image attachments.`);
+              }
+              pendingParts.push(loadImage(absolute, this.directory));
+            }
+            if (pendingParts.length) {
+              this.store.appendMessage({
+                id: pending.id,
+                sessionId: currentSession.id,
+                role: "user",
+                agent: agent.name,
+                model: model.ref,
+                parts: pendingParts,
+                createdAt: pending.createdAt,
+                completedAt: Date.now(),
+                deliveryStatus: "sent",
+              });
+            }
+          }
+        }
         const history = this.store
           .listMessages(currentSession.id)
           .filter((message) => !(message.id === assistant.id && message.parts.length === 0));
