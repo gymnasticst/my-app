@@ -185,3 +185,19 @@ test("model resolve hook cannot switch providers or borrow their credentials", a
     assert.ok(Cause.squash(result.cause) instanceof SessionRunnerModel.ModelUnavailableError);
   }
 });
+
+test("live session model selector composes agent, model catalog and provider resolver", async () => {
+  const hooks: SessionRunnerModel.ResolveHooks = {
+    trigger: (_namespace, _name, input) => Effect.succeed({ model: input.model }),
+  };
+  const result = await Effect.runPromise(
+    Effect.scoped(Effect.gen(function* () {
+      const selector = yield* SessionRunnerModel.Service;
+      return yield* Effect.exit(selector.select(session("ses_model_live")));
+    })).pipe(Effect.provide(SessionRunnerModel.live(hooks))),
+  );
+  assert.equal(result._tag, "Failure");
+  if (result._tag === "Failure") {
+    assert.ok(Cause.squash(result.cause) instanceof SessionRunnerModel.ModelNotSelectedError);
+  }
+});
