@@ -43,6 +43,8 @@ import { createTuiPromptActions } from "./controllers/prompt-actions.js";
 import { registerTuiSessionLifecycle } from "./controllers/session-lifecycle.js";
 import type { TuiClipboardService } from "../clipboard.js";
 import { ClipboardProvider, useClipboard } from "./context/clipboard.js";
+import { parseArgs } from "../../cli/args.js";
+import { upgradeCommand } from "../../cli/commands/maintenance.js";
 
 
 export interface SolidTuiAppProps extends TuiRuntime {
@@ -265,6 +267,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
 
   registerTuiSessionLifecycle({
     updateCheck: props.updateCheck,
+    dialogs,
     route,
     session,
     openSessionIds,
@@ -392,6 +395,15 @@ function SolidTuiContent(props: SolidTuiAppProps) {
   let runSlashCommand: (command: string) => void = () => undefined;
 
   const handleDialogSelection = createDialogSelectionHandler({
+    onUpgrade: async () => {
+      setNotice("Updating CodeAgent…");
+      try {
+        const result = await upgradeCommand(parseArgs(["upgrade"]));
+        if (result === 0) setNotice("Update installed. Restart CodeAgent to use the new version.");
+      } catch (cause) {
+        setError(cause instanceof Error ? cause.message : String(cause));
+      }
+    },
     services: {
       snapshots: props.snapshots,
       providers: props.providers,
@@ -622,6 +634,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
       <TuiAppShell
       width={dimensions().width}
       height={dimensions().height}
+      directory={props.directory}
       openTabs={openTabs}
       transcript={transcript}
       findQuery={findQuery()}
