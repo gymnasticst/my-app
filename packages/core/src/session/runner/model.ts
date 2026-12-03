@@ -46,11 +46,14 @@ export class Service extends Context.Service<Service, Interface>()("@codeagent/S
 
 export const make = (dependencies: {
   readonly agents: Pick<AgentDomain.Interface, "select">;
-  readonly models: Pick<ModelDomain.Interface, "get" | "default">;
+  readonly models: Pick<ModelDomain.Interface, "available" | "default">;
 }): Interface => {
   const find = (ref: Model.Ref) =>
-    dependencies.models.get(ref.providerID, ref.id).pipe(
-      Effect.map((info) => info ? { info, variant: ref.variant } satisfies Selected : undefined),
+    dependencies.models.available().pipe(
+      Effect.map((models) => {
+        const info = models.find((model) => model.providerID === ref.providerID && model.id === ref.id);
+        return info ? { info, variant: ref.variant } satisfies Selected : undefined;
+      }),
     );
 
   const select: Interface["select"] = (session) =>
