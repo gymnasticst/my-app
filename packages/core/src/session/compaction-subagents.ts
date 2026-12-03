@@ -6,12 +6,13 @@
  * Copyright (c) 2025 opencode; MIT License. See repository NOTICE.
  */
 import { Option, Schema } from "effect";
+import { optional } from "../../../schema/src/schema.js";
 import { Session } from "../../../schema/src/session.js";
 
 const Entry = Schema.Struct({
   id: Session.ID,
-  agent: Schema.String.pipe(Schema.optional),
-  title: Schema.String.pipe(Schema.optional),
+  agent: Schema.String.pipe(optional),
+  title: Schema.String.pipe(optional),
   status: Schema.Literals(["running", "idle"]),
 });
 const decode = Schema.decodeUnknownOption(Schema.Array(Entry));
