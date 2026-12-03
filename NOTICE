@@ -10,6 +10,7 @@ Adapted OpenCode source modules:
 - packages/schema/src/workspace-id.ts
 - packages/schema/src/location.ts
 - packages/schema/src/event.ts
+- packages/schema/src/session-id.ts
 
 Upstream repository: https://github.com/anomalyco/opencode
 Pinned source revision: 0d7474c9f4cbbb155638dc2bcd39d1b85d08c849
