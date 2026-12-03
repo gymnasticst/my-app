@@ -236,7 +236,7 @@ ok "PATH entry saved to your shell profile"
 note "Activate it now with: $PROFILE_HINT"
 
 step "Verifying installation"
-INSTALLED_VERSION="$(("$BIN_DIR/ca" --version) | awk '{print $2}')"
+INSTALLED_VERSION="$("$BIN_DIR/ca" --version | awk '{print $2}')"
 [[ "$INSTALLED_VERSION" == "$SOURCE_VERSION" ]] || fail "Installed version $INSTALLED_VERSION does not match source package version $SOURCE_VERSION."
 ok "CodeAgent $INSTALLED_VERSION starts successfully"
 
@@ -248,7 +248,7 @@ cat <<'SUCCESS'
 SUCCESS
 printf '%b\n' "$C_RESET"
 printf '  Command : %bca%b\n' "$C_BOLD" "$C_RESET"
-printf '  Version : %b%s%b\n' "$C_BOLD" "$("$BIN_DIR/ca" --version | awk '{print $2}')" "$C_RESET"
+printf '  Version : %b%s%b\n' "$C_BOLD" "$INSTALLED_VERSION" "$C_RESET"
 printf '  Binary  : %s/ca\n' "$BIN_DIR"
 printf '  Start   : ca\n'
 printf '  Doctor  : ca doctor\n\n'
