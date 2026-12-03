@@ -162,7 +162,7 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
     const openCodeResponse = handleOpenCodeSessionApi({
       method: req.method ?? "GET",
       url,
-      ...(req.method === "POST" || req.method === "PATCH" ? { body: await readBody(req) } : {}),
+      ...((req.method === "POST" || req.method === "PATCH") && (url.pathname === "/api/session" || /^\\/api\\/session\\/[^/]+$/.test(url.pathname)) ? { body: await readBody(req) } : {}),
       directory,
       serverUrl: url.origin,
       version: VERSION,
