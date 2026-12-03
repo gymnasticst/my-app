@@ -3,6 +3,8 @@ import { decodePasteBytes, TextareaRenderable, type KeyEvent, type PasteEvent } 
 import { createEffect, onCleanup } from "solid-js";
 import { recordTuiTestState } from "../../test-state.js";
 import type { ThemeColors } from "../../themes.js";
+import type { ClipboardContent } from "../context/clipboard.js";
+import { useClipboard } from "../context/clipboard.js";
 
 export function normalizePromptPaste(bytes: Uint8Array): string {
   return decodePasteBytes(bytes).replace(/\r\n/g, "\n").replace(/\r/g, "\n");
@@ -15,6 +17,7 @@ export interface PromptComposerHandle {
   getText(): string;
   getCursorOffset(): number;
   setText(value: string, cursorOffset?: number): void;
+  insertText(value: string): void;
   isFocused(): boolean;
 }
 
@@ -29,8 +32,11 @@ export function PromptComposer(props: {
   onChange?: (value: string, cursorOffset?: number) => void;
   onSubmit?: (value: string) => void;
   onInterrupt?: () => void;
+  onClipboardPaste?: (content: ClipboardContent) => void;
+  onPasteError?: (error: unknown) => void;
   onReady?: (handle: PromptComposerHandle | undefined) => void;
 }) {
+  const clipboard = useClipboard();
   let input: TextareaRenderable | undefined;
   let disposed = false;
   let submitTimer: ReturnType<typeof setTimeout> | undefined;
@@ -49,6 +55,7 @@ export function PromptComposer(props: {
       input?.setText(value);
       if (input && cursorOffset !== undefined) input.cursorOffset = Math.max(0, Math.min(value.length, cursorOffset));
     },
+    insertText: (value) => input?.insertText(value),
     isFocused: () => input?.focused ?? false,
   };
 
@@ -116,10 +123,25 @@ export function PromptComposer(props: {
             event.preventDefault();
             return;
           }
+          if (event.bytes.byteLength === 0) {
+            // OpenCode handles empty bracketed paste as an image/text clipboard
+            // request (some terminals send no bytes for image-only clipboard data).
+            event.preventDefault();
+            void clipboard.read().then((content) => {
+              if (!content || disposed || props.disabled) return;
+              if (content.mime === "text/plain") {
+                input?.insertText(content.data);
+                props.onChange?.(input?.plainText ?? "", input?.cursorOffset ?? 0);
+                return;
+              }
+              props.onClipboardPaste?.(content);
+            }).catch((error: unknown) => props.onPasteError?.(error));
+            return;
+          }
           // Match OpenCode's paste boundary: normalize terminal-specific
           // CRLF/CR sequences before inserting text into the prompt buffer.
           const text = normalizePromptPaste(event.bytes);
-          if (event.bytes.byteLength === 0 || !input || text.length === 0) return;
+          if (!input || text.length === 0) return;
           event.preventDefault();
           input.insertText(text);
           props.onChange?.(input.plainText, input.cursorOffset);
