@@ -70,3 +70,54 @@ test("the default variant leaves the catalog model unchanged", async () => {
   const resolved = await Effect.runPromise(ModelResolver.withVariant(model, Model.VariantID.make("default")));
   assert.equal(resolved, model);
 });
+
+test("model resolver resolves an available catalog reference after applying its variant", async () => {
+  const providerID = ProviderSchema.ID.make("openai");
+  const modelID = Model.ID.make("gpt-4o");
+  const variantID = Model.VariantID.make("high");
+  const model = {
+    ...ModelSchema.Info.default(providerID, modelID),
+    settings: { reasoningEffort: "low" },
+    variants: [{ id: variantID, settings: { reasoningEffort: "high" } }],
+  } as Model.Info;
+  const resolver = ModelResolver.make({
+    available: () => Effect.succeed([model]),
+    fallback: () => Effect.succeed(model),
+    load: (resolved, variant) => Effect.succeed({
+      id: resolved.id,
+      variant,
+      settings: resolved.settings,
+    }),
+  });
+
+  const resolved = await Effect.runPromise(resolver.resolve(
+    ModelSchema.Ref.make({ providerID, id: modelID, variant: variantID }),
+  ));
+  assert.deepEqual(resolved, {
+    id: modelID,
+    variant: variantID,
+    settings: { reasoningEffort: "high" },
+  });
+  assert.equal(await Effect.runPromise(resolver.fallback()), model);
+});
+
+test("model resolver returns undefined for references outside the available catalog", async () => {
+  let loads = 0;
+  const resolver = ModelResolver.make({
+    available: () => Effect.succeed([]),
+    fallback: () => Effect.succeed(undefined),
+    load: () => Effect.sync(() => {
+      loads += 1;
+      return "unexpected";
+    }),
+  });
+
+  const result = await Effect.runPromise(resolver.resolve(
+    ModelSchema.Ref.make({
+      providerID: ProviderSchema.ID.make("openai"),
+      id: Model.ID.make("unavailable"),
+    }),
+  ));
+  assert.equal(result, undefined);
+  assert.equal(loads, 0);
+});
