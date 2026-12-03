@@ -201,7 +201,7 @@ test("session model selector composes with the provider runtime service", async 
     stream: () => Stream.empty,
   };
   const services = Layer.merge(
-    Agent.live,
+    Layer.merge(Agent.live, Model.live),
     Layer.succeed(ModelRuntime.Service, resolver),
   );
   const result = await Effect.runPromise(
