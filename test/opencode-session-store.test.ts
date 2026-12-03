@@ -35,7 +35,7 @@ test("session store persists validated sessions and ordered messages", async () 
       type: "user" as const,
     };
     yield* store.appendMessage(session.id, userMessage);
-    const messages = yield* store.messages(session.id);
+    const messages = yield* store.messages({ sessionID: session.id, order: "asc" });
     assert.equal(messages.length, 1);
     assert.equal(messages[0]?.type, "user");
 
