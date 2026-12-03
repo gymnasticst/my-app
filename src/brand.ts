@@ -1,7 +1,11 @@
+import { createRequire } from "node:module";
+
 /**
- * CodeAgent brand definition. Single source of truth for names, colours and the
- * terminal wordmark used by the CLI and TUI.
+ * CodeAgent brand definition. The package manifest is the single source of
+ * truth for the installed version, so the CLI, TUI and installer cannot drift.
  */
+const packageMetadata = createRequire(import.meta.url)("../package.json") as { version: string };
+
 export const BRAND = {
   name: "CodeAgent",
   upper: "CODEAGENT",
@@ -12,7 +16,7 @@ export const BRAND = {
   configEnv: "CODEAGENT_CONFIG_DIR",
   dataEnv: "CODEAGENT_DATA_DIR",
   homeEnv: "CODEAGENT_HOME",
-  version: "0.3.0",
+  version: packageMetadata.version,
   palette: {
     bg: "#0f1115",
     surface: "#161a21",
