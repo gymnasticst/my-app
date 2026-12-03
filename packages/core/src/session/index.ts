@@ -6,3 +6,4 @@ export * as Store from "./store.js";
 export * as History from "./history.js";
 export * as Projector from "./projector.js";
 export * as Inbox from "./inbox.js";
+export * as RunCoordinator from "./run-coordinator.js";
