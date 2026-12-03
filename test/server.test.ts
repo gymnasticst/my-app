@@ -7,7 +7,11 @@ import { VERSION } from "../src/brand.js";
 import { finishChunk, mockConfig, openSse, sseDone, startMockProvider, tempProject, textChunk } from "./helpers.js";
 
 test("serve: headless API authenticates, runs a prompt and lists sessions", async (t) => {
-  const project = tempProject({ "package.json": '{"name":"fixture"}\n', ".ca/commands/review.md": "---\ndescription: Review the current changes\n---\nReview the current diff and identify risks.\n" });
+  const project = tempProject({
+    "package.json": '{"name":"fixture"}\n',
+    ".ca/commands/review.md": "---\ndescription: Review the current changes\n---\nReview the current diff and identify risks.\n",
+    ".ca/skills/review/SKILL.md": "---\nname: review\ndescription: Review project changes\n---\nApply the review checklist carefully.\n",
+  });
   t.after(() => project.cleanup());
   const provider = await startMockProvider((request, res) => {
     openSse(res);
@@ -161,13 +165,16 @@ test("serve: headless API authenticates, runs a prompt and lists sessions", asyn
   const protocolPrompt = await fetch(`${server.url}/api/session/${result.sessionId}/prompt`, {
     method: "POST",
     headers: { ...auth, "content-type": "application/json" },
-    body: JSON.stringify({ text: "second protocol prompt" }),
+    body: JSON.stringify({ text: "second protocol prompt", files: [{ uri: "data:text/plain;base64,aGVsbG8=", name: "attachment.txt" }], agents: [{ name: "explore" }], skills: [{ id: "review" }] }),
   });
   assert.equal(protocolPrompt.status, 200);
-  const protocolPromptBody = await protocolPrompt.json() as { data: { id: string; sessionID: string; type: string; payload: { text: string }; delivery: string } };
+  const protocolPromptBody = await protocolPrompt.json() as { data: { id: string; sessionID: string; type: string; payload: { text: string; files?: Array<{ uri: string; name?: string }>; agents?: Array<{ name: string }>; skills?: Array<{ id: string }> }; delivery: string } };
   assert.equal(protocolPromptBody.data.sessionID, result.sessionId);
   assert.equal(protocolPromptBody.data.type, "user");
   assert.equal(protocolPromptBody.data.payload.text, "second protocol prompt");
+  assert.equal(protocolPromptBody.data.payload.files?.[0]?.name, "attachment.txt");
+  assert.equal(protocolPromptBody.data.payload.agents?.[0]?.name, "explore");
+  assert.equal(protocolPromptBody.data.payload.skills?.[0]?.id, "review");
   assert.equal(protocolPromptBody.data.delivery, "steer");
 
   const queuedProtocolPrompt = await fetch(`${server.url}/api/session/${result.sessionId}/prompt`, {
@@ -213,10 +220,13 @@ test("serve: headless API authenticates, runs a prompt and lists sessions", asyn
   assert.equal(typeof protocolInterruptBody.interrupted, "boolean");
 
   const completedProtocolMessages = await fetch(`${server.url}/api/session/${result.sessionId}/message`, { headers: auth });
-  const completedProtocolMessagesBody = await completedProtocolMessages.json() as { data: Array<{ type: string }> };
+  const completedProtocolMessagesBody = await completedProtocolMessages.json() as { data: Array<{ type: string; files?: Array<{ name?: string }>; agents?: Array<{ name: string }>; skills?: Array<{ id: string }> }> };
   assert.deepEqual(completedProtocolMessagesBody.data.map((message) => message.type), [
     "user", "assistant", "user", "assistant", "user", "assistant",
   ]);
+  assert.equal(completedProtocolMessagesBody.data[2]?.files?.[0]?.name, "attachment.txt");
+  assert.equal(completedProtocolMessagesBody.data[2]?.agents?.[0]?.name, "explore");
+  assert.equal(completedProtocolMessagesBody.data[2]?.skills?.[0]?.id, "review");
 
   const createdProtocolSession = await fetch(`${server.url}/api/session`, {
     method: "POST",
