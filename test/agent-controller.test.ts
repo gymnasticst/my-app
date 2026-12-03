@@ -129,3 +129,57 @@ test("agent controller does not publish events from a cancelled run", async () =
   assert.deepEqual(observed, []);
   assert.deepEqual(controller.takeEvents(), []);
 });
+
+test("a failing event subscriber does not interrupt other subscribers or the run", async () => {
+  const event = { type: "text.delta", sessionId: "s-1", messageId: "m-1", partIndex: 0, delta: "ok" } as const;
+  const runtime = {
+    run: async (input: RunInput) => {
+      input.onEvent?.(event);
+      return result();
+    },
+  } as unknown as AgentRuntime;
+  const controller = createAgentController();
+  const observed: unknown[] = [];
+  controller.subscribe(() => { throw new Error("broken view"); });
+  controller.subscribe((value) => observed.push(value));
+
+  let completed = false;
+  await controller.run(runtime, { prompt: "hello" }, {
+    onSuccess: () => { completed = true; },
+    onError: (error) => assert.fail(String(error)),
+    onFinally: () => undefined,
+  });
+
+  assert.equal(completed, true);
+  assert.deepEqual(observed, [event]);
+  assert.deepEqual(controller.takeEvents(), [event]);
+});
+
+test("dispose aborts work, clears buffered events and closes subscriptions", async () => {
+  const pending = deferred<RunResult>();
+  let signal: AbortSignal | undefined;
+  let emit: RunInput["onEvent"] | undefined;
+  const runtime = {
+    run: (input: RunInput) => {
+      signal = input.signal;
+      emit = input.onEvent;
+      return pending.promise;
+    },
+  } as unknown as AgentRuntime;
+  const controller = createAgentController();
+  const running = controller.run(runtime, { prompt: "work" }, {
+    onSuccess: () => assert.fail("disposed run must not succeed"),
+    onError: () => assert.fail("disposed run must not report a stale error"),
+    onFinally: () => assert.fail("disposed run must not update a disposed view"),
+  });
+  emit?.({ type: "text.delta", sessionId: "s-1", messageId: "m-1", partIndex: 0, delta: "buffered" });
+  controller.dispose();
+
+  assert.equal(signal?.aborted, true);
+  assert.deepEqual(controller.takeEvents(), []);
+  assert.throws(() => controller.subscribe(() => undefined), /closed event bus/);
+  emit?.({ type: "idle", sessionId: "s-1" });
+  pending.resolve(result());
+  await running;
+  assert.deepEqual(controller.takeEvents(), []);
+});
