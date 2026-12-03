@@ -243,3 +243,58 @@ test("concurrent inbox promotions deliver a pending prompt exactly once", async 
 
   await Effect.runPromise(Effect.provide(program, SessionStore.layer()));
 });
+
+test("move controls update the session projection before explicit control acknowledgement", async () => {
+  const program = Effect.gen(function* () {
+    const store = yield* SessionStore.Service;
+    const session = yield* store.create(fixture("ses_inbox_move"));
+    const moveID = SessionMessage.ID.create();
+    const move = Schema.decodeUnknownSync(SessionInbox.Item)({
+      type: "move",
+      delivery: "steer",
+      payload: {
+        location: { directory: "/tmp/codeagent-session-inbox/next" },
+        projectID: "global",
+        subpath: "packages/core",
+      },
+    });
+    yield* store.admitInbox(session.id, moveID, move);
+
+    const boundary = yield* store.inboxBoundary(session.id, "steer");
+    assert.equal(boundary._tag, "Control");
+    if (boundary._tag === "Control") assert.equal(boundary.item.type, "move");
+
+    const updated = yield* store.move(session.id, move.payload);
+    assert.equal(updated?.location.directory, "/tmp/codeagent-session-inbox/next");
+    assert.equal(updated?.subpath, "packages/core");
+    assert.equal(yield* store.completeInboxControl(session.id, moveID), true);
+    assert.equal(yield* store.completeInboxControl(session.id, moveID), false);
+
+    const checkpointID = SessionMessage.ID.create();
+    const checkpoint = Schema.decodeUnknownSync(SessionInbox.Item)({
+      type: "compaction",
+      delivery: "steer",
+      payload: {},
+    });
+    yield* store.admitInbox(session.id, checkpointID, checkpoint);
+    assert.equal(yield* store.completeInboxControl(session.id, checkpointID), true);
+
+    const promptID = SessionMessage.ID.create();
+    const prompt = Schema.decodeUnknownSync(SessionInbox.Item)({
+      type: "user",
+      delivery: "queue",
+      payload: { text: "not a control", files: [], agents: [], skills: [] },
+    });
+    yield* store.admitInbox(session.id, promptID, prompt);
+    assert.equal(yield* store.completeInboxControl(session.id, promptID), false);
+
+    const replayedSession = yield* store.rebuild(session.id);
+    assert.equal(replayedSession?.location.directory, "/tmp/codeagent-session-inbox/next");
+    assert.equal(replayedSession?.subpath, "packages/core");
+    const pending = yield* store.rebuildInbox(session.id);
+    assert.deepEqual(pending.map((item) => item.id), [promptID]);
+    yield* store.close();
+  });
+
+  await Effect.runPromise(Effect.provide(program, SessionStore.layer()));
+});
