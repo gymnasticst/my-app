@@ -332,9 +332,6 @@ export const layer = (options: Options = {}) =>
                 case SessionEvent.Permissions.type:
                   projection = { ...projection, permissions: data.permissions as Session.Info["permissions"], time: updatedTime };
                   break;
-                case SessionEvent.MetadataUpdated.type:
-                  projection = { ...projection, metadata: data.metadata as Session.Info["metadata"], time: updatedTime };
-                  break;
                 case SessionEvent.Moved.type:
                   projection = {
                     ...projection,
