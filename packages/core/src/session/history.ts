@@ -12,7 +12,7 @@
 import { Context, Effect, Layer, Schema } from "effect";
 import type { Model } from "../../../schema/src/model.js";
 import type { Session } from "../../../schema/src/session.js";
-import type { SessionMessage } from "../../../schema/src/session-message.js";
+import * as SessionMessage from "../../../schema/src/session-message.js";
 import * as Store from "./store.js";
 import * as SessionRecentText from "./recent-text.js";
 
