@@ -5,6 +5,7 @@ import { Model as ModelSchema } from "../packages/schema/src/model.js";
 import { Provider as ProviderSchema } from "../packages/schema/src/provider.js";
 import * as Model from "../packages/core/src/model.js";
 import * as ModelResolver from "../packages/core/src/model-resolver.js";
+import * as Provider from "../packages/core/src/provider.js";
 
 test("model variants merge request overlays without changing prompt-cache policy", async () => {
   const providerID = ProviderSchema.ID.make("openai");
@@ -221,7 +222,7 @@ test("catalog resolver wraps provider package load failures with initialization 
   const resolver = ModelResolver.fromCatalog({
     available: () => Effect.succeed([model]),
     fallback: () => Effect.succeed(model),
-    loadPackage: () => Effect.fail(new (ProviderSchema as never)()),
+    loadPackage: () => Effect.fail(new Provider.LoadError({ package: "@opencode/ai/providers/openai", reason: "registry unavailable" })),
   });
   const result = await Effect.runPromise(Effect.exit(resolver.resolve(
     ModelSchema.Ref.make({ providerID, id: model.id }),
