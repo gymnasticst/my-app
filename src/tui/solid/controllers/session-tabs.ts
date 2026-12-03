@@ -46,7 +46,7 @@ export function createSessionTabController(options: SessionTabControllerOptions)
   const initialOpenIds = options.initialSessionId
     ? (persisted.openIds.includes(options.initialSessionId)
       ? persisted.openIds
-      : [...persisted.openIds, options.initialSessionId].slice(-10))
+      : [...persisted.openIds, options.initialSessionId])
     : persisted.openIds;
   const [openSessionIds, setOpenSessionIds] = createSignal<string[]>(initialOpenIds);
   const [closedSessionIds, setClosedSessionIds] = createSignal<string[]>(
@@ -59,6 +59,8 @@ export function createSessionTabController(options: SessionTabControllerOptions)
     sessionID: id,
     title: options.session.sessions.find((item) => item.id === id)?.title,
   }));
+  const initialActive = options.session.activeSession?.id ?? options.initialSessionId;
+  if (initialActive) history = recordSessionTabHistory(history, initialActive);
 
   createEffect(() => {
     options.store.saveSessionTabs(options.directory, {
@@ -110,11 +112,18 @@ export function createSessionTabController(options: SessionTabControllerOptions)
     const next = result.tabs.map((tab) => tab.sessionID);
     setOpenSessionIds(next);
     options.setScrollOffset(0);
-    setClosedSessionIds((ids) => [...ids.filter((value) => value !== id), id].slice(-10));
+    setClosedSessionIds((ids) => [...ids.filter((value) => value !== id), id].slice(-25));
     if (options.session.activeSession?.id !== id) return;
     clearPendingRunState();
     options.setAttachments([]);
-    const fallback = result.next;
+    const previous = moveSessionTabHistory(
+      recordSessionTabHistory(history, id),
+      result.tabs,
+      id,
+      -1,
+    );
+    history = previous.history;
+    const fallback = previous.sessionID ?? result.next;
     if (fallback) {
       options.session.select(fallback);
       options.route.navigate({ type: "session", sessionId: fallback });
