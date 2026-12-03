@@ -1,5 +1,25 @@
 # Changelog
 
+## [0.19.0] - 2026-12-03
+
+### Added
+- Added the OpenCode-derived provider catalog with scoped transformations, revision-cached immutable snapshots, provider/model settings inheritance and request overlay utilities.
+- Added model catalog resolution with availability/type filtering, default/small-model selection and request-local variant overlays that preserve prompt-cache policy.
+- Added session model selection precedence: explicit session model, agent preference, then configured fallback.
+- Added the `experimental.model.resolve` hook boundary with same-provider-only overrides to prevent cross-provider credential borrowing.
+- Added native AI SDK package mapping, provider-specific protocol routes, provider timeout/encoding/TLS policies and lazy provider package loading.
+- Added an isolated npm package cache for provider packages. Install scripts are disabled by default; `CODEAGENT_ALLOW_PROVIDER_INSTALL_SCRIPTS=1` explicitly opts in.
+
+### Verification
+- GitHub Actions CI #1869 passed: typecheck, 424 tests (423 passed, 1 skipped, 0 failed), build, installer syntax, public archive installation, CLI smoke/upgrade dry-run and uninstall.
+- GitHub Actions CI #1870 passed after the parity ledger update.
+
+### Remaining
+- OAuth/API-key credential lifecycle and provider integrations.
+- Production AI SDK route construction and connection to the session runner.
+- Streaming, retries, tool-call execution, media/decision models and full provider activation semantics.
+- Complete upstream NPM behavior, including Git sources, updates, rollback and cache retention.
+
 ## [0.18.0] - 2026-12-03
 
 ### Added
