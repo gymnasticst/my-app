@@ -6,12 +6,18 @@
  * separate runtime integration work.
  * Copyright (c) 2025 opencode; MIT License. See repository NOTICE.
  */
-import { Effect, Schema, Struct } from "effect";
+import { Context, Effect, Layer, Schema, Struct } from "effect";
 import { Model as ModelSchema } from "../../schema/src/model.js";
 import { Provider as ProviderSchema } from "../../schema/src/provider.js";
 import * as Model from "./model.js";
 import * as Provider from "./provider.js";
 import type { ProviderPackage } from "./provider.js";
+
+export type CatalogError = ModelPackageMissingError | Provider.LoadError;
+
+export class Service extends Context.Service<Service, Interface<unknown, CatalogError>>()(
+  "@codeagent/ModelResolver",
+) {}
 
 export class VariantUnavailableError extends Schema.TaggedError<VariantUnavailableError>()(
   "SessionRunnerModel.VariantUnavailableError",
@@ -137,5 +143,19 @@ export const fromCatalog = (dependencies: {
       );
     },
   });
+
+/** Production resolver bound to the live provider-backed model catalog. */
+const catalog = Layer.effect(
+  Service,
+  Effect.gen(function* () {
+    const models = yield* Model.Service;
+    return Service.of(fromCatalog({
+      available: () => models.available(),
+      fallback: () => models.default(),
+    }));
+  }),
+);
+
+export const live = Layer.provideMerge(catalog, Model.live);
 
 export * as ModelResolver from "./model-resolver.js";
