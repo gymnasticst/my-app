@@ -13,6 +13,21 @@ import * as ModelResolver from "../packages/core/src/model-resolver.js";
 
 const agentID = Agent.ID.make("build");
 
+const resolvedModel = (info: Model.Info, model: unknown, variant?: Model.VariantID) => ({
+  model,
+  ref: ModelSchema.Ref.make({
+    providerID: info.providerID,
+    id: info.id,
+    ...(variant === undefined ? {} : { variant }),
+  }),
+  providerID: info.providerID,
+  canonical: info.canonical ?? info.providerID,
+  capabilities: info.capabilities,
+  cost: info.cost,
+  limit: info.limit,
+});
+
+
 function session(id: string, options: { agent?: Agent.ID; model?: ModelSchema.Ref } = {}): Session.Info {
   return Schema.decodeUnknownSync(Session.Info)({
     id: Session.ID.make(id),
@@ -44,9 +59,27 @@ function dependencies(input: {
     resolver: {
       fallback: () => Effect.succeed(input.fallback),
       resolveModel: (model: Model.Info, variant?: Model.VariantID) =>
-        Effect.succeed({ source: "selected" as const, id: model.id, variant }),
-      resolveCatalog: (ref?: ModelSchema.Ref) => Effect.succeed(ref ? input.resolve?.(ref) : undefined),
-      resolve: (ref: ModelSchema.Ref) => Effect.succeed(input.resolve?.(ref)),
+        Effect.succeed(resolvedModel(model, { source: "selected" as const, id: model.id, variant }, variant)),
+      resolveCatalog: (ref?: ModelSchema.Ref) => {
+        if (!ref) return Effect.succeed(undefined);
+        const runtimeModel = input.resolve?.(ref);
+        if (!runtimeModel) return Effect.succeed(undefined);
+        return Effect.succeed(resolvedModel(
+          ModelSchema.Info.default(ref.providerID, ref.id),
+          runtimeModel,
+          ref.variant,
+        ));
+      },
+      resolve: (ref: ModelSchema.Ref) => {
+        if (!ref) return Effect.succeed(undefined);
+        const runtimeModel = input.resolve?.(ref);
+        if (!runtimeModel) return Effect.succeed(undefined);
+        return Effect.succeed(resolvedModel(
+          ModelSchema.Info.default(ref.providerID, ref.id),
+          runtimeModel,
+          ref.variant,
+        ));
+      },
       stream: () => Stream.empty,
     },
     hooks: {
@@ -142,7 +175,7 @@ test("model resolve hook uses the selected provider runtime when the reference i
     session("ses_model_resolve_same", { model: ref }),
     { kind: "prompt", agent: agentID },
   ));
-  assert.deepEqual(resolved, { source: "selected", id: model.id, variant: ref.variant });
+  assert.deepEqual(resolved.model, { source: "selected", id: model.id, variant: ref.variant });
 });
 
 test("model resolve hook may select a hidden model from the same provider", async () => {
@@ -160,7 +193,7 @@ test("model resolve hook may select a hidden model from the same provider", asyn
     session("ses_model_resolve_hidden"),
     { kind: "prompt", agent: agentID },
   ));
-  assert.deepEqual(resolved, { source: "override", id: hidden.id });
+  assert.deepEqual(resolved.model, { source: "override", id: hidden.id });
 });
 
 test("model resolve hook cannot switch providers or borrow their credentials", async () => {
@@ -261,10 +294,11 @@ test("session model selection resolves the selected provider package into its ru
     }),
     { kind: "prompt", agent: agentID },
   ));
-  assert.deepEqual(resolved, {
+  assert.deepEqual(resolved.model, {
     provider: "openai",
     modelId: "provider-api-model",
     settings: { provider: "openai" },
   });
+  assert.deepEqual(resolved.ref, { providerID, id: modelID });
 });
 
