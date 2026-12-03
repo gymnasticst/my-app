@@ -299,6 +299,7 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
       directory,
       providers: registry,
       config,
+      activeSessionIds: [...activeRuns.entries()].filter(([, controller]) => !controller.signal.aborted).map(([sessionId]) => sessionId),
     });
     if (modelProviderResponse) {
       res.writeHead(modelProviderResponse.status, {
