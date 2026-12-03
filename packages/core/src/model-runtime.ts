@@ -1,0 +1,79 @@
+/**
+ * OpenCode-derived model-to-AI request boundary.
+ * Resolves catalog references into provider LanguageModels before handing requests
+ * to the upstream AI client; no legacy provider registry is consulted.
+ * Upstream revision: 0d7474c9f4cbbb155638dc2bcd39d1b85d08c849.
+ * Copyright (c) 2025 opencode; MIT License. See repository NOTICE.
+ */
+import { Context, Effect, Layer, Schema, Stream } from "effect";
+import { Model } from "../../schema/src/model.js";
+import * as AIRuntime from "./ai-runtime.js";
+import * as ModelResolver from "./model-resolver.js";
+
+export class ModelUnavailableError extends Schema.TaggedError<ModelUnavailableError>()(
+  "ModelRuntime.ModelUnavailableError",
+  { providerID: Model.ID, modelID: Model.ID },
+) {
+  override get message() {
+    return `Model is not available: ${this.providerID}/${this.modelID}`;
+  }
+}
+
+export interface Input {
+  readonly model: Model.Ref;
+  readonly request: Readonly<Record<string, unknown>>;
+}
+
+export interface Interface {
+  readonly resolve: (ref: Model.Ref) => Effect.Effect<
+    unknown,
+    ModelResolver.VariantUnavailableError | ModelResolver.CatalogError | ModelUnavailableError
+  >;
+  readonly stream: (input: Input) => Stream.Stream<
+    unknown,
+    ModelResolver.VariantUnavailableError | ModelResolver.CatalogError | ModelUnavailableError | AIRuntime.StreamError
+  >;
+}
+
+export class Service extends Context.Service<Service, Interface>()("@codeagent/ModelRuntime") {}
+
+export const make = (dependencies: {
+  readonly resolver: ModelResolver.Interface<unknown, ModelResolver.CatalogError>;
+  readonly ai: AIRuntime.Interface;
+}): Interface => {
+  const resolve: Interface["resolve"] = (ref) =>
+    dependencies.resolver.resolve(ref).pipe(
+      Effect.flatMap((model) =>
+        model === undefined
+          ? Effect.fail(new ModelUnavailableError({ providerID: ref.providerID as Model.ID, modelID: ref.id }))
+          : Effect.succeed(model),
+      ),
+    );
+
+  return {
+    resolve,
+    stream: (input) =>
+      Stream.unwrap(
+        resolve(input.model).pipe(
+          Effect.map((model) => dependencies.ai.stream({ ...input.request, model })),
+        ),
+      ),
+  };
+};
+
+const runtime = Layer.effect(
+  Service,
+  Effect.gen(function* () {
+    const resolver = yield* ModelResolver.Service;
+    const ai = yield* AIRuntime.Service;
+    return Service.of(make({ resolver, ai }));
+  }),
+);
+
+/** Production model runtime uses only the OpenCode-derived model/provider and AI layers. */
+export const live = Layer.provideMerge(
+  runtime,
+  Layer.mergeAll(ModelResolver.live, AIRuntime.layer()),
+);
+
+export * as ModelRuntime from "./model-runtime.js";
