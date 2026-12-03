@@ -55,7 +55,10 @@ test("prompt composer focuses its textarea after it is mounted", async () => {
     assert.equal(changed, "typed input");
 
     setup.mockInput.pressEnter();
-    await new Promise((resolve) => setTimeout(resolve, 5));
+    const submitDeadline = Date.now() + 250;
+    while (submitted !== "typed input" && Date.now() < submitDeadline) {
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
     assert.equal(submitted, "typed input", "plain Enter submits the composer");
   } finally {
     setup.renderer.destroy();
