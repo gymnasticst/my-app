@@ -128,7 +128,7 @@ export async function runTui(options: TuiOptions): Promise<number> {
     process.stderr.write(`TUI failed: ${errorMessage(error)}\n`);
     exitCode = 1;
   } finally {
-    if (clipboard) await clipboard.dispose().catch((error) => process.stderr.write(`Clipboard cleanup failed: ${errorMessage(error)}\\n`));
+    if (clipboard) await clipboard.dispose().catch((error) => process.stderr.write(`Clipboard cleanup failed: ${errorMessage(error)}\n`));
     if (renderer && !renderer.isDestroyed) renderer.destroy();
     if (renderer) await renderer.closed.catch(() => undefined);
     await services?.dispose();
