@@ -516,25 +516,44 @@ export const layer = (options: Options = {}) =>
 
         const promoteInbox: Interface["promoteInbox"] = (sessionID, scope) =>
           Effect.gen(function* () {
-            const boundary = yield* inboxBoundary(sessionID, scope);
-            if (boundary._tag === "Control") return undefined;
-            if (boundary._tag !== "Promote") return 0;
-            const promoted = transaction(() => {
+            const result = transaction(() => {
+              const rows = db.prepare(
+                "SELECT id, session_id, type, payload, delivery, created_at FROM session_inbox WHERE session_id = ? ORDER BY enqueued_seq ASC",
+              ).all(sessionID) as {
+                id: string;
+                session_id: string;
+                type: string;
+                payload: string;
+                delivery: string;
+                created_at: number;
+              }[];
+              const pending = rows.map((row) => decodeInboxInfo({
+                id: row.id,
+                sessionID: row.session_id,
+                time: { created: row.created_at },
+                ...decodeInboxItem({ type: row.type, payload: JSON.parse(row.payload), delivery: row.delivery }),
+              }));
+              const boundary = planInbox(pending.map(toPromotion), scope);
+              if (boundary._tag === "Control") return { kind: "control" as const };
+              if (boundary._tag !== "Promote") return { kind: "empty" as const };
+              const byID = new Map(rows.map((row) => [row.id, row]));
               const delivered: { readonly inboxID: SessionMessage.ID; readonly event: StoredEvent }[] = [];
-              for (const pending of boundary.items) {
-                const row = db.prepare("SELECT id, session_id, type, payload, delivery, created_at FROM session_inbox WHERE id = ? AND session_id = ?").get(pending.id, sessionID) as { id: string; session_id: string; type: string; payload: string; delivery: string; created_at: number } | undefined;
-                if (!row) throw new Error(`Inbox item not found during promotion: ${pending.id}`);
+              for (const pendingItem of boundary.items) {
+                const row = byID.get(pendingItem.id);
+                if (!row) throw new Error("Inbox item disappeared during promotion: " + pendingItem.id);
                 const item = decodeInboxItem({ type: row.type, payload: JSON.parse(row.payload), delivery: row.delivery });
-                if (item.type !== "user" && item.type !== "synthetic") throw new Error(`Inbox control cannot be promoted: ${item.type}`);
+                if (item.type !== "user" && item.type !== "synthetic") {
+                  throw new Error("Inbox control cannot be promoted: " + item.type);
+                }
                 const event = persistEvent({
                   aggregateID: sessionID,
                   type: SessionEvent.InboxDelivered.type,
-                  data: { sessionID, inboxID: pending.id },
+                  data: { sessionID, inboxID: pendingItem.id },
                 });
-                db.prepare("DELETE FROM session_inbox WHERE id = ? AND session_id = ?").run(pending.id, sessionID);
+                db.prepare("DELETE FROM session_inbox WHERE id = ? AND session_id = ?").run(pendingItem.id, sessionID);
                 const message = item.type === "user"
                   ? decodeMessage({
-                      id: pending.id,
+                      id: pendingItem.id,
                       time: { created: row.created_at },
                       type: "user",
                       text: item.payload.text,
@@ -544,7 +563,7 @@ export const layer = (options: Options = {}) =>
                       ...(item.payload.metadata ? { metadata: item.payload.metadata } : {}),
                     })
                   : decodeMessage({
-                      id: pending.id,
+                      id: pendingItem.id,
                       time: { created: row.created_at },
                       type: "synthetic",
                       text: item.payload.text,
@@ -556,15 +575,18 @@ export const layer = (options: Options = {}) =>
                 ).get(sessionID) as { sequence: number };
                 db.prepare("INSERT INTO session_messages (id, session_id, sequence, payload) VALUES (?, ?, ?, ?)")
                   .run(message.id, sessionID, sequence.sequence, JSON.stringify(encodeMessageForStorage(message)));
-                delivered.push({ inboxID: pending.id, event });
+                delivered.push({ inboxID: pendingItem.id, event });
               }
-              return delivered;
+              return { kind: "promoted" as const, delivered };
             });
-            for (const item of promoted) {
+            if (result.kind === "control") return undefined;
+            if (result.kind === "empty") return 0;
+            for (const item of result.delivered) {
               yield* bus.publish(SessionEvent.InboxDelivered, { sessionID, inboxID: item.inboxID }, { id: item.event.id as Event.ID });
             }
-            return promoted.length;
+            return result.delivered.length;
           });
+
         const appendMessage: Interface["appendMessage"] = (sessionID, input) =>
           Effect.sync(() => {
             const message = input;
