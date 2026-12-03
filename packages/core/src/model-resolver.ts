@@ -13,7 +13,7 @@ import { Integration } from "../../schema/src/integration.js";
 import * as Model from "./model.js";
 import * as Provider from "./provider.js";
 import type { ProviderPackage } from "./provider.js";
-import * as CredentialStore from "./credential-store.js";
+import * as IntegrationRuntime from "./integration-runtime.js";
 
 export type CatalogError = UnsupportedPackageError | ModelInitializationError;
 
@@ -220,14 +220,16 @@ const catalog = Layer.effect(
   Effect.gen(function* () {
     const models = yield* Model.Service;
     const providers = yield* Provider.Service;
-    const credentials = yield* CredentialStore.Service;
+    const integrations = yield* IntegrationRuntime.Service;
     return Service.of(fromCatalog({
       available: () => models.available(),
       fallback: () => models.default(),
       provider: providers.get,
-      credential: (integrationID) => Effect.map(
-        credentials.active(integrationID),
-        (stored) => stored?.value,
+      credential: (integrationID) => Effect.flatMap(
+        integrations.connection.active(integrationID),
+        (connection) => connection
+          ? integrations.connection.resolve(connection)
+          : Effect.succeed(undefined),
       ),
     }));
   }),
@@ -235,7 +237,7 @@ const catalog = Layer.effect(
 
 export const live = Layer.provideMerge(
   catalog,
-  Layer.mergeAll(Model.live, CredentialStore.live()),
+  Layer.mergeAll(Model.live, IntegrationRuntime.live()),
 );
 
 export * as ModelResolver from "./model-resolver.js";
