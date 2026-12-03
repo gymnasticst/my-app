@@ -19,6 +19,8 @@ export interface PublishOptions {
   readonly metadata?: Record<string, unknown>;
 }
 
+export type LogItem = Event.Payload | EventLog.Synced;
+
 export interface Interface {
   readonly publish: <D extends Event.Definition>(
     definition: D,
@@ -28,6 +30,8 @@ export interface Interface {
   readonly subscribe: <D extends Event.Definition>(
     definition: D,
   ) => Stream.Stream<Event.Payload<D>>;
+  /** Durable ordered replay; follow subscribes before the snapshot and then tails committed events. */
+  readonly log: (input: { readonly aggregateID: string; readonly after?: number; readonly follow?: boolean }) => Stream.Stream<LogItem>;
   /** Read a durable aggregate snapshot and its replay watermark. */
   readonly readLog: (input: { readonly aggregateID: string; readonly after?: number }) => Effect.Effect<DurableEventLog.ReadResult>;
 }
@@ -40,6 +44,7 @@ export const layer = (options: DurableEventLog.Options = {}) => Layer.provide(
     Effect.gen(function* () {
       const durableLog = yield* DurableEventLog.Service;
       const events = yield* PubSub.unbounded<Event.Payload>();
+      const durableWakes = new Map<string, Set<PubSub.PubSub<void>>>();
 
     const publish: Interface["publish"] = (definition, data, options) =>
       Effect.gen(function* () {
@@ -58,6 +63,10 @@ export const layer = (options: DurableEventLog.Options = {}) => Layer.provide(
                 ...(options?.metadata ? { metadata: options.metadata } : {}),
               }
         ) as Event.Payload<typeof definition>;
+        if (definition.durability === "durable") {
+          const aggregateID = payload.durable.aggregateID;
+          yield* Effect.forEach(durableWakes.get(aggregateID) ?? [], (wake) => PubSub.publish(wake, undefined), { discard: true });
+        }
         yield* PubSub.publish(events, payload);
         return payload;
       });
@@ -72,7 +81,47 @@ export const layer = (options: DurableEventLog.Options = {}) => Layer.provide(
 
       const readLog: Interface["readLog"] = (input) => durableLog.read(input);
 
-      return Service.of({ publish, subscribe, readLog });
+      const subscribeDurable = (aggregateID: string) =>
+        Effect.gen(function* () {
+          const wake = yield* PubSub.sliding<void>(1);
+          const subscription = yield* PubSub.subscribe(wake);
+          yield* Effect.acquireRelease(
+            Effect.sync(() => {
+              const subscribers = durableWakes.get(aggregateID) ?? new Set<PubSub.PubSub<void>>();
+              subscribers.add(wake);
+              durableWakes.set(aggregateID, subscribers);
+            }),
+            () =>
+              Effect.sync(() => {
+                const subscribers = durableWakes.get(aggregateID);
+                subscribers?.delete(wake);
+                if (subscribers?.size === 0) durableWakes.delete(aggregateID);
+              }).pipe(Effect.andThen(PubSub.shutdown(wake))),
+          );
+          return subscription;
+        });
+
+      const log: Interface["log"] = (input) =>
+        Stream.unwrap(
+          Effect.gen(function* () {
+            const subscription = input.follow ? yield* subscribeDurable(input.aggregateID) : undefined;
+            const replay = yield* durableLog.read(input);
+            const watermark = replay.synced.seq ?? -1;
+            let sequence = watermark;
+            const initial = Stream.fromIterable([...replay.events, replay.synced] as LogItem[]);
+            if (!subscription) return initial;
+            const live = Stream.fromSubscription(subscription).pipe(
+              Stream.mapEffect(() => durableLog.read({ aggregateID: input.aggregateID, after: sequence })),
+              Stream.flatMap((result) => {
+                sequence = result.synced.seq ?? sequence;
+                return Stream.fromIterable(result.events);
+              }),
+            );
+            return Stream.concat(initial, live);
+          }),
+        );
+
+      return Service.of({ publish, subscribe, log, readLog });
     }),
   ),
   DurableEventLog.layer(options),
