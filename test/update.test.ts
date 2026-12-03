@@ -62,3 +62,25 @@ test("runtime version is read from the package manifest", () => {
   const manifest = JSON.parse(readFileSync(join(process.cwd(), "package.json"), "utf8")) as { version: string };
   assert.equal(VERSION, manifest.version);
 });
+
+
+test("startup rechecks when the previous cache reported no newer version", async (t) => {
+  const directory = mkdtempSync(join(tmpdir(), "codeagent-update-"));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const cachePath = join(directory, "cache", "update-check.json");
+  let requests = 0;
+  const fetcher: typeof fetch = async () => {
+    requests += 1;
+    return new Response(JSON.stringify({ version: requests === 1 ? "0.2.0" : "0.3.0" }), {
+      status: 200,
+      headers: { "content-type": "application/json" },
+    });
+  };
+
+  const first = await checkForUpdates("0.2.0", { cachePath, fetcher, now: 100_000 });
+  assert.equal(first?.updateAvailable, false);
+  const second = await checkForUpdates("0.2.0", { cachePath, fetcher, now: 101_000 });
+  assert.equal(requests, 2, "a negative cache must not hide a release published since the previous startup");
+  assert.equal(second?.latestVersion, "0.3.0");
+  assert.equal(second?.updateAvailable, true);
+});
