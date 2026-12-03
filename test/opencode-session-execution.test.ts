@@ -8,6 +8,7 @@ import { Effect, Schema } from "effect";
 import { Session } from "../packages/schema/src/session.js";
 import { SessionEvent } from "../packages/schema/src/session-event.js";
 import * as ExecutionRuntime from "../packages/core/src/session/execution-runtime.js";
+import * as SessionRunner from "../packages/core/src/session/runner/index.js";
 import * as SessionStore from "../packages/core/src/session/store.js";
 
 const now = Date.now();
@@ -205,16 +206,29 @@ test("runtime recovery settles every retained claim even when one session fails"
 
   const secondRun = Effect.scoped(Effect.gen(function* () {
     const store = yield* SessionStore.Service;
+    const positions: string[] = [];
     const runtime = yield* ExecutionRuntime.make({
       store,
-      drain: (sessionID) =>
-        sessionID === failedID
-          ? Effect.fail({ type: "ProviderError", message: "simulated provider failure", status: 503, retryAfterMs: 0 })
-          : Effect.void,
+      runner: {
+        drain: ({ sessionID, at }) => {
+          if (sessionID === failedID) {
+            return Effect.fail({ type: "ProviderError", message: "simulated provider failure", status: 503, retryAfterMs: 0 });
+          }
+          positions.push(at?._tag ?? "Fresh");
+          if (at?._tag === "Fresh") {
+            return Effect.succeed(SessionRunner.DrainResult.Moved({ at: { _tag: "Continue", step: 1 } }));
+          }
+          if (at?._tag === "Continue") {
+            return Effect.succeed(SessionRunner.DrainResult.Reloaded({ at: { _tag: "BetweenTurns" } }));
+          }
+          return Effect.succeed(SessionRunner.DrainResult.Complete({}));
+        },
+      },
     });
 
     const resumed = yield* Effect.exit(runtime.resume);
     assert.equal(resumed._tag, "Failure");
+    assert.deepEqual(positions, ["Fresh", "Continue", "BetweenTurns"]);
     assert.equal((yield* store.get(failedID))?.outcome, "failed");
     assert.equal((yield* store.get(succeededID))?.outcome, "succeeded");
     assert.deepEqual(yield* store.listExecutionClaims(), []);
