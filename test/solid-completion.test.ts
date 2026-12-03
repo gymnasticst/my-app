@@ -31,6 +31,9 @@ test("completion resolves @file mentions and image paths", () => {
     const controller = createCompletionController(directory, []);
     const mention = controller.compute("@src/ma", 7);
     assert.ok(mention?.items.includes("@src/main.ts"));
+    const fuzzyMention = controller.compute("@sm", 3);
+    assert.ok(fuzzyMention?.items.includes("@src/main.ts"));
+    assert.equal(fuzzyMention?.items[0], "@src/main.ts");
     const rangedMention = "@src/ma#12-18";
     assert.ok(controller.compute(rangedMention, rangedMention.length)?.items.includes("@src/main.ts#12-18"));
     const image = controller.compute("/image assets/lo", 16);
