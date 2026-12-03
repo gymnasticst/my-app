@@ -228,6 +228,38 @@ test("serve: headless API authenticates, runs a prompt and lists sessions", asyn
   assert.match(createdProtocolSessionBody.data.id, /^ses/);
   assert.equal(createdProtocolSessionBody.data.title, "OpenCode protocol session");
 
+  const inboxOnlyPrompt = await fetch(`${server.url}/api/session/${createdProtocolSessionBody.data.id}/prompt`, {
+    method: "POST",
+    headers: { ...auth, "content-type": "application/json" },
+    body: JSON.stringify({ text: "store this for later", resume: false }),
+  });
+  assert.equal(inboxOnlyPrompt.status, 200);
+  const inboxOnlyBody = await inboxOnlyPrompt.json() as { data: { id: string; delivery: string } };
+  assert.equal(inboxOnlyBody.data.delivery, "steer");
+
+  const pendingInbox = await fetch(`${server.url}/api/session/${createdProtocolSessionBody.data.id}/inbox`, { headers: auth });
+  const pendingInboxBody = await pendingInbox.json() as { data: Array<{ id: string; payload: { text: string }; delivery: string }> };
+  assert.equal(pendingInboxBody.data.length, 1);
+  assert.equal(pendingInboxBody.data[0]?.payload.text, "store this for later");
+
+  const changeInboxDelivery = await fetch(`${server.url}/api/session/${createdProtocolSessionBody.data.id}/inbox/${inboxOnlyBody.data.id}`, {
+    method: "PATCH",
+    headers: { ...auth, "content-type": "application/json" },
+    body: JSON.stringify({ delivery: "queue" }),
+  });
+  assert.equal(changeInboxDelivery.status, 204);
+
+  const queuedInbox = await fetch(`${server.url}/api/session/${createdProtocolSessionBody.data.id}/inbox`, { headers: auth });
+  const queuedInboxBody = await queuedInbox.json() as { data: Array<{ delivery: string }> };
+  assert.equal(queuedInboxBody.data[0]?.delivery, "queue");
+
+  const cancelInbox = await fetch(`${server.url}/api/session/${createdProtocolSessionBody.data.id}/inbox/${inboxOnlyBody.data.id}`, {
+    method: "DELETE",
+    headers: auth,
+  });
+  assert.equal(cancelInbox.status, 204);
+  assert.equal(store.listMessages(createdProtocolSessionBody.data.id).length, 0);
+
   const deletedProtocolSession = await fetch(`${server.url}/api/session/${createdProtocolSessionBody.data.id}`, {
     method: "DELETE",
     headers: auth,
