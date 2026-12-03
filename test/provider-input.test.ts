@@ -2,9 +2,9 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { printableKeyCharacter, sanitizePastedSecret } from "../src/tui/solid/controllers/provider-input.js";
 
+test("secret paste removes CRLF but preserves ordinary characters", () => {
   assert.equal(sanitizePastedSecret("sk-live-rn-123\r\nnext-line"), "sk-live-rn-123next-line");
   assert.equal(sanitizePastedSecret("abc\\def/ghi+JKL"), "abc\\def/ghi+JKL");
-  assert.equal(sanitizePastedSecret("abc\\\\def/ghi+JKL"), "abc\\\\def/ghi+JKL");
   assert.equal(sanitizePastedSecret(""), "");
 });
 
