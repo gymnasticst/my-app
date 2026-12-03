@@ -29,7 +29,7 @@ Do not bump the version for every small internal commit. Group coherent changes 
 4. Review the diff and verify that no legacy runtime path has been reintroduced.
 5. Update `package.json`, lockfile, changelog/release notes and user-facing version references together.
 6. Create an annotated Git tag `vX.Y.Z` pointing to the verified commit.
-7. Publish a GitHub Release for that tag with user-facing notes, migration notes and known limitations.
+7. Let `.github/workflows/release.yml` rerun release qualification and publish the GitHub Release for that tag with generated notes; add migration notes and known limitations where needed.
 8. Verify the release asset/tag and test installation/upgrade from the published release.
 
 A release must never be created from an unverified or failing commit. If a platform
