@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.6.0] - 2026-12-03
+
+### Added
+- Added the OpenCode-derived Session Projector service for replaying ordered durable session events.
+- Added projection rebuild for session creation and rename events.
+- Added a recovery regression test that corrupts the session projection, replays its event log, verifies metadata restoration and confirms persisted messages are not deleted.
+- Added explicit event projection coverage and remaining gaps to the OpenCode parity ledger.
+
+### Verification
+- GitHub Actions CI passed: typecheck, full test suite, build, installer validation, public archive installation and uninstall.
+- CodeQL JavaScript/TypeScript and Actions analyses passed.
+- Current projector supports the implemented create/rename event inventory; remaining session event types, projection versioning and full event-sourced runtime integration are not yet complete.
+
 ## [0.5.0] - 2026-12-03
 
 ### Added
