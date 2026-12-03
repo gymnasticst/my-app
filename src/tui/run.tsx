@@ -90,7 +90,8 @@ export async function runTui(options: TuiOptions): Promise<number> {
       targetFps: 30,
       maxFps: 60,
     });
-    clipboard = createTuiClipboard(renderer);
+    const activeClipboard = createTuiClipboard(renderer);
+    clipboard = activeClipboard;
 
     await render(
       () => (
@@ -109,7 +110,7 @@ export async function runTui(options: TuiOptions): Promise<number> {
           updateCheck={updateCheck}
           agentRuntime={initialized.runtime}
           permissionQueue={initialized.permissionQueue}
-          clipboard={clipboard}
+          clipboard={activeClipboard}
         />
       ),
       renderer,
