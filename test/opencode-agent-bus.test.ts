@@ -1,4 +1,7 @@
 import assert from "node:assert/strict";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import test from "node:test";
 import { Effect } from "effect";
 import * as AgentDomain from "../packages/core/src/agent.js";
@@ -87,4 +90,26 @@ test("event bus persists durable publications and exposes an ordered replay snap
   });
 
   await Effect.runPromise(Effect.provide(program, BusDomain.layer()));
+});
+
+test("bus durable log survives service-layer restart when configured with a database path", async (t) => {
+  const directory = mkdtempSync(join(tmpdir(), "codeagent-bus-restart-"));
+  const path = join(directory, "bus.sqlite");
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const sessionID = SessionID.create();
+
+  const publish = Effect.gen(function* () {
+    const bus = yield* BusDomain.Service;
+    yield* bus.publish(SessionEvent.Renamed, { sessionID, title: "Durable across restart" });
+  });
+  await Effect.runPromise(Effect.provide(publish, BusDomain.layer({ path })));
+
+  const replay = Effect.gen(function* () {
+    const bus = yield* BusDomain.Service;
+    const result = yield* bus.readLog({ aggregateID: sessionID });
+    assert.equal(result.events.length, 1);
+    assert.equal(result.events[0]?.data.title, "Durable across restart");
+    assert.equal(result.synced.seq, 0);
+  });
+  await Effect.runPromise(Effect.provide(replay, BusDomain.layer({ path })));
 });
