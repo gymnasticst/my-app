@@ -36,10 +36,9 @@ function dependencies(input: {
       select: (id?: Agent.ID) => Effect.succeed({ id: id ?? agentID, info: input.agent }),
     } as Pick<Agent.Interface, "select">,
     models: {
-      get: (provider: ProviderSchema.ID, id: Model.ID) =>
-        Effect.succeed(catalog.get(`${provider}/${id}`)),
+      available: () => Effect.succeed(input.models ?? []),
       default: () => Effect.succeed(input.fallback),
-    } as Pick<Model.Interface, "get" | "default">,
+    } as Pick<Model.Interface, "available" | "default">,
   };
 }
 
