@@ -25,11 +25,11 @@ export function SessionTabsBar(props: {
   const layout = createMemo(() => adaptiveSessionTabLayout(
     props.sessions.map((session) => ({ sessionID: session.id, title: session.title })),
     props.activeSessionId,
-    Math.max(1, (props.width ?? 80) - 9),
+    Math.max(1, (props.width ?? 80) - 5 - (props.canReopen ? 4 : 0)),
   ));
 
   return (
-    <box height={1} flexDirection="row" gap={2} paddingLeft={1} paddingRight={1} overflow="hidden">
+    <box height={1} flexDirection="row" gap={0} paddingLeft={1} paddingRight={1} overflow="hidden">
       <Show when={layout().before > 0}>
         <text fg={props.colors.dim} wrapMode="none">‹{layout().before}</text>
       </Show>
