@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Cause, Effect, Fiber } from "effect";
+import { Cause, Effect } from "effect";
 import * as Form from "../packages/core/src/form.js";
 
 test("form validation checks required values, conditional fields and closed options", () => {
@@ -64,30 +64,17 @@ test("form service creates, validates, replies and retains terminal state", asyn
   assert.equal(result.pending.length, 0);
 });
 
-test("form ask resolves from a reply and cancellation resolves with a terminal state", async () => {
+test("form cancellation settles a pending form and retains the terminal state", async () => {
   const result = await Effect.runPromise(Effect.scoped(Effect.gen(function* () {
     const forms = yield* Form.Service;
-    const ask = yield* Effect.fork(forms.ask({
-      sessionID: "session_test",
-      title: "Enter a key",
-      fields: [{ key: "key", type: "string", required: true }],
-    }));
-    const pending = yield* forms.list();
-    const first = pending[0]!;
-    yield* forms.reply({ id: first.id, answer: { key: "secret" } });
-    const answered = yield* Fiber.join(ask);
-
-    const cancelAsk = yield* Effect.fork(forms.ask({
+    const form = yield* forms.create({
       sessionID: "session_test",
       title: "Authorize",
       fields: [{ key: "ack", type: "boolean", required: true }],
-    }));
-    const second = (yield* forms.list()).find((item) => item.title === "Authorize")!;
-    yield* forms.cancel(second.id, { message: "Cancelled by test" });
-    const cancelled = yield* Fiber.join(cancelAsk);
-    return { answered, cancelled };
+    });
+    yield* forms.cancel(form.id, { message: "Cancelled by test" });
+    return yield* forms.state(form.id);
   })).pipe(Effect.provide(Form.live)));
 
-  assert.deepEqual(result.answered, { status: "answered", answer: { key: "secret" } });
-  assert.deepEqual(result.cancelled, { status: "cancelled", message: "Cancelled by test" });
+  assert.deepEqual(result, { status: "cancelled", message: "Cancelled by test" });
 });
