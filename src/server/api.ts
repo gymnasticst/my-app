@@ -12,6 +12,7 @@ import { VERSION } from "../brand.js";
 import { CodeAgentError, errorMessage, isCodeAgentError } from "../util/errors.js";
 import { createLogger } from "../util/log.js";
 import { handleOpenCodeSessionApi } from "./opencode/session-api.js";
+import { handleOpenCodeModelProviderApi } from "./opencode/model-provider-api.js";
 
 const log = createLogger("server");
 const BODY_LIMIT = 2 * 1024 * 1024;
@@ -157,6 +158,22 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
         sendJson(res, 401, { error: "Unauthorized", code: "AUTH" });
         return;
       }
+    }
+
+    const modelProviderResponse = handleOpenCodeModelProviderApi({
+      method: req.method ?? "GET",
+      url,
+      directory,
+      providers: registry,
+      config,
+    });
+    if (modelProviderResponse) {
+      res.writeHead(modelProviderResponse.status, {
+        "content-type": modelProviderResponse.headers.get("content-type") ?? "application/json; charset=utf-8",
+        "cache-control": modelProviderResponse.headers.get("cache-control") ?? "no-store",
+      });
+      res.end(Buffer.from(await modelProviderResponse.arrayBuffer()));
+      return;
     }
 
     const openCodeResponse = handleOpenCodeSessionApi({
