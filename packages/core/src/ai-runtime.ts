@@ -14,8 +14,31 @@ export interface Client {
   readonly dispose?: () => void | Promise<void>;
 }
 
+export interface EffectAPI {
+  readonly Message: {
+    readonly make: (input: Record<string, unknown>) => unknown;
+    readonly tool: (part: unknown) => unknown;
+    readonly system: (text: string) => unknown;
+    readonly effort: (input?: Record<string, unknown>) => unknown;
+  };
+  readonly Media: {
+    readonly base64: (data: string, mime: string) => unknown;
+  };
+  readonly ReasoningEfforts: readonly string[];
+  readonly ToolCallPart: {
+    readonly make: (input: Record<string, unknown>) => unknown;
+  };
+  readonly ToolResultPart: {
+    readonly make: (input: Record<string, unknown>) => unknown;
+  };
+  readonly TextPart: {
+    readonly make: (text: string) => unknown;
+  };
+}
+
 export interface Module {
   readonly make: () => Client;
+  readonly effect?: EffectAPI;
 }
 
 export class LoadError extends Error {
@@ -35,6 +58,7 @@ export class StreamError extends Error {
 }
 
 export interface Interface {
+  readonly effect?: EffectAPI;
   readonly stream: (request: unknown, options?: unknown) => Stream.Stream<unknown, StreamError>;
 }
 
@@ -111,6 +135,7 @@ export const layer = (options: {
         (value) => Effect.promise(() => Promise.resolve(value.dispose?.())),
       );
       return Service.of({
+        effect: module.effect,
         stream: (request, streamOptions) =>
           Stream.fromAsyncIterable(client.stream(request, streamOptions), (cause) =>
             new StreamError(cause instanceof Error ? cause.message : String(cause), { cause }),
