@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.5.0] - 2026-12-03
+
+### Added
+- Added the OpenCode-derived Session History service with latest/local/model-scoped compaction boundaries.
+- Added transcript loading, settled-prefix previews, synthetic-message lookup, incomplete-assistant detection and first-user-message lookup.
+- Added SQLite reopen tests proving that session metadata, ordered messages and aggregate event versions survive a database restart.
+- Added typed service composition so Session History operates on the new Session Store instead of the legacy session database.
+
+### Verification
+- GitHub Actions CI passed: typecheck, full test suite, build, installer validation, public archive installation and uninstall.
+- CodeQL JavaScript/TypeScript and Actions analyses passed.
+- Known parity gaps remain: native provider-window replay, assistant part/blob hydration, cursor pagination, full session projector, fork/revert, compaction execution and production bootstrap integration.
+
 ## [0.4.0] - 2026-12-03
 
 ### Added
