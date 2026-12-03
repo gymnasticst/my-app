@@ -37,6 +37,7 @@ export interface Interface {
   /** Captures a stable watermark and returns every event after the cursor through that watermark. */
   readonly read: (input: { readonly aggregateID: string; readonly after?: number }) => Effect.Effect<ReadResult>;
   readonly latest: (aggregateID: string) => Effect.Effect<number>;
+  readonly getByID: (id: Event.ID) => Effect.Effect<Event.Payload | undefined>;
   readonly close: () => Effect.Effect<void>;
 }
 
@@ -179,6 +180,31 @@ export const layer = (options: Options = {}) =>
           return result;
         });
 
+      const getByID: Interface["getByID"] = (id) =>
+        Effect.sync(() => {
+          const row = db.prepare(
+            "SELECT id, aggregate_id, seq, type, version, created, payload FROM event_log WHERE id = ?",
+          ).get(id) as {
+            id: string; aggregate_id: string; seq: number; type: string;
+            version: number; created: number; payload: string;
+          } | undefined;
+          if (!row) return undefined;
+          const definition = durable.get(Event.versionedType(row.type, row.version));
+          if (!definition) throw new Error(`Unknown durable event schema ${row.type}@${row.version}`);
+          const data = Schema.decodeUnknownSync(definition.data)(JSON.parse(row.payload));
+          return {
+            id: Event.ID.make(row.id),
+            created: row.created,
+            type: definition.type,
+            durable: {
+              aggregateID: row.aggregate_id,
+              seq: Event.Seq.make(row.seq),
+              version: Event.Version.make(row.version),
+            },
+            data,
+          } as Event.Payload;
+        });
+
       const close = () => Effect.sync(() => {
         if (closed) return;
         closed = true;
@@ -186,6 +212,6 @@ export const layer = (options: Options = {}) =>
       });
 
       yield* Effect.addFinalizer(close);
-      return Service.of({ append, read, latest, close });
+      return Service.of({ append, read, latest, getByID, close });
     }),
   );
