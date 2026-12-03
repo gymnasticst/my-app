@@ -29,6 +29,8 @@ function dependencies(input: {
   readonly agent?: AgentSchema.Info;
   readonly models?: readonly Model.Info[];
   readonly fallback?: Model.Info;
+  readonly hook?: (model: ModelSchema.Ref) => ModelSchema.Ref;
+  readonly resolve?: (ref: ModelSchema.Ref) => { readonly source: "override"; readonly id: Model.ID } | undefined;
 }) {
   return {
     agents: {
@@ -36,8 +38,20 @@ function dependencies(input: {
     } as Pick<Agent.Interface, "select">,
     models: {
       available: () => Effect.succeed((input.models ?? []).filter((model) => model.enabled)),
-      default: () => Effect.succeed(input.fallback),
-    } as Pick<Model.Interface, "available" | "default">,
+    } as Pick<Model.Interface, "available">,
+    resolver: {
+      fallback: () => Effect.succeed(input.fallback),
+      resolveModel: (model: Model.Info, variant?: Model.VariantID) =>
+        Effect.succeed({ source: "selected" as const, id: model.id, variant }),
+      resolve: (ref: ModelSchema.Ref) => Effect.succeed(input.resolve?.(ref)),
+    },
+    hooks: {
+      trigger: (
+        _namespace: "session",
+        _name: "experimental.model.resolve",
+        hookInput: { readonly model: ModelSchema.Ref },
+      ) => Effect.succeed({ model: input.hook?.(hookInput.model) ?? hookInput.model }),
+    },
   };
 }
 
@@ -112,4 +126,60 @@ test("disabled explicit models are unavailable even when present in the provider
   const result = await Effect.runPromise(Effect.exit(selector.select(session("ses_model_disabled", { model: ref }))));
   assert.equal(result._tag, "Failure");
   if (result._tag === "Failure") assert.ok(Cause.squash(result.cause) instanceof SessionRunnerModel.ModelUnavailableError);
+});
+
+test("model resolve hook uses the selected provider runtime when the reference is unchanged", async () => {
+  const providerID = ProviderSchema.ID.make("openai");
+  const model = ModelSchema.Info.default(providerID, Model.ID.make("gpt-4o"));
+  const ref = ModelSchema.Ref.make({ providerID, id: model.id, variant: Model.VariantID.make("fast") });
+  const selector = SessionRunnerModel.make(dependencies({ models: [model] }));
+
+  const resolved = await Effect.runPromise(selector.resolve(
+    session("ses_model_resolve_same", { model: ref }),
+    { kind: "prompt", agent: agentID },
+  ));
+  assert.deepEqual(resolved, { source: "selected", id: model.id, variant: ref.variant });
+});
+
+test("model resolve hook may select a hidden model from the same provider", async () => {
+  const providerID = ProviderSchema.ID.make("openai");
+  const selected = ModelSchema.Info.default(providerID, Model.ID.make("visible-model"));
+  const hidden = ModelSchema.Ref.make({ providerID, id: Model.ID.make("hidden-model") });
+  const selector = SessionRunnerModel.make(dependencies({
+    models: [selected],
+    hook: () => hidden,
+    resolve: (ref) => ({ source: "override", id: ref.id }),
+  }));
+
+  const resolved = await Effect.runPromise(selector.resolve(
+    session("ses_model_resolve_hidden"),
+    { kind: "prompt", agent: agentID },
+  ));
+  assert.deepEqual(resolved, { source: "override", id: hidden.id });
+});
+
+test("model resolve hook cannot switch providers or borrow their credentials", async () => {
+  const providerID = ProviderSchema.ID.make("openai");
+  const otherProvider = ProviderSchema.ID.make("anthropic");
+  const selected = ModelSchema.Info.default(providerID, Model.ID.make("visible-model"));
+  const crossProvider = ModelSchema.Ref.make({ providerID: otherProvider, id: Model.ID.make("secret-model") });
+  let resolverCalls = 0;
+  const selector = SessionRunnerModel.make(dependencies({
+    models: [selected],
+    hook: () => crossProvider,
+    resolve: (ref) => {
+      resolverCalls += 1;
+      return { source: "override", id: ref.id };
+    },
+  }));
+
+  const result = await Effect.runPromise(Effect.exit(selector.resolve(
+    session("ses_model_resolve_cross_provider"),
+    { kind: "prompt", agent: agentID },
+  )));
+  assert.equal(result._tag, "Failure");
+  assert.equal(resolverCalls, 0);
+  if (result._tag === "Failure") {
+    assert.ok(Cause.squash(result.cause) instanceof SessionRunnerModel.ModelUnavailableError);
+  }
 });
