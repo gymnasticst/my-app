@@ -147,6 +147,7 @@ test("model resolve hook may select a hidden model from the same provider", asyn
   const hidden = ModelSchema.Ref.make({ providerID, id: Model.ID.make("hidden-model") });
   const selector = SessionRunnerModel.make(dependencies({
     models: [selected],
+    fallback: selected,
     hook: () => hidden,
     resolve: (ref) => ({ source: "override", id: ref.id }),
   }));
@@ -166,6 +167,7 @@ test("model resolve hook cannot switch providers or borrow their credentials", a
   let resolverCalls = 0;
   const selector = SessionRunnerModel.make(dependencies({
     models: [selected],
+    fallback: selected,
     hook: () => crossProvider,
     resolve: (ref) => {
       resolverCalls += 1;
