@@ -15,8 +15,8 @@ test("model runtime resolves the provider model and attaches it to the upstream 
   let request: unknown;
   const runtime = ModelRuntime.make({
     resolver: {
-      resolve: () => Effect.succeed(languageModel),
-      resolveModel: () => Effect.succeed(languageModel),
+      resolve: () => Effect.succeed(resolved),
+      resolveModel: () => Effect.succeed(resolved),
       fallback: () => Effect.succeed(undefined),
     },
     ai: {
