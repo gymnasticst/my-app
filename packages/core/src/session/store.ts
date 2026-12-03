@@ -204,7 +204,7 @@ export const layer = (options: Options = {}) =>
 
         const recordEvent: Interface["recordEvent"] = (definition, input) =>
           Effect.gen(function* () {
-            const data = Schema.decodeUnknownSync(definition.data)(input);
+            const data = Schema.decodeUnknownSync(definition.data)(input) as Event.Data<D>;
             const sessionID = (data as { sessionID: Session.ID }).sessionID;
             const event = transaction(() =>
               persistEvent({ aggregateID: sessionID, type: definition.type, data }),
