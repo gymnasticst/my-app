@@ -3,6 +3,9 @@ import test from "node:test";
 import { Schema } from "effect";
 import { Event } from "../packages/schema/src/event.js";
 import { SessionID } from "../packages/schema/src/session-id.js";
+import { Location } from "../packages/schema/src/location.js";
+import { ProjectID } from "../packages/schema/src/project-id.js";
+import { WorkspaceID } from "../packages/schema/src/workspace-id.js";
 
 const SessionCreatedV1 = Event.durable({
   type: "session.created",
@@ -93,4 +96,18 @@ test("session identifiers use OpenCode's prefixed descending identifiers", () =>
   assert.match(first, /^ses_/);
   assert.match(second, /^ses_/);
   assert.ok(first >= second);
+});
+
+test("location references validate OpenCode project and workspace identifiers", () => {
+  const workspaceID = WorkspaceID.create();
+  const location = Schema.decodeUnknownSync(Location.Ref)({
+    directory: "/project",
+    workspaceID,
+  });
+
+  assert.equal(ProjectID.global, "global");
+  assert.equal(location.directory, "/project");
+  assert.equal(location.workspaceID, workspaceID);
+  assert.equal(WorkspaceID.ascending(workspaceID), workspaceID);
+  assert.throws(() => Schema.decodeUnknownSync(WorkspaceID)("invalid"));
 });
