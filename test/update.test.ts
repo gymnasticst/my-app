@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import test from "node:test";
 import { checkForUpdates } from "../src/util/update-check.js";
+import { VERSION } from "../src/brand.js";
 
 test("startup update check fetches the latest version and caches it for 24 hours", async (t) => {
   const directory = mkdtempSync(join(tmpdir(), "codeagent-update-"));
@@ -54,4 +55,10 @@ test("startup update check refreshes an expired cache", async (t) => {
   assert.equal(requests, 2);
   assert.equal(refreshed?.latestVersion, "0.4.0");
   assert.equal(refreshed?.updateAvailable, true);
+});
+
+
+test("runtime version is read from the package manifest", () => {
+  const manifest = JSON.parse(readFileSync(join(process.cwd(), "package.json"), "utf8")) as { version: string };
+  assert.equal(VERSION, manifest.version);
 });
