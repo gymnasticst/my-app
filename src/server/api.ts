@@ -169,7 +169,7 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
       url,
       ...(req.method === "POST" || req.method === "PATCH" ? { body: await readBody(req) } : {}),
       directory,
-      serverUrl: `http://${urlHostForProtocol(host)}:${options.port ?? 4096}`,
+      serverUrl: url.origin,
       version: VERSION,
       store,
       providers: registry,
