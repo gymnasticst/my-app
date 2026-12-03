@@ -22,6 +22,17 @@ export interface ListOptions {
   readonly limit?: number;
 }
 
+export interface MessagesInput {
+  readonly sessionID: Session.ID;
+  readonly limit?: number;
+  readonly order?: "asc" | "desc";
+  readonly type?: SessionMessage.Info["type"];
+  readonly cursor?: {
+    readonly id: SessionMessage.ID;
+    readonly direction: "previous" | "next";
+  };
+}
+
 export interface StoredEvent {
   readonly id: string;
   readonly aggregateID: string;
@@ -41,7 +52,7 @@ export interface Interface {
     sessionID: Session.ID,
     message: SessionMessage.Info,
   ) => Effect.Effect<SessionMessage.Info>;
-  readonly messages: (sessionID: Session.ID) => Effect.Effect<SessionMessage.Info[]>;
+  readonly messages: (input: MessagesInput) => Effect.Effect<SessionMessage.Info[]>;
   readonly events: (sessionID: Session.ID) => Effect.Effect<StoredEvent[]>;
   readonly recordEvent: <D extends Event.Definition>(
     definition: D,
@@ -306,10 +317,34 @@ export const layer = (options: Options = {}) =>
             return message;
           });
 
-        const messages: Interface["messages"] = (sessionID) =>
-          Effect.sync(() => db.prepare(
-            "SELECT payload FROM session_messages WHERE session_id = ? ORDER BY sequence ASC",
-          ).all(sessionID).map((row) => decodeMessageFromStorage(JSON.parse((row as { payload: string }).payload))));
+        const messages: Interface["messages"] = (input) =>
+          Effect.sync(() => {
+            const direction = input.cursor?.direction ?? "next";
+            const requestedOrder = input.order ?? "desc";
+            const order = direction === "previous"
+              ? requestedOrder === "asc" ? "desc" : "asc"
+              : requestedOrder;
+            const anchor = input.cursor
+              ? db.prepare("SELECT sequence FROM session_messages WHERE session_id = ? AND id = ?").get(input.sessionID, input.cursor.id) as { sequence: number } | undefined
+              : undefined;
+            if (input.cursor && !anchor) return [];
+            const conditions = ["session_id = ?"];
+            const parameters: (string | number)[] = [input.sessionID];
+            if (anchor) {
+              conditions.push(order === "asc" ? "sequence > ?" : "sequence < ?");
+              parameters.push(anchor.sequence);
+            }
+            if (input.type !== undefined) {
+              conditions.push("json_extract(payload, '$.type') = ?");
+              parameters.push(input.type);
+            }
+            const limit = input.limit === undefined ? undefined : Math.max(1, Math.min(500, Math.floor(input.limit)));
+            const statement = `SELECT payload FROM session_messages WHERE ${conditions.join(" AND ")} ORDER BY sequence ${order.toUpperCase()}${limit === undefined ? "" : " LIMIT ?"}`;
+            if (limit !== undefined) parameters.push(limit);
+            const rows = db.prepare(statement).all(...parameters) as { payload: string }[];
+            const decoded = rows.map((row) => decodeMessageFromStorage(JSON.parse(row.payload)));
+            return direction === "previous" ? decoded.reverse() : decoded;
+          });
 
         const events: Interface["events"] = (sessionID) =>
           Effect.sync(() => readEvents(db, sessionID));
