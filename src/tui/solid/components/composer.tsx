@@ -158,14 +158,19 @@ export function PromptComposer(props: {
           if (props.disabled) return;
           // Match OpenCode's IME boundary: defer twice so the terminal has
           // committed the final composed character before reading plainText.
+          // Keep the event-time value as a fallback because some OpenTUI versions
+          // clear the textarea immediately after dispatching submit.
+          const eventValue = input?.plainText ?? props.value ?? "";
           if (submitTimer !== undefined) clearTimeout(submitTimer);
           if (imeSubmitTimer !== undefined) clearTimeout(imeSubmitTimer);
           submitTimer = setTimeout(() => {
             submitTimer = undefined;
+            const afterFirstDeferral = input?.plainText ?? "";
             imeSubmitTimer = setTimeout(() => {
               imeSubmitTimer = undefined;
               if (disposed || props.disabled) return;
-              props.onSubmit?.(input?.plainText ?? props.value ?? "");
+              const committedValue = input?.plainText ?? "";
+              props.onSubmit?.(committedValue || afterFirstDeferral || eventValue);
             }, 0);
           }, 0);
         }}
