@@ -15,6 +15,8 @@ function findLegacyBrand(directory: string): string[] {
       continue;
     }
     if (!entry.isFile()) continue;
+    const path = relative(root, join(directory, entry.name));
+    if (path === "test/branding.test.ts") continue;
     if (readFileSync(join(directory, entry.name), "utf8").toLowerCase().includes(legacyBrand)) {
       matches.push(relative(root, join(directory, entry.name)));
     }
