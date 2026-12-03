@@ -1,0 +1,191 @@
+/**
+ * Durable aggregate event log ported from OpenCode's event/bus boundary.
+ * Upstream revision: 0d7474c9f4cbbb155638dc2bcd39d1b85d08c849.
+ *
+ * This service owns ordered, versioned event persistence and replay snapshots.
+ * Live PubSub delivery and transactional domain projectors are intentionally
+ * composed by the Bus/application layer rather than hidden in this store.
+ * Copyright (c) 2025 opencode; MIT License. See repository NOTICE.
+ */
+import { DatabaseSync } from "node:sqlite";
+import { Context, Effect, Layer, Schema } from "effect";
+import { DurableEventManifest } from "../../../schema/src/durable-event-manifest.js";
+import { Event } from "../../../schema/src/event.js";
+import { EventLog } from "../../../schema/src/event-log.js";
+
+export interface Stored {
+  readonly id: Event.ID;
+  readonly aggregateID: string;
+  readonly seq: Event.Seq;
+  readonly type: string;
+  readonly created: number;
+  readonly version: Event.Version;
+  readonly data: unknown;
+}
+
+export interface ReadResult {
+  readonly events: ReadonlyArray<Event.Payload>;
+  readonly synced: EventLog.Synced;
+}
+
+export interface Interface {
+  readonly append: <D extends Event.DurableDefinition>(
+    definition: D,
+    data: Event.Data<D>,
+    options?: { readonly id?: Event.ID; readonly created?: number },
+  ) => Effect.Effect<Event.Payload<D>>;
+  /** Captures a stable watermark and returns every event after the cursor through that watermark. */
+  readonly read: (input: { readonly aggregateID: string; readonly after?: number }) => Effect.Effect<ReadResult>;
+  readonly latest: (aggregateID: string) => Effect.Effect<number>;
+  readonly close: () => Effect.Effect<void>;
+}
+
+export class Service extends Context.Service<Service, Interface>()("@codeagent/DurableEventLog") {}
+
+export interface Options {
+  readonly path?: string;
+}
+
+const schema = `
+PRAGMA journal_mode = WAL;
+PRAGMA busy_timeout = 5000;
+CREATE TABLE IF NOT EXISTS event_log_sequences (
+  aggregate_id TEXT PRIMARY KEY,
+  seq INTEGER NOT NULL CHECK (seq >= 0)
+);
+CREATE TABLE IF NOT EXISTS event_log (
+  id TEXT PRIMARY KEY,
+  aggregate_id TEXT NOT NULL,
+  seq INTEGER NOT NULL CHECK (seq >= 0),
+  type TEXT NOT NULL,
+  version INTEGER NOT NULL CHECK (version >= 1),
+  created INTEGER NOT NULL,
+  payload TEXT NOT NULL,
+  UNIQUE (aggregate_id, seq)
+);
+CREATE INDEX IF NOT EXISTS event_log_aggregate_sequence
+  ON event_log(aggregate_id, seq);
+`;
+
+const durable = DurableEventManifest.Durable;
+
+export const layer = (options: Options = {}) =>
+  Layer.effect(
+    Service,
+    Effect.gen(function* () {
+      const db = yield* Effect.sync(() => {
+        const database = new DatabaseSync(options.path ?? ":memory:");
+        database.exec(schema);
+        return database;
+      });
+      let closed = false;
+
+      const transaction = <A>(run: () => A): A => {
+        db.exec("BEGIN IMMEDIATE");
+        try {
+          const result = run();
+          db.exec("COMMIT");
+          return result;
+        } catch (cause) {
+          try { db.exec("ROLLBACK"); } catch { /* retain the original error */ }
+          throw cause;
+        }
+      };
+
+      const append: Interface["append"] = (definition, input, appendOptions) =>
+        Effect.sync(() => {
+          const registered = durable.get(definition.type);
+          if (!registered || registered.durable.version !== definition.durable.version) {
+            throw new Error(`Durable event definition is not registered: ${definition.type}@${definition.durable.version}`);
+          }
+          const data = Schema.decodeUnknownSync(definition.data)(input);
+          const aggregateID = (data as Record<string, unknown>)[definition.durable.aggregate];
+          if (typeof aggregateID !== "string" || aggregateID.length === 0) {
+            throw new Error(`Durable event ${definition.type} requires string aggregate field ${definition.durable.aggregate}`);
+          }
+          const encoded = Schema.encodeUnknownSync(definition.data)(data);
+          const id = appendOptions?.id ?? Event.ID.create();
+          const created = appendOptions?.created ?? Date.now();
+          const version = Event.Version.make(definition.durable.version);
+          const result = transaction(() => {
+            const row = db.prepare("SELECT seq FROM event_log_sequences WHERE aggregate_id = ?").get(aggregateID) as { seq: number } | undefined;
+            const seq = (row?.seq ?? -1) + 1;
+            db.prepare(
+              "INSERT INTO event_log (id, aggregate_id, seq, type, version, created, payload) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            ).run(id, aggregateID, seq, definition.type, definition.durable.version, created, JSON.stringify(encoded));
+            db.prepare(
+              "INSERT INTO event_log_sequences (aggregate_id, seq) VALUES (?, ?) ON CONFLICT(aggregate_id) DO UPDATE SET seq = excluded.seq",
+            ).run(aggregateID, seq);
+            return seq;
+          });
+          return {
+            id,
+            created,
+            type: definition.type,
+            durable: {
+              aggregateID,
+              seq: Event.Seq.make(result),
+              version,
+            },
+            data,
+          } as Event.Payload<typeof definition>;
+        });
+
+      const latest: Interface["latest"] = (aggregateID) =>
+        Effect.sync(() => {
+          const row = db.prepare("SELECT seq FROM event_log_sequences WHERE aggregate_id = ?").get(aggregateID) as { seq: number } | undefined;
+          return row?.seq ?? -1;
+        });
+
+      const read: Interface["read"] = (input) =>
+        Effect.sync(() => {
+          if (!input.aggregateID) throw new Error("aggregateID is required");
+          const after = input.after ?? -1;
+          if (!Number.isInteger(after) || after < -1) throw new Error("after must be an integer greater than or equal to -1");
+          const result = transaction(() => {
+            const row = db.prepare("SELECT seq FROM event_log_sequences WHERE aggregate_id = ?").get(input.aggregateID) as { seq: number } | undefined;
+            const watermark = row?.seq ?? -1;
+            const rows = db.prepare(
+              "SELECT id, aggregate_id, seq, type, version, created, payload FROM event_log WHERE aggregate_id = ? AND seq > ? AND seq <= ? ORDER BY seq ASC",
+            ).all(input.aggregateID, after, watermark) as Array<{
+              id: string; aggregate_id: string; seq: number; type: string;
+              version: number; created: number; payload: string;
+            }>;
+            const events = rows.map((row) => {
+              const definition = durable.get(row.type);
+              if (!definition || definition.durable.version !== row.version) {
+                throw new Error(`Unknown durable event schema ${row.type}@${row.version}`);
+              }
+              const data = Schema.decodeUnknownSync(definition.data)(JSON.parse(row.payload));
+              return {
+                id: Event.ID.make(row.id),
+                created: row.created,
+                type: definition.type,
+                durable: {
+                  aggregateID: row.aggregate_id,
+                  seq: Event.Seq.make(row.seq),
+                  version: Event.Version.make(row.version),
+                },
+                data,
+              } as Event.Payload;
+            });
+            const synced: EventLog.Synced = {
+              type: "log.synced",
+              aggregateID: input.aggregateID,
+              ...(watermark >= 0 ? { seq: Event.Seq.make(watermark) } : {}),
+            };
+            return { events, synced };
+          });
+          return result;
+        });
+
+      const close = () => Effect.sync(() => {
+        if (closed) return;
+        closed = true;
+        db.close();
+      });
+
+      yield* Effect.addFinalizer(close);
+      return Service.of({ append, read, latest, close });
+    }),
+  );
