@@ -87,12 +87,20 @@ test("session tab controller switches, creates, closes and reopens project sessi
     try {
       assert.deepEqual(tabs.openSessionIds(), [first.id, second.id]);
       assert.deepEqual(tabs.openTabs().map((tab) => tab.title), ["First", "Second"]);
+      tabs.moveSessionTab(second.id, 0);
+      assert.deepEqual(tabs.openSessionIds(), [second.id, first.id]);
+      tabs.moveSessionTab(second.id, 1);
+      assert.deepEqual(tabs.openSessionIds(), [first.id, second.id]);
 
       tabs.switchSession(second.id);
       assert.equal(session.activeSession?.id, second.id);
       assert.equal(queueClears, 1);
       assert.deepEqual(queuedPrompts(), []);
       assert.deepEqual(messages().map((message) => message.id), ["history"]);
+      tabs.navigateHistory(-1);
+      assert.equal(session.activeSession?.id, first.id);
+      tabs.navigateHistory(1);
+      assert.equal(session.activeSession?.id, second.id);
 
       setBusy(true);
       setQueuedPrompts([{ id: "queued-2", prompt: "queued during run", images: [] }]);
