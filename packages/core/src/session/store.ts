@@ -403,27 +403,32 @@ export const layer = (options: Options = {}) =>
                 if (promoted.session_id !== sessionID) throw new Error(`Inbox item ID conflict: ${id}`);
                 const message = decodeMessageFromStorage(JSON.parse(promoted.payload));
                 if (message.type !== item.type) throw new Error(`Inbox item ID conflict: ${id}`);
-                const promotedItem = message.type === "user"
-                  ? {
-                      type: "user" as const,
-                      delivery: item.delivery,
-                      payload: {
-                        text: message.text,
-                        files: message.files,
-                        agents: message.agents,
-                        skills: message.skills,
-                        ...(message.metadata ? { metadata: message.metadata } : {}),
-                      },
-                    }
-                  : {
-                      type: "synthetic" as const,
-                      delivery: item.delivery,
-                      payload: {
-                        text: message.text,
-                        ...(message.description ? { description: message.description } : {}),
-                        ...(message.metadata ? { metadata: message.metadata } : {}),
-                      },
-                    };
+                let promotedItem: SessionInbox.Item;
+                if (message.type === "user" && item.type === "user") {
+                  promotedItem = {
+                    type: "user",
+                    delivery: item.delivery,
+                    payload: {
+                      text: message.text,
+                      files: message.files,
+                      agents: message.agents,
+                      skills: message.skills,
+                      ...(message.metadata ? { metadata: message.metadata } : {}),
+                    },
+                  };
+                } else if (message.type === "synthetic" && item.type === "synthetic") {
+                  promotedItem = {
+                    type: "synthetic",
+                    delivery: item.delivery,
+                    payload: {
+                      text: message.text,
+                      ...(message.description ? { description: message.description } : {}),
+                      ...(message.metadata ? { metadata: message.metadata } : {}),
+                    },
+                  };
+                } else {
+                  throw new Error(`Inbox item ID conflict: ${id}`);
+                }
                 return {
                   kind: "existing",
                   info: decodeInboxInfo({
