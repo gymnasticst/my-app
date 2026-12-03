@@ -44,7 +44,7 @@ export interface Interface {
   /** Captures a stable watermark and returns every event after the cursor through that watermark. */
   readonly read: (input: { readonly aggregateID: string; readonly after?: number }) => Effect.Effect<ReadResult>;
   readonly latest: (aggregateID: string) => Effect.Effect<number>;
-  readonly getByID: (id: Event.ID) => Effect.Effect<Event.Payload | undefined>;
+  readonly getByID: (id: Event.ID) => Effect.Effect<Event.Payload | undefined>;\n  readonly claim: (aggregateID: string, ownerID: string) => Effect.Effect<void>;\n  readonly release: (aggregateID: string, ownerID?: string) => Effect.Effect<boolean>;\n  readonly owner: (aggregateID: string) => Effect.Effect<string | undefined>;\n  readonly remove: (aggregateID: string) => Effect.Effect<void>;
   readonly close: () => Effect.Effect<void>;
 }
 
@@ -260,6 +260,39 @@ export const layer = (options: Options = {}) =>
           } as Event.Payload;
         });
 
+      const claim: Interface["claim"] = (aggregateID, ownerID) =>
+        Effect.sync(() => transaction(() => {
+          if (!aggregateID || !ownerID) throw new Error("aggregateID and ownerID are required");
+          const current = db.prepare("SELECT owner_id FROM event_log_owners WHERE aggregate_id = ?").get(aggregateID) as { owner_id: string } | undefined;
+          if (current && current.owner_id !== ownerID) {
+            throw new Error(`Aggregate ${aggregateID} is already claimed by ${current.owner_id}`);
+          }
+          db.prepare(
+            "INSERT INTO event_log_owners (aggregate_id, owner_id, claimed_at) VALUES (?, ?, ?) ON CONFLICT(aggregate_id) DO UPDATE SET owner_id = excluded.owner_id, claimed_at = excluded.claimed_at",
+          ).run(aggregateID, ownerID, Date.now());
+        }));
+
+      const release: Interface["release"] = (aggregateID, ownerID) =>
+        Effect.sync(() => {
+          const result = ownerID === undefined
+            ? db.prepare("DELETE FROM event_log_owners WHERE aggregate_id = ?").run(aggregateID)
+            : db.prepare("DELETE FROM event_log_owners WHERE aggregate_id = ? AND owner_id = ?").run(aggregateID, ownerID);
+          return Number(result.changes) > 0;
+        });
+
+      const owner: Interface["owner"] = (aggregateID) =>
+        Effect.sync(() => {
+          const row = db.prepare("SELECT owner_id FROM event_log_owners WHERE aggregate_id = ?").get(aggregateID) as { owner_id: string } | undefined;
+          return row?.owner_id;
+        });
+
+      const remove: Interface["remove"] = (aggregateID) =>
+        Effect.sync(() => transaction(() => {
+          db.prepare("DELETE FROM event_log WHERE aggregate_id = ?").run(aggregateID);
+          db.prepare("DELETE FROM event_log_sequences WHERE aggregate_id = ?").run(aggregateID);
+          db.prepare("DELETE FROM event_log_owners WHERE aggregate_id = ?").run(aggregateID);
+        }));
+
       const close = () => Effect.sync(() => {
         if (closed) return;
         closed = true;
@@ -267,6 +300,6 @@ export const layer = (options: Options = {}) =>
       });
 
       yield* Effect.addFinalizer(close);
-      return Service.of({ append, appendBatch, read, latest, getByID, close });
+      return Service.of({ append, appendBatch, read, latest, getByID, claim, release, owner, remove, close });
     }),
   );
