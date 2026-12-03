@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Schema } from "effect";
-import { Artifact, Command, Config, Connection, Credential, Event, FileSystem, Form, InstallationEvent, Integration, LLM, Location, LocationEvent, LspEvent, Mcp, McpEvent, ModelCompatibility, Money, Permission, Plugin, Project, ProjectID, PromptInput, Provider, Pty, Question, ServerEvent, SessionError, SessionID, SessionStats, SessionStatusEvent, SessionTransfer, Shell, Skill, TokenUsage, TuiEvent, UsageLimits, Vcs, VcsEvent, Worktree, WorktreeEvent, Workspace, WorkspaceID } from "../packages/schema/src/index.js";
+import { Artifact, Command, Config, Connection, Credential, Event, FileSystem, Form, Goal, InstallationEvent, Integration, LLM, Location, LocationEvent, LspEvent, Mcp, McpEvent, ModelCompatibility, Money, Permission, PermissionV1, Plugin, Project, ProjectID, PromptInput, Provider, Pty, PtyTicket, Question, ServerEvent, SessionError, SessionID, SessionStats, SessionStatusEvent, SessionTransfer, SessionV1, Shell, Skill, TokenUsage, TuiEvent, UsageLimits, Vcs, VcsEvent, Worktree, WorktreeEvent, Workspace, WorkspaceID } from "../packages/schema/src/index.js";
 
 const SessionCreatedV1 = Event.durable({
   type: "session.created",
@@ -380,4 +380,33 @@ test("configuration schema accepts the default empty configuration and typed ove
   assert.equal(configured.default_agent, "build");
   assert.equal(configured.update, "notify");
   assert.deepEqual(configured.skills, [".agents/skills"]);
+});
+
+test("goal and PTY ticket contracts validate runtime coordination payloads", () => {
+  const goal = Schema.decodeUnknownSync(Goal.State)({
+    id: "goal-1",
+    objective: "Complete the OpenCode runtime migration",
+    status: "active",
+    rounds: 1,
+    maxRounds: 10,
+    boot: "boot-1",
+    updatedAt: Date.now(),
+  });
+  assert.equal(goal.status, "active");
+  assert.throws(() => Schema.decodeUnknownSync(Goal.Status)("running"));
+
+  const ticket = Schema.decodeUnknownSync(PtyTicket.ConnectToken)({
+    ticket: "single-use-ticket",
+    expires_in: 30,
+  });
+  assert.equal(ticket.expires_in, 30);
+  assert.throws(() => Schema.decodeUnknownSync(PtyTicket.ConnectToken)({
+    ticket: "expired",
+    expires_in: 0,
+  }));
+});
+
+test("version-one permission and session schemas remain explicitly addressable", () => {
+  assert.ok(PermissionV1);
+  assert.ok(SessionV1);
 });
