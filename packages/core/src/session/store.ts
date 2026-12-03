@@ -42,6 +42,7 @@ export interface Interface {
   ) => Effect.Effect<SessionMessage.Info>;
   readonly messages: (sessionID: Session.ID) => Effect.Effect<SessionMessage.Info[]>;
   readonly events: (sessionID: Session.ID) => Effect.Effect<StoredEvent[]>;
+  readonly rebuild: (sessionID: Session.ID) => Effect.Effect<Session.Info | undefined>;
   readonly close: () => Effect.Effect<void>;
 }
 
@@ -276,7 +277,49 @@ export const layer = (options: Options = {}) =>
         const events: Interface["events"] = (sessionID) =>
           Effect.sync(() => readEvents(db, sessionID));
 
-        return Service.of({ create, get, list, rename, appendMessage, messages, events, close });
+        const rebuild: Interface["rebuild"] = (sessionID) =>
+          Effect.sync(() => transaction(() => {
+            let projection: Session.Info | undefined;
+            for (const event of readEvents(db, sessionID)) {
+              const data = event.data as Record<string, unknown>;
+              if (event.type === SessionEvent.Created.type) {
+                projection = decodeSession({
+                  id: data.sessionID,
+                  projectID: data.projectID,
+                  location: data.location,
+                  title: data.title,
+                  agent: data.agent,
+                  model: data.model,
+                  cost: 0,
+                  tokens: { input: 0, output: 0, reasoning: 0, cache: { read: 0, write: 0 } },
+                  time: { created: event.created, updated: event.created },
+                });
+                continue;
+              }
+              if (event.type === SessionEvent.Renamed.type && projection && typeof data.title === "string") {
+                projection = {
+                  ...projection,
+                  title: data.title,
+                  time: { ...projection.time, updated: DateTime.makeUnsafe(event.created) },
+                };
+              }
+            }
+            if (!projection) return undefined;
+            const created = DateTime.toEpochMillis(projection.time.created);
+            const updated = DateTime.toEpochMillis(projection.time.updated);
+            const payload = JSON.stringify(encodeSessionForStorage(projection));
+            const exists = db.prepare("SELECT 1 AS found FROM sessions WHERE id = ?").get(sessionID);
+            if (exists) {
+              db.prepare("UPDATE sessions SET project_id = ?, created_at = ?, updated_at = ?, payload = ? WHERE id = ?")
+                .run(projection.projectID, created, updated, payload, sessionID);
+            } else {
+              db.prepare("INSERT INTO sessions (id, project_id, created_at, updated_at, payload) VALUES (?, ?, ?, ?, ?)")
+                .run(sessionID, projection.projectID, created, updated, payload);
+            }
+            return projection;
+          }));
+
+        return Service.of({ create, get, list, rename, appendMessage, messages, events, rebuild, close });
       }),
     ),
     Bus.layer,
