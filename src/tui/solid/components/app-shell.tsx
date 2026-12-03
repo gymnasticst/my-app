@@ -36,6 +36,7 @@ export interface TuiAppShellProps {
   onCancel(): void;
   onClearQueue(): void;
   onPermissionAnswer(answer: PermissionAnswer): void;
+  onCompletionSelect(index: number): void;
   onDialogSelect(state: DialogState, item: DialogItem): void;
   onAuthCancel(): void;
   onNewSession(): void;
@@ -71,6 +72,7 @@ export function TuiAppShell(props: TuiAppShellProps) {
         homeComposer={props.homeComposer}
         homeShellMode={props.homeShellMode}
         sessionComposer={props.sessionComposer}
+        onCompletionSelect={props.onCompletionSelect}
         onSidebarWidthChange={props.onSidebarWidthChange}
         transcript={props.transcript}
         findQuery={props.findQuery}
