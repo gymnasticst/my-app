@@ -19,6 +19,13 @@ import * as Bus from "../bus.js";
 
 export interface ListOptions {
   readonly projectID?: Session.Info["projectID"];
+  readonly directory?: Session.Info["location"]["directory"];
+  readonly subpath?: Session.Info["subpath"];
+  readonly search?: string;
+  readonly parentID?: Session.ID | null;
+  readonly archived?: boolean;
+  readonly order?: "asc" | "desc";
+  readonly anchor?: Session.ListAnchor;
   readonly limit?: number;
 }
 
@@ -259,11 +266,39 @@ export const layer = (options: Options = {}) =>
 
         const list: Interface["list"] = (input = {}) =>
           Effect.sync(() => {
-            const limit = Math.max(1, Math.min(500, Math.floor(input.limit ?? 100)));
             const rows = input.projectID
-              ? db.prepare("SELECT payload FROM sessions WHERE project_id = ? ORDER BY updated_at DESC LIMIT ?").all(input.projectID, limit)
-              : db.prepare("SELECT payload FROM sessions ORDER BY updated_at DESC LIMIT ?").all(limit);
-            return rows.map((row) => decodeSession(JSON.parse((row as { payload: string }).payload)));
+              ? db.prepare("SELECT payload FROM sessions WHERE project_id = ?").all(input.projectID)
+              : db.prepare("SELECT payload FROM sessions").all();
+            const matches = rows
+              .map((row) => decodeSession(JSON.parse((row as { payload: string }).payload)))
+              .filter((session) => {
+                if (input.directory !== undefined && session.location.directory !== input.directory) return false;
+                if (input.subpath !== undefined && session.subpath !== input.subpath) return false;
+                if (input.search && !(session.title ?? "").toLocaleLowerCase().includes(input.search.toLocaleLowerCase())) return false;
+                if (input.parentID !== undefined && (session.parentID ?? null) !== input.parentID) return false;
+                if (input.archived !== undefined && (session.time.archived !== undefined) !== input.archived) return false;
+                return true;
+              });
+            const direction = input.anchor?.direction ?? "next";
+            const requestedOrder = input.order ?? "desc";
+            const order = direction === "previous"
+              ? requestedOrder === "asc" ? "desc" : "asc"
+              : requestedOrder;
+            matches.sort((left, right) => {
+              const time = DateTime.toEpochMillis(left.time.updated) - DateTime.toEpochMillis(right.time.updated);
+              const comparison = time || left.id.localeCompare(right.id);
+              return order === "asc" ? comparison : -comparison;
+            });
+            const anchored = input.anchor
+              ? matches.filter((session) => {
+                  const time = DateTime.toEpochMillis(session.time.updated);
+                  const comparison = time - input.anchor!.time || session.id.localeCompare(input.anchor!.id);
+                  return order === "asc" ? comparison > 0 : comparison < 0;
+                })
+              : matches;
+            const limit = input.limit === undefined ? undefined : Math.max(1, Math.min(500, Math.floor(input.limit)));
+            const page = limit === undefined ? anchored : anchored.slice(0, limit);
+            return direction === "previous" ? page.reverse() : page;
           });
 
         const rename: Interface["rename"] = (id, title) =>
