@@ -1,9 +1,10 @@
 /**
  * CodeAgent adaptation of the OpenCode event bus service boundary.
  * Upstream revision: 0d7474c9f4cbbb155638dc2bcd39d1b85d08c849
- * Durable publications now use the versioned SQLite aggregate log and can be
- * read back with a stable replay watermark. Live-follow subscriptions, location
- * routing, replay-to-live handoff and atomic domain projectors remain porting work.
+ * Durable publications use the versioned SQLite aggregate log, persist
+ * location/metadata references, enforce strict owner policies and support scoped
+ * location subscriptions. Full project/workspace routing and transactional
+ * domain projectors remain porting work.
  * Copyright (c) 2025 opencode; MIT License. See repository NOTICE.
  */
 import { Context, Effect, Layer, PubSub, Schema, Stream } from "effect";
