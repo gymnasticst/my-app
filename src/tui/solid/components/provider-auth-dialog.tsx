@@ -9,7 +9,7 @@ import { Dialog, DialogLayout } from "./dialog.js";
 import type { ThemeColors } from "../../themes.js";
 import { useDialog } from "../context/dialog.js";
 import { recordTuiTestState } from "../../test-state.js";
-import { sanitizePastedSecret } from "../controllers/provider-input.js";
+import { printableKeyCharacter, sanitizePastedSecret } from "../controllers/provider-input.js";
 
 /** Owns provider credential entry, secure persistence and model discovery. */
 export function ProviderAuthDialog(props: {
@@ -106,14 +106,7 @@ export function ProviderAuthDialog(props: {
     }
 
     if (!key.ctrl && !key.meta && !key.super && !key.hyper && !key.option) {
-      const character = key.sequence.length === 1
-        ? key.sequence
-        : key.name === "space"
-          ? " "
-          : key.name.length === 1
-            ? key.name
-            : "";
-      if (character && character >= " ") appendSecret(character);
+      appendSecret(printableKeyCharacter(key));
     }
   });
 
