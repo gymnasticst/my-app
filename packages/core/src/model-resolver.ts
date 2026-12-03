@@ -238,29 +238,36 @@ export function nativeCredentialSettings(
 }
 
 /** Production resolver bound to the live provider-backed model catalog. */
-const catalog = Layer.effect(
-  Service,
-  Effect.gen(function* () {
-    const models = yield* Model.Service;
-    const providers = yield* Provider.Service;
-    const integrations = yield* IntegrationRuntime.Service;
-    return Service.of(fromCatalog({
-      available: () => models.available(),
-      fallback: () => models.default(),
-      provider: providers.get,
-      credential: (integrationID) => Effect.flatMap(
-        integrations.connection.active(integrationID),
-        (connection) => connection
-          ? integrations.connection.resolve(connection)
-          : Effect.succeed(undefined),
-      ),
-    }));
-  }),
-);
+export const live = (options: {
+  readonly path?: string;
+  /** Injectable only at the package boundary so the complete catalog/credential composition is testable. */
+  readonly loadPackage?: (specifier: string) => Effect.Effect<ProviderPackage, Provider.LoadError>;
+} = {}) => {
+  const catalog = Layer.effect(
+    Service,
+    Effect.gen(function* () {
+      const models = yield* Model.Service;
+      const providers = yield* Provider.Service;
+      const integrations = yield* IntegrationRuntime.Service;
+      return Service.of(fromCatalog({
+        available: () => models.available(),
+        fallback: () => models.default(),
+        provider: providers.get,
+        credential: (integrationID) => Effect.flatMap(
+          integrations.connection.active(integrationID),
+          (connection) => connection
+            ? integrations.connection.resolve(connection)
+            : Effect.succeed(undefined),
+        ),
+        loadPackage: options.loadPackage,
+      }));
+    }),
+  );
 
-export const live = Layer.provideMerge(
-  catalog,
-  Layer.mergeAll(Model.live, IntegrationRuntime.live()),
-);
+  return Layer.provideMerge(
+    catalog,
+    Layer.mergeAll(Model.live, IntegrationRuntime.live({ path: options.path })),
+  );
+};
 
 export * as ModelResolver from "./model-resolver.js";
