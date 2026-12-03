@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { Effect, Schema } from "effect";
+import { Deferred, Effect, Schema } from "effect";
 import { Session } from "../packages/schema/src/session.js";
 import { SessionEvent } from "../packages/schema/src/session-event.js";
 import * as SessionStore from "../packages/core/src/session/store.js";
@@ -86,8 +86,13 @@ test("execution runtime resumes shutdown-retained claims after process restart",
   const firstRun = Effect.scoped(Effect.gen(function* () {
     const store = yield* SessionStore.Service;
     const session = yield* store.create(fixture("ses_runtime_resume"));
-    const runtime = yield* makeExecutionRuntime({ store, drain: () => Effect.never });
+    const draining = yield* Deferred.make<void>();
+    const runtime = yield* makeExecutionRuntime({
+      store,
+      drain: () => Deferred.succeed(draining, undefined).pipe(Effect.andThen(Effect.never)),
+    });
     yield* runtime.wake(session.id);
+    yield* Deferred.await(draining);
     assert.equal(yield* runtime.interrupt(session.id, "shutdown"), true);
     yield* runtime.awaitIdle(session.id);
     assert.deepEqual((yield* runtime.claims).map((claim) => claim.generation), [1]);
