@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { DateTime, Effect, Schema } from "effect";
+import { Effect, Schema } from "effect";
 import { Session } from "../packages/schema/src/session.js";
 import { SessionMessage } from "../packages/schema/src/session-message.js";
 import * as SessionHistory from "../packages/core/src/session/history.js";
 import * as SessionStore from "../packages/core/src/session/store.js";
 
-const timestamp = DateTime.makeUnsafe(1_700_000_000_000);
+const timestamp = 1_700_000_000_000;
 
 const session = () => Schema.decodeUnknownSync(Session.Info)({
   id: Session.ID.make("ses_history_recent"),
