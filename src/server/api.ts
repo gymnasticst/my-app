@@ -364,7 +364,11 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
         sendJson(res, 404, { name: "SessionNotFoundError", message: "Session not found" });
         return;
       }
-      await activeRunPromises.get(waitSessionId);
+      while (true) {
+        const pending = activeRunPromises.get(waitSessionId);
+        if (!pending) break;
+        await pending;
+      }
       res.writeHead(204);
       res.end();
       return;
