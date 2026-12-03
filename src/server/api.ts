@@ -310,7 +310,7 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
     }
 
     const promptSegments = path.split("/");
-    const isSessionRoute = promptSegments.length >= 4 && promptSegments[1] === "api" && promptSegments[2] === "session";
+    const isSessionRoute = path !== "/api/session/active" && promptSegments.length >= 4 && promptSegments[1] === "api" && promptSegments[2] === "session";
     const sessionId = isSessionRoute ? decodeURIComponent(promptSegments[3] ?? "") : "";
     const session = isSessionRoute ? store.getSession(sessionId) : undefined;
     if (isSessionRoute && (!session || !isSessionInDirectory(session.directory))) {
