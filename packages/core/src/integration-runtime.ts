@@ -15,6 +15,7 @@ import type { Form as FormSchema } from "../../schema/src/form.js";
 import * as Bus from "./bus.js";
 import * as CredentialStore from "./credential-store.js";
 import * as Form from "./form.js";
+import * as OAuthAttemptRuntime from "./oauth-attempt-runtime.js";
 
 export const ID = IntegrationSchema.ID;
 export type ID = IntegrationSchema.ID;
@@ -68,13 +69,14 @@ export interface Interface {
     readonly name: string;
     readonly metadata?: Readonly<Record<string, unknown>>;
     readonly methods: readonly Method[];
+    readonly implementations?: readonly OAuthAttemptRuntime.OAuthImplementation[];
   }) => Effect.Effect<void>;
   readonly unregister: (id: ID) => Effect.Effect<void>;
   readonly get: (id: ID) => Effect.Effect<Info | undefined>;
   readonly list: () => Effect.Effect<Info[]>;
   readonly connection: {
     readonly active: (integrationID: ID) => Effect.Effect<ConnectionSchema.Info | undefined>;
-    readonly resolve: (connection: ConnectionSchema.Info) => Effect.Effect<CredentialSchema.Value | undefined>;
+    readonly resolve: (connection: ConnectionSchema.Info) => Effect.Effect<CredentialSchema.Value | undefined, OAuthAttemptRuntime.AuthorizationError>;
     readonly key: (input: {
       readonly integrationID: ID;
       readonly key: string;
@@ -95,6 +97,22 @@ export interface Interface {
       readonly status: ConnectionSchema.Status | undefined;
     }) => Effect.Effect<void>;
   };
+    readonly oauth: {
+      readonly connect: (input: OAuthAttemptRuntime.ConnectInput) => Effect.Effect<
+        IntegrationSchema.Attempt,
+        OAuthAttemptRuntime.AuthorizationError
+      >;
+      readonly status: (input: OAuthAttemptRuntime.AttemptInput) => Effect.Effect<
+        IntegrationSchema.AttemptStatus,
+        OAuthAttemptRuntime.AttemptNotFoundError
+      >;
+      readonly complete: (input: OAuthAttemptRuntime.CompleteInput) => Effect.Effect<
+        void,
+        OAuthAttemptRuntime.AttemptNotFoundError | OAuthAttemptRuntime.CodeRequiredError |
+          OAuthAttemptRuntime.AlreadyCompletingError | OAuthAttemptRuntime.AuthorizationError
+      >;
+      readonly cancel: (input: OAuthAttemptRuntime.AttemptInput) => Effect.Effect<void>;
+    };
 }
 
 export class Service extends Context.Service<Service, Interface>()("@codeagent/IntegrationRuntime") {}
@@ -114,6 +132,7 @@ export const layer = Layer.effect(
   Effect.gen(function* () {
     const bus = yield* Bus.Service;
     const credentials = yield* CredentialStore.Service;
+    const oauthRuntime = yield* OAuthAttemptRuntime.Service;
     const integrations = new Map<ID, Entry>();
     const statuses = new Map<string, ConnectionSchema.Status>();
 
@@ -182,7 +201,12 @@ export const layer = Layer.effect(
             : undefined;
         }
         const stored = yield* credentials.get(connection.id);
-        return stored?.value;
+        if (stored?.value.type !== "oauth") return stored?.value;
+        return yield* oauthRuntime.refresh({
+          integrationID: stored.integrationID,
+          credentialID: stored.id,
+          credential: stored.value,
+        });
       });
 
     const key: Interface["connection"]["key"] = (input) =>
@@ -279,6 +303,12 @@ export const layer = Layer.effect(
       Effect.gen(function* () {
         const credential = yield* credentials.get(credentialID);
         if (!credential) return yield* new CredentialUnavailableError({ credentialID });
+        if (credential.value.type === "oauth") {
+          yield* oauthRuntime.revoke({
+            integrationID: credential.integrationID,
+            credential: credential.value,
+          });
+        }
         yield* credentials.remove(credentialID);
         yield* notify();
       });
@@ -296,6 +326,16 @@ export const layer = Layer.effect(
     return Service.of({
       register: Effect.fn("IntegrationRuntime.register")(function* (input) {
         const methods = input.methods.map((method) => Schema.decodeUnknownSync(IntegrationSchema.Method)(method));
+        for (const implementation of input.implementations ?? []) {
+          const registered = methods.some(
+            (method) => method.type === "oauth" && method.id === implementation.method.id,
+          );
+          if (!registered) return yield* new MethodNotFoundError({
+            integrationID: input.id,
+            methodID: implementation.method.id,
+          });
+          yield* oauthRuntime.register(implementation);
+        }
         integrations.set(input.id, {
           id: input.id,
           name: input.name,
@@ -307,18 +347,28 @@ export const layer = Layer.effect(
       unregister: Effect.fn("IntegrationRuntime.unregister")(function* (id) {
         if (!integrations.delete(id)) return;
         for (const key of statuses.keys()) if (key.startsWith(`${id}:`)) statuses.delete(key);
+        yield* oauthRuntime.unregister(id);
         yield* notify();
       }),
       get,
       list,
       connection: { active, resolve, key, external, activate, remove, status },
+      oauth: {
+        connect: oauthRuntime.connect,
+        status: oauthRuntime.status,
+        complete: oauthRuntime.complete,
+        cancel: oauthRuntime.cancel,
+      },
     });
   }),
 );
 
-export const live = (options: CredentialStore.Options = {}) => Layer.provideMerge(
-  layer,
-  Layer.provideMerge(CredentialStore.layer(options), Bus.layer()),
-);
+const dependencies = (options: CredentialStore.Options) =>
+  Layer.provideMerge(CredentialStore.layer(options), Bus.layer());
+const oauth = (options: CredentialStore.Options) =>
+  Layer.provideMerge(OAuthAttemptRuntime.layer, dependencies(options));
+
+export const live = (options: CredentialStore.Options = {}) =>
+  Layer.provideMerge(layer, oauth(options));
 
 export * as IntegrationRuntime from "./integration-runtime.js";
