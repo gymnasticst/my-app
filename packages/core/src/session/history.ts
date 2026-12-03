@@ -69,7 +69,7 @@ function fromLatestBoundary(messages: SessionMessage.Info[], boundary: Boundary)
 
 export const make = (store: Store.Interface): Interface => {
   const load: Interface["load"] = (sessionID, boundary = "latest") =>
-    Effect.map(store.messages(sessionID), (messages) => fromLatestBoundary(messages, boundary));
+    Effect.map(store.messages({ sessionID, order: "asc" }), (messages) => fromLatestBoundary(messages, boundary));
 
   const preview: Interface["preview"] = (sessionID, boundary = "latest") =>
     Effect.map(load(sessionID, boundary), (messages) => {
@@ -93,7 +93,7 @@ export const make = (store: Store.Interface): Interface => {
     );
 
   const firstUserMessage: Interface["firstUserMessage"] = (sessionID) =>
-    Effect.map(store.messages(sessionID), (messages) => {
+    Effect.map(store.messages({ sessionID, order: "asc" }), (messages) => {
       const message = messages.find((item): item is SessionMessage.User => item.type === "user");
       return message ? { id: message.id, text: message.text } : undefined;
     });
