@@ -35,7 +35,7 @@ export interface Interface {
   readonly resolveModel: (
     model: Model.Info,
     variant?: Model.VariantID,
-  ) => Effect.Effect<unknown, ModelResolver.VariantUnavailableError | ModelResolver.CatalogError>;
+   ) => Effect.Effect<ModelResolver.Resolved, ModelResolver.VariantUnavailableError | ModelResolver.CatalogError>;
   readonly resolve: (ref: ModelSchema.Ref) => Effect.Effect<
     unknown,
     ModelResolver.VariantUnavailableError | ModelResolver.CatalogError | ModelUnavailableError
@@ -49,7 +49,7 @@ export interface Interface {
 export class Service extends Context.Service<Service, Interface>()("@codeagent/ModelRuntime") {}
 
 export const make = (dependencies: {
-  readonly resolver: ModelResolver.Interface<unknown, ModelResolver.CatalogError>;
+  readonly resolver: ModelResolver.Interface<ModelResolver.Resolved, ModelResolver.CatalogError>;
   readonly ai: AIRuntime.Interface;
 }): Interface => {
   const fallback: Interface["fallback"] = dependencies.resolver.fallback;
@@ -72,7 +72,7 @@ export const make = (dependencies: {
     stream: (input) =>
       Stream.unwrap(
         resolve(input.model).pipe(
-          Effect.map((model) => dependencies.ai.stream({ ...input.request, model })),
+          Effect.map((resolved) => dependencies.ai.stream({ ...input.request, model: resolved.model })),
         ),
       ),
   };
