@@ -1,5 +1,5 @@
 /** @jsxImportSource @opentui/solid */
-import { createMemo, createSignal, type JSX } from "solid-js";
+import { createMemo, createSignal, onCleanup, type JSX } from "solid-js";
 import { join } from "node:path";
 import { createComponent } from "@opentui/solid";
 import { useRenderer, useTerminalDimensions } from "@opentui/solid";
@@ -126,6 +126,21 @@ function SolidTuiContent(props: SolidTuiAppProps) {
     composer, setComposer,
     completion, setCompletion,
   } = state;
+  const previousCopySelection = renderer.console.onCopySelection;
+  renderer.console.onCopySelection = async (text: string) => {
+    if (!text) return;
+    try {
+      await clipboard.write(text);
+      setNotice("Copied to clipboard");
+    } catch (error) {
+      setError(error instanceof Error ? error.message : String(error));
+    } finally {
+      renderer.clearSelection();
+    }
+  };
+  onCleanup(() => {
+    renderer.console.onCopySelection = previousCopySelection;
+  });
   const [transcriptHeight, setTranscriptHeight] = createSignal(0);
   const fileCommands = loadCommands(props.directory);
   const completionController = createCompletionController(props.directory, fileCommands);
