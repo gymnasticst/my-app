@@ -357,7 +357,10 @@ export const layer = (options: Options = {}) =>
         const admitInbox: Interface["admitInbox"] = (sessionID, id, input) =>
           Effect.gen(function* () {
             const item = decodeInboxItem(input);
-            const result = transaction(() => {
+            const result = transaction<
+              | { readonly kind: "existing"; readonly info: SessionInbox.Info }
+              | { readonly kind: "created"; readonly event: StoredEvent; readonly info: SessionInbox.Info }
+>(() => {
               const session = db.prepare("SELECT 1 AS found FROM sessions WHERE id = ?").get(sessionID);
               if (!session) throw new Error(`Session not found: ${sessionID}`);
               const existing = db.prepare(
@@ -379,12 +382,15 @@ export const layer = (options: Options = {}) =>
                   payload: JSON.parse(existing.payload),
                   delivery: existing.delivery,
                 });
-                return { existing: decodeInboxInfo({
-                  id: existing.id,
-                  sessionID: existing.session_id,
-                  time: { created: existing.created_at },
-                  ...stored,
-                }) };
+                return {
+                  kind: "existing",
+                  info: decodeInboxInfo({
+                    id: existing.id,
+                    sessionID: existing.session_id,
+                    time: { created: existing.created_at },
+                    ...stored,
+                  }),
+                };
               }
               const data = { sessionID, inboxID: id, item };
               const event = persistEvent({
@@ -396,6 +402,7 @@ export const layer = (options: Options = {}) =>
                 "INSERT INTO session_inbox (id, session_id, type, payload, delivery, enqueued_seq, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
               ).run(id, sessionID, item.type, JSON.stringify(item.payload), item.delivery, event.aggregateVersion, event.created);
               return {
+                kind: "created",
                 event,
                 info: decodeInboxInfo({
                   id,
@@ -405,7 +412,7 @@ export const layer = (options: Options = {}) =>
                 }),
               };
             });
-            if ("existing" in result) return result.existing;
+            if (result.kind === "existing") return result.info;
             yield* bus.publish(SessionEvent.InboxEnqueued, { sessionID, inboxID: id, item }, { id: result.event.id as Event.ID });
             return result.info;
           });
