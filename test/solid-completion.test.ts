@@ -29,6 +29,9 @@ test("completion resolves @file mentions and image paths", () => {
     writeFileSync(join(directory, "assets", "logo.png"), "image");
 
     const controller = createCompletionController(directory, []);
+    const withAgents = createCompletionController(directory, [], ["build", "plan"]);
+    const agentMention = withAgents.compute("@bu", 3);
+    assert.ok(agentMention?.items.includes("@build"));
     const mention = controller.compute("@src/ma", 7);
     assert.ok(mention?.items.includes("@src/main.ts"));
     const fuzzyMention = controller.compute("@sm", 3);
