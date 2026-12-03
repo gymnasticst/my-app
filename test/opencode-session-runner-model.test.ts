@@ -8,6 +8,7 @@ import { Session } from "../packages/schema/src/session.js";
 import * as Agent from "../packages/core/src/agent.js";
 import * as Model from "../packages/core/src/model.js";
 import * as SessionRunnerModel from "../packages/core/src/session/runner/model.js";
+import * as ModelRuntime from "../packages/core/src/model-runtime.js";
 
 const agentID = Agent.ID.make("build");
 
