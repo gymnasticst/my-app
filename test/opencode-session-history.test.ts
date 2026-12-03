@@ -111,7 +111,7 @@ test("session store restores session, messages and aggregate sequence after SQLi
     const store = yield* SessionStore.Service;
     const session = yield* store.get(identifiers.sessionID);
     assert.equal(session?.title, "Renamed before restart");
-    const messages = yield* store.messages(identifiers.sessionID);
+    const messages = yield* store.messages({ sessionID: identifiers.sessionID, order: "asc" });
     assert.equal(messages.length, 1);
     assert.equal(messages[0]?.id, identifiers.messageID);
     assert.equal(messages[0]?.type, "user");
