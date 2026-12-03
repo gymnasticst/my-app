@@ -5,13 +5,13 @@
  * hook semantics. The injected resolver owns provider runtime construction.
  * Copyright (c) 2025 opencode; MIT License. See repository NOTICE.
  */
-import { Context, Effect, Schema } from "effect";
+import { Context, Effect, Layer, Schema } from "effect";
 import { Model as ModelSchema } from "../../../../schema/src/model.js";
 import { Provider } from "../../../../schema/src/provider.js";
 import { Session } from "../../../../schema/src/session.js";
-import type * as AgentDomain from "../../agent.js";
-import type * as ModelDomain from "../../model.js";
-import type * as ModelResolverDomain from "../../model-resolver.js";
+import * as AgentDomain from "../../agent.js";
+import * as ModelDomain from "../../model.js";
+import * as ModelResolverDomain from "../../model-resolver.js";
 
 export class ModelNotSelectedError extends Schema.TaggedError<ModelNotSelectedError>()(
   "SessionRunnerModel.ModelNotSelectedError",
@@ -136,3 +136,22 @@ export const make = <Resolved, ResolverError = never, HookError = never>(depende
 
   return { select, resolve };
 };
+
+/** Composes session model selection with the live agent, catalog and provider resolver services. */
+export const layer = (hooks: ResolveHooks) =>
+  Layer.effect(
+    Service,
+    Effect.gen(function* () {
+      const agents = yield* AgentDomain.Service;
+      const models = yield* ModelDomain.Service;
+      const resolver = yield* ModelResolverDomain.Service;
+      return Service.of(make({ agents, models, resolver, hooks }));
+    }),
+  );
+
+/** Ready-to-compose production layer; plugin hook execution remains an explicit dependency. */
+export const live = (hooks: ResolveHooks) =>
+  Layer.provideMerge(
+    layer(hooks),
+    Layer.merge(AgentDomain.live, ModelResolverDomain.live),
+  );
