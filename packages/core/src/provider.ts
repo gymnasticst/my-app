@@ -72,7 +72,7 @@ const modelIndex = (providerID: ID, models: readonly Model.Info[]) =>
     freeze(model.providerID === providerID ? structuredClone(model) : { ...structuredClone(model), providerID }),
   ]));
 
-const layer = Layer.effect(
+export const catalog = Layer.effect(
   Service,
   Effect.gen(function* () {
     const bus = yield* Bus.Service;
@@ -167,4 +167,4 @@ const layer = Layer.effect(
   }),
 );
 
-export const live = Layer.provide(layer, Bus.layer());
+export const live = Layer.provide(catalog, Bus.layer());
