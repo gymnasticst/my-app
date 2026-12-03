@@ -1,11 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Schema } from "effect";
-import { Event } from "../packages/schema/src/event.js";
-import { SessionID } from "../packages/schema/src/session-id.js";
-import { Location } from "../packages/schema/src/location.js";
-import { ProjectID } from "../packages/schema/src/project-id.js";
-import { WorkspaceID } from "../packages/schema/src/workspace-id.js";
+import { Event, Location, ProjectID, SessionID, WorkspaceID } from "../packages/schema/src/index.js";
 
 const SessionCreatedV1 = Event.durable({
   type: "session.created",
