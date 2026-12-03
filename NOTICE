@@ -44,6 +44,8 @@ Adapted OpenCode source modules:
 - packages/schema/src/tui-event.ts
 - packages/schema/src/prompt-input.ts
 - packages/schema/src/session-transfer.ts
+- packages/schema/src/config.ts
+- packages/schema/src/config/*.ts (20 configuration sub-schemas)
 - packages/schema/src/integration-id.ts
 - packages/schema/src/credential.ts
 - packages/schema/src/connection.ts
