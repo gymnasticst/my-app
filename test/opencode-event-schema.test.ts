@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Schema } from "effect";
-import { Artifact, Command, Connection, Credential, Event, FileSystem, Form, Integration, LLM, Location, Mcp, ModelCompatibility, Money, Permission, Plugin, Project, ProjectID, Provider, Pty, Question, SessionError, SessionID, SessionStats, Shell, Skill, TokenUsage, UsageLimits, Vcs, Worktree, Workspace, WorkspaceID } from "../packages/schema/src/index.js";
+import { Artifact, Command, Connection, Credential, Event, FileSystem, Form, InstallationEvent, Integration, LLM, Location, LocationEvent, LspEvent, Mcp, McpEvent, ModelCompatibility, Money, Permission, Plugin, Project, ProjectID, PromptInput, Provider, Pty, Question, ServerEvent, SessionError, SessionID, SessionStats, SessionStatusEvent, SessionTransfer, Shell, Skill, TokenUsage, TuiEvent, UsageLimits, Vcs, VcsEvent, Worktree, WorktreeEvent, Workspace, WorkspaceID } from "../packages/schema/src/index.js";
 
 const SessionCreatedV1 = Event.durable({
   type: "session.created",
@@ -340,4 +340,18 @@ test("artifact and usage-limit schemas preserve provider accounting boundaries",
     limited: false,
     resetsAt: Date.now(),
   }));
+});
+
+test("prompt-input and session-transfer schemas preserve structured context", () => {
+  const input = Schema.decodeUnknownSync(PromptInput.Info)({
+    text: "Inspect the repository",
+    attachments: [],
+    mentions: [],
+  });
+  assert.equal(input.text, "Inspect the repository");
+  const transfer = Schema.decodeUnknownSync(SessionTransfer.Info)({
+    session: { id: SessionID.create(), directory: "/project", title: "Review" },
+    messages: [],
+  });
+  assert.equal(transfer.messages.length, 0);
 });
