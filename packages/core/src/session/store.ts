@@ -36,6 +36,7 @@ export interface Interface {
   readonly get: (id: Session.ID) => Effect.Effect<Session.Info | undefined>;
   readonly list: (options?: ListOptions) => Effect.Effect<Session.Info[]>;
   readonly rename: (id: Session.ID, title: string) => Effect.Effect<Session.Info | undefined>;
+  readonly delete: (id: Session.ID) => Effect.Effect<boolean>;
   readonly appendMessage: (
     sessionID: Session.ID,
     message: SessionMessage.Info,
@@ -274,6 +275,24 @@ export const layer = (options: Options = {}) =>
             return updated;
           });
 
+        const remove: Interface["delete"] = (sessionID) =>
+          Effect.gen(function* () {
+            const event = transaction(() => {
+              const exists = db.prepare("SELECT 1 AS found FROM sessions WHERE id = ?").get(sessionID);
+              if (!exists) return undefined;
+              const persisted = persistEvent({
+                aggregateID: sessionID,
+                type: SessionEvent.Deleted.type,
+                data: { sessionID },
+              });
+              db.prepare("DELETE FROM sessions WHERE id = ?").run(sessionID);
+              return persisted;
+            });
+            if (!event) return false;
+            yield* bus.publish(SessionEvent.Deleted, { sessionID }, { id: event.id as Event.ID });
+            return true;
+          });
+
         const appendMessage: Interface["appendMessage"] = (sessionID, input) =>
           Effect.sync(() => {
             const message = input;
@@ -389,7 +408,7 @@ export const layer = (options: Options = {}) =>
             return projection;
           }));
 
-        return Service.of({ create, get, list, rename, appendMessage, messages, events, recordEvent, rebuild, close });
+        return Service.of({ create, get, list, rename, delete: remove, appendMessage, messages, events, recordEvent, rebuild, close });
       }),
     ),
     Bus.layer,
