@@ -119,6 +119,10 @@ test("session tab controller switches, creates, closes and reopens project sessi
       tabs.closeSessionTab(created.id);
       assert.equal(session.activeSession?.id, second.id);
       assert.ok(tabs.closedSessionIds().includes(created.id));
+      assert.equal(session.delete(created.id), true);
+      tabs.reopenSessionTab();
+      assert.equal(session.activeSession?.id, second.id);
+      assert.ok(!tabs.openSessionIds().includes(created.id));
 
       tabs.closeSessionTab(second.id);
       assert.equal(session.activeSession?.id, first.id);
