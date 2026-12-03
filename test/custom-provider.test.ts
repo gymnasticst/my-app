@@ -43,14 +43,13 @@ test("custom provider stores endpoint in config, key in auth store, and discover
     assert.equal(new Headers(init?.headers).get("authorization"), "Bearer private-token");
     return Response.json({ data: [{ id: "model-z" }, { id: "model-a" }] });
   });
-  // The endpoint probe is the only network call; registration consumes its
-  // verified catalog and immediately exposes the models to the model picker.
-  calls.length = 0;
+  // Registration consumes the verified catalog and immediately exposes the
+  // models to the picker without making another network request.
   const registered = registerCustomProvider(registry, input, models);
   assert.deepEqual(registered, { id: "my-gateway", name: "My Gateway", baseURL: "https://gateway.example/v1" });
   assert.equal(registry.info().find((item) => item.id === "my-gateway")?.configured, true);
   assert.deepEqual(registry.configuredModels().filter((item) => item.provider === "my-gateway").map((item) => item.id), ["model-a", "model-z"]);
-  assert.deepEqual(calls, []);
+  assert.deepEqual(calls, ["https://gateway.example/v1/models"]);
   const config = readGlobalConfigFile();
   const provider = (config.provider as Record<string, { options: { baseURL: string; apiKey?: string } }>)["my-gateway"];
   assert.equal(provider.options.baseURL, "https://gateway.example/v1");
