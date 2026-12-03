@@ -45,6 +45,8 @@ function dependencies(input: {
       resolveModel: (model: Model.Info, variant?: Model.VariantID) =>
         Effect.succeed({ source: "selected" as const, id: model.id, variant }),
       resolveCatalog: (ref?: ModelSchema.Ref) => Effect.succeed(ref ? input.resolve?.(ref) : undefined),
+      resolve: (ref: ModelSchema.Ref) => Effect.succeed(input.resolve?.(ref)),
+      stream: () => Stream.empty,
     },
     hooks: {
       trigger: (
