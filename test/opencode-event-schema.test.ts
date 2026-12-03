@@ -38,7 +38,7 @@ const ProviderUpdated = Event.ephemeral({
 
 test("durable event definitions decode typed envelopes and payloads", () => {
   const decoded = Schema.decodeUnknownSync(SessionCreatedV1)({
-    id: Event.ID.make(),
+    id: Event.ID.create(),
     created: Date.now(),
     type: "session.created",
     durable: { aggregateID: "ses_01", seq: 0, version: 1 },
@@ -54,7 +54,7 @@ test("durable event definitions decode typed envelopes and payloads", () => {
 test("durable event schema rejects invalid sequence numbers and aggregate payloads", () => {
   const decode = Schema.decodeUnknownSync(SessionCreatedV1);
   const valid = {
-    id: Event.ID.make(),
+    id: Event.ID.create(),
     created: Date.now(),
     type: "session.created",
     durable: { aggregateID: "ses_01", seq: -1, version: 1 },
