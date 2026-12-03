@@ -94,7 +94,7 @@ export const layer = (options: Options = {}) =>
 
       const append: Interface["append"] = (definition, input, appendOptions) =>
         Effect.sync(() => {
-          const registered = durable.get(definition.type);
+          const registered = durable.get(Event.versionedType(definition.type, definition.durable.version));
           if (!registered || registered.durable.version !== definition.durable.version) {
             throw new Error(`Durable event definition is not registered: ${definition.type}@${definition.durable.version}`);
           }
@@ -152,7 +152,7 @@ export const layer = (options: Options = {}) =>
               version: number; created: number; payload: string;
             }>;
             const events = rows.map((row) => {
-              const definition = durable.get(row.type);
+              const definition = durable.get(Event.versionedType(row.type, row.version));
               if (!definition || definition.durable.version !== row.version) {
                 throw new Error(`Unknown durable event schema ${row.type}@${row.version}`);
               }
