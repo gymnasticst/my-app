@@ -87,3 +87,57 @@ test("session store returns no session for unknown IDs and rejects orphan messag
 
   await Effect.runPromise(Effect.provide(program, SessionStore.layer()));
 });
+
+test("session messages support stable forward and backward cursor pagination", async () => {
+  const program = Effect.scoped(Effect.gen(function* () {
+    const store = yield* SessionStore.Service;
+    const session = yield* store.create(fixture());
+    const ids: SessionMessage.ID[] = [];
+
+    for (const text of ["first", "second", "third", "fourth"]) {
+      const message = {
+        id: SessionMessage.ID.create(),
+        time: { created: DateTime.makeUnsafe(now) },
+        text,
+        files: [],
+        agents: [],
+        skills: [],
+        type: "user" as const,
+      };
+      ids.push(message.id);
+      yield* store.appendMessage(session.id, message);
+    }
+
+    const firstPage = yield* store.messages({ sessionID: session.id, order: "asc", limit: 2 });
+    assert.deepEqual(firstPage.map((message) => message.id), ids.slice(0, 2));
+
+    const nextPage = yield* store.messages({
+      sessionID: session.id,
+      order: "asc",
+      limit: 2,
+      cursor: { id: ids[1]!, direction: "next" },
+    });
+    assert.deepEqual(nextPage.map((message) => message.id), ids.slice(2));
+
+    const previousPage = yield* store.messages({
+      sessionID: session.id,
+      order: "asc",
+      limit: 2,
+      cursor: { id: ids[2]!, direction: "previous" },
+    });
+    assert.deepEqual(previousPage.map((message) => message.id), ids.slice(0, 2));
+
+    const newestFirst = yield* store.messages({ sessionID: session.id, limit: 2 });
+    assert.deepEqual(newestFirst.map((message) => message.id), ids.slice(-2).reverse());
+
+    const missingCursor = yield* store.messages({
+      sessionID: session.id,
+      order: "asc",
+      cursor: { id: SessionMessage.ID.create(), direction: "next" },
+    });
+    assert.deepEqual(missingCursor, []);
+    yield* store.close();
+  }));
+
+  await Effect.runPromise(Effect.provide(program, SessionStore.layer()));
+});
