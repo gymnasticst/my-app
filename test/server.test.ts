@@ -46,6 +46,33 @@ test("serve: headless API authenticates, runs a prompt and lists sessions", asyn
   assert.equal(modelsBody.models[0]?.ref, "mock/mock-1");
   assert.equal(modelsBody.models[0]?.attachment, true);
 
+  const protocolProviders = await fetch(`${server.url}/api/provider`, { headers: auth });
+  assert.equal(protocolProviders.status, 200);
+  const protocolProvidersBody = await protocolProviders.json() as { location: { directory: string }; data: Array<{ id: string; package: string; settings?: Record<string, unknown> }> };
+  assert.equal(protocolProvidersBody.location.directory, project.directory);
+  assert.ok(protocolProvidersBody.data.some((provider) => provider.id === "mock"));
+  assert.ok(protocolProvidersBody.data.every((provider) => !JSON.stringify(provider).includes("s3cret")));
+
+  const protocolProvider = await fetch(`${server.url}/api/provider/mock`, { headers: auth });
+  assert.equal(protocolProvider.status, 200);
+  const protocolProviderBody = await protocolProvider.json() as { data: { id: string; package: string } };
+  assert.equal(protocolProviderBody.data.id, "mock");
+  assert.equal(protocolProviderBody.data.package, "@opencode/ai/providers/openai-compatible");
+
+  const protocolModels = await fetch(`${server.url}/api/model`, { headers: auth });
+  assert.equal(protocolModels.status, 200);
+  const protocolModelsBody = await protocolModels.json() as { location: { directory: string }; data: Array<{ id: string; providerID: string; capabilities: { tools: boolean; input: string[] }; limit: { context: number; output: number } }> };
+  const protocolModel = protocolModelsBody.data.find((model) => model.id === "mock-1" && model.providerID === "mock");
+  assert.ok(protocolModel);
+  assert.equal(protocolModel.capabilities.tools, true);
+  assert.ok(protocolModel.capabilities.input.includes("image"));
+  assert.equal(protocolModel.limit.context, 32_000);
+
+  const protocolDefaultModel = await fetch(`${server.url}/api/model/default`, { headers: auth });
+  assert.equal(protocolDefaultModel.status, 200);
+  const protocolDefaultModelBody = await protocolDefaultModel.json() as { data: { id: string; providerID: string } | null };
+  assert.deepEqual(protocolDefaultModelBody.data, { ...protocolModel, id: "mock-1", providerID: "mock" });
+
   const run = await fetch(`${server.url}/run`, {
     method: "POST",
     headers: { ...auth, "content-type": "application/json", accept: "application/json" },
