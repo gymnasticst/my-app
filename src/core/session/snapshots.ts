@@ -364,6 +364,27 @@ export class SnapshotStore {
     return readFileSync(path, "utf8");
   }
 
+  /** Read one side of a checkpoint for OpenCode-compatible per-turn diffs. */
+  readSnapshotFile(snapshot: Snapshot, side: "before" | "after", filePath: string): string | undefined {
+    const entry = snapshot.files.find((file) => resolve(snapshot.directory, file.path) === resolve(snapshot.directory, filePath));
+    if (!entry) return undefined;
+    const backup = entry[side];
+    if (backup) {
+      const path = join(this.snapshotDir(snapshot.id), backup);
+      return existsSync(path) ? readFileSync(path, "utf8") : undefined;
+    }
+    if (side === "before") return entry.existed ? undefined : "";
+    if (snapshot.finalizedAt) return "";
+    const requested = resolve(snapshot.directory, entry.path);
+    try {
+      const actual = resolveInDirectory(snapshot.directory, requested);
+      if (!isWithinDirectory(snapshot.directory, actual) || !existsSync(actual) || !lstatSync(actual).isFile()) return "";
+      return readFileSync(actual, "utf8");
+    } catch {
+      return "";
+    }
+  }
+
   /** Remove filesystem checkpoint blobs for one session before its SQLite row is deleted. */
   removeSession(sessionId: string): number {
     const snapshots = this.list(sessionId, 5000);
