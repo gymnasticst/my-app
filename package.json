@@ -16,7 +16,8 @@
     "dist",
     "README.md",
     "LICENSE",
-    "NOTICE"
+    "NOTICE",
+    "THIRD_PARTY_LICENSES.md"
   ],
   "scripts": {
     "build": "node scripts/build-solid.mjs",
