@@ -15,6 +15,8 @@ import type { SessionTabItem } from "./session-tabs.js";
 import { keybindBehavior, keybindLeaderMatches, keybindMatches, type KeybindConfig, type KeyModifiers } from "../../keybind.js";
 import { settingValue, uiSettings } from "../../settings.js";
 import { recordTuiTestState } from "../../test-state.js";
+import { handleSelectionKey, type SelectionRenderer } from "../../selection.js";
+import type { TuiClipboardService } from "../../clipboard.js";
 
 interface PromptHistory {
   step(direction: number, current: string): string | undefined;
@@ -22,6 +24,8 @@ interface PromptHistory {
 }
 
 export interface TuiKeyboardDependencies {
+  selectionRenderer: SelectionRenderer;
+  clipboard: Pick<TuiClipboardService, "write">;
   dialogs: DialogContextValue;
   shellMode: Accessor<boolean>;
   setShellMode: Setter<boolean>;
@@ -77,7 +81,7 @@ export interface TuiKeyboardDependencies {
 
 export function registerTuiKeyboard(deps: TuiKeyboardDependencies): void {
   const {
-    dialogs, shellMode, setShellMode, providers, session, permission, setError, setNotice, composer, completion,
+    selectionRenderer, clipboard, dialogs, shellMode, setShellMode, providers, session, permission, setError, setNotice, composer, completion,
     acceptCompletion, appConfig, cancelRun, promptHistory, input, setInput,
     setCompletion, busy, attachments, setAttachments, queuedPrompts,
     setQueuedPrompts, setMessages, setScrollOffset, transcriptHeight, contentHeight, setExpanded,
@@ -99,6 +103,13 @@ export function registerTuiKeyboard(deps: TuiKeyboardDependencies): void {
   useKeyboard((key) => {
     const eventType = key.eventType === "release" ? "release" : "press";
     if (dialogs.dialog) return;
+    if (selectionRenderer.getSelection()) {
+      const handled = handleSelectionKey(selectionRenderer, key, clipboard, {
+        copied: () => setNotice("Copied to clipboard"),
+        failed: (error) => setError(error instanceof Error ? error.message : String(error)),
+      });
+      if (handled) return;
+    }
     if (shellMode() && composer()?.isFocused() && eventType === "press" && key.name === "escape") {
       key.preventDefault();
       key.stopPropagation();
