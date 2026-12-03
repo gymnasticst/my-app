@@ -68,7 +68,7 @@ test("custom provider stores endpoint in config, key in auth store, and discover
 test("custom provider rejects invalid endpoints and reserved IDs", (t) => {
   temporaryHome(t);
   const registry = new ProviderRegistry(ConfigSchema.parse({}));
-  assert.throws(() => registerCustomProvider(registry, { name: "Custom", baseURL: "file:///etc/passwd", apiKey: "secret" }), /HTTP\(S\)/);
+  assert.throws(() => registerCustomProvider(registry, { name: "Custom", baseURL: "file:///etc/passwd", apiKey: "secret" }, ["model"]), /HTTP\(S\)/);
   assert.throws(() => registerCustomProvider(registry, { name: "OpenAI", baseURL: "https://example.com/v1", apiKey: "secret" }, ["model"]), /reserved/);
   const localized = registerCustomProvider(registry, { name: "Провайдер", baseURL: "https://api.example.com/v1", apiKey: "secret" }, ["model"]);
   assert.equal(localized.id, "api");
