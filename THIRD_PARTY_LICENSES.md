@@ -21,6 +21,12 @@ Portions of the following files are adapted from OpenCode, Copyright (c) 2025 op
 - `packages/schema/src/skill.ts`
 - `packages/schema/src/model-compatibility.ts`
 - `packages/schema/src/llm.ts`
+- `packages/schema/src/integration-id.ts`
+- `packages/schema/src/credential.ts`
+- `packages/schema/src/connection.ts`
+- `packages/schema/src/form.ts`
+- `packages/schema/src/integration.ts`
+- `packages/schema/src/provider.ts`
 
 Source revision:
 `0d7474c9f4cbbb155638dc2bcd39d1b85d08c849`
