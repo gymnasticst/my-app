@@ -9,6 +9,7 @@ import * as Agent from "../packages/core/src/agent.js";
 import * as Model from "../packages/core/src/model.js";
 import * as SessionRunnerModel from "../packages/core/src/session/runner/model.js";
 import * as ModelRuntime from "../packages/core/src/model-runtime.js";
+import * as ModelResolver from "../packages/core/src/model-resolver.js";
 
 const agentID = Agent.ID.make("build");
 
@@ -215,3 +216,55 @@ test("session model selector composes with the provider runtime service", async 
     assert.ok(Cause.squash(result.cause) instanceof SessionRunnerModel.ModelNotSelectedError);
   }
 });
+
+test("session model selection resolves the selected provider package into its runtime model", async () => {
+  const providerID = ProviderSchema.ID.make("openai");
+  const modelID = Model.ID.make("session-runtime-model");
+  const model = {
+    ...ModelSchema.Info.default(providerID, modelID),
+    canonical: providerID,
+    modelID: Model.ID.make("provider-api-model"),
+    package: "aisdk:@ai-sdk/openai",
+  };
+  const resolver = ModelResolver.fromCatalog({
+    available: () => Effect.succeed([model]),
+    fallback: () => Effect.succeed(model),
+    loadPackage: (specifier) => {
+      assert.equal(specifier, "@opencode/ai/providers/openai");
+      return Effect.succeed({
+        model: (id: string, settings?: Readonly<Record<string, unknown>>) => ({
+          provider: "openai",
+          modelId: id,
+          settings,
+        }),
+      });
+    },
+  });
+  const runtime = ModelRuntime.make({
+    resolver,
+    ai: { stream: () => Stream.empty },
+  });
+  const selector = SessionRunnerModel.make({
+    agents: {
+      select: (id?: Agent.ID) => Effect.succeed({ id: id ?? agentID, info: AgentSchema.Info.default(agentID) }),
+    },
+    models: { available: () => Effect.succeed([model]) },
+    resolver: runtime,
+    hooks: {
+      trigger: (_namespace, _name, input) => Effect.succeed({ model: input.model }),
+    },
+  });
+
+  const resolved = await Effect.runPromise(selector.resolve(
+    session("ses_model_provider_runtime", {
+      model: ModelSchema.Ref.make({ providerID, id: modelID }),
+    }),
+    { kind: "prompt", agent: agentID },
+  ));
+  assert.deepEqual(resolved, {
+    provider: "openai",
+    modelId: "provider-api-model",
+    settings: { provider: "openai" },
+  });
+});
+
