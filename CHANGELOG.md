@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.15.0] - 2026-12-03
+
+### Added
+- Unified SessionStore aggregate events with the versioned durable Bus event log in the configured SQLite database.
+- Session projection updates and durable event append now commit in the same SQLite transaction; post-commit Bus delivery resolves the existing event by ID instead of appending a duplicate.
+- Replaced the session-specific event table with the shared aggregate event log and sequence table.
+- Added a transactional migration from legacy `session_events` rows, preserving event IDs, order and timestamps while validating/upgrading event payloads against the durable manifest.
+- Added tests proving single-copy SessionStore/Bus replay and migration of existing session databases.
+
+### Verification
+- GitHub Actions CI #1758 passed: typecheck, full test suite, build, installer validation, public archive installation and uninstall.
+- Remaining storage parity work includes shared database ownership/service composition, multi-process concurrency, full projector transactions across all aggregates, backup/restore and all upstream event migration cases.
+
 ## [0.14.0] - 2026-12-03
 
 ### Added
