@@ -299,6 +299,11 @@ test("bus location routing delivers session moves to both old and new locations"
     const afterRoutes = BusDomain.routeEvent(after, sessions);
     assert.equal(BusDomain.matchesLocation(after, locationA, afterRoutes), false);
     assert.equal(BusDomain.matchesLocation(after, locationB, afterRoutes), true);
+
+    const deleted = yield* bus.publish(SessionEvent.Deleted, { sessionID }, { location: locationB });
+    const deleteRoutes = BusDomain.routeEvent(deleted, sessions);
+    assert.equal(BusDomain.matchesLocation(deleted, locationB, deleteRoutes), true);
+    assert.equal(sessions.has(sessionID), false);
   });
   await Effect.runPromise(Effect.provide(program, BusDomain.layer()));
 });
