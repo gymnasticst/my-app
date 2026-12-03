@@ -165,7 +165,7 @@ test("serve: headless API authenticates, runs a prompt and lists sessions", asyn
   const protocolPrompt = await fetch(`${server.url}/api/session/${result.sessionId}/prompt`, {
     method: "POST",
     headers: { ...auth, "content-type": "application/json" },
-    body: JSON.stringify({ text: "second protocol prompt", files: [{ uri: "data:text/plain;base64,aGVsbG8=", name: "attachment.txt" }], agents: [{ name: "explore" }], skills: [{ id: "review" }] }),
+    body: JSON.stringify({ text: "second protocol prompt", files: [{ uri: "data:text/plain;base64,aGVsbG8", name: "attachment.txt" }], agents: [{ name: "explore" }], skills: [{ id: "review" }] }),
   });
   assert.equal(protocolPrompt.status, 200);
   const protocolPromptBody = await protocolPrompt.json() as { data: { id: string; sessionID: string; type: string; payload: { text: string; files?: Array<{ uri: string; name?: string }>; agents?: Array<{ name: string }>; skills?: Array<{ id: string }> }; delivery: string } };
