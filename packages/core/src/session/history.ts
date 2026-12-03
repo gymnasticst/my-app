@@ -1,0 +1,113 @@
+/**
+ * Adapted from OpenCode packages/core/src/session/history.ts.
+ * Upstream revision: 0d7474c9f4cbbb155638dc2bcd39d1b85d08c849
+ *
+ * Implements the transcript-facing history boundary over the CodeAgent session
+ * store. Native provider-window replay and rich part/blob hydration remain
+ * separate parity items because this repository does not yet port OpenCode's
+ * canonical AI message package.
+ *
+ * Copyright (c) 2025 opencode; MIT License. See repository NOTICE.
+ */
+import { Context, Effect, Layer } from "effect";
+import type { Model } from "../../../schema/src/model.js";
+import type { Session } from "../../../schema/src/session.js";
+import type { SessionMessage } from "../../../schema/src/session-message.js";
+import * as Store from "./store.js";
+
+export type Boundary = "latest" | "local" | Model.Ref;
+
+export interface FirstUserMessage {
+  readonly id: SessionMessage.ID;
+  readonly text: string;
+}
+
+export interface Interface {
+  readonly load: (
+    sessionID: Session.ID,
+    boundary?: Boundary,
+  ) => Effect.Effect<SessionMessage.Info[]>;
+  readonly preview: (
+    sessionID: Session.ID,
+    boundary?: Boundary,
+  ) => Effect.Effect<SessionMessage.Info[]>;
+  readonly synthetics: (sessionID: Session.ID) => Effect.Effect<SessionMessage.Synthetic[]>;
+  readonly incompleteAssistants: (
+    sessionID: Session.ID,
+  ) => Effect.Effect<SessionMessage.Assistant[]>;
+  readonly firstUserMessage: (sessionID: Session.ID) => Effect.Effect<FirstUserMessage | undefined>;
+}
+
+export class Service extends Context.Service<Service, Interface>()("@codeagent/SessionHistory") {}
+
+function isCompletedCompaction(message: SessionMessage.Info): message is SessionMessage.CompactionCompleted {
+  return message.type === "compaction" && message.status === "completed";
+}
+
+function isNativeCompaction(message: SessionMessage.Info): message is SessionMessage.CompactionCompleted & {
+  readonly native: { readonly messages: unknown };
+} {
+  return isCompletedCompaction(message) && message.native?.messages !== undefined;
+}
+
+function matchesBoundary(message: SessionMessage.Info, boundary: Boundary): boolean {
+  if (!isCompletedCompaction(message)) return false;
+  if (boundary === "latest") return true;
+  if (!isNativeCompaction(message)) return true;
+  if (boundary === "local") return false;
+  return message.model?.providerID === boundary.providerID && message.model.id === boundary.id;
+}
+
+function fromLatestBoundary(messages: SessionMessage.Info[], boundary: Boundary): SessionMessage.Info[] {
+  let start = -1;
+  for (let index = 0; index < messages.length; index += 1) {
+    const message = messages[index];
+    if (message && matchesBoundary(message, boundary)) start = index;
+  }
+  return start < 0 ? messages : messages.slice(start);
+}
+
+export const layer = () =>
+  Layer.provide(
+    Layer.effect(
+      Service,
+      Effect.gen(function* () {
+        const store = yield* Store.Service;
+
+        const load: Interface["load"] = (sessionID, boundary = "latest") =>
+          Effect.map(store.messages(sessionID), (messages) => fromLatestBoundary(messages, boundary));
+
+        const preview: Interface["preview"] = (sessionID, boundary = "latest") =>
+          Effect.map(load(sessionID, boundary), (messages) => {
+            const unsettled = messages.findIndex(
+              (message) => message.type === "assistant" && message.time.completed === undefined,
+            );
+            return unsettled < 0 ? messages : messages.slice(0, unsettled);
+          });
+
+        const synthetics: Interface["synthetics"] = (sessionID) =>
+          Effect.map(load(sessionID, "latest"), (messages) =>
+            messages.filter((message): message is SessionMessage.Synthetic => message.type === "synthetic"),
+          );
+
+        const incompleteAssistants: Interface["incompleteAssistants"] = (sessionID) =>
+          Effect.map(load(sessionID, "latest"), (messages) =>
+            messages.filter(
+              (message): message is SessionMessage.Assistant =>
+                message.type === "assistant" && message.time.completed === undefined,
+            ),
+          );
+
+        const firstUserMessage: Interface["firstUserMessage"] = (sessionID) =>
+          Effect.map(store.messages(sessionID), (messages) => {
+            const message = messages.find(
+              (item): item is SessionMessage.User => item.type === "user",
+            );
+            return message ? { id: message.id, text: message.text } : undefined;
+          });
+
+        return Service.of({ load, preview, synthetics, incompleteAssistants, firstUserMessage });
+      }),
+    ),
+    Store.layer(),
+  );
