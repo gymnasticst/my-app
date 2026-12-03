@@ -4,6 +4,10 @@ import { createEffect, onCleanup } from "solid-js";
 import { recordTuiTestState } from "../../test-state.js";
 import type { ThemeColors } from "../../themes.js";
 
+export function normalizePromptPaste(bytes: Uint8Array): string {
+  return decodePasteBytes(bytes).replace(/\r\n/g, "\n").replace(/\r/g, "\n");
+}
+
 export interface PromptComposerHandle {
   focus(): void;
   blur(): void;
@@ -112,7 +116,7 @@ export function PromptComposer(props: {
           }
           // Match OpenCode's paste boundary: normalize terminal-specific
           // CRLF/CR sequences before inserting text into the prompt buffer.
-          const text = decodePasteBytes(event.bytes).replace(/\r\n/g, "\n").replace(/\r/g, "\n");
+          const text = normalizePromptPaste(event.bytes);
           if (event.bytes.byteLength === 0 || !input || text.length === 0) return;
           event.preventDefault();
           input.insertText(text);
