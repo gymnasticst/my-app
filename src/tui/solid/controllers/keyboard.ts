@@ -36,7 +36,8 @@ export interface TuiKeyboardDependencies {
   setNotice: Setter<string | undefined>;
   composer: Accessor<PromptComposerHandle | undefined>;
   completion: Accessor<CompletionState | undefined>;
-  acceptCompletion(direction?: number): void;
+  acceptCompletion(direction?: number, forcedIndex?: number): void;
+  moveCompletion(direction: -1 | 1): boolean;
   appConfig: Accessor<Config>;
   cancelRun(): void;
   promptHistory: PromptHistory;
@@ -82,7 +83,7 @@ export interface TuiKeyboardDependencies {
 export function registerTuiKeyboard(deps: TuiKeyboardDependencies): void {
   const {
     selectionRenderer, clipboard, dialogs, shellMode, setShellMode, providers, session, permission, setError, setNotice, composer, completion,
-    acceptCompletion, appConfig, cancelRun, promptHistory, input, setInput,
+    acceptCompletion, moveCompletion, appConfig, cancelRun, promptHistory, input, setInput,
     setCompletion, busy, attachments, setAttachments, queuedPrompts,
     setQueuedPrompts, setMessages, setScrollOffset, transcriptHeight, contentHeight, setExpanded,
     setShowReasoning, destroyRenderer, historyEcho, openPaletteDialog,
@@ -229,6 +230,20 @@ export function registerTuiKeyboard(deps: TuiKeyboardDependencies): void {
         key.preventDefault();
         key.stopPropagation();
         permission.answer(answer);
+        return;
+      }
+    }
+    if (eventType === "press" && composer()?.isFocused() && completion() && key.name === "up") {
+      if (moveCompletion(-1)) {
+        key.preventDefault();
+        key.stopPropagation();
+        return;
+      }
+    }
+    if (eventType === "press" && composer()?.isFocused() && completion() && key.name === "down") {
+      if (moveCompletion(1)) {
+        key.preventDefault();
+        key.stopPropagation();
         return;
       }
     }
