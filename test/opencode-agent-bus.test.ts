@@ -69,6 +69,8 @@ test("agent selection skips hidden configured defaults", async () => {
 
 import { SessionID } from "../packages/schema/src/session-id.js";
 import { SessionEvent } from "../packages/schema/src/session-event.js";
+import { Location } from "../packages/schema/src/location.js";
+import { Schema } from "effect";
 
 test("event bus persists durable publications and exposes an ordered replay snapshot", async () => {
   const program = Effect.gen(function* () {
@@ -240,6 +242,30 @@ test("bus enforces strict owner identity for single and batched durable appends"
     assert.equal(log.events.length, 1);
     assert.equal(log.events[0]?.type, SessionEvent.Renamed.type);
     assert.equal(log.synced.seq, 0);
+  });
+  await Effect.runPromise(Effect.provide(program, BusDomain.layer()));
+});
+
+test("bus location subscriptions deliver only events for the exact location reference", async () => {
+  const program = Effect.gen(function* () {
+    const bus = yield* BusDomain.Service;
+    const sessionID = SessionID.create();
+    const locationA = Schema.decodeUnknownSync(Location.Ref)({ directory: "/tmp/codeagent-location-a" });
+    const locationB = Schema.decodeUnknownSync(Location.Ref)({ directory: "/tmp/codeagent-location-b" });
+    const received: Array<{ readonly type: string; readonly location?: Location.Ref }> = [];
+
+    const stream = bus.subscribeLocation(SessionEvent.Renamed, locationA).pipe(
+      Stream.tap((event) => Effect.sync(() => { received.push(event); })),
+      Stream.take(1),
+    );
+    const fiber = yield* Effect.forkChild(Stream.runDrain(stream));
+    yield* Effect.yieldNow;
+    yield* bus.publish(SessionEvent.Renamed, { sessionID, title: "Other location" }, { location: locationB });
+    yield* bus.publish(SessionEvent.Renamed, { sessionID, title: "Target location" }, { location: locationA });
+    yield* Fiber.join(fiber);
+
+    assert.equal(received.length, 1);
+    assert.equal(received[0]?.location?.directory, locationA.directory);
   });
   await Effect.runPromise(Effect.provide(program, BusDomain.layer()));
 });
