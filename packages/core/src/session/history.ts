@@ -14,6 +14,7 @@ import type { Model } from "../../../schema/src/model.js";
 import type { Session } from "../../../schema/src/session.js";
 import type { SessionMessage } from "../../../schema/src/session-message.js";
 import * as Store from "./store.js";
+import * as SessionRecentText from "./recent-text.js";
 
 export type Boundary = "latest" | "local" | Model.Ref;
 
@@ -75,9 +76,34 @@ function fromLatestBoundary(messages: SessionMessage.Info[], boundary: Boundary)
   return start < 0 ? messages : messages.slice(start);
 }
 
+const withRecentText = (
+  entries: SessionMessage.Info[],
+  all: SessionMessage.Info[],
+): SessionMessage.Info[] => {
+  const first = entries[0];
+  const compaction = first;
+  if (compaction?.type !== "compaction" || compaction.status !== "completed") return entries;
+  const keepID = compaction.metadata?.keepID;
+  if (!Schema.is(SessionMessage.ID)(keepID)) return entries;
+  const start = all.findIndex((message) => message.id === keepID);
+  const end = all.findIndex((message) => message.id === compaction.id);
+  if (start < 0 || end <= start) return entries;
+  const recent = all
+    .slice(start, end)
+    .map(SessionRecentText.messageToText)
+    .filter(Boolean)
+    .join("\n\n");
+  return [
+    { ...compaction, metadata: { ...compaction.metadata, recent } },
+    ...entries.slice(1),
+  ];
+};
+
 export const make = (store: Store.Interface): Interface => {
   const load: Interface["load"] = (sessionID, boundary = "latest") =>
-    Effect.map(store.messages({ sessionID, order: "asc" }), (messages) => fromLatestBoundary(messages, boundary));
+    Effect.map(store.messages({ sessionID, order: "asc" }), (messages) =>
+      withRecentText(fromLatestBoundary(messages, boundary), messages),
+    );
 
   const preview: Interface["preview"] = (sessionID, boundary = "latest") =>
     Effect.map(load(sessionID, boundary), (messages) => {
