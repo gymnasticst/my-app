@@ -104,14 +104,18 @@ test("a wake during terminal settlement starts a successor execution", async () 
 test("run forces the initial drain and joins an already active execution", async () => {
   const program = Effect.scoped(Effect.gen(function* () {
     const release = yield* Deferred.make<void>();
+    const started = yield* Deferred.make<void>();
     const calls: { force: boolean; scope: "input" | "steer" }[] = [];
     const coordinator = yield* make({
       drain: (_key: string, force: boolean, scope: "input" | "steer") =>
-        Effect.sync(() => calls.push({ force, scope })).pipe(Effect.andThen(Deferred.await(release))),
+        Effect.sync(() => calls.push({ force, scope })).pipe(
+          Effect.andThen(Deferred.succeed(started, undefined)),
+          Effect.andThen(Deferred.await(release)),
+        ),
     });
 
     const first = yield* Effect.fork(coordinator.run("session"));
-    yield* Effect.yieldNow();
+    yield* Deferred.await(started);
     const second = yield* Effect.fork(coordinator.run("session"));
     yield* Deferred.succeed(release, undefined);
     yield* Fiber.join(first);
