@@ -14,6 +14,7 @@ import { createLogger } from "../util/log.js";
 import { handleOpenCodeSessionApi } from "./opencode/session-api.js";
 import { handleOpenCodeModelProviderApi } from "./opencode/model-provider-api.js";
 import { handleOpenCodeAgentApi } from "./opencode/agent-api.js";
+import { handleOpenCodeLocationCommandApi } from "./opencode/location-command-api.js";
 
 const log = createLogger("server");
 const BODY_LIMIT = 2 * 1024 * 1024;
@@ -159,6 +160,20 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
         sendJson(res, 401, { error: "Unauthorized", code: "AUTH" });
         return;
       }
+    }
+
+    const locationCommandResponse = handleOpenCodeLocationCommandApi({
+      method: req.method ?? "GET",
+      url,
+      directory,
+    });
+    if (locationCommandResponse) {
+      res.writeHead(locationCommandResponse.status, {
+        "content-type": locationCommandResponse.headers.get("content-type") ?? "application/json; charset=utf-8",
+        "cache-control": locationCommandResponse.headers.get("cache-control") ?? "no-store",
+      });
+      res.end(Buffer.from(await locationCommandResponse.arrayBuffer()));
+      return;
     }
 
     const agentResponse = handleOpenCodeAgentApi({
