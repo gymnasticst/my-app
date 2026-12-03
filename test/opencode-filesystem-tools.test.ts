@@ -9,6 +9,7 @@ import * as PermissionError from "../packages/core/src/permission/error.js";
 import * as ToolRuntime from "../packages/core/src/tool/runtime.js";
 import * as ReadTool from "../packages/core/src/tool/plugin/read.js";
 import * as WriteTool from "../packages/core/src/tool/plugin/write.js";
+import * as EditTool from "../packages/core/src/tool/plugin/edit.js";
 
 const context = {} as Tool.Context;
 
@@ -139,4 +140,74 @@ test("write tool blocks traversal, symlink parents and symlink targets", async (
   }
   assert.equal(await readFile(join(outside, "secret.txt"), "utf8"), "secret");
   assert.equal(await readFile(join(root, "real.txt"), "utf8"), "safe");
+});
+
+
+test("edit tool replaces one exact match and preserves surrounding content", async (t) => {
+  const root = await workspace(t);
+  await writeFile(join(root, "example.ts"), "const first = 1;\\nconst second = 2;\\n", "utf8");
+  const result = await Effect.runPromise(ToolRuntime.execute(EditTool.make(root), {
+    path: "example.ts",
+    oldString: "const second = 2;",
+    newString: "const second = 3;",
+  }, context));
+  assert.equal(result.output, "Edited file successfully: example.ts");
+  assert.equal(await readFile(join(root, "example.ts"), "utf8"), "const first = 1;\\nconst second = 3;\\n");
+});
+
+test("edit tool rejects missing, ambiguous and empty matches without modifying the file", async (t) => {
+  const root = await workspace(t);
+  const path = join(root, "example.txt");
+  await writeFile(path, "same\\nsame\\n", "utf8");
+  const tool = EditTool.make(root);
+
+  const ambiguous = await Effect.runPromise(Effect.exit(ToolRuntime.execute(tool, {
+    path: "example.txt", oldString: "same", newString: "changed",
+  }, context)));
+  assert.equal(ambiguous._tag, "Failure");
+  if (ambiguous._tag === "Failure") assert.match(Cause.squash(ambiguous.cause).message, /found 2 matches/i);
+
+  const missing = await Effect.runPromise(Effect.exit(ToolRuntime.execute(tool, {
+    path: "example.txt", oldString: "absent", newString: "changed",
+  }, context)));
+  assert.equal(missing._tag, "Failure");
+  if (missing._tag === "Failure") assert.match(Cause.squash(missing.cause).message, /could not find/i);
+
+  const empty = await Effect.runPromise(Effect.exit(ToolRuntime.execute(tool, {
+    path: "example.txt", oldString: "", newString: "changed",
+  }, context)));
+  assert.equal(empty._tag, "Failure");
+  if (empty._tag === "Failure") assert.match(Cause.squash(empty.cause).message, /must not be empty/i);
+
+  assert.equal(await readFile(path, "utf8"), "same\\nsame\\n");
+});
+
+test("edit tool supports explicit replaceAll and blocks external symlink targets", async (t) => {
+  const parent = await workspace(t);
+  const root = join(parent, "workspace");
+  const outside = join(parent, "outside");
+  await mkdir(root);
+  await mkdir(outside);
+  await writeFile(join(root, "repeated.txt"), "x x x", "utf8");
+  await writeFile(join(outside, "secret.txt"), "secret", "utf8");
+  await symlink(join(outside, "secret.txt"), join(root, "external.txt"));
+
+  const tool = EditTool.make(root);
+  const replaced = await Effect.runPromise(ToolRuntime.execute(tool, {
+    path: "repeated.txt", oldString: "x", newString: "y", replaceAll: true,
+  }, context));
+  assert.equal(replaced.output, "Edited file successfully: repeated.txt");
+  assert.equal(await readFile(join(root, "repeated.txt"), "utf8"), "y y y");
+
+  const blocked = await Effect.runPromise(Effect.exit(ToolRuntime.execute(tool, {
+    path: "external.txt", oldString: "secret", newString: "exposed",
+  }, context)));
+  assert.equal(blocked._tag, "Failure");
+  if (blocked._tag === "Failure") {
+    const error = Cause.squash(blocked.cause);
+    assert.ok(error instanceof Tool.Error);
+    assert.ok(error.error instanceof PermissionError.BlockedError);
+    assert.equal(error.error.permission, "edit");
+  }
+  assert.equal(await readFile(join(outside, "secret.txt"), "utf8"), "secret");
 });
