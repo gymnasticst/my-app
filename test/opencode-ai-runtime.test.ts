@@ -1,3 +1,17 @@
+const effectAPI: AIRuntime.EffectAPI = {
+  Message: {
+    make: (input) => input,
+    tool: (part) => ({ role: "tool", content: [part] }),
+    system: (text) => ({ role: "system", content: text }),
+    effort: (input = {}) => ({ type: "effort", ...input }),
+  },
+  Media: { base64: (data, mime) => ({ type: "base64", data, mime }) },
+  ReasoningEfforts: ["low", "medium", "high"],
+  ToolCallPart: { make: (input) => ({ type: "tool-call", ...input }) },
+  ToolResultPart: { make: (input) => ({ type: "tool-result", ...input }) },
+  TextPart: { make: (text) => ({ type: "text", text }) },
+};
+
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Effect, Stream } from "effect";
