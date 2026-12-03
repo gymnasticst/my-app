@@ -19,6 +19,8 @@ export interface PublishOptions {
   readonly metadata?: Record<string, unknown>;
   /** Skip append and publish an event already committed in the shared SQLite log. */
   readonly persisted?: boolean;
+  readonly ownerID?: string;
+  readonly strictOwner?: boolean;
 }
 
 export interface PublishInput<D extends Event.Definition = Event.Definition> {
@@ -74,7 +76,7 @@ export const layer = (options: DurableEventLog.Options = {}) => Layer.provide(
                 return yield* durableLog.append(
                   definition as Event.DurableDefinition,
                   data as Event.Data<Event.DurableDefinition>,
-                  { ...(options?.id ? { id: options.id } : {}) },
+                  { ...(options?.id ? { id: options.id } : {}), ...(options?.ownerID ? { ownerID: options.ownerID } : {}), ...(options?.strictOwner !== undefined ? { strictOwner: options.strictOwner } : {}) },
                 );
               })
             : {
