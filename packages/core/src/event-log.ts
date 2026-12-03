@@ -163,6 +163,8 @@ export const layer = (options: Options = {}) =>
               version,
             },
             data,
+            ...(appendOptions?.location ? { location: Schema.decodeUnknownSync(Location.Ref)(appendOptions.location) } : {}),
+            ...(appendOptions?.metadata ? { metadata: appendOptions.metadata } : {}),
           } as Event.Payload<typeof definition>;
         });
 
@@ -214,6 +216,8 @@ export const layer = (options: Options = {}) =>
                 version: Event.Version.make(definition.durable.version),
               },
               data,
+              ...(item.options?.location ? { location: Schema.decodeUnknownSync(Location.Ref)(item.options.location) } : {}),
+              ...(item.options?.metadata ? { metadata: item.options.metadata } : {}),
             } as Event.Payload);
           }
           for (const [aggregateID, seq] of sequences) {
