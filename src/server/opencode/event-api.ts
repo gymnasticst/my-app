@@ -11,13 +11,6 @@ interface Subscriber {
   types?: Set<string>;
 }
 
-function modelRef(value?: string): { id: string; providerID: string } | undefined {
-  if (!value) return undefined;
-  const slash = value.indexOf("/");
-  if (slash <= 0 || slash === value.length - 1) return undefined;
-  return { providerID: value.slice(0, slash), id: value.slice(slash + 1) };
-}
-
 function toolId(messageId: string, partIndex: number): string {
   return `${messageId}:${partIndex}`;
 }
@@ -33,7 +26,7 @@ function toolInput(value: unknown): Record<string, unknown> {
  * the persisted event-log sequence/version contract and must not be fabricated
  * from transient callbacks.
  */
-function mapEvent(event: AgentEvent, failed: Set<string>): EventPayload | undefined {
+function mapEvent(event: AgentEvent): EventPayload | undefined {
   const sessionID = event.sessionId;
   switch (event.type) {
     case "message.started":
@@ -83,10 +76,8 @@ function mapEvent(event: AgentEvent, failed: Set<string>): EventPayload | undefi
         },
       };
     case "error":
-      failed.add(sessionID);
       return undefined;
     case "idle":
-      failed.delete(sessionID);
       return { type: "session.idle", data: { sessionID } };
     default:
       return undefined;
@@ -107,7 +98,7 @@ export function createOpenCodeEventHub(directory: string) {
   };
 
   const publish = (event: AgentEvent) => {
-    const payload = mapEvent(event, new Set());
+    const payload = mapEvent(event);
     if (!payload) return;
     const bytes = frame(payload.type, payload.data);
     for (const subscriber of subscribers) {
