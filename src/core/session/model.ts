@@ -1,5 +1,14 @@
 export type MessageRole = "user" | "assistant";
 export type DeliveryStatus = "queued" | "sent";
+export type InboxDelivery = "steer" | "queue";
+
+export interface SessionInboxItem {
+  id: string;
+  sessionId: string;
+  payload: Record<string, unknown>;
+  delivery: InboxDelivery;
+  createdAt: number;
+}
 
 export interface TextPart {
   type: "text";
