@@ -9,9 +9,9 @@
  */
 import { DatabaseSync } from "node:sqlite";
 import { Context, Effect, Layer, Schema } from "effect";
-import { DurableEventManifest } from "../../../schema/src/durable-event-manifest.js";
-import { Event } from "../../../schema/src/event.js";
-import { EventLog } from "../../../schema/src/event-log.js";
+import { DurableEventManifest } from "../../schema/src/durable-event-manifest.js";
+import { Event } from "../../schema/src/event.js";
+import { EventLog } from "../../schema/src/event-log.js";
 
 export interface Stored {
   readonly id: Event.ID;
