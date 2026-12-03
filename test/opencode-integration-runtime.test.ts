@@ -3,10 +3,9 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { Effect } from "effect";
+import { Cause, Effect } from "effect";
 import * as IntegrationRuntime from "../packages/core/src/integration-runtime.js";
-import { IntegrationID, IntegrationMethodID } from "../packages/schema/src/integration-id.js";
-import { Credential as CredentialSchema } from "../packages/schema/src/credential.js";
+import { IntegrationID } from "../packages/schema/src/integration-id.js";
 
 const integrationID = IntegrationID.make("openai");
 
@@ -121,6 +120,6 @@ test("integration runtime refuses key methods whose form flow is not implemented
 
   assert.equal(result._tag, "Failure");
   if (result._tag === "Failure") {
-    assert.match(String(result.cause), /FormFlowUnavailableError/);
+    assert.ok(Cause.squash(result.cause) instanceof IntegrationRuntime.FormFlowUnavailableError);
   }
 });
