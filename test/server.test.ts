@@ -39,6 +39,44 @@ test("serve: headless API authenticates, runs a prompt and lists sessions", asyn
   assert.equal(healthBody.status, "ok");
   assert.equal(healthBody.version, VERSION);
 
+  const protocolInfo = await fetch(`${server.url}/api/info`, { headers: auth });
+  assert.equal(protocolInfo.status, 200);
+  const protocolInfoBody = await protocolInfo.json() as { version: string; pid: number; urls: string[]; paths: { tmp: string } };
+  assert.equal(protocolInfoBody.version, VERSION);
+  assert.equal(protocolInfoBody.pid, process.pid);
+  assert.deepEqual(protocolInfoBody.urls, [server.url]);
+  assert.ok(protocolInfoBody.paths.tmp.length > 0);
+
+  const protocolList = await fetch(`${server.url}/api/session`, { headers: auth });
+  assert.equal(protocolList.status, 200);
+  const protocolListBody = await protocolList.json() as { data: Array<{ id: string; projectID: string; location: { directory: string } }>; cursor: { previous: null; next: null } };
+  assert.ok(protocolListBody.data.some((item) => item.id === result.sessionId));
+  assert.equal(protocolListBody.data[0]?.location.directory, project.directory);
+  assert.equal(protocolListBody.cursor.next, null);
+
+  const protocolSession = await fetch(`${server.url}/api/session/${result.sessionId}`, { headers: auth });
+  assert.equal(protocolSession.status, 200);
+  const protocolSessionBody = await protocolSession.json() as { data: { id: string; model: { id: string; providerID: string }; tokens: { cache: { read: number; write: number } } } };
+  assert.equal(protocolSessionBody.data.id, result.sessionId);
+  assert.deepEqual(protocolSessionBody.data.model, { id: "mock-1", providerID: "mock" });
+  assert.equal(typeof protocolSessionBody.data.tokens.cache.read, "number");
+
+  const protocolMessages = await fetch(`${server.url}/api/session/${result.sessionId}/message`, { headers: auth });
+  assert.equal(protocolMessages.status, 200);
+  const protocolMessagesBody = await protocolMessages.json() as { data: Array<{ type: string; id: string }>; cursor: { previous: null; next: null } };
+  assert.deepEqual(protocolMessagesBody.data.map((message) => message.type), ["user", "assistant"]);
+  assert.equal(protocolMessagesBody.cursor.previous, null);
+
+  const createdProtocolSession = await fetch(`${server.url}/api/session`, {
+    method: "POST",
+    headers: { ...auth, "content-type": "application/json" },
+    body: JSON.stringify({ title: "OpenCode protocol session", agent: "build" }),
+  });
+  assert.equal(createdProtocolSession.status, 200);
+  const createdProtocolSessionBody = await createdProtocolSession.json() as { data: { id: string; title: string } };
+  assert.match(createdProtocolSessionBody.data.id, /^ses/);
+  assert.equal(createdProtocolSessionBody.data.title, "OpenCode protocol session");
+
   const models = await fetch(`${server.url}/models`, { headers: auth });
   assert.equal(models.status, 200);
   const modelsBody = (await models.json()) as { default: string; models: Array<{ ref: string; attachment: boolean }> };
