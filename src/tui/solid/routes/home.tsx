@@ -37,7 +37,7 @@ export function HomeScreen(props: {
           CodeAgent · v{VERSION}
         </text>
         <text fg={props.colors.muted} selectable={false}>
-          {BRAND.website.replace("https://", "")}
+          GitHub  {BRAND.website.replace("https://", "")}
         </text>
         <Show when={props.width >= 48}>
           <text fg={props.colors.dim} selectable={false} wrapMode="none" truncate>
