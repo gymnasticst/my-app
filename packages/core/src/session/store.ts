@@ -15,6 +15,7 @@ import { Event } from "../../../schema/src/event.js";
 import { DurableEventManifest } from "../../../schema/src/durable-event-manifest.js";
 import { Session } from "../../../schema/src/session.js";
 import { SessionEvent } from "../../../schema/src/session-event.js";
+import { Location } from "../../../schema/src/location.js";
 import { SessionInbox } from "../../../schema/src/session-inbox.js";
 import { SessionError } from "../../../schema/src/session-error.js";
 import { plan as planInbox, toPromotion, type Boundary as InboxBoundary, type Promotable } from "./inbox.js";
@@ -146,6 +147,8 @@ CREATE TABLE IF NOT EXISTS event_log (
   version INTEGER NOT NULL CHECK (version >= 1),
   created INTEGER NOT NULL,
   payload TEXT NOT NULL,
+  location TEXT,
+  metadata TEXT,
   UNIQUE (aggregate_id, seq)
 );
 CREATE INDEX IF NOT EXISTS event_log_aggregate_sequence ON event_log(aggregate_id, seq);
@@ -245,10 +248,22 @@ export const layer = (options: Options = {}) =>
                 if (!definition) throw new Error(`Cannot migrate unregistered session event: ${row.type}`);
                 const decoded = Schema.decodeUnknownSync(definition.data)(JSON.parse(row.payload));
                 const encoded = Schema.encodeUnknownSync(definition.data)(decoded);
+                const sessionRow = database.prepare("SELECT payload FROM sessions WHERE id = ?").get(row.aggregate_id) as { payload: string } | undefined;
+                const session = sessionRow ? decodeSessionFromStorage(JSON.parse(sessionRow.payload)) : undefined;
+                const location = session?.location
+                  ? Schema.decodeUnknownSync(Location.Ref)({
+                      directory: session.location.directory,
+                      ...(session.location.workspaceID ? { workspaceID: session.location.workspaceID } : {}),
+                    })
+                  : undefined;
                 const seq = Math.max(0, row.aggregate_version - 1);
                 database.prepare(
-                  "INSERT OR IGNORE INTO event_log (id, aggregate_id, seq, type, version, created, payload) VALUES (?, ?, ?, ?, ?, ?, ?)",
-                ).run(row.id, row.aggregate_id, seq, row.type, definition.durable.version, row.created, JSON.stringify(encoded));
+                  "INSERT OR IGNORE INTO event_log (id, aggregate_id, seq, type, version, created, payload, location, metadata) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                ).run(
+                  row.id, row.aggregate_id, seq, row.type, definition.durable.version, row.created, JSON.stringify(encoded),
+                  location ? JSON.stringify(Schema.encodeUnknownSync(Location.Ref)(location)) : null,
+                  null,
+                );
                 database.prepare(
                   "INSERT INTO event_log_sequences (aggregate_id, seq) VALUES (?, ?) ON CONFLICT(aggregate_id) DO UPDATE SET seq = MAX(event_log_sequences.seq, excluded.seq)",
                 ).run(row.aggregate_id, seq);
@@ -299,13 +314,25 @@ export const layer = (options: Options = {}) =>
           const encoded = Schema.encodeUnknownSync(definition.data)(data);
           const id = Event.ID.create();
           const created = Date.now();
+          const sessionRow = db.prepare("SELECT payload FROM sessions WHERE id = ?").get(input.aggregateID) as { payload: string } | undefined;
+          const session = sessionRow ? decodeSessionFromStorage(JSON.parse(sessionRow.payload)) : undefined;
+          const location = session?.location
+            ? Schema.decodeUnknownSync(Location.Ref)({
+                directory: session.location.directory,
+                ...(session.location.workspaceID ? { workspaceID: session.location.workspaceID } : {}),
+              })
+            : undefined;
           const current = db.prepare(
             "SELECT seq FROM event_log_sequences WHERE aggregate_id = ?",
           ).get(input.aggregateID) as { seq: number } | undefined;
           const seq = (current?.seq ?? -1) + 1;
           db.prepare(
-            "INSERT INTO event_log (id, aggregate_id, seq, type, version, created, payload) VALUES (?, ?, ?, ?, ?, ?, ?)",
-          ).run(id, input.aggregateID, seq, input.type, definition.durable.version, created, JSON.stringify(encoded));
+            "INSERT INTO event_log (id, aggregate_id, seq, type, version, created, payload, location, metadata) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+          ).run(
+            id, input.aggregateID, seq, input.type, definition.durable.version, created, JSON.stringify(encoded),
+            location ? JSON.stringify(Schema.encodeUnknownSync(Location.Ref)(location)) : null,
+            null,
+          );
           db.prepare(
             "INSERT INTO event_log_sequences (aggregate_id, seq) VALUES (?, ?) ON CONFLICT(aggregate_id) DO UPDATE SET seq = excluded.seq",
           ).run(input.aggregateID, seq);
