@@ -448,6 +448,10 @@ export class SessionStore {
     });
   }
 
+  takeNextInbox(sessionId: string): SessionInboxItem | undefined {
+    return this.takeInbox(sessionId, "steer") ?? this.takeInbox(sessionId, "queue");
+  }
+
   cancelInbox(sessionId: string, inboxId: string): boolean {
     const result = this.stmt("DELETE FROM session_inbox WHERE id = ? AND session_id = ?").run(inboxId, sessionId);
     return Number(result.changes) > 0;
