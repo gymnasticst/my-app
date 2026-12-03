@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Cause, Effect, Schema } from "effect";
+import { Cause, Effect, Layer, Schema, Stream } from "effect";
 import { Agent as AgentSchema } from "../packages/schema/src/agent.js";
 import { Model as ModelSchema } from "../packages/schema/src/model.js";
 import { Provider as ProviderSchema } from "../packages/schema/src/provider.js";
@@ -43,7 +43,7 @@ function dependencies(input: {
       fallback: () => Effect.succeed(input.fallback),
       resolveModel: (model: Model.Info, variant?: Model.VariantID) =>
         Effect.succeed({ source: "selected" as const, id: model.id, variant }),
-      resolve: (ref: ModelSchema.Ref) => Effect.succeed(input.resolve?.(ref)),
+      resolveCatalog: (ref?: ModelSchema.Ref) => Effect.succeed(ref ? input.resolve?.(ref) : undefined),
     },
     hooks: {
       trigger: (
@@ -186,15 +186,26 @@ test("model resolve hook cannot switch providers or borrow their credentials", a
   }
 });
 
-test("live session model selector composes agent, model catalog and provider resolver", async () => {
+test("session model selector composes with the provider runtime service", async () => {
   const hooks: SessionRunnerModel.ResolveHooks = {
     trigger: (_namespace, _name, input) => Effect.succeed({ model: input.model }),
   };
+  const resolver: ModelRuntime.Interface = {
+    fallback: () => Effect.succeed(undefined),
+    resolveCatalog: () => Effect.succeed(undefined),
+    resolveModel: () => Effect.die("must not resolve without a selected model"),
+    resolve: () => Effect.die("must not resolve without a selected model"),
+    stream: () => Stream.empty,
+  };
+  const services = Layer.merge(
+    Agent.live,
+    Layer.succeed(ModelRuntime.Service, resolver),
+  );
   const result = await Effect.runPromise(
     Effect.scoped(Effect.gen(function* () {
       const selector = yield* SessionRunnerModel.Service;
       return yield* Effect.exit(selector.select(session("ses_model_live")));
-    })).pipe(Effect.provide(SessionRunnerModel.live(hooks))),
+    })).pipe(Effect.provide(Layer.provideMerge(SessionRunnerModel.layer(hooks), services))),
   );
   assert.equal(result._tag, "Failure");
   if (result._tag === "Failure") {
