@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.7.0] - 2026-12-03
+
+### Added
+- Added typed durable session-event recording with schema validation, atomic SQLite persistence and post-commit PubSub notification.
+- Extended session projection replay to cover agent selection, model selection, archive/unarchive state and the existing create/rename lifecycle.
+- Added recovery coverage proving that session selection and lifecycle state are reconstructed from the ordered aggregate log while transcript messages remain intact.
+
+### Verification
+- GitHub Actions CI passed: typecheck, full test suite, build, installer validation, public archive installation and uninstall.
+- CodeQL JavaScript/TypeScript and Actions analyses passed.
+- Remaining session parity gaps: metadata/permission/usage/move/fork event projection, native compaction replay, part/blob hydration, pagination, execution lifecycle and production runtime integration.
+
 ## [0.6.0] - 2026-12-03
 
 ### Added
