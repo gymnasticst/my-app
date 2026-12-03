@@ -43,14 +43,14 @@ export interface SessionTabControllerOptions {
 /** Owns the persisted open/closed tab list and all tab lifecycle transitions. */
 export function createSessionTabController(options: SessionTabControllerOptions) {
   const persisted = options.store.getSessionTabs(options.directory);
-  const initialOpenIds = options.initialSessionId
-    ? (persisted.openIds.includes(options.initialSessionId)
-      ? persisted.openIds
-      : [...persisted.openIds, options.initialSessionId])
-    : persisted.openIds;
-  const [openSessionIds, setOpenSessionIds] = createSignal<string[]>([...new Set(initialOpenIds)]);
+  const validSession = (id: string) => options.store.getSession(id)?.directory === options.directory;
+  const restoredOpenIds = [...new Set(persisted.openIds.filter(validSession))];
+  const initialOpenIds = options.initialSessionId && validSession(options.initialSessionId)
+    ? [...restoredOpenIds.filter((id) => id !== options.initialSessionId), options.initialSessionId]
+    : restoredOpenIds;
+  const [openSessionIds, setOpenSessionIds] = createSignal<string[]>(initialOpenIds);
   const [closedSessionIds, setClosedSessionIds] = createSignal<string[]>(
-    [...new Set(persisted.closedIds.filter((id) => !initialOpenIds.includes(id)))],
+    [...new Set(persisted.closedIds.filter((id) => validSession(id) && !initialOpenIds.includes(id)))],
   );
   let closedTabs: ClosedSessionTab[] = [];
   let history: SessionTabHistory = { entries: [], index: -1 };
