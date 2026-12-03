@@ -3,6 +3,8 @@ import test from "node:test";
 import { Cause, Effect } from "effect";
 import { Model as ModelSchema } from "../packages/schema/src/model.js";
 import { Provider as ProviderSchema } from "../packages/schema/src/provider.js";
+import { Credential as CredentialSchema } from "../packages/schema/src/credential.js";
+import { IntegrationMethodID } from "../packages/schema/src/integration-id.js";
 import * as Model from "../packages/core/src/model.js";
 import * as ModelResolver from "../packages/core/src/model-resolver.js";
 import * as Provider from "../packages/core/src/provider.js";
@@ -193,6 +195,71 @@ test("catalog resolver passes canonical identity and merged request options to p
     headers: { "x-model": "model-header" },
     body: { stream_options: { include_usage: true } },
   });
+});
+
+
+test("catalog resolver injects the active saved key without retaining stale configured secrets", async () => {
+  const providerID = ProviderSchema.ID.make("openai");
+  const modelID = Model.ID.make("gpt-4o");
+  const model = {
+    ...ModelSchema.Info.default(providerID, modelID),
+    package: "aisdk:@ai-sdk/openai",
+    settings: {
+      apiKey: "stale-configured-key",
+      baseURL: "https://gateway.example.test/v1",
+    },
+  };
+  let received: Readonly<Record<string, unknown>> | undefined;
+  let credentialLookup: string | undefined;
+  const resolver = ModelResolver.fromCatalog({
+    available: () => Effect.succeed([model]),
+    fallback: () => Effect.succeed(model),
+    credential: (integrationID) => {
+      credentialLookup = integrationID;
+      return Effect.succeed(CredentialSchema.Key.make({ type: "key", key: "active-saved-key" }));
+    },
+    loadPackage: () => Effect.succeed({
+      model: (_id: string, settings?: Readonly<Record<string, unknown>>) => {
+        received = settings;
+        return { settings };
+      },
+    }),
+  });
+
+  await Effect.runPromise(resolver.resolve(ModelSchema.Ref.make({ providerID, id: modelID })));
+  assert.equal(credentialLookup, providerID);
+  assert.deepEqual(received, {
+    apiKey: "active-saved-key",
+    baseURL: "https://gateway.example.test/v1",
+  });
+  assert.equal(JSON.stringify(model.settings).includes("active-saved-key"), false);
+});
+
+test("native credential projection uses the provider-specific OAuth option", () => {
+  const anthropic = ModelSchema.Info.default(
+    ProviderSchema.ID.make("anthropic"),
+    Model.ID.make("claude-sonnet"),
+  );
+  const googleVertex = ModelSchema.Info.default(
+    ProviderSchema.ID.make("google-vertex"),
+    Model.ID.make("gemini-pro"),
+  );
+  const oauth = CredentialSchema.OAuth.make({
+    type: "oauth",
+    methodID: IntegrationMethodID.make("oauth"),
+    refresh: "refresh-secret",
+    access: "access-secret",
+    expires: 0,
+  });
+
+  assert.deepEqual(
+    ModelResolver.nativeCredentialSettings(anthropic, "@opencode/ai/providers/anthropic", oauth),
+    { authToken: "access-secret" },
+  );
+  assert.deepEqual(
+    ModelResolver.nativeCredentialSettings(googleVertex, "@opencode/ai/providers/google-vertex", oauth),
+    { accessToken: "access-secret" },
+  );
 });
 
 test("catalog resolver rejects models without a provider package", async () => {
