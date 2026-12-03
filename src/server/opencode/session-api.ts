@@ -3,7 +3,7 @@ import { hostname } from "node:os";
 import { join, resolve } from "node:path";
 import type { Config } from "../../core/config/schema.js";
 import type { ProviderRegistry } from "../../core/providers/registry.js";
-import { messageText, type Session, type SessionMessage } from "../../core/session/model.js";
+import type { Session, SessionMessage } from "../../core/session/model.js";
 import type { SessionStore } from "../../core/session/db.js";
 import { appPaths, ensureDir } from "../../util/paths.js";
 import type { VERSION } from "../../brand.js";
@@ -89,7 +89,7 @@ function sessionMessage(message: SessionMessage, session: Session, options: Open
       id: message.id,
       time: { created: message.createdAt },
       type: "user",
-      text: messageText(message),
+      text: message.parts.filter((part) => part.type === "text").map((part) => part.text).join("\n"),
       ...(message.files?.length ? { files: message.files } : {}),
       ...(message.agents?.length ? { agents: message.agents } : {}),
       ...(message.skills?.length ? { skills: message.skills } : {}),
