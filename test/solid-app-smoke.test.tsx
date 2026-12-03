@@ -65,7 +65,7 @@ test("Solid TUI root mounts against the real CodeAgent runtime services", async 
           homeText = Array.from(cells.char, (value) => value > 0 ? String.fromCharCode(value & 0xffff) : " ").join("");
         });
         assert.ok(homeText.includes("CodeAgent") && homeText.includes("v" + VERSION), "Home must show the actual package version: " + JSON.stringify(homeText));
-        assert.ok(homeText.includes(BRAND.website.replace("https://", "")), "Home must show the source repository: " + JSON.stringify(homeText));
+        assert.ok(homeText.includes("GitHub") && homeText.includes(BRAND.website.replace("https://", "")), "Home must label and show the source repository: " + JSON.stringify(homeText));
         assert.doesNotMatch(homeText, /█▀▀▀|█___|▀▀▀▀/, "Home must not render the legacy ASCII logo");
         assert.doesNotMatch(
           homeText,
