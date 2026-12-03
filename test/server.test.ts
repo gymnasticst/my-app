@@ -170,6 +170,16 @@ test("serve: headless API authenticates, runs a prompt and lists sessions", asyn
   assert.equal(protocolPromptBody.data.payload.text, "second protocol prompt");
   assert.equal(protocolPromptBody.data.delivery, "steer");
 
+  const queuedProtocolPrompt = await fetch(`${server.url}/api/session/${result.sessionId}/prompt`, {
+    method: "POST",
+    headers: { ...auth, "content-type": "application/json" },
+    body: JSON.stringify({ text: "queued protocol prompt", delivery: "queue" }),
+  });
+  assert.equal(queuedProtocolPrompt.status, 200);
+  const queuedProtocolPromptBody = await queuedProtocolPrompt.json() as { data: { delivery: string; payload: { text: string } } };
+  assert.equal(queuedProtocolPromptBody.data.delivery, "queue");
+  assert.equal(queuedProtocolPromptBody.data.payload.text, "queued protocol prompt");
+
   let receivedProtocolText = false;
   for (let index = 0; index < 20 && !receivedProtocolText; index += 1) {
     const item = await eventReader.read();
@@ -183,11 +193,30 @@ test("serve: headless API authenticates, runs a prompt and lists sessions", asyn
   assert.equal(receivedProtocolText, true);
   await eventReader.cancel();
 
+  const protocolWait = await fetch(`${server.url}/api/experimental/session/${result.sessionId}/wait`, {
+    method: "POST",
+    headers: auth,
+  });
+  assert.equal(protocolWait.status, 204);
+
+  const protocolInbox = await fetch(`${server.url}/api/session/${result.sessionId}/inbox`, { headers: auth });
+  assert.equal(protocolInbox.status, 200);
+  const protocolInboxBody = await protocolInbox.json() as { data: Array<{ id: string }> };
+  assert.deepEqual(protocolInboxBody.data, []);
+
   const protocolInterrupt = await fetch(`${server.url}/api/session/${result.sessionId}/interrupt`, {
     method: "POST",
     headers: auth,
   });
-  assert.equal(protocolInterrupt.status, 204);
+  assert.equal(protocolInterrupt.status, 200);
+  const protocolInterruptBody = await protocolInterrupt.json() as { interrupted: boolean };
+  assert.equal(typeof protocolInterruptBody.interrupted, "boolean");
+
+  const completedProtocolMessages = await fetch(`${server.url}/api/session/${result.sessionId}/message`, { headers: auth });
+  const completedProtocolMessagesBody = await completedProtocolMessages.json() as { data: Array<{ type: string }> };
+  assert.deepEqual(completedProtocolMessagesBody.data.map((message) => message.type), [
+    "user", "assistant", "user", "assistant", "user", "assistant",
+  ]);
 
   const createdProtocolSession = await fetch(`${server.url}/api/session`, {
     method: "POST",
