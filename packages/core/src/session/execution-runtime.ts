@@ -48,11 +48,12 @@ export const make = (options: {
           session ? Effect.void : Effect.die(new Error("Cannot start execution for missing session: " + sessionID)),
         ),
       settled: (sessionID, exit, reason) => {
+        if (reason !== undefined) return Effect.asVoid(options.store.interruptExecution(sessionID, reason));
         if (exit._tag === "Success") return Effect.asVoid(options.store.succeedExecution(sessionID));
         const failure = failureFromCause(exit.cause);
         if (failure) return Effect.asVoid(options.store.failExecution(sessionID, failure));
         if (Cause.hasInterruptsOnly(exit.cause)) {
-          return Effect.asVoid(options.store.interruptExecution(sessionID, reason ?? "user"));
+          return Effect.asVoid(options.store.interruptExecution(sessionID, "user"));
         }
         return Effect.asVoid(options.store.failExecution(sessionID, {
           type: "UnknownError",
