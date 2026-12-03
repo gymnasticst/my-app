@@ -27,7 +27,7 @@ export interface Resolved {
   readonly limit: Model.Info["limit"];
 }
 
-export class Service extends Context.Service<Service, Interface<unknown, CatalogError>>()(
+export class Service extends Context.Service<Service, Interface<Resolved, CatalogError>>()(
   "@codeagent/ModelResolver",
 ) {}
 
