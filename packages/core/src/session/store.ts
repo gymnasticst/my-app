@@ -58,6 +58,9 @@ export interface Interface {
   readonly delete: (id: Session.ID) => Effect.Effect<boolean>;
   readonly admitInbox: (sessionID: Session.ID, id: SessionMessage.ID, item: SessionInbox.Item) => Effect.Effect<SessionInbox.Info>;
   readonly listInbox: (sessionID: Session.ID) => Effect.Effect<SessionInbox.Info[]>;
+  readonly cancelInbox: (sessionID: Session.ID, id: SessionMessage.ID) => Effect.Effect<boolean>;
+  readonly setInboxDelivery: (sessionID: Session.ID, id: SessionMessage.ID, delivery: SessionInbox.Delivery) => Effect.Effect<boolean>;
+  readonly rebuildInbox: (sessionID: Session.ID) => Effect.Effect<SessionInbox.Info[]>;
   readonly appendMessage: (
     sessionID: Session.ID,
     message: SessionMessage.Info,
@@ -444,6 +447,66 @@ export const layer = (options: Options = {}) =>
             });
           });
 
+        const cancelInbox: Interface["cancelInbox"] = (sessionID, id) =>
+          Effect.gen(function* () {
+            const event = transaction(() => {
+              const exists = db.prepare("SELECT 1 AS found FROM session_inbox WHERE id = ? AND session_id = ?").get(id, sessionID);
+              if (!exists) return undefined;
+              const persisted = persistEvent({
+                aggregateID: sessionID,
+                type: SessionEvent.InboxCancelled.type,
+                data: { sessionID, inboxID: id },
+              });
+              db.prepare("DELETE FROM session_inbox WHERE id = ? AND session_id = ?").run(id, sessionID);
+              return persisted;
+            });
+            if (!event) return false;
+            yield* bus.publish(SessionEvent.InboxCancelled, { sessionID, inboxID: id }, { id: event.id as Event.ID });
+            return true;
+          });
+
+        const setInboxDelivery: Interface["setInboxDelivery"] = (sessionID, id, delivery) =>
+          Effect.gen(function* () {
+            const result = transaction(() => {
+              const row = db.prepare("SELECT delivery FROM session_inbox WHERE id = ? AND session_id = ?").get(id, sessionID) as { delivery: string } | undefined;
+              if (!row) return { kind: "missing" as const };
+              if (row.delivery === delivery) return { kind: "unchanged" as const };
+              const persisted = persistEvent({
+                aggregateID: sessionID,
+                type: SessionEvent.InboxDeliveryChanged.type,
+                data: { sessionID, inboxID: id, delivery },
+              });
+              db.prepare("UPDATE session_inbox SET delivery = ? WHERE id = ? AND session_id = ?").run(delivery, id, sessionID);
+              return { kind: "changed" as const, event: persisted };
+            });
+            if (result.kind === "missing") return false;
+            if (result.kind === "unchanged") return true;
+            yield* bus.publish(SessionEvent.InboxDeliveryChanged, { sessionID, inboxID: id, delivery }, { id: result.event.id as Event.ID });
+            return true;
+          });
+
+        const rebuildInbox: Interface["rebuildInbox"] = (sessionID) =>
+          Effect.sync(() => transaction(() => {
+            db.prepare("DELETE FROM session_inbox WHERE session_id = ?").run(sessionID);
+            for (const event of readEvents(db, sessionID)) {
+              const data = event.data as Record<string, unknown>;
+              if (event.type === SessionEvent.InboxEnqueued.type) {
+                const item = decodeInboxItem(data.item);
+                db.prepare(
+                  "INSERT OR IGNORE INTO session_inbox (id, session_id, type, payload, delivery, enqueued_seq, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                ).run(data.inboxID, sessionID, item.type, JSON.stringify(item.payload), item.delivery, event.aggregateVersion, event.created);
+              } else if (event.type === SessionEvent.InboxCancelled.type || event.type === SessionEvent.InboxDelivered.type) {
+                db.prepare("DELETE FROM session_inbox WHERE id = ? AND session_id = ?").run(data.inboxID, sessionID);
+              } else if (event.type === SessionEvent.InboxDeliveryChanged.type) {
+                db.prepare("UPDATE session_inbox SET delivery = ? WHERE id = ? AND session_id = ?").run(data.delivery, data.inboxID, sessionID);
+              }
+            }
+            const rows = db.prepare("SELECT id, session_id, type, payload, delivery, created_at FROM session_inbox WHERE session_id = ? ORDER BY enqueued_seq ASC").all(sessionID) as { id: string; session_id: string; type: string; payload: string; delivery: string; created_at: number }[];
+            return rows.map((row) => {
+              const item = decodeInboxItem({ type: row.type, payload: JSON.parse(row.payload), delivery: row.delivery });
+              return decodeInboxInfo({ id: row.id, sessionID: row.session_id, time: { created: row.created_at }, ...item });
+            });
+          }));
         const appendMessage: Interface["appendMessage"] = (sessionID, input) =>
           Effect.sync(() => {
             const message = input;
@@ -590,7 +653,7 @@ export const layer = (options: Options = {}) =>
             return projection;
           }));
 
-        return Service.of({ create, get, list, rename, delete: remove, admitInbox, listInbox, appendMessage, messages, events, recordEvent, rebuild, close });
+        return Service.of({ create, get, list, rename, delete: remove, admitInbox, listInbox, cancelInbox, setInboxDelivery, rebuildInbox, appendMessage, messages, events, recordEvent, rebuild, close });
       }),
     ),
     Bus.layer,
