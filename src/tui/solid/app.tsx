@@ -8,6 +8,7 @@ import { loadCommands } from "../../core/commands/loader.js";
 import { readGlobalConfigFile, writeGlobalConfig } from "../../core/config/loader.js";
 import { appPaths } from "../../util/paths.js";
 import { createCompletionController } from "./controllers/completion.js";
+import { getPromptComposerHeight } from "./controllers/prompt-layout.js";
 import type { PermissionQueue } from "../controllers/permission-queue.js";
 import { createSessionViewModel } from "./controllers/session-view.js";
 import { createSessionFindController } from "./controllers/session-find-actions.js";
@@ -493,7 +494,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
     destroyRenderer: () => renderer.destroy(),
   });
 
-  const promptComposerHeight = () => Math.max(4, Math.min(Math.max(4, Math.floor(dimensions().height / 3)), input().split("\n").length + 3));
+  const promptComposerHeight = () => getPromptComposerHeight(input(), dimensions().height);
 
   const PromptComposerSlot = (props: { width: number; placeholder?: string }) => (
     <PromptComposer
