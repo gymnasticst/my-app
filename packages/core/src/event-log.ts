@@ -23,6 +23,12 @@ export interface Stored {
   readonly data: unknown;
 }
 
+export interface AppendBatchInput {
+  readonly definition: Event.DurableDefinition;
+  readonly data: unknown;
+  readonly options?: { readonly id?: Event.ID; readonly created?: number };
+}
+
 export interface ReadResult {
   readonly events: ReadonlyArray<Event.Payload>;
   readonly synced: EventLog.Synced;
@@ -34,6 +40,7 @@ export interface Interface {
     data: Event.Data<D>,
     options?: { readonly id?: Event.ID; readonly created?: number },
   ) => Effect.Effect<Event.Payload<D>>;
+  readonly appendBatch: (events: ReadonlyArray<AppendBatchInput>) => Effect.Effect<ReadonlyArray<Event.Payload>>;
   /** Captures a stable watermark and returns every event after the cursor through that watermark. */
   readonly read: (input: { readonly aggregateID: string; readonly after?: number }) => Effect.Effect<ReadResult>;
   readonly latest: (aggregateID: string) => Effect.Effect<number>;
@@ -132,6 +139,54 @@ export const layer = (options: Options = {}) =>
           } as Event.Payload<typeof definition>;
         });
 
+      const appendBatch: Interface["appendBatch"] = (items) =>
+        Effect.sync(() => transaction(() => {
+          const sequences = new Map<string, number>();
+          const payloads: Event.Payload[] = [];
+          for (const item of items) {
+            const definition = item.definition;
+            const registered = durable.get(Event.versionedType(definition.type, definition.durable.version));
+            if (!registered) {
+              throw new Error(`Durable event definition is not registered: ${definition.type}@${definition.durable.version}`);
+            }
+            const data = Schema.decodeUnknownSync(definition.data)(item.data);
+            const aggregateID = (data as Record<string, unknown>)[definition.durable.aggregate];
+            if (typeof aggregateID !== "string" || aggregateID.length === 0) {
+              throw new Error(`Durable event ${definition.type} requires string aggregate field ${definition.durable.aggregate}`);
+            }
+            let seq = sequences.get(aggregateID);
+            if (seq === undefined) {
+              const row = db.prepare("SELECT seq FROM event_log_sequences WHERE aggregate_id = ?").get(aggregateID) as { seq: number } | undefined;
+              seq = row?.seq ?? -1;
+            }
+            seq += 1;
+            sequences.set(aggregateID, seq);
+            const id = item.options?.id ?? Event.ID.create();
+            const created = item.options?.created ?? Date.now();
+            const encoded = Schema.encodeUnknownSync(definition.data)(data);
+            db.prepare(
+              "INSERT INTO event_log (id, aggregate_id, seq, type, version, created, payload) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            ).run(id, aggregateID, seq, definition.type, definition.durable.version, created, JSON.stringify(encoded));
+            payloads.push({
+              id,
+              created,
+              type: definition.type,
+              durable: {
+                aggregateID,
+                seq: Event.Seq.make(seq),
+                version: Event.Version.make(definition.durable.version),
+              },
+              data,
+            } as Event.Payload);
+          }
+          for (const [aggregateID, seq] of sequences) {
+            db.prepare(
+              "INSERT INTO event_log_sequences (aggregate_id, seq) VALUES (?, ?) ON CONFLICT(aggregate_id) DO UPDATE SET seq = excluded.seq",
+            ).run(aggregateID, seq);
+          }
+          return payloads;
+        }));
+
       const latest: Interface["latest"] = (aggregateID) =>
         Effect.sync(() => {
           const row = db.prepare("SELECT seq FROM event_log_sequences WHERE aggregate_id = ?").get(aggregateID) as { seq: number } | undefined;
@@ -212,6 +267,6 @@ export const layer = (options: Options = {}) =>
       });
 
       yield* Effect.addFinalizer(close);
-      return Service.of({ append, read, latest, getByID, close });
+      return Service.of({ append, appendBatch, read, latest, getByID, close });
     }),
   );
