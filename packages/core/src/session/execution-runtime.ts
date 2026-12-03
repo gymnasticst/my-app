@@ -2,12 +2,22 @@
  * Composes the OpenCode run coordinator with durable session execution state.
  * The provider/agent runner remains injected as the drain implementation.
  */
-import { Cause, Effect, Either, Option, Scope } from "effect";
+import { Cause, Effect, Scope } from "effect";
 import { SessionError } from "../../../schema/src/session-error.js";
 import { Session } from "../../../schema/src/session.js";
 import type { ExecutionClaim, Interface as SessionStore } from "./store.js";
 import { make as makeCoordinator, type Coordinator } from "./run-coordinator.js";
 import type { Promotable } from "./inbox.js";
+
+const failureFromCause = (cause: unknown): SessionError.Error | undefined => {
+  if (!cause || typeof cause !== "object") return undefined;
+  const tagged = cause as { readonly _tag?: string; readonly error?: unknown; readonly left?: unknown; readonly right?: unknown };
+  if (tagged._tag === "Fail") return tagged.error as SessionError.Error;
+  if (tagged._tag === "Sequential" || tagged._tag === "Parallel") {
+    return failureFromCause(tagged.left) ?? failureFromCause(tagged.right);
+  }
+  return undefined;
+};
 
 export type InterruptReason = "user" | "shutdown" | "superseded" | "inactivity";
 
@@ -39,8 +49,8 @@ export const make = (options: {
         ),
       settled: (sessionID, exit, reason) => {
         if (exit._tag === "Success") return Effect.asVoid(options.store.succeedExecution(sessionID));
-        const failure = Cause.failureOrCause(exit.cause);
-        if (Either.isLeft(failure)) return Effect.asVoid(options.store.failExecution(sessionID, failure.left));
+        const failure = failureFromCause(exit.cause);
+        if (failure) return Effect.asVoid(options.store.failExecution(sessionID, failure));
         if (Cause.hasInterruptsOnly(exit.cause)) {
           return Effect.asVoid(options.store.interruptExecution(sessionID, reason ?? "user"));
         }
