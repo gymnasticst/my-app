@@ -10,7 +10,7 @@ import * as ToolRuntime from "../packages/core/src/tool/runtime.js";
 import * as ReadTool from "../packages/core/src/tool/plugin/read.js";
 import * as WriteTool from "../packages/core/src/tool/plugin/write.js";
 import * as EditTool from "../packages/core/src/tool/plugin/edit.js";
-import * as EditTool from "../packages/core/src/tool/plugin/edit.js";
+
 
 const context = {} as Tool.Context;
 
