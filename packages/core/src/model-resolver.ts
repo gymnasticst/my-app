@@ -15,7 +15,7 @@ import * as Provider from "./provider.js";
 import type { ProviderPackage } from "./provider.js";
 import * as IntegrationRuntime from "./integration-runtime.js";
 
-export type CatalogError = UnsupportedPackageError | ModelInitializationError;
+export type CatalogError = UnsupportedPackageError | ModelInitializationError | IntegrationRuntime.AuthorizationError;
 
 export interface Resolved {
   readonly model: unknown;
@@ -159,7 +159,7 @@ export const fromCatalog = (dependencies: {
   readonly available: () => Effect.Effect<readonly Model.Info[]>;
   readonly fallback: () => Effect.Effect<Model.Info | undefined>;
   readonly provider?: (providerID: Provider.ID) => Effect.Effect<Provider.Info | undefined>;
-  readonly credential?: (integrationID: Integration.ID) => Effect.Effect<CredentialSchema.Value | undefined>;
+  readonly credential?: (integrationID: Integration.ID) => Effect.Effect<CredentialSchema.Value | undefined, IntegrationRuntime.AuthorizationError>;
   readonly loadPackage?: (specifier: string) => Effect.Effect<ProviderPackage, Provider.LoadError>;
 }): Interface<Resolved, UnsupportedPackageError | ModelInitializationError> =>
   make<Resolved, UnsupportedPackageError | ModelInitializationError>({
