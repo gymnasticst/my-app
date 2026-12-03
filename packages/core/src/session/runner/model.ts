@@ -12,6 +12,7 @@ import { Session } from "../../../../schema/src/session.js";
 import * as AgentDomain from "../../agent.js";
 import * as ModelDomain from "../../model.js";
 import * as ModelResolverDomain from "../../model-resolver.js";
+import * as ModelRuntimeDomain from "../../model-runtime.js";
 
 export class ModelNotSelectedError extends Schema.TaggedError<ModelNotSelectedError>()(
   "SessionRunnerModel.ModelNotSelectedError",
@@ -35,7 +36,11 @@ export class ModelUnavailableError extends Schema.TaggedError<ModelUnavailableEr
   }
 }
 
-export type Error = ModelNotSelectedError | ModelUnavailableError | ModelResolverDomain.VariantUnavailableError;
+export type Error =
+  | ModelNotSelectedError
+  | ModelUnavailableError
+  | ModelResolverDomain.VariantUnavailableError
+  | ModelResolverDomain.CatalogError;
 
 export interface Selected {
   readonly info: ModelSchema.Info;
@@ -57,25 +62,22 @@ export interface ResolveHooks<HookError = never> {
   ) => Effect.Effect<{ readonly model: ModelSchema.Ref }, HookError>;
 }
 
-export interface Interface<Resolved = unknown, ResolveError = unknown> {
+export interface Interface<HookError = never> {
   readonly select: (session: Session.Info) => Effect.Effect<Selected, ModelNotSelectedError | ModelUnavailableError>;
   readonly resolve: (
     session: Session.Info,
     request: { readonly kind: string; readonly agent: AgentDomain.ID },
-  ) => Effect.Effect<
-    Resolved,
-    ModelNotSelectedError | ModelUnavailableError | ModelResolverDomain.VariantUnavailableError | ModelResolverDomain.CatalogError | ModelRuntimeDomain.ModelUnavailableError | ResolveError
-  >;
+  ) => Effect.Effect<unknown, Error | HookError>;
 }
 
 export class Service extends Context.Service<Service, Interface>()("@codeagent/SessionRunnerModel") {}
 
-export const make = <Resolved, ResolverError = never, HookError = never>(dependencies: {
+export const make = <HookError = never>(dependencies: {
   readonly agents: Pick<AgentDomain.Interface, "select">;
   readonly models: Pick<ModelDomain.Interface, "available">;
   readonly resolver: ModelRuntimeDomain.Interface;
   readonly hooks: ResolveHooks<HookError>;
-}): Interface<Resolved, ResolverError | HookError> => {
+}): Interface<HookError> => {
   const find = (ref: ModelSchema.Ref) =>
     dependencies.models.available().pipe(
       Effect.map((models) => {
@@ -104,7 +106,7 @@ export const make = <Resolved, ResolverError = never, HookError = never>(depende
       return yield* new ModelNotSelectedError({ sessionID: session.id });
     });
 
-  const resolve: Interface<Resolved, ResolverError | HookError>["resolve"] = (session, request) =>
+  const resolve: Interface<HookError>["resolve"] = (session, request) =>
     Effect.gen(function* () {
       const selected = yield* select(session);
       const ref = ModelSchema.Ref.make({
