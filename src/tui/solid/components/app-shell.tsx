@@ -10,7 +10,6 @@ import { useSession } from "../context/session.js";
 import type { SessionTabItem } from "./session-tabs.js";
 import { DialogHost } from "./dialog-host.js";
 import { PermissionPrompt } from "./permission-prompt.js";
-import { CompletionList } from "./completion-list.js";
 import { QueueIndicator } from "./queue-indicator.js";
 import { StatusBar } from "./status-bar.js";
 import { SessionTabsBar } from "./session-tabs.js";
@@ -23,7 +22,6 @@ export interface TuiAppShellProps {
   transcript: Accessor<readonly ViewLine[]>;
   findQuery: string;
   shellMode: boolean;
-  visibleCompletions: Accessor<{ item: string; index: number }[]>;
   permissionRequest: Accessor<PermissionRequest | undefined>;
   homeComposer: (props: { width: number; placeholder: string }) => JSX.Element;
   homeShellMode: boolean;
@@ -38,7 +36,6 @@ export interface TuiAppShellProps {
   onCancel(): void;
   onClearQueue(): void;
   onPermissionAnswer(answer: PermissionAnswer): void;
-  onCompletionSelect(index: number): void;
   onDialogSelect(state: DialogState, item: DialogItem): void;
   onAuthCancel(): void;
   onNewSession(): void;
@@ -109,12 +106,6 @@ export function TuiAppShell(props: TuiAppShellProps) {
         </box>
       </Show>
       <QueueIndicator count={state.queuedPrompts().length} colors={colors()} onClear={props.onClearQueue} />
-      <CompletionList
-        items={props.visibleCompletions()}
-        selectedIndex={state.completion()?.index ?? -1}
-        colors={colors()}
-        onSelect={props.onCompletionSelect}
-      />
       <box height={1} paddingLeft={1} paddingRight={1}>
         <StatusBar
           busy={state.busy()}
