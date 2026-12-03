@@ -6,6 +6,7 @@
   "license": "MIT",
   "description": "OpenCode-derived runtime schemas for CodeAgent",
   "exports": {
+    ".": "./src/index.js",
     "./*": "./src/*.js"
   },
   "dependencies": {
