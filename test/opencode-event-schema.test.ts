@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Schema } from "effect";
-import { Event, Location, ProjectID, SessionID, WorkspaceID } from "../packages/schema/src/index.js";
+import { Event, Location, Project, ProjectID, SessionID, WorkspaceID } from "../packages/schema/src/index.js";
 
 const SessionCreatedV1 = Event.durable({
   type: "session.created",
@@ -106,4 +106,24 @@ test("location references validate OpenCode project and workspace identifiers", 
   assert.equal(location.workspaceID, workspaceID);
   assert.equal(WorkspaceID.ascending(workspaceID), workspaceID);
   assert.throws(() => Schema.decodeUnknownSync(WorkspaceID)("invalid"));
+});
+
+test("project schema validates canonical location and lifecycle timestamps", () => {
+  const project = Schema.decodeUnknownSync(Project.Info)({
+    id: ProjectID.global,
+    canonical: "/project",
+    time: { created: 0, updated: 10, active: 20 },
+    sandboxes: [],
+  });
+
+  assert.equal(project.id, "global");
+  assert.equal(project.canonical, "/project");
+  assert.deepEqual(project.time, { created: 0, updated: 10, active: 20 });
+  assert.deepEqual(project.sandboxes, []);
+  assert.throws(() => Schema.decodeUnknownSync(Project.Info)({
+    id: ProjectID.global,
+    canonical: "/project",
+    time: { created: -1, updated: 0, active: 0 },
+    sandboxes: [],
+  }));
 });
