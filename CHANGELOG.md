@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.8.0] - 2026-12-03
+
+### Added
+- Extended durable session projection replay to metadata, permissions, viewed state, usage accounting, move and fork events.
+- Expanded projector recovery tests to cover twelve ordered aggregate events and verify that transcript messages survive projection rebuild.
+- Wired completion selection from the prompt popup through Home and Session route composers to the shared completion action.
+- Corrected cursor-scoped slash completion coverage to assert the exact replacement range.
+
+### Verification
+- GitHub Actions CI passed: typecheck, full test suite, build, installer validation, public archive installation and uninstall.
+- CodeQL JavaScript/TypeScript and Actions analyses passed.
+- Remaining parity gaps include native provider-window replay, parts/blob hydration, pagination, delete/revert semantics, complete session event inventory and runtime integration.
+
 ## [0.7.0] - 2026-12-03
 
 ### Added
