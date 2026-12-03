@@ -8,6 +8,7 @@
  * Copyright (c) 2025 opencode; MIT License. See repository NOTICE.
  */
 import type { SessionInbox as InboxSchema } from "../../../schema/src/session-inbox.js";
+import type { SessionInbox as InboxInfo } from "../../../schema/src/session-inbox.js";
 import type { SessionMessage } from "../../../schema/src/session-message.js";
 
 /**
@@ -79,4 +80,16 @@ export function plan(pending: readonly Promotion[], reach: Reach): Boundary {
   if (isPrompt(queued)) return reach === "input" ? { _tag: "Promote", items: [queued] } : { _tag: "Parked" };
   if (isControl(queued)) return reach === "steer" ? { _tag: "Parked" } : { _tag: "Control", item: queued };
   return { _tag: "Empty" };
+}
+/** Projects a durable inbox item into the planner's minimal scheduling shape. */
+export function toPromotion(item: InboxInfo.Info): Promotion {
+  switch (item.type) {
+    case "user":
+    case "synthetic":
+      return { id: item.id, type: item.type, delivery: item.delivery };
+    case "compaction":
+      return { id: item.id, type: item.type, delivery: item.delivery };
+    case "move":
+      return { id: item.id, type: item.type, delivery: item.delivery, payload: item.payload };
+  }
 }
