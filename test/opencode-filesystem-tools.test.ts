@@ -152,7 +152,7 @@ test("edit tool replaces one exact match and preserves surrounding content", asy
     oldString: "const second = 2;",
     newString: "const second = 3;",
   }, context));
-  assert.equal(result.output, "Edited file successfully: example.ts");
+  assert.equal(result.output, "Edited example.ts (1 replacement)");
   assert.equal(await readFile(join(root, "example.ts"), "utf8"), "const first = 1;\\nconst second = 3;\\n");
 });
 
@@ -197,7 +197,7 @@ test("edit tool supports explicit replaceAll and blocks external symlink targets
   const replaced = await Effect.runPromise(ToolRuntime.execute(tool, {
     path: "repeated.txt", oldString: "x", newString: "y", replaceAll: true,
   }, context));
-  assert.equal(replaced.output, "Edited file successfully: repeated.txt");
+  assert.equal(replaced.output, "Edited repeated.txt (3 replacements)");
   assert.equal(await readFile(join(root, "repeated.txt"), "utf8"), "y y y");
 
   const blocked = await Effect.runPromise(Effect.exit(ToolRuntime.execute(tool, {
