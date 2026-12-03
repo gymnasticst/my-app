@@ -11,6 +11,7 @@ import { DatabaseSync } from "node:sqlite";
 import { Context, Effect, Layer, Schema } from "effect";
 import { DurableEventManifest } from "../../schema/src/durable-event-manifest.js";
 import { Event } from "../../schema/src/event.js";
+import { Location } from "../../schema/src/location.js";
 import { EventLog } from "../../schema/src/event-log.js";
 
 export interface Stored {
@@ -21,12 +22,14 @@ export interface Stored {
   readonly created: number;
   readonly version: Event.Version;
   readonly data: unknown;
+  readonly location?: Location.Ref;
+  readonly metadata?: Record<string, unknown>;
 }
 
 export interface AppendBatchInput {
   readonly definition: Event.DurableDefinition;
   readonly data: unknown;
-  readonly options?: { readonly id?: Event.ID; readonly created?: number; readonly ownerID?: string; readonly strictOwner?: boolean };
+  readonly options?: { readonly id?: Event.ID; readonly created?: number; readonly ownerID?: string; readonly strictOwner?: boolean; readonly location?: Location.Ref; readonly metadata?: Record<string, unknown> };
 }
 
 export interface ReadResult {
@@ -38,7 +41,7 @@ export interface Interface {
   readonly append: <D extends Event.DurableDefinition>(
     definition: D,
     data: Event.Data<D>,
-    options?: { readonly id?: Event.ID; readonly created?: number; readonly ownerID?: string; readonly strictOwner?: boolean },
+    options?: { readonly id?: Event.ID; readonly created?: number; readonly ownerID?: string; readonly strictOwner?: boolean; readonly location?: Location.Ref; readonly metadata?: Record<string, unknown> },
   ) => Effect.Effect<Event.Payload<D>>;
   readonly appendBatch: (events: ReadonlyArray<AppendBatchInput>) => Effect.Effect<ReadonlyArray<Event.Payload>>;
   /** Captures a stable watermark and returns every event after the cursor through that watermark. */
@@ -73,6 +76,8 @@ CREATE TABLE IF NOT EXISTS event_log (
   version INTEGER NOT NULL CHECK (version >= 1),
   created INTEGER NOT NULL,
   payload TEXT NOT NULL,
+  location TEXT,
+  metadata TEXT,
   UNIQUE (aggregate_id, seq)
 );
 CREATE INDEX IF NOT EXISTS event_log_aggregate_sequence
@@ -93,6 +98,9 @@ export const layer = (options: Options = {}) =>
       const db = yield* Effect.sync(() => {
         const database = new DatabaseSync(options.path ?? ":memory:");
         database.exec(schema);
+        const columns = new Set((database.prepare("PRAGMA table_info(event_log)").all() as Array<{ name: string }>).map((column) => column.name));
+        if (!columns.has("location")) database.exec("ALTER TABLE event_log ADD COLUMN location TEXT");
+        if (!columns.has("metadata")) database.exec("ALTER TABLE event_log ADD COLUMN metadata TEXT");
         return database;
       });
       let closed = false;
@@ -134,8 +142,12 @@ export const layer = (options: Options = {}) =>
             const row = db.prepare("SELECT seq FROM event_log_sequences WHERE aggregate_id = ?").get(aggregateID) as { seq: number } | undefined;
             const seq = (row?.seq ?? -1) + 1;
             db.prepare(
-              "INSERT INTO event_log (id, aggregate_id, seq, type, version, created, payload) VALUES (?, ?, ?, ?, ?, ?, ?)",
-            ).run(id, aggregateID, seq, definition.type, definition.durable.version, created, JSON.stringify(encoded));
+              "INSERT INTO event_log (id, aggregate_id, seq, type, version, created, payload, location, metadata) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            ).run(
+              id, aggregateID, seq, definition.type, definition.durable.version, created, JSON.stringify(encoded),
+              appendOptions?.location ? JSON.stringify(Schema.encodeUnknownSync(Location.Ref)(appendOptions.location)) : null,
+              appendOptions?.metadata ? JSON.stringify(appendOptions.metadata) : null,
+            );
             db.prepare(
               "INSERT INTO event_log_sequences (aggregate_id, seq) VALUES (?, ?) ON CONFLICT(aggregate_id) DO UPDATE SET seq = excluded.seq",
             ).run(aggregateID, seq);
@@ -186,8 +198,12 @@ export const layer = (options: Options = {}) =>
             const created = item.options?.created ?? Date.now();
             const encoded = Schema.encodeUnknownSync(definition.data)(data);
             db.prepare(
-              "INSERT INTO event_log (id, aggregate_id, seq, type, version, created, payload) VALUES (?, ?, ?, ?, ?, ?, ?)",
-            ).run(id, aggregateID, seq, definition.type, definition.durable.version, created, JSON.stringify(encoded));
+              "INSERT INTO event_log (id, aggregate_id, seq, type, version, created, payload, location, metadata) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            ).run(
+              id, aggregateID, seq, definition.type, definition.durable.version, created, JSON.stringify(encoded),
+              item.options?.location ? JSON.stringify(Schema.encodeUnknownSync(Location.Ref)(item.options.location)) : null,
+              item.options?.metadata ? JSON.stringify(item.options.metadata) : null,
+            );
             payloads.push({
               id,
               created,
@@ -223,10 +239,10 @@ export const layer = (options: Options = {}) =>
             const row = db.prepare("SELECT seq FROM event_log_sequences WHERE aggregate_id = ?").get(input.aggregateID) as { seq: number } | undefined;
             const watermark = row?.seq ?? -1;
             const rows = db.prepare(
-              "SELECT id, aggregate_id, seq, type, version, created, payload FROM event_log WHERE aggregate_id = ? AND seq > ? AND seq <= ? ORDER BY seq ASC",
+              "SELECT id, aggregate_id, seq, type, version, created, payload, location, metadata FROM event_log WHERE aggregate_id = ? AND seq > ? AND seq <= ? ORDER BY seq ASC",
             ).all(input.aggregateID, after, watermark) as Array<{
               id: string; aggregate_id: string; seq: number; type: string;
-              version: number; created: number; payload: string;
+              version: number; created: number; payload: string; location: string | null; metadata: string | null;
             }>;
             const events = rows.map((row) => {
               const definition = durable.get(Event.versionedType(row.type, row.version));
@@ -244,6 +260,8 @@ export const layer = (options: Options = {}) =>
                   version: Event.Version.make(row.version),
                 },
                 data,
+                ...(row.location ? { location: Schema.decodeUnknownSync(Location.Ref)(JSON.parse(row.location)) } : {}),
+                ...(row.metadata ? { metadata: JSON.parse(row.metadata) as Record<string, unknown> } : {}),
               } as Event.Payload;
             });
             const synced: EventLog.Synced = {
@@ -259,10 +277,10 @@ export const layer = (options: Options = {}) =>
       const getByID: Interface["getByID"] = (id) =>
         Effect.sync(() => {
           const row = db.prepare(
-            "SELECT id, aggregate_id, seq, type, version, created, payload FROM event_log WHERE id = ?",
+            "SELECT id, aggregate_id, seq, type, version, created, payload, location, metadata FROM event_log WHERE id = ?",
           ).get(id) as {
             id: string; aggregate_id: string; seq: number; type: string;
-            version: number; created: number; payload: string;
+            version: number; created: number; payload: string; location: string | null; metadata: string | null;
           } | undefined;
           if (!row) return undefined;
           const definition = durable.get(Event.versionedType(row.type, row.version));
@@ -278,6 +296,8 @@ export const layer = (options: Options = {}) =>
               version: Event.Version.make(row.version),
             },
             data,
+            ...(row.location ? { location: Schema.decodeUnknownSync(Location.Ref)(JSON.parse(row.location)) } : {}),
+            ...(row.metadata ? { metadata: JSON.parse(row.metadata) as Record<string, unknown> } : {}),
           } as Event.Payload;
         });
 
