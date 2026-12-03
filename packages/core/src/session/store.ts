@@ -1,0 +1,235 @@
+/**
+ * Adapted from OpenCode packages/core/src/session/store.ts.
+ * Upstream revision: 0d7474c9f4cbbb155638dc2bcd39d1b85d08c849
+ *
+ * This first CodeAgent slice keeps the OpenCode Session.Info and Message.Info
+ * contracts and aggregate event ordering while using Node's built-in SQLite
+ * driver. The durable event log is committed with the session projection;
+ * PubSub delivery is deliberately post-commit and ephemeral.
+ *
+ * Copyright (c) 2025 opencode; MIT License. See repository NOTICE.
+ */
+import { DatabaseSync } from "node:sqlite";
+import { Context, Effect, Layer, Schema } from "effect";
+import { Event } from "../../../schema/src/event.js";
+import { Session } from "../../../schema/src/session.js";
+import { SessionEvent } from "../../../schema/src/session-event.js";
+import { SessionMessage } from "../../../schema/src/session-message.js";
+import * as Bus from "../bus.js";
+
+export interface ListOptions {
+  readonly projectID?: Session.Info["projectID"];
+  readonly limit?: number;
+}
+
+export interface StoredEvent {
+  readonly id: string;
+  readonly aggregateID: string;
+  readonly aggregateVersion: number;
+  readonly type: string;
+  readonly created: number;
+  readonly data: unknown;
+}
+
+export interface Interface {
+  readonly create: (input: Session.Info) => Effect.Effect<Session.Info>;
+  readonly get: (id: Session.ID) => Effect.Effect<Session.Info | undefined>;
+  readonly list: (options?: ListOptions) => Effect.Effect<Session.Info[]>;
+  readonly rename: (id: Session.ID, title: string) => Effect.Effect<Session.Info | undefined>;
+  readonly appendMessage: (
+    sessionID: Session.ID,
+    message: SessionMessage.Info,
+  ) => Effect.Effect<SessionMessage.Info>;
+  readonly messages: (sessionID: Session.ID) => Effect.Effect<SessionMessage.Info[]>;
+  readonly events: (sessionID: Session.ID) => Effect.Effect<StoredEvent[]>;
+}
+
+export class Service extends Context.Service<Service, Interface>()("@codeagent/SessionStore") {}
+
+export interface Options {
+  readonly path?: string;
+}
+
+const schema = `
+PRAGMA foreign_keys = ON;
+PRAGMA journal_mode = WAL;
+PRAGMA busy_timeout = 5000;
+CREATE TABLE IF NOT EXISTS sessions (
+  id TEXT PRIMARY KEY,
+  project_id TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL,
+  payload TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS sessions_project_updated ON sessions(project_id, updated_at DESC);
+CREATE TABLE IF NOT EXISTS session_messages (
+  id TEXT PRIMARY KEY,
+  session_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
+  sequence INTEGER NOT NULL,
+  payload TEXT NOT NULL,
+  UNIQUE(session_id, sequence)
+);
+CREATE INDEX IF NOT EXISTS session_messages_order ON session_messages(session_id, sequence);
+CREATE TABLE IF NOT EXISTS session_events (
+  id TEXT PRIMARY KEY,
+  aggregate_id TEXT NOT NULL,
+  aggregate_version INTEGER NOT NULL,
+  type TEXT NOT NULL,
+  created INTEGER NOT NULL,
+  payload TEXT NOT NULL,
+  UNIQUE(aggregate_id, aggregate_version)
+);
+CREATE INDEX IF NOT EXISTS session_events_aggregate ON session_events(aggregate_id, aggregate_version);
+`;
+
+const decodeSession = Schema.decodeUnknownSync(Session.Info);
+const decodeMessage = Schema.decodeUnknownSync(SessionMessage.Info);
+
+function slug(value: string | undefined): string {
+  return (value ?? "new session")
+    .normalize("NFKD")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "")
+    .slice(0, 64) || "new-session";
+}
+
+function readEvents(db: DatabaseSync, sessionID: Session.ID): StoredEvent[] {
+  return db.prepare(
+    "SELECT id, aggregate_id, aggregate_version, type, created, payload FROM session_events WHERE aggregate_id = ? ORDER BY aggregate_version ASC",
+  ).all(sessionID).map((row) => {
+    const value = row as {
+      id: string;
+      aggregate_id: string;
+      aggregate_version: number;
+      type: string;
+      created: number;
+      payload: string;
+    };
+    return {
+      id: value.id,
+      aggregateID: value.aggregate_id,
+      aggregateVersion: value.aggregate_version,
+      type: value.type,
+      created: value.created,
+      data: JSON.parse(value.payload) as unknown,
+    };
+  });
+}
+
+export const layer = (options: Options = {}) =>
+  Layer.provide(
+    Layer.scoped(
+      Service,
+      Effect.gen(function* () {
+        const bus = yield* Bus.Service;
+        const db = yield* Effect.acquireRelease(
+          Effect.sync(() => {
+            const database = new DatabaseSync(options.path ?? ":memory:");
+            database.exec(schema);
+            return database;
+          }),
+          (database) => Effect.sync(() => database.close()),
+        );
+
+        const persistEvent = (input: {
+          readonly aggregateID: Session.ID;
+          readonly type: string;
+          readonly data: unknown;
+        }) => {
+          const id = Event.ID.create();
+          const created = Date.now();
+          const current = db.prepare(
+            "SELECT COALESCE(MAX(aggregate_version), 0) AS version FROM session_events WHERE aggregate_id = ?",
+          ).get(input.aggregateID) as { version: number };
+          const aggregateVersion = current.version + 1;
+          db.prepare(
+            "INSERT INTO session_events (id, aggregate_id, aggregate_version, type, created, payload) VALUES (?, ?, ?, ?, ?, ?)",
+          ).run(id, input.aggregateID, aggregateVersion, input.type, created, JSON.stringify(input.data));
+          return { id, aggregateID: input.aggregateID, aggregateVersion, type: input.type, created, data: input.data };
+        };
+
+        const create: Interface["create"] = (input) =>
+          Effect.gen(function* () {
+            const session = decodeSession(input);
+            const eventData = {
+              sessionID: session.id,
+              projectID: session.projectID,
+              location: session.location,
+              slug: slug(session.title),
+              ...(session.title ? { title: session.title } : {}),
+              ...(session.agent ? { agent: session.agent } : {}),
+              ...(session.model ? { model: session.model } : {}),
+              version: "0.3.0",
+            };
+            const event = db.transaction(() => {
+              db.prepare(
+                "INSERT INTO sessions (id, project_id, created_at, updated_at, payload) VALUES (?, ?, ?, ?, ?)",
+              ).run(session.id, session.projectID, session.time.created, session.time.updated, JSON.stringify(session));
+              return persistEvent({ aggregateID: session.id, type: SessionEvent.Created.type, data: eventData });
+            });
+            yield* bus.publish(SessionEvent.Created, eventData, { id: event.id as Event.ID });
+            return session;
+          });
+
+        const get: Interface["get"] = (id) =>
+          Effect.sync(() => {
+            const row = db.prepare("SELECT payload FROM sessions WHERE id = ?").get(id) as { payload: string } | undefined;
+            return row ? decodeSession(JSON.parse(row.payload)) : undefined;
+          });
+
+        const list: Interface["list"] = (input = {}) =>
+          Effect.sync(() => {
+            const limit = Math.max(1, Math.min(500, Math.floor(input.limit ?? 100)));
+            const rows = input.projectID
+              ? db.prepare("SELECT payload FROM sessions WHERE project_id = ? ORDER BY updated_at DESC LIMIT ?").all(input.projectID, limit)
+              : db.prepare("SELECT payload FROM sessions ORDER BY updated_at DESC LIMIT ?").all(limit);
+            return rows.map((row) => decodeSession(JSON.parse((row as { payload: string }).payload)));
+          });
+
+        const rename: Interface["rename"] = (id, title) =>
+          Effect.gen(function* () {
+            const session = yield* get(id);
+            if (!session) return undefined;
+            if (session.title === title) return session;
+            const updated = decodeSession({
+              ...session,
+              title,
+              time: { ...session.time, updated: Date.now() },
+            });
+            const eventData = { sessionID: id, title };
+            const event = db.transaction(() => {
+              db.prepare("UPDATE sessions SET updated_at = ?, payload = ? WHERE id = ?")
+                .run(updated.time.updated, JSON.stringify(updated), id);
+              return persistEvent({ aggregateID: id, type: SessionEvent.Renamed.type, data: eventData });
+            });
+            yield* bus.publish(SessionEvent.Renamed, eventData, { id: event.id as Event.ID });
+            return updated;
+          });
+
+        const appendMessage: Interface["appendMessage"] = (sessionID, input) =>
+          Effect.sync(() => {
+            const message = decodeMessage(input);
+            const exists = db.prepare("SELECT 1 AS found FROM sessions WHERE id = ?").get(sessionID);
+            if (!exists) throw new Error(`Session not found: ${sessionID}`);
+            const sequence = db.prepare(
+              "SELECT COALESCE(MAX(sequence), 0) + 1 AS sequence FROM session_messages WHERE session_id = ?",
+            ).get(sessionID) as { sequence: number };
+            db.prepare("INSERT INTO session_messages (id, session_id, sequence, payload) VALUES (?, ?, ?, ?)")
+              .run(message.id, sessionID, sequence.sequence, JSON.stringify(message));
+            return message;
+          });
+
+        const messages: Interface["messages"] = (sessionID) =>
+          Effect.sync(() => db.prepare(
+            "SELECT payload FROM session_messages WHERE session_id = ? ORDER BY sequence ASC",
+          ).all(sessionID).map((row) => decodeMessage(JSON.parse((row as { payload: string }).payload))));
+
+        const events: Interface["events"] = (sessionID) =>
+          Effect.sync(() => readEvents(db, sessionID));
+
+        return Service.of({ create, get, list, rename, appendMessage, messages, events });
+      }),
+    ),
+    Bus.layer,
+  );
