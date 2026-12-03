@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.14.0] - 2026-12-03
+
+### Added
+- Added a versioned SQLite durable aggregate event log backed by the OpenCode durable event manifest.
+- Added per-aggregate sequence allocation, cursor reads, restart-safe replay and a stable `log.synced` watermark.
+- Connected durable Bus publications to the persistent log and added configurable database-path storage.
+- Added replay-to-live Bus streams that subscribe before the historical snapshot, emit the sync marker once, coalesce wake signals and read every event committed after the watermark.
+- Added tests for durable sequence ordering, schema validation, restart recovery, configured Bus persistence and replay-to-live handoff.
+
+### Verification
+- GitHub Actions CI #1747 passed: typecheck, full test suite, build, installer validation, public archive installation and uninstall.
+- Remaining Bus parity work: one shared atomic event store with SessionStore projections, location-aware delivery, owner claims, batch publication, version-upgrade replay, projector transactions and complete upstream event routing.
+
 ## [0.13.0] - 2026-12-03
 
 ### Added
