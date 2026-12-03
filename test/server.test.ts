@@ -349,6 +349,34 @@ test("serve: headless API authenticates, runs a prompt and lists sessions", asyn
   assert.equal(protocolContextBody.data[2]?.description, "Build status");
   assert.equal(protocolContextBody.data[2]?.metadata?.source, "test");
 
+  const permissionCreate = await fetch(`${server.url}/api/session/${createdProtocolSessionBody.data.id}/permission`, {
+    method: "POST",
+    headers: { ...auth, "content-type": "application/json" },
+    body: JSON.stringify({ action: "bash", resources: ["echo permission-test"], save: ["echo permission-test"], message: "Run shell command" }),
+  });
+  assert.equal(permissionCreate.status, 200);
+  const permissionCreateBody = await permissionCreate.json() as { data: { id: string; effect: string } };
+  assert.equal(permissionCreateBody.data.effect, "ask");
+
+  const permissionList = await fetch(`${server.url}/api/session/${createdProtocolSessionBody.data.id}/permission`, { headers: auth });
+  const permissionListBody = await permissionList.json() as { data: Array<{ id: string; action: string; resources: string[] }> };
+  assert.equal(permissionListBody.data.length, 1);
+  assert.equal(permissionListBody.data[0]?.id, permissionCreateBody.data.id);
+  assert.equal(permissionListBody.data[0]?.action, "bash");
+
+  const permissionGet = await fetch(`${server.url}/api/session/${createdProtocolSessionBody.data.id}/permission/${permissionCreateBody.data.id}`, { headers: auth });
+  assert.equal(permissionGet.status, 200);
+
+  const permissionReply = await fetch(`${server.url}/api/session/${createdProtocolSessionBody.data.id}/permission/${permissionCreateBody.data.id}/reply`, {
+    method: "POST",
+    headers: { ...auth, "content-type": "application/json" },
+    body: JSON.stringify({ decision: "once" }),
+  });
+  assert.equal(permissionReply.status, 204);
+
+  const clearedPermissions = await fetch(`${server.url}/api/session/${createdProtocolSessionBody.data.id}/permission`, { headers: auth });
+  assert.deepEqual((await clearedPermissions.json() as { data: unknown[] }).data, []);
+
   const deletedProtocolSession = await fetch(`${server.url}/api/session/${createdProtocolSessionBody.data.id}`, {
     method: "DELETE",
     headers: auth,
