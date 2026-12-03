@@ -24,14 +24,14 @@ function providerInfo(info: ReturnType<ProviderRegistry["info"]>[number]) {
   };
 }
 
-function modelInfo(model: ReturnType<ProviderRegistry["configuredModels"]>[number]) {
+function modelInfo(model: ReturnType<ProviderRegistry["configuredModels"]>[number], api: "openai" | "anthropic") {
   return {
     id: model.id,
     modelID: model.id,
     providerID: model.provider,
     name: model.name,
     type: "chat",
-    package: providerPackage("openai"),
+    package: providerPackage(api),
     capabilities: {
       tools: model.toolCall,
       input: model.attachment ? ["text", "image"] : ["text"],
@@ -70,7 +70,8 @@ export function handleOpenCodeModelProviderApi(options: OpenCodeModelProviderApi
     return json({ location, data: providerInfo(info) });
   }
 
-  const models = options.providers.configuredModels().map(modelInfo);
+  const apiByProvider = new Map(providers.map((provider) => [provider.id, provider.api]));
+  const models = options.providers.configuredModels().map((model) => modelInfo(model, apiByProvider.get(model.provider) ?? "openai"));
   if (path === "/api/model") return json({ location, data: models });
   if (path === "/api/model/default") {
     const selected = options.config.model
