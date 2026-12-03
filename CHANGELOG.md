@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.21.0] - 2026-12-03
+
+### Added
+- Replaced the Home ASCII wordmark with compact operational metadata showing the package version, GitHub repository and active project directory.
+- Added a startup update prompt through the shared TUI dialog stack, with explicit Update now and Later actions. Selecting Update now runs the existing source/npm upgrade path and reports when a restart is required.
+
+### Fixed
+- Made the package manifest the single source of truth for the CLI and TUI version; build output now carries the manifest needed by the compiled runtime and test mirror.
+- Installer success output now reports the actual installed package version and fails if it differs from the downloaded source version.
+- Startup update checks no longer trust a cached negative result, so a release published since the previous launch is detected on the next launch.
+
+### Verification
+- GitHub Actions CI #2006 passed: typecheck, 465 tests (464 passed, 1 skipped, 0 failed), build, installer syntax, public archive installation, CLI smoke/upgrade dry-run and uninstall.
+- Release qualification runs the same typecheck, test, build and installer checks before publishing the version tag.
+
 ## [0.20.0] - 2026-12-03
 
 ### Added
