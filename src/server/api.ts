@@ -429,7 +429,7 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
         sendJson(res, 400, { name: "InvalidRequestError", message: "resources must be a non-empty string array" });
         return;
       }
-      const agent = loadAgents(config, directory).get(session.agent);
+      const agent = session ? loadAgents(config, directory).get(session.agent) : undefined;
       const engine = new PermissionEngine(config, agent);
       const resources = body.resources as string[];
       const effects = resources.map((resource) => engine.resolve(body.action as PermissionAction, resource));
