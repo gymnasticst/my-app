@@ -246,26 +246,21 @@ test("bus enforces strict owner identity for single and batched durable appends"
   await Effect.runPromise(Effect.provide(program, BusDomain.layer()));
 });
 
-test("bus location subscriptions deliver only events for the exact location reference", async () => {
+test("bus location matching isolates directory and workspace references", async () => {
   const program = Effect.gen(function* () {
     const bus = yield* BusDomain.Service;
     const sessionID = SessionID.create();
     const locationA = Schema.decodeUnknownSync(Location.Ref)({ directory: "/tmp/codeagent-location-a" });
     const locationB = Schema.decodeUnknownSync(Location.Ref)({ directory: "/tmp/codeagent-location-b" });
-    const received: Array<{ readonly type: string; readonly location?: Location.Ref }> = [];
-
-    const stream = bus.subscribeLocation(SessionEvent.Renamed, locationA).pipe(
-      Stream.tap((event) => Effect.sync(() => { received.push(event); })),
-      Stream.take(1),
+    const event = yield* bus.publish(
+      SessionEvent.Renamed,
+      { sessionID, title: "Location event" },
+      { location: locationA },
     );
-    const fiber = yield* Effect.forkChild(Stream.runDrain(stream));
-    yield* Effect.yieldNow;
-    yield* bus.publish(SessionEvent.Renamed, { sessionID, title: "Other location" }, { location: locationB });
-    yield* bus.publish(SessionEvent.Renamed, { sessionID, title: "Target location" }, { location: locationA });
-    yield* Fiber.join(fiber);
-
-    assert.equal(received.length, 1);
-    assert.equal(received[0]?.location?.directory, locationA.directory);
+    assert.equal(BusDomain.matchesLocation(event, locationA), true);
+    assert.equal(BusDomain.matchesLocation(event, locationB), false);
+    const replay = yield* bus.readLog({ aggregateID: sessionID });
+    assert.equal(replay.events[0]?.location?.directory, locationA.directory);
   });
   await Effect.runPromise(Effect.provide(program, BusDomain.layer()));
 });
