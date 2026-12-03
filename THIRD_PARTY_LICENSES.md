@@ -2,8 +2,15 @@
 
 ## OpenCode
 
-Portions of `src/tui/controllers/session-tabs-model.ts` are adapted from
-OpenCode, Copyright (c) 2025 opencode.
+Portions of the following files are adapted from OpenCode, Copyright (c) 2025 opencode:
+
+- `src/tui/controllers/session-tabs-model.ts`
+- `packages/schema/src/identifier.ts`
+- `packages/schema/src/schema.ts`
+- `packages/schema/src/project-id.ts`
+- `packages/schema/src/workspace-id.ts`
+- `packages/schema/src/location.ts`
+- `packages/schema/src/event.ts`
 
 Source revision:
 `0d7474c9f4cbbb155638dc2bcd39d1b85d08c849`
