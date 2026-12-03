@@ -1,0 +1,126 @@
+import assert from "node:assert/strict";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import test from "node:test";
+import { Effect } from "effect";
+import * as IntegrationRuntime from "../packages/core/src/integration-runtime.js";
+import { IntegrationID, IntegrationMethodID } from "../packages/schema/src/integration-id.js";
+import { Credential as CredentialSchema } from "../packages/schema/src/credential.js";
+
+const integrationID = IntegrationID.make("openai");
+
+test("integration runtime registers methods and creates/resolves an active key connection", async (t) => {
+  const directory = mkdtempSync(join(tmpdir(), "codeagent-integration-"));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const path = join(directory, "ca.db");
+
+  const result = await Effect.runPromise(Effect.gen(function* () {
+    const integrations = yield* IntegrationRuntime.Service;
+    yield* integrations.register({
+      id: integrationID,
+      name: "OpenAI",
+      methods: [
+        { type: "key", label: "API key" },
+        { type: "env", names: ["CODEAGENT_TEST_OPENAI_KEY"] },
+      ],
+    });
+    const saved = yield* integrations.connection.key({
+      integrationID,
+      key: "stored-openai-secret",
+      label: "Primary",
+    });
+    const active = yield* integrations.connection.active(integrationID);
+    const resolved = active ? yield* integrations.connection.resolve(active) : undefined;
+    const info = yield* integrations.get(integrationID);
+    return { saved, active, resolved, info };
+  }).pipe(Effect.provide(IntegrationRuntime.live({ path }))));
+
+  assert.equal(result.saved.active, true);
+  assert.equal(result.active?.type, "credential");
+  if (result.active?.type === "credential") assert.equal(result.active.id, result.saved.id);
+  assert.deepEqual(result.resolved, { type: "key", key: "stored-openai-secret" });
+  assert.equal(result.info?.name, "OpenAI");
+  assert.equal(result.info?.connections.length, 1);
+});
+
+test("integration runtime resolves environment connections when no saved credential is active", async (t) => {
+  const directory = mkdtempSync(join(tmpdir(), "codeagent-integration-"));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const path = join(directory, "ca.db");
+  const variable = "CODEAGENT_TEST_PROVIDER_TOKEN";
+  const previous = process.env[variable];
+  process.env[variable] = "environment-secret";
+  t.after(() => {
+    if (previous === undefined) delete process.env[variable];
+    else process.env[variable] = previous;
+  });
+
+  const result = await Effect.runPromise(Effect.gen(function* () {
+    const integrations = yield* IntegrationRuntime.Service;
+    yield* integrations.register({
+      id: integrationID,
+      name: "OpenAI",
+      methods: [{ type: "env", names: [variable] }],
+    });
+    const active = yield* integrations.connection.active(integrationID);
+    return {
+      active,
+      value: active ? yield* integrations.connection.resolve(active) : undefined,
+    };
+  }).pipe(Effect.provide(IntegrationRuntime.live({ path }))));
+
+  assert.deepEqual(result.active, { type: "env", name: variable });
+  assert.deepEqual(result.value, { type: "key", key: "environment-secret" });
+});
+
+test("integration runtime activation and removal update the selected connection", async (t) => {
+  const directory = mkdtempSync(join(tmpdir(), "codeagent-integration-"));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const path = join(directory, "ca.db");
+
+  const result = await Effect.runPromise(Effect.gen(function* () {
+    const integrations = yield* IntegrationRuntime.Service;
+    yield* integrations.register({
+      id: integrationID,
+      name: "OpenAI",
+      methods: [{ type: "key" }],
+    });
+    const first = yield* integrations.connection.key({ integrationID, key: "first-key" });
+    const second = yield* integrations.connection.key({ integrationID, key: "second-key" });
+    yield* integrations.connection.activate(first.id);
+    const selected = yield* integrations.connection.active(integrationID);
+    yield* integrations.connection.remove(first.id);
+    const replacement = yield* integrations.connection.active(integrationID);
+    return { first, second, selected, replacement };
+  }).pipe(Effect.provide(IntegrationRuntime.live({ path }))));
+
+  assert.equal(result.selected?.type, "credential");
+  if (result.selected?.type === "credential") assert.equal(result.selected.id, result.first.id);
+  assert.equal(result.replacement?.type, "credential");
+  if (result.replacement?.type === "credential") assert.equal(result.replacement.id, result.second.id);
+});
+
+test("integration runtime refuses key methods whose form flow is not implemented", async (t) => {
+  const directory = mkdtempSync(join(tmpdir(), "codeagent-integration-"));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const path = join(directory, "ca.db");
+
+  const result = await Effect.runPromise(Effect.gen(function* () {
+    const integrations = yield* IntegrationRuntime.Service;
+    yield* integrations.register({
+      id: integrationID,
+      name: "OpenAI",
+      methods: [{
+        type: "key",
+        form: [{ key: "organization", type: "string", required: true }],
+      }],
+    });
+    return yield* Effect.exit(integrations.connection.key({ integrationID, key: "key" }));
+  }).pipe(Effect.provide(IntegrationRuntime.live({ path }))));
+
+  assert.equal(result._tag, "Failure");
+  if (result._tag === "Failure") {
+    assert.match(String(result.cause), /FormFlowUnavailableError/);
+  }
+});
