@@ -1,8 +1,9 @@
 /**
  * CodeAgent adaptation of the OpenCode event bus service boundary.
  * Upstream revision: 0d7474c9f4cbbb155638dc2bcd39d1b85d08c849
- * This first slice implements validated ephemeral delivery. Durable event logs,
- * aggregate sequencing, replay and location routing remain separate porting work.
+ * Durable publications now use the versioned SQLite aggregate log and can be
+ * read back with a stable replay watermark. Live-follow subscriptions, location
+ * routing, replay-to-live handoff and atomic domain projectors remain porting work.
  * Copyright (c) 2025 opencode; MIT License. See repository NOTICE.
  */
 import { Context, Effect, Layer, PubSub, Schema, Stream } from "effect";
