@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.11.0] - 2026-12-03
+
+### Added
+- Added durable session execution lifecycle transitions for started, succeeded, failed and interrupted runs, including replay of busy/idle timestamps and terminal outcomes.
+- Added write-ahead execution claims committed atomically with the started event and session projection.
+- Added claim generations, shutdown retention, terminal claim release and a recovery query for claims surviving process restart.
+- Added regression coverage for idempotent lifecycle transitions, crash/restart recovery, generation advancement and concurrent starts.
+
+### Verification
+- GitHub Actions CI #1698 passed: typecheck, full test suite, build, installer validation, public archive installation and uninstall.
+- Remaining parity gaps include execution coordinator/worker integration, automatic recovery scheduling, control execution, native provider-window replay, assistant part/blob hydration, compaction execution, conversation revert and production runtime integration.
+
 ## [0.10.0] - 2026-12-03
 
 ### Added
