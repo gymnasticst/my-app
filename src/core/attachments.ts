@@ -3,7 +3,7 @@ import { relative, resolve } from "node:path";
 import type { ImagePart } from "./session/model.js";
 import { CodeAgentError } from "../util/errors.js";
 
-export const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
+export const MAX_IMAGE_BYTES = 20 * 1024 * 1024;
 
 const IMAGE_EXTENSIONS = new Set([".png", ".jpg", ".jpeg", ".gif", ".webp"]);
 
@@ -36,7 +36,7 @@ export function loadImage(filePath: string, directory: string): ImagePart {
   const bytes = statSync(absolute).size;
   if (bytes > MAX_IMAGE_BYTES) {
     throw new CodeAgentError("USAGE", `Image is too large (${Math.round(bytes / 1024 / 1024)} MB): ${filePath}`, {
-      hint: "The limit is 10 MB per image.",
+      hint: "The limit is 20 MB per image.",
     });
   }
   const buffer = readFileSync(absolute);
