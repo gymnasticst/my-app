@@ -2,4 +2,10 @@ CodeAgent is an independent open-source project. It is not built by,
 endorsed by, sponsored by, or affiliated with the OpenCode project or its
 maintainers. OpenCode is a separate project.
 
+Adapted OpenCode source:
+- src/tui/controllers/session-tabs-model.ts
+  Source: https://github.com/anomalyco/opencode/blob/0d7474c9f4cbbb155638dc2bcd39d1b85d08c849/packages/tui/src/context/session-tabs-model.ts
+  Copyright (c) 2025 opencode
+  Licensed under MIT; see THIRD_PARTY_LICENSES.md.
+
 Third-party dependencies retain their respective copyrights and licenses.
