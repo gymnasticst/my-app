@@ -22,6 +22,15 @@ const SessionCreatedV2 = Event.durable({
   },
 });
 
+const SessionCreatedV1Duplicate = Event.durable({
+  type: "session.created",
+  durable: { version: 1, aggregate: "sessionID" },
+  schema: {
+    sessionID: Schema.String,
+    title: Schema.String,
+  },
+});
+
 const ProviderUpdated = Event.ephemeral({
   type: "provider.updated",
   schema: { providerID: Schema.String },
@@ -74,5 +83,5 @@ test("event inventory selects the newest durable version and keeps ephemeral def
 });
 
 test("event inventory rejects duplicate latest definitions", () => {
-  assert.throws(() => Event.latest([SessionCreatedV1, SessionCreatedV1]), /Duplicate latest event definition/);
+  assert.throws(() => Event.latest([SessionCreatedV1, SessionCreatedV1Duplicate]), /Duplicate latest event definition/);
 });
