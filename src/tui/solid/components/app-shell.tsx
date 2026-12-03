@@ -58,7 +58,7 @@ export function TuiAppShell(props: TuiAppShellProps) {
       <SessionTabsBar
         sessions={props.openTabs()}
         activeSessionId={session.activeSession?.id}
-        slots={Math.max(1, Math.floor((props.width - 20) / 18))}
+        width={props.width}
         colors={colors()}
         onSelect={props.onSelectSession}
         onClose={props.onCloseSession}
