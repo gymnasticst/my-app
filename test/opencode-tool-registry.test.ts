@@ -143,6 +143,6 @@ test("filesystem built-ins register against the new Tool Registry without legacy
     return yield* registry.list();
   }).pipe(Effect.provide(ToolRegistry.layer)));
 
-  assert.deepEqual(registered.map((tool) => tool.id), ["edit", "read", "write"]);
-  assert.deepEqual(registered.map((tool) => tool.options?.permission), ["edit", "read", "edit"]);
+  assert.deepEqual(registered.map((tool) => tool.id), ["edit", "glob", "grep", "read", "write"]);
+  assert.deepEqual(registered.map((tool) => tool.options?.permission), ["edit", "glob", "grep", "read", "edit"]);
 });
