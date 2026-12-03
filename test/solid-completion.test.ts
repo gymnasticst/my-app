@@ -79,7 +79,7 @@ test("slash completion is dismissed after the user starts command arguments", ()
 
 test("slash completion follows the cursor and does not include text after it", () => {
   const controller = createCompletionController(process.cwd(), []);
-  const result = controller.compute("/models --fast", 4);
+  const result = controller.compute("/models --fast", 3);
   assert.ok(result);
   assert.ok(result.items.includes("/model"));
   assert.equal(result.end, 4);
