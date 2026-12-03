@@ -493,10 +493,12 @@ function SolidTuiContent(props: SolidTuiAppProps) {
     destroyRenderer: () => renderer.destroy(),
   });
 
+  const promptComposerHeight = () => Math.max(4, Math.min(Math.max(4, Math.floor(dimensions().height / 3)), input().split("\n").length + 3));
+
   const PromptComposerSlot = (props: { width: number; placeholder?: string }) => (
     <PromptComposer
       width={props.width}
-      height={4}
+      height={promptComposerHeight()}
       borderColor={busy() || shellMode() ? theme().colors.accent : theme().colors.border}
       colors={theme().colors}
       value={input()}
