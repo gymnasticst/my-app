@@ -346,7 +346,7 @@ export const layer = (options: Options = {}) =>
               ...(session.subpath ? { subpath: session.subpath } : {}),
               ...(session.metadata ? { metadata: session.metadata } : {}),
               ...(session.permissions ? { permissions: session.permissions } : {}),
-              version: "0.15.0",
+              version: "0.16.0",
             };
             const event = transaction(() => {
               db.prepare(
