@@ -158,12 +158,12 @@ function promptFileParts(files: PromptFileAttachment[], directory: string): Part
   return parts;
 }
 
-function promptSkillParts(skills: PromptSkillAttachment[], definitions: SkillDefinition[]): Part[] {
+function promptSkillText(skills: PromptSkillAttachment[], definitions: SkillDefinition[]): string {
   return skills.map((attachment) => {
     const skill = definitions.find((candidate) => candidate.name === attachment.id);
     if (!skill) throw new CodeAgentError("USAGE", `Skill not found: ${attachment.id}`);
-    return { type: "text", text: `<skill name="${skill.name}">\n${skill.body}\n</skill>` };
-  });
+    return `<skill name="${skill.name}">\n${skill.body}\n</skill>`;
+  }).join("\n\n");
 }
 
 export interface RunInput {
@@ -570,7 +570,7 @@ export class AgentRuntime {
     for (const imagePath of input.images ?? []) addImage(imagePath);
     if (prompt.trim()) parts.push({ type: "text", text: prompt });
     parts.push(...promptFileParts(input.files ?? [], this.directory));
-    parts.push(...promptSkillParts(input.skills ?? [], this.skills));
+    const attachedSkillText = promptSkillText(input.skills ?? [], this.skills);
     const mentions = extractFileMentions(prompt, this.directory);
     for (const mention of mentions) {
       if (isImagePath(mention.path)) {
@@ -642,7 +642,7 @@ export class AgentRuntime {
 
     const context = await this.instructions();
     const goal = this.store.getGoal(currentSession.id);
-    const system = buildSystemPrompt({
+    let system = buildSystemPrompt({
       config: this.config,
       agent,
       modelRef: model.ref,
@@ -653,6 +653,7 @@ export class AgentRuntime {
     }) + (goal?.status === "active"
       ? "\n\nSESSION GOAL\n" + goal.objective + "\nKeep actions and final verification focused on achieving this objective."
       : "");
+    if (attachedSkillText) system += "\n\n" + attachedSkillText;
 
     const snapshot = this.snapshots.create(currentSession.id, this.directory, assistant.id);
     const maxSteps = agent.maxSteps > 0 ? agent.maxSteps : 80;
@@ -753,7 +754,8 @@ export class AgentRuntime {
               ? pending.payload.skills as PromptSkillAttachment[]
               : [];
             pendingParts.push(...promptFileParts(pendingFiles, this.directory));
-            pendingParts.push(...promptSkillParts(pendingSkills, this.skills));
+            const pendingSkillText = promptSkillText(pendingSkills, this.skills);
+            if (pendingSkillText) system += "\n\n" + pendingSkillText;
             const pendingImages = Array.isArray(pending.payload.images)
               ? pending.payload.images.filter((value: unknown): value is string => typeof value === "string")
               : [];
