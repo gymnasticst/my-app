@@ -17,6 +17,8 @@ export type Subscriber<D extends Event.Definition = Event.Definition> =
 export interface PublishOptions {
   readonly id?: Event.ID;
   readonly metadata?: Record<string, unknown>;
+  /** Skip append and publish an event already committed in the shared SQLite log. */
+  readonly persisted?: boolean;
 }
 
 export type LogItem = Event.Payload | EventLog.Synced;
@@ -50,11 +52,20 @@ export const layer = (options: DurableEventLog.Options = {}) => Layer.provide(
       Effect.gen(function* () {
         const payload = (
           definition.durability === "durable"
-            ? yield* durableLog.append(
-                definition as Event.DurableDefinition,
-                data as Event.Data<Event.DurableDefinition>,
-                { ...(options?.id ? { id: options.id } : {}) },
-              )
+            ? yield* Effect.gen(function* () {
+                if (options?.persisted) {
+                  if (!options.id) throw new Error("Publishing a committed durable event requires its event ID");
+                  const existing = yield* durableLog.getByID(options.id);
+                  if (!existing) throw new Error(`Committed durable event was not found: ${options.id}`);
+                  if (existing.type !== definition.type) throw new Error(`Committed event type mismatch: expected ${definition.type}, got ${existing.type}`);
+                  return existing;
+                }
+                return yield* durableLog.append(
+                  definition as Event.DurableDefinition,
+                  data as Event.Data<Event.DurableDefinition>,
+                  { ...(options?.id ? { id: options.id } : {}) },
+                );
+              })
             : {
                 id: options?.id ?? Event.ID.create(),
                 created: Date.now(),
