@@ -1,11 +1,13 @@
 import { createEffect, onCleanup, untrack, type Accessor, type Setter } from "solid-js";
 import type { GoalState, SessionMessage, TodoItem } from "../../../core/session/model.js";
 import type { UpdateCheckResult } from "../../../util/update-check.js";
+import type { DialogContextValue } from "../context/dialog.js";
 import type { RouteContextValue } from "../context/route.js";
 import type { SessionContextValue } from "../context/session.js";
 
 export interface TuiSessionLifecycleOptions {
   updateCheck?: Promise<UpdateCheckResult | undefined>;
+  dialogs: DialogContextValue;
   route: RouteContextValue;
   session: SessionContextValue;
   openSessionIds: Accessor<string[]>;
@@ -30,12 +32,19 @@ export function registerTuiSessionLifecycle(options: TuiSessionLifecycleOptions)
   createEffect(() => {
     let cancelled = false;
     void options.updateCheck?.then((result) => {
-      if (!cancelled && result?.updateAvailable) {
-        options.setNotice(
-          "Update available: " + result.latestVersion +
-          " (current " + result.currentVersion + "). Run the update command to install it.",
-        );
-      }
+      if (cancelled || !result?.updateAvailable) return;
+      const state = {
+        kind: "updateAvailable" as const,
+        query: "",
+        index: 0,
+        category: result.currentVersion + " → " + result.latestVersion,
+      };
+      const items = [
+        { value: "update", label: "Update now", hint: "Install " + result.latestVersion },
+        { value: "later", label: "Later", hint: "Keep using " + result.currentVersion },
+      ];
+      if (options.dialogs.dialog) options.dialogs.push(state, items);
+      else options.dialogs.open(state, items);
     });
     onCleanup(() => {
       cancelled = true;
