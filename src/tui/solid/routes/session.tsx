@@ -14,7 +14,7 @@ import { TodoPanel } from "../components/todo-panel.js";
 export function SessionScreen(props: {
   height: number;
   width: number;
-  composer: (props: { width: number }) => JSX.Element;
+  composer: (props: { width: number; onCompletionSelect?: (index: number) => void }) => JSX.Element;
   sidebarWidth: number;
   onSidebarWidthChange: (width: number) => void;
   showSidebar: boolean;
