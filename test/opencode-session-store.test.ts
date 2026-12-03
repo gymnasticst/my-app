@@ -13,7 +13,7 @@ function fixture(): Session.Info {
     projectID: "global",
     cost: 0,
     tokens: { input: 0, output: 0, reasoning: 0, cache: { read: 0, write: 0 } },
-    time: { created: DateTime.makeUnsafe(now), updated: DateTime.makeUnsafe(now) },
+    time: { created: now, updated: now },
     location: { directory: "/tmp/codeagent-session-store" },
     title: "Initial title",
   });
