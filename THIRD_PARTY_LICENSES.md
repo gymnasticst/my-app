@@ -13,6 +13,7 @@ Portions of the following files are adapted from OpenCode, Copyright (c) 2025 op
 - `packages/schema/src/event.ts`
 - `packages/schema/src/session-id.ts`
 - `packages/schema/src/project.ts`
+- `packages/schema/src/permission.ts`
 
 Source revision:
 `0d7474c9f4cbbb155638dc2bcd39d1b85d08c849`
