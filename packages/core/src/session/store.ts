@@ -56,10 +56,12 @@ export interface Interface {
   readonly get: (id: Session.ID) => Effect.Effect<Session.Info | undefined>;
   readonly list: (options?: ListOptions) => Effect.Effect<Session.Info[]>;
   readonly rename: (id: Session.ID, title: string) => Effect.Effect<Session.Info | undefined>;
+  readonly move: (id: Session.ID, input: SessionInbox.MovePayload) => Effect.Effect<Session.Info | undefined>;
   readonly delete: (id: Session.ID) => Effect.Effect<boolean>;
   readonly admitInbox: (sessionID: Session.ID, id: SessionMessage.ID, item: SessionInbox.Item) => Effect.Effect<SessionInbox.Info>;
   readonly listInbox: (sessionID: Session.ID) => Effect.Effect<SessionInbox.Info[]>;
   readonly cancelInbox: (sessionID: Session.ID, id: SessionMessage.ID) => Effect.Effect<boolean>;
+  readonly completeInboxControl: (sessionID: Session.ID, id: SessionMessage.ID) => Effect.Effect<boolean>;
   readonly setInboxDelivery: (sessionID: Session.ID, id: SessionMessage.ID, delivery: SessionInbox.Delivery) => Effect.Effect<boolean>;
   readonly rebuildInbox: (sessionID: Session.ID) => Effect.Effect<SessionInbox.Info[]>;
   readonly inboxBoundary: (sessionID: Session.ID, reach: Promotable | "control") => Effect.Effect<InboxBoundary>;
@@ -342,6 +344,26 @@ export const layer = (options: Options = {}) =>
             return updated;
           });
 
+        const move: Interface["move"] = (id, input) =>
+          Effect.gen(function* () {
+            const session = yield* get(id);
+            if (!session) return undefined;
+            const updated = {
+              ...session,
+              location: input.location,
+              projectID: input.projectID,
+              subpath: input.subpath,
+              time: { ...session.time, updated: DateTime.makeUnsafe(Date.now()) },
+            };
+            const eventData = { sessionID: id, ...input };
+            const event = transaction(() => {
+              db.prepare("UPDATE sessions SET project_id = ?, updated_at = ?, payload = ? WHERE id = ?")
+                .run(updated.projectID, DateTime.toEpochMillis(updated.time.updated), JSON.stringify(encodeSessionForStorage(updated)), id);
+              return persistEvent({ aggregateID: id, type: SessionEvent.Moved.type, data: eventData });
+            });
+            yield* bus.publish(SessionEvent.Moved, eventData, { id: event.id as Event.ID });
+            return updated;
+          });
         const remove: Interface["delete"] = (sessionID) =>
           Effect.gen(function* () {
             const event = transaction(() => {
@@ -509,6 +531,23 @@ export const layer = (options: Options = {}) =>
             return true;
           });
 
+        const completeInboxControl: Interface["completeInboxControl"] = (sessionID, id) =>
+          Effect.gen(function* () {
+            const event = transaction(() => {
+              const row = db.prepare("SELECT type FROM session_inbox WHERE id = ? AND session_id = ?").get(id, sessionID) as { type: string } | undefined;
+              if (!row || (row.type !== "compaction" && row.type !== "move")) return undefined;
+              const persisted = persistEvent({
+                aggregateID: sessionID,
+                type: SessionEvent.InboxDelivered.type,
+                data: { sessionID, inboxID: id },
+              });
+              db.prepare("DELETE FROM session_inbox WHERE id = ? AND session_id = ?").run(id, sessionID);
+              return persisted;
+            });
+            if (!event) return false;
+            yield* bus.publish(SessionEvent.InboxDelivered, { sessionID, inboxID: id }, { id: event.id as Event.ID });
+            return true;
+          });
         const setInboxDelivery: Interface["setInboxDelivery"] = (sessionID, id, delivery) =>
           Effect.gen(function* () {
             const result = transaction(() => {
@@ -774,7 +813,7 @@ export const layer = (options: Options = {}) =>
             return projection;
           }));
 
-        return Service.of({ create, get, list, rename, delete: remove, admitInbox, listInbox, cancelInbox, setInboxDelivery, rebuildInbox, inboxBoundary, promoteInbox, appendMessage, messages, events, recordEvent, rebuild, close });
+        return Service.of({ create, get, list, rename, move, delete: remove, admitInbox, listInbox, cancelInbox, completeInboxControl, setInboxDelivery, rebuildInbox, inboxBoundary, promoteInbox, appendMessage, messages, events, recordEvent, rebuild, close });
       }),
     ),
     Bus.layer,
