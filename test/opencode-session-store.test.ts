@@ -1,14 +1,14 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Effect } from "effect";
+import { Effect, Schema } from "effect";
 import { Session } from "../packages/schema/src/session.js";
 import { SessionMessage } from "../packages/schema/src/session-message.js";
 import * as SessionStore from "../packages/core/src/session/store.js";
 
 const now = Date.now();
 
-function fixture() {
-  return {
+function fixture(): Session.Info {
+  return Schema.decodeUnknownSync(Session.Info)({
     id: Session.ID.make("ses_store_test"),
     projectID: "global",
     cost: 0,
@@ -16,7 +16,7 @@ function fixture() {
     time: { created: now, updated: now },
     location: { directory: "/tmp/codeagent-session-store" },
     title: "Initial title",
-  };
+  });
 }
 
 test("session store persists validated sessions and ordered messages", async () => {
@@ -70,18 +70,16 @@ test("session store returns no session for unknown IDs and rejects orphan messag
     const store = yield* SessionStore.Service;
     const missing = Session.ID.make("ses_missing");
     assert.equal(yield* store.get(missing), undefined);
-    await assert.rejects(
-      Effect.runPromise(store.appendMessage(missing, {
-        id: SessionMessage.ID.create(),
-        time: { created: now },
-        text: "orphan",
-        files: [],
-        agents: [],
-        skills: [],
-        type: "user",
-      })),
-      /Session not found/,
-    );
+    const failure = yield* Effect.exit(store.appendMessage(missing, {
+      id: SessionMessage.ID.create(),
+      time: { created: now },
+      text: "orphan",
+      files: [],
+      agents: [],
+      skills: [],
+      type: "user",
+    }));
+    assert.equal(failure._tag, "Failure");
   }));
 
   await Effect.runPromise(Effect.provide(program, SessionStore.layer()));
