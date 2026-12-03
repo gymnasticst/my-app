@@ -12,6 +12,8 @@ import { Provider as ProviderSchema } from "../../schema/src/provider.js";
 import * as Bus from "./bus.js";
 import * as State from "./state.js";
 import { packageName } from "./aisdk-native.js";
+import { pathToFileURL } from "node:url";
+import * as Npm from "./npm.js";
 
 export const ID = ProviderSchema.ID;
 export type ID = ProviderSchema.ID;
@@ -297,13 +299,51 @@ const isModuleRecord = (value: unknown): value is Record<string, unknown> =>
 /** Loads a provider package already resolvable by Node; package installation is handled by the NPM runtime layer. */
 export const loadPackage = Effect.fn("Provider.loadPackage")(function* (
   input: string,
-  load: (specifier: string) => Promise<unknown> = (specifier) => import(specifier),
+  load?: (specifier: string) => Promise<unknown>,
 ) {
   const specifier = packageName(input) ?? input;
-  const module = yield* Effect.tryPromise({
-    try: () => load(specifier),
-    catch: () => new LoadError({ package: specifier, reason: "import_failed_or_package_not_installed" }),
-  });
+  let module: unknown;
+  if (load) {
+    module = yield* Effect.tryPromise({
+      try: () => load(specifier),
+      catch: (cause) => new LoadError({
+        package: specifier,
+        reason: cause instanceof Error ? cause.message : String(cause),
+      }),
+    });
+  } else {
+    const resolved = yield* Effect.try({
+      try: () =>
+        specifier.startsWith("file://") || specifier.startsWith("data:")
+          ? specifier
+          : import.meta.resolve(specifier),
+      catch: () => undefined,
+    });
+    if (resolved) {
+      module = yield* Effect.tryPromise({
+        try: () => import(resolved),
+        catch: (cause) => new LoadError({
+          package: specifier,
+          reason: cause instanceof Error ? cause.message : String(cause),
+        }),
+      });
+    } else {
+      const npm = Npm.make();
+      const installed = yield* npm.add(specifier).pipe(
+        Effect.mapError((cause) => new LoadError({ package: specifier, reason: cause.message })),
+      );
+      const entrypoint = yield* npm.resolve(specifier, installed.directory).pipe(
+        Effect.mapError((cause) => new LoadError({ package: specifier, reason: cause.message })),
+      );
+      module = yield* Effect.tryPromise({
+        try: () => import(pathToFileURL(entrypoint).href),
+        catch: (cause) => new LoadError({
+          package: specifier,
+          reason: cause instanceof Error ? cause.message : String(cause),
+        }),
+      });
+    }
+  }
   if (!isModuleRecord(module) || typeof module.model !== "function")
     return yield* new LoadError({ package: specifier, reason: "missing_model_export" });
   return module as unknown as ProviderPackage;
