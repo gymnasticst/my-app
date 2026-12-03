@@ -12,6 +12,11 @@ import * as SessionStore from "../packages/core/src/session/store.js";
 
 const now = Date.now();
 
+const checkpointItem = () => Schema.decodeUnknownSync(SessionInbox.Item)({
+  type: "compaction",
+  delivery: "queue",
+  payload: {},
+});
 function fixture(id: string): Session.Info {
   return Schema.decodeUnknownSync(Session.Info)({
     id: Session.ID.make(id),
@@ -180,6 +185,17 @@ test("inbox promotion follows steer and queue boundaries and projects visible me
     assert.deepEqual(messages.map((message) => message.type), ["synthetic", "user"]);
     assert.equal(messages[0]?.type === "synthetic" ? messages[0].text : undefined, "steered context");
     assert.equal(messages[1]?.type === "user" ? messages[1].text : undefined, "queued prompt");
+
+    const retry = yield* store.admitInbox(session.id, queuedID, {
+      ...queued,
+      payload: { ...queued.payload, text: "duplicate retry must not replace the delivered message" },
+    });
+    assert.equal(retry.type, "user");
+    assert.equal(retry.payload.text, "queued prompt");
+    assert.deepEqual(yield* store.listInbox(session.id), []);
+    assert.equal((yield* store.messages({ sessionID: session.id, order: "asc" })).length, 2);
+    const conflictingRetry = yield* Effect.exit(store.admitInbox(session.id, queuedID, checkpointItem()));
+    assert.equal(conflictingRetry._tag, "Failure");
 
     const checkpointID = SessionMessage.ID.create();
     const checkpoint = Schema.decodeUnknownSync(SessionInbox.Item)({
