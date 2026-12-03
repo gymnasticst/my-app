@@ -221,3 +221,15 @@ test("packageFor chooses provider-specific protocol routes", () => {
   };
   assert.equal(ModelResolver.packageFor(model), "@opencode/ai/providers/azure/chat");
 });
+
+test("live model resolver is composed with the provider-backed model catalog", async () => {
+  const result = await Effect.runPromise(
+    Effect.scoped(Effect.gen(function* () {
+      const resolver = yield* ModelResolver.Service;
+      assert.equal(yield* resolver.fallback(), undefined);
+      return yield* resolver.resolve(undefined);
+    })).pipe(Effect.provide(ModelResolver.live)),
+  );
+  assert.equal(result, undefined);
+});
+
