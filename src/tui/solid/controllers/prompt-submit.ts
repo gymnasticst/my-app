@@ -5,14 +5,15 @@ import type { SessionContextValue } from "../context/session.js";
 import type { ProviderRegistry } from "../../../core/providers/registry.js";
 import type { SessionMessage } from "../../../core/session/model.js";
 import { newId } from "../../../util/ids.js";
-import { encodePromptHistoryEntry } from "../../controllers/prompt-history.js";
+import type { PromptHistoryEntry } from "../../controllers/prompt-history.js";
+import type { PastedTextEntry } from "../../prompt/paste.js";
 import type { CompletionState } from "./completion.js";
 import type { QueuedPrompt } from "./types.js";
 export type { QueuedPrompt } from "./types.js";
 
 
 interface PromptHistory {
-  add(prompt: string): void;
+  add(prompt: PromptHistoryEntry): void;
   reset(): void;
 }
 
@@ -57,7 +58,7 @@ export function createPromptSubmitHandler(deps: PromptSubmitDependencies) {
   const shellMode = deps.shellMode ?? (() => false);
   const setShellMode = deps.setShellMode ?? (() => false);
 
-  const submit = async (value: string, queuedImages?: string[], queuedMessageId?: string, historyValue?: string): Promise<void> => {
+  const submit = async (value: string, queuedImages?: string[], queuedMessageId?: string, historyValue?: string, pastedHistory?: readonly PastedTextEntry[]): Promise<void> => {
     const prompt = value.trim();
     if (!prompt) return;
     if (shellMode()) {
@@ -76,7 +77,14 @@ export function createPromptSubmitHandler(deps: PromptSubmitDependencies) {
         : session.create({ agent: agentName(), model: model() });
       setOpenSessionIds((ids) => ids.includes(target.id) ? ids : [...ids, target.id].slice(-10));
       route.navigate({ type: "session", sessionId: target.id });
-      promptHistory.add(encodePromptHistoryEntry(historyValue ?? command, true));
+      promptHistory.add({
+        text: historyValue ?? command,
+        files: attachments().map((uri) => ({ uri })),
+        agents: [],
+        skills: [],
+        pasted: [...(pastedHistory ?? [])],
+        mode: "shell",
+      });
       setScrollOffset(0);
       setInput("");
       setCompletion(undefined);
@@ -118,7 +126,14 @@ export function createPromptSubmitHandler(deps: PromptSubmitDependencies) {
         createdAt: Date.now(), deliveryStatus: "queued",
       }]);
       setQueuedPrompts((items) => [...items, { id, prompt, images }]);
-      promptHistory.add(historyValue ?? prompt);
+      promptHistory.add({
+        text: historyValue ?? prompt,
+        files: images.map((uri) => ({ uri })),
+        agents: [],
+        skills: [],
+        pasted: [...(pastedHistory ?? [])],
+        mode: "normal",
+      });
       setInput("");
       setCompletion(undefined);
       setNotice("Prompt queued (" + (queuedPrompts().length + 1) + ").");
@@ -143,7 +158,15 @@ export function createPromptSubmitHandler(deps: PromptSubmitDependencies) {
       : session.create({ agent: agentName(), model: selectedModel });
     setOpenSessionIds((ids) => ids.includes(target.id) ? ids : [...ids, target.id].slice(-10));
     route.navigate({ type: "session", sessionId: target.id });
-    promptHistory.add(historyValue ?? prompt);
+    const images = queuedImages ?? attachments();
+    promptHistory.add({
+      text: historyValue ?? prompt,
+      files: images.map((uri) => ({ uri })),
+      agents: [],
+      skills: [],
+      pasted: [...(pastedHistory ?? [])],
+      mode: "normal",
+    });
     setScrollOffset(0);
     setInput("");
     setCompletion(undefined);
@@ -151,7 +174,6 @@ export function createPromptSubmitHandler(deps: PromptSubmitDependencies) {
     completionController.invalidate();
     setBusy(true);
     setActivity("Starting agent…");
-    const images = queuedImages ?? attachments();
     setAttachments([]);
     const messageId = queuedMessageId ?? newId("msg");
     setMessages((current) => [...current.filter((message) => message.id !== messageId), {
