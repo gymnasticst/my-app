@@ -184,7 +184,11 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
         }
         item = store.takeNextInbox(sessionId);
       }
-    })().finally(() => {
+    })().catch((error) => {
+      if (!controller.signal.aborted) {
+        log.warn("OpenCode session inbox worker failed", { sessionId, error: errorMessage(error) });
+      }
+    }).finally(() => {
       if (activeRuns.get(sessionId) === controller) activeRuns.delete(sessionId);
       if (activeRunPromises.get(sessionId) === task) activeRunPromises.delete(sessionId);
       const resume = resumeAfterInterrupt.delete(sessionId);
