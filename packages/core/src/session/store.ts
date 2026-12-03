@@ -10,7 +10,7 @@
  * Copyright (c) 2025 opencode; MIT License. See repository NOTICE.
  */
 import { DatabaseSync } from "node:sqlite";
-import { Context, Effect, Layer, Schema } from "effect";
+import { Context, DateTime, Effect, Layer, Schema } from "effect";
 import { Event } from "../../../schema/src/event.js";
 import { Session } from "../../../schema/src/session.js";
 import { SessionEvent } from "../../../schema/src/session-event.js";
@@ -42,6 +42,7 @@ export interface Interface {
   ) => Effect.Effect<SessionMessage.Info>;
   readonly messages: (sessionID: Session.ID) => Effect.Effect<SessionMessage.Info[]>;
   readonly events: (sessionID: Session.ID) => Effect.Effect<StoredEvent[]>;
+  readonly close: () => Effect.Effect<void>;
 }
 
 export class Service extends Context.Service<Service, Interface>()("@codeagent/SessionStore") {}
@@ -119,18 +120,21 @@ function readEvents(db: DatabaseSync, sessionID: Session.ID): StoredEvent[] {
 
 export const layer = (options: Options = {}) =>
   Layer.provide(
-    Layer.scoped(
+    Layer.effect(
       Service,
       Effect.gen(function* () {
         const bus = yield* Bus.Service;
-        const db = yield* Effect.acquireRelease(
-          Effect.sync(() => {
-            const database = new DatabaseSync(options.path ?? ":memory:");
-            database.exec(schema);
-            return database;
-          }),
-          (database) => Effect.sync(() => database.close()),
-        );
+        const db = yield* Effect.sync(() => {
+          const database = new DatabaseSync(options.path ?? ":memory:");
+          database.exec(schema);
+          return database;
+        });
+        let closed = false;
+        const close = () => Effect.sync(() => {
+          if (closed) return;
+          closed = true;
+          db.close();
+        });
 
         const transaction = <A>(run: () => A): A => {
           db.exec("BEGIN IMMEDIATE");
@@ -181,7 +185,7 @@ export const layer = (options: Options = {}) =>
             const event = transaction(() => {
               db.prepare(
                 "INSERT INTO sessions (id, project_id, created_at, updated_at, payload) VALUES (?, ?, ?, ?, ?)",
-              ).run(session.id, session.projectID, session.time.created, session.time.updated, JSON.stringify(session));
+              ).run(session.id, session.projectID, DateTime.toEpochMillis(session.time.created), DateTime.toEpochMillis(session.time.updated), JSON.stringify(session));
               return persistEvent({ aggregateID: session.id, type: SessionEvent.Created.type, data: eventData });
             });
             yield* bus.publish(SessionEvent.Created, eventData, { id: event.id as Event.ID });
@@ -216,7 +220,7 @@ export const layer = (options: Options = {}) =>
             const eventData = { sessionID: id, title };
             const event = transaction(() => {
               db.prepare("UPDATE sessions SET updated_at = ?, payload = ? WHERE id = ?")
-                .run(updated.time.updated, JSON.stringify(updated), id);
+                .run(DateTime.toEpochMillis(updated.time.updated), JSON.stringify(updated), id);
               return persistEvent({ aggregateID: id, type: SessionEvent.Renamed.type, data: eventData });
             });
             yield* bus.publish(SessionEvent.Renamed, eventData, { id: event.id as Event.ID });
@@ -244,7 +248,7 @@ export const layer = (options: Options = {}) =>
         const events: Interface["events"] = (sessionID) =>
           Effect.sync(() => readEvents(db, sessionID));
 
-        return Service.of({ create, get, list, rename, appendMessage, messages, events });
+        return Service.of({ create, get, list, rename, appendMessage, messages, events, close });
       }),
     ),
     Bus.layer,
