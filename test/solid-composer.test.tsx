@@ -4,6 +4,7 @@ import { createComponent, testRender } from "@opentui/solid";
 import { createSignal } from "solid-js";
 import { getTheme } from "../src/tui/themes.js";
 import { normalizePromptPaste, PromptComposer, type PromptComposerHandle } from "../src/tui/solid/components/composer.js";
+import { getPromptComposerHeight } from "../src/tui/solid/controllers/prompt-layout.js";
 
 test("prompt composer focuses its textarea after it is mounted", async () => {
   let handle: PromptComposerHandle | undefined;
@@ -85,11 +86,8 @@ test("prompt paste normalizes terminal line endings and preserves UTF-8", () => 
 
 
 test("prompt composer height grows with multiline input and stays within one third of the terminal", () => {
-  const composerHeight = (value: string, terminalHeight: number) =>
-    Math.max(4, Math.min(Math.max(4, Math.floor(terminalHeight / 3)), value.split("\n").length + 3));
-
-  assert.equal(composerHeight("one line", 30), 4);
-  assert.equal(composerHeight("one\ntwo\nthree", 30), 6);
-  assert.equal(composerHeight("one\ntwo\nthree\nfour\nfive\nsix\nseven\neight\nnine", 24), 8);
-  assert.equal(composerHeight("one\ntwo\nthree\nfour\nfive\nsix", 12), 4);
+  assert.equal(getPromptComposerHeight("one line", 30), 4);
+  assert.equal(getPromptComposerHeight("one\ntwo\nthree", 30), 6);
+  assert.equal(getPromptComposerHeight("one\ntwo\nthree\nfour\nfive\nsix\nseven\neight\nnine", 24), 8);
+  assert.equal(getPromptComposerHeight("one\ntwo\nthree\nfour\nfive\nsix", 12), 4);
 });
