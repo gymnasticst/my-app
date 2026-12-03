@@ -14,11 +14,14 @@ import { CodeAgentError, errorMessage, isCodeAgentError } from "../util/errors.j
 import { createLogger } from "../util/log.js";
 import { newId } from "../util/ids.js";
 import { findCommand, loadCommands, renderCommand } from "../core/commands/loader.js";
+import { PermissionEngine, type PermissionAction } from "../core/permission/engine.js";
+import { loadAgents } from "../core/agent/agents.js";
 import { createOpenCodeEventHub } from "./opencode/event-api.js";
 import { handleOpenCodeSessionApi } from "./opencode/session-api.js";
 import { handleOpenCodeModelProviderApi } from "./opencode/model-provider-api.js";
 import { handleOpenCodeAgentApi } from "./opencode/agent-api.js";
 import { handleOpenCodeLocationCommandApi } from "./opencode/location-command-api.js";
+import { PermissionBroker } from "./opencode/permission-api.js";
 
 const log = createLogger("server");
 const BODY_LIMIT = 2 * 1024 * 1024;
@@ -139,6 +142,7 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
   const resumeAfterInterrupt = new Set<string>();
   let shuttingDown = false;
   const eventHub = createOpenCodeEventHub(directory);
+  const permissionBroker = new PermissionBroker((type, data) => eventHub.publishProtocol(type, data));
 
   const runtimeFor = (sessionDirectory: string): Promise<AgentRuntime> => {
     let runtime = runtimes.get(sessionDirectory);
@@ -147,6 +151,7 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
         config,
         directory: sessionDirectory,
         store,
+        ask: (request) => permissionBroker.ask(request),
         autoApprove: options.autoApprove ?? false,
       });
       runtimes.set(sessionDirectory, runtime);
@@ -336,6 +341,9 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
     const isInterruptRequest = isSessionRoute && promptSegments.length === 5 && promptSegments[4] === "interrupt";
     const isCommandRequest = isSessionRoute && promptSegments.length === 5 && promptSegments[4] === "command";
     const isSyntheticRequest = isSessionRoute && promptSegments.length === 5 && promptSegments[4] === "synthetic";
+    const isPermissionListRequest = isSessionRoute && promptSegments.length === 5 && promptSegments[4] === "permission";
+    const isPermissionItemRequest = isSessionRoute && promptSegments.length === 6 && promptSegments[4] === "permission";
+    const isPermissionReplyRequest = isSessionRoute && promptSegments.length === 7 && promptSegments[4] === "permission" && promptSegments[6] === "reply";
     const isInboxListRequest = isSessionRoute && promptSegments.length === 5 && promptSegments[4] === "inbox";
     const inboxItemMatch = /^\/api\/session\/([^/]+)\/inbox\/([^/]+)$/.exec(path);
     const isInboxItemRequest = Boolean(inboxItemMatch);
@@ -371,6 +379,79 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
       }
       res.writeHead(204);
       res.end();
+      return;
+    }
+
+    if (req.method === "GET" && isPermissionListRequest) {
+      sendJson(res, 200, { data: permissionBroker.list(sessionId) });
+      return;
+    }
+
+    if (req.method === "GET" && isPermissionItemRequest) {
+      const requestID = decodeURIComponent(promptSegments[5] ?? "");
+      const request = permissionBroker.get(sessionId, requestID);
+      if (!request) {
+        sendJson(res, 404, { name: "PermissionNotFoundError", message: "Permission request not found" });
+        return;
+      }
+      sendJson(res, 200, { data: request });
+      return;
+    }
+
+    if (req.method === "POST" && isPermissionReplyRequest) {
+      const body = await readBody(req);
+      if (body.decision !== "once" && body.decision !== "always" && body.decision !== "reject") {
+        sendJson(res, 400, { name: "InvalidRequestError", message: "decision must be once, always or reject" });
+        return;
+      }
+      const requestID = decodeURIComponent(promptSegments[5] ?? "");
+      const replied = permissionBroker.reply(sessionId, requestID, body.decision);
+      if (!replied) {
+        sendJson(res, 404, { name: "PermissionNotFoundError", message: "Permission request not found" });
+        return;
+      }
+      res.writeHead(204);
+      res.end();
+      return;
+    }
+
+    if (req.method === "POST" && isPermissionListRequest) {
+      const body = await readBody(req);
+      const actions: PermissionAction[] = [
+        "edit", "write", "read", "glob", "grep", "skill", "bash", "webfetch", "websearch",
+        "external_directory", "mcp", "task",
+      ];
+      if (typeof body.action !== "string" || !actions.includes(body.action as PermissionAction)) {
+        sendJson(res, 400, { name: "InvalidRequestError", message: "action is not a supported permission action" });
+        return;
+      }
+      if (!Array.isArray(body.resources) || body.resources.length === 0 || body.resources.some((value) => typeof value !== "string")) {
+        sendJson(res, 400, { name: "InvalidRequestError", message: "resources must be a non-empty string array" });
+        return;
+      }
+      const agent = loadAgents(config, directory).get(session.agent);
+      const engine = new PermissionEngine(config, agent);
+      const resources = body.resources as string[];
+      const effects = resources.map((resource) => engine.resolve(body.action as PermissionAction, resource));
+      const effect = effects.includes("deny") ? "deny" : effects.includes("ask") ? "ask" : "allow";
+      const id = typeof body.id === "string" ? body.id : newId("perm");
+      if (effect === "ask") {
+        const save = Array.isArray(body.save) ? body.save.filter((value): value is string => typeof value === "string") : resources;
+        const metadata = body.metadata && typeof body.metadata === "object" && !Array.isArray(body.metadata)
+          ? body.metadata as Record<string, unknown>
+          : undefined;
+        permissionBroker.create({
+          id,
+          sessionID: sessionId,
+          action: body.action,
+          resources,
+          save,
+          ...(metadata ? { metadata } : {}),
+          ...(body.source && typeof body.source === "object" ? { source: body.source as { type: "tool"; messageID: string; id: string } } : {}),
+          ...(typeof body.message === "string" ? { message: body.message } : {}),
+        });
+      }
+      sendJson(res, 200, { data: { id, effect } });
       return;
     }
 
@@ -473,6 +554,7 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
       const controller = activeRuns.get(sessionId);
       const interrupted = Boolean(controller && !controller.signal.aborted);
       controller?.abort();
+      permissionBroker.cancelSession(sessionId);
       if (url.searchParams.get("resume") === "true") resumeAfterInterrupt.add(sessionId);
       sendJson(res, 200, { interrupted });
       return;
@@ -721,6 +803,7 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
     url: `http://${urlHost}:${actualPort}`,
     async close() {
       shuttingDown = true;
+      permissionBroker.close();
       for (const controller of activeRuns.values()) controller.abort();
       eventHub.close();
       await new Promise<void>((resolvePromise) => server.close(() => resolvePromise()));
