@@ -84,9 +84,9 @@ export interface Interface {
     readonly external: (input: {
       readonly integrationID: ID;
       readonly methodID: MethodID;
-      readonly answer?: Form.Answer;
+      readonly answer?: FormSchema.Answer;
       readonly label?: string;
-    }) => Effect.Effect<CredentialStore.StoredInfo, MethodNotFoundError | FormFlowUnavailableError>;
+    }) => Effect.Effect<CredentialStore.StoredInfo, MethodNotFoundError | FormFlowUnavailableError | InvalidAnswerError>;
     readonly activate: (credentialID: CredentialStore.ID) => Effect.Effect<void, CredentialUnavailableError>;
     readonly remove: (credentialID: CredentialStore.ID) => Effect.Effect<void, CredentialUnavailableError>;
     readonly status: (input: {
@@ -246,7 +246,7 @@ export const layer = Layer.effect(
           if (invalid) return yield* new InvalidAnswerError({
             integrationID: input.integrationID,
             methodID: input.methodID,
-            message: invalid,
+            detail: invalid,
           });
         } else if (input.answer && Object.keys(input.answer).length > 0) {
           return yield* new FormFlowUnavailableError({
