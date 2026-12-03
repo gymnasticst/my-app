@@ -20,9 +20,9 @@ test("input window uses the smaller input/context limit and falls back when one 
 test("automatic compaction ceiling honors explicit token and percentage buffers", () => {
   assert.equal(calculateCeiling({ context: 200_000 }, "20%"), 160_000);
   assert.equal(calculateCeiling({ context: 100_000 }, 12_000), 88_000);
-  assert.equal(calculateCeiling({ context: 100_000 }, 100_000), 85_000);
-  assert.equal(calculateCeiling({ context: 100_000 }, 120_000), 85_000);
-  assert.equal(calculateCeiling({ context: 100_000 }), 85_000);
+  assert.equal(calculateCeiling({ context: 100_000 }, 100_000), 84_000);
+  assert.equal(calculateCeiling({ context: 100_000 }, 120_000), 84_000);
+  assert.equal(calculateCeiling({ context: 100_000 }), 84_000);
   assert.equal(calculateCeiling({ context: 32_000 }), 16_000);
   assert.equal(calculateCeiling({ context: 0 }), Number.POSITIVE_INFINITY);
 });
