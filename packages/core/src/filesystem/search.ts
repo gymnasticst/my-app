@@ -32,7 +32,7 @@ export function normalizeSearchPath(value: string) {
   return value.split(sep).join("/").replace(/^\.\//, "");
 }
 
-/** Convert the useful portable glob subset (**/*/?/{a,b}/[abc]) to an anchored matcher. */
+/** Convert recursive and segment wildcards, brace alternatives and character classes to an anchored matcher. */
 export function globToRegExp(pattern: string): RegExp {
   const value = pattern.replaceAll("\\", "/").replace(/^\.\//, "");
   let source = "^";
