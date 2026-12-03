@@ -3,7 +3,6 @@ import test from "node:test";
 import { Cause, Effect } from "effect";
 import { Model as ModelSchema } from "../packages/schema/src/model.js";
 import { Provider as ProviderSchema } from "../packages/schema/src/provider.js";
-import { Provider as ProviderSchema } from "../packages/schema/src/provider.js";
 import * as Model from "../packages/core/src/model.js";
 import * as ModelResolver from "../packages/core/src/model-resolver.js";
 
