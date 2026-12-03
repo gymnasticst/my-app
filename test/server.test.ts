@@ -246,8 +246,8 @@ test("serve: headless API authenticates, runs a prompt and lists sessions", asyn
   writeFileSync(diffFile, "export const value = 2;\\n");
   snapshots.finalize(diffSnapshot);
   const sessionDiff = await fetch(`${server.url}/api/session/${result.sessionId}/diff?from=${completedProtocolMessagesBody.data[2]?.id}&context=0`, { headers: auth });
-  const sessionDiffError = await sessionDiff.clone().text();
-  assert.equal(sessionDiff.status, 200, sessionDiffError);
+  const sessionDiffIssue = await sessionDiff.clone().text();
+  assert.equal(sessionDiff.status, 200, sessionDiffIssue);
   const sessionDiffBody = await sessionDiff.json() as { data: Array<{ file: string; status: string; additions: number; deletions: number; patch: string }> };
   const diff = sessionDiffBody.data.find((item) => item.file === "diff-fixture.ts");
   assert.equal(diff?.status, "modified");
