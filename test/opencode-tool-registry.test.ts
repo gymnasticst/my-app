@@ -1,4 +1,7 @@
 import assert from "node:assert/strict";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import test from "node:test";
 import { Cause, Effect, Schema } from "effect";
 import { Permission } from "../packages/schema/src/permission.js";
@@ -6,6 +9,7 @@ import * as ToolSchema from "../packages/schema/src/tool.js";
 import * as PermissionError from "../packages/core/src/permission/error.js";
 import * as PermissionPolicy from "../packages/core/src/permission/policy.js";
 import * as ToolRegistry from "../packages/core/src/tool.js";
+import * as BuiltinTools from "../packages/core/src/tool/builtins.js";
 
 const context = {} as ToolSchema.Context;
 const input = Schema.Struct({ value: Schema.String });
@@ -127,4 +131,18 @@ test("tool snapshot returns a structured error for names outside its captured re
     assert.ok(Cause.squash(result.cause) instanceof ToolSchema.Error);
     assert.match(Cause.squash(result.cause).message, /not available for this request/);
   }
+});
+
+
+test("filesystem built-ins register against the new Tool Registry without legacy backend imports", async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), "codeagent-builtin-tools-"));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const registered = await Effect.runPromise(Effect.gen(function* () {
+    const registry = yield* ToolRegistry.Service;
+    yield* BuiltinTools.registerFilesystem(registry, directory);
+    return yield* registry.list();
+  }).pipe(Effect.provide(ToolRegistry.layer)));
+
+  assert.deepEqual(registered.map((tool) => tool.id), ["read", "write"]);
+  assert.deepEqual(registered.map((tool) => tool.options?.permission), ["read", "edit"]);
 });
