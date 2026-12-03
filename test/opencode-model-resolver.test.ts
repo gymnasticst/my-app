@@ -5,6 +5,8 @@ import { Model as ModelSchema } from "../packages/schema/src/model.js";
 import { Provider as ProviderSchema } from "../packages/schema/src/provider.js";
 import { Credential as CredentialSchema } from "../packages/schema/src/credential.js";
 import { IntegrationMethodID } from "../packages/schema/src/integration-id.js";
+import { Integration } from "../packages/schema/src/integration.js";
+import * as IntegrationRuntime from "../packages/core/src/integration-runtime.js";
 import * as Model from "../packages/core/src/model.js";
 import * as ModelResolver from "../packages/core/src/model-resolver.js";
 import * as Provider from "../packages/core/src/provider.js";
@@ -358,3 +360,59 @@ test("live model resolver is composed with the provider-backed model catalog", a
   assert.equal(result, undefined);
 });
 
+
+
+test("live model resolver composes provider catalog, active integration credentials and provider construction", async () => {
+  const providerID = ProviderSchema.ID.make("custom-openai");
+  const integrationID = Integration.ID.make("custom-openai");
+  const modelID = Model.ID.make("chat-model");
+  const model = {
+    ...ModelSchema.Info.default(providerID, modelID),
+    package: "aisdk:@ai-sdk/openai",
+    settings: { baseURL: "https://gateway.example.test/v1", apiKey: "stale-config-key" },
+  };
+  let received: { modelID: string; settings?: Readonly<Record<string, unknown>> } | undefined;
+
+  const result = await Effect.runPromise(
+    Effect.scoped(Effect.gen(function* () {
+      const providers = yield* Provider.Service;
+      const integrations = yield* IntegrationRuntime.Service;
+      const resolver = yield* ModelResolver.Service;
+
+      yield* providers.transform((editor) => editor.add({
+        info: {
+          ...ProviderSchema.Info.empty(providerID),
+          integrationID,
+          package: "aisdk:@ai-sdk/openai",
+        },
+        models: [model],
+      }));
+      yield* integrations.register({
+        id: integrationID,
+        name: "Custom OpenAI",
+        methods: [{ type: "key" }],
+      });
+      yield* integrations.connection.key({ integrationID, key: "active-integration-key" });
+
+      return yield* resolver.resolve(ModelSchema.Ref.make({ providerID, id: modelID }));
+    })).pipe(Effect.provide(ModelResolver.live({
+      path: ":memory:",
+      loadPackage: () => Effect.succeed({
+        model: (id: string, settings?: Readonly<Record<string, unknown>>) => {
+          received = { modelID: id, settings };
+          return { id, settings };
+        },
+      }),
+    }))),
+  );
+
+  assert.equal(result?.providerID, providerID);
+  assert.deepEqual(received, {
+    modelID,
+    settings: {
+      baseURL: "https://gateway.example.test/v1",
+      apiKey: "active-integration-key",
+    },
+  });
+  assert.equal(JSON.stringify(model.settings).includes("active-integration-key"), false);
+});
