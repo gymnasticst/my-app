@@ -64,7 +64,7 @@ test("prompt history ignores malformed JSONL lines and enforces the upstream lim
     JSON.stringify({ prompt: "two" }),
     JSON.stringify({ prompt: "" }),
     JSON.stringify({ prompt: "three" }),
-  ].join("\\n");
+  ].join("\n");
   assert.deepEqual(parsePromptHistory(source, 2), ["two", "three"]);
 });
 
