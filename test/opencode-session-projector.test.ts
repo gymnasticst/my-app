@@ -7,6 +7,7 @@ import test from "node:test";
 import { Effect, Schema } from "effect";
 import { Session } from "../packages/schema/src/session.js";
 import { SessionMessage } from "../packages/schema/src/session-message.js";
+import { SessionEvent } from "../packages/schema/src/session-event.js";
 import * as SessionStore from "../packages/core/src/session/store.js";
 import * as SessionProjector from "../packages/core/src/session/projector.js";
 
@@ -45,6 +46,18 @@ test("session projector rebuilds metadata from ordered durable events without de
     });
     yield* store.appendMessage(session.id, user);
     yield* store.rename(session.id, "Renamed projection");
+    yield* store.recordEvent(SessionEvent.AgentSelected, {
+      sessionID: session.id,
+      agent: "reviewer",
+      previous: "build",
+    });
+    yield* store.recordEvent(SessionEvent.ModelSelected, {
+      sessionID: session.id,
+      model: { id: "replacement-model", providerID: "test-provider" },
+      previous: { id: "test-model", providerID: "test-provider" },
+    });
+    yield* store.recordEvent(SessionEvent.Archived, { sessionID: session.id });
+    yield* store.recordEvent(SessionEvent.Unarchived, { sessionID: session.id });
     yield* store.close();
     return { sessionID: session.id, messageID: user.id };
   });
@@ -60,8 +73,9 @@ test("session projector rebuilds metadata from ordered durable events without de
     const projector = SessionProjector.make(store);
     const rebuilt = yield* projector.rebuild(identifiers.sessionID);
     assert.equal(rebuilt?.title, "Renamed projection");
-    assert.equal(rebuilt?.agent, "build");
-    assert.equal(rebuilt?.model?.id, "test-model");
+    assert.equal(rebuilt?.agent, "reviewer");
+    assert.equal(rebuilt?.model?.id, "replacement-model");
+    assert.equal(rebuilt?.time.archived, undefined);
 
     const current = yield* store.get(identifiers.sessionID);
     assert.equal(current?.title, "Renamed projection");
@@ -71,7 +85,7 @@ test("session projector rebuilds metadata from ordered durable events without de
     assert.equal(messages[0]?.id, identifiers.messageID);
 
     const events = yield* store.events(identifiers.sessionID);
-    assert.deepEqual(events.map((event) => event.aggregateVersion), [1, 2]);
+    assert.deepEqual(events.map((event) => event.aggregateVersion), [1, 2, 3, 4, 5, 6]);
     yield* store.close();
   });
 
