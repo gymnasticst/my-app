@@ -41,11 +41,14 @@ import { forkSessionAtMessage as createSessionFork } from "./controllers/session
 import { searchableMessageText } from "./controllers/session-find.js";
 import { createTuiPromptActions } from "./controllers/prompt-actions.js";
 import { registerTuiSessionLifecycle } from "./controllers/session-lifecycle.js";
+import type { TuiClipboardService } from "../clipboard.js";
+import { ClipboardProvider } from "./context/clipboard.js";
 
 
 export interface SolidTuiAppProps extends TuiRuntime {
   agentRuntime: AgentRuntime;
   permissionQueue: PermissionQueue;
+  clipboard: TuiClipboardService;
 }
 
 export function SolidTuiApp(props: SolidTuiAppProps) {
@@ -53,15 +56,20 @@ export function SolidTuiApp(props: SolidTuiAppProps) {
     ? { type: "session" as const, sessionId: props.initialSessionId }
     : { type: "home" as const };
 
-  return createComponent(SolidTuiProvider, {
-    store: props.store,
-    directory: props.directory,
-    agentRuntime: props.agentRuntime,
-    permissionQueue: props.permissionQueue,
-    initialSessionId: props.initialSessionId,
-    initialRoute,
+  return createComponent(ClipboardProvider, {
+    value: props.clipboard,
     get children() {
-      return createComponent(SolidTuiContent, props) as unknown as JSX.Element;
+      return createComponent(SolidTuiProvider, {
+        store: props.store,
+        directory: props.directory,
+        agentRuntime: props.agentRuntime,
+        permissionQueue: props.permissionQueue,
+        initialSessionId: props.initialSessionId,
+        initialRoute,
+        get children() {
+          return createComponent(SolidTuiContent, props) as unknown as JSX.Element;
+        },
+      }) as unknown as JSX.Element;
     },
   }) as unknown as JSX.Element;
 }
