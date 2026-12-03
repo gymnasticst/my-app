@@ -275,3 +275,5 @@ export const catalog = Layer.effect(
 );
 
 export const live = Layer.provide(catalog, Bus.layer());
+
+export { AISDK_PREFIX, aisdk, isAISDK, packageName, native, builtinPackages } from "./aisdk-native.js";
