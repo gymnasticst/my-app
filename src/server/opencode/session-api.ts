@@ -90,6 +90,10 @@ function sessionMessage(message: SessionMessage, session: Session, options: Open
       time: { created: message.createdAt },
       type: "user",
       text: messageText(message),
+      ...(message.files?.length ? { files: message.files } : {}),
+      ...(message.agents?.length ? { agents: message.agents } : {}),
+      ...(message.skills?.length ? { skills: message.skills } : {}),
+      ...(message.metadata ? { metadata: message.metadata } : {}),
     };
   }
   const ref = message.model ?? session.model ?? options.config.model;
