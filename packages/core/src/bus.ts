@@ -7,6 +7,8 @@
  */
 import { Context, Effect, Layer, PubSub, Schema, Stream } from "effect";
 import { Event } from "../../schema/src/event.js";
+import { EventLog } from "../../schema/src/event-log.js";
+import * as DurableEventLog from "./event-log.js";
 
 export type Subscriber<D extends Event.Definition = Event.Definition> =
   (event: Event.Payload<D>) => Effect.Effect<void>;
@@ -25,24 +27,32 @@ export interface Interface {
   readonly subscribe: <D extends Event.Definition>(
     definition: D,
   ) => Stream.Stream<Event.Payload<D>>;
+  /** Read a durable aggregate snapshot and its replay watermark. */
+  readonly readLog: (input: { readonly aggregateID: string; readonly after?: number }) => Effect.Effect<DurableEventLog.ReadResult>;
 }
 
 export class Service extends Context.Service<Service, Interface>()("@codeagent/Bus") {}
 
-export const layer = Layer.effect(
-  Service,
-  Effect.gen(function* () {
-    const events = yield* PubSub.unbounded<Event.Payload>();
+export const layer = Layer.provide(
+  Layer.effect(
+    Service,
+    Effect.gen(function* () {
+      const durableLog = yield* DurableEventLog.Service;
+      const events = yield* PubSub.unbounded<Event.Payload>();
 
     const publish: Interface["publish"] = (definition, data, options) =>
       Effect.gen(function* () {
-        const payload = {
-          id: options?.id ?? Event.ID.create(),
-          created: Date.now(),
-          type: definition.type,
-          data: Schema.decodeUnknownSync(definition.data)(data),
-          ...(options?.metadata ? { metadata: options.metadata } : {}),
-        } as Event.Payload<typeof definition>;
+        const payload = definition.durability === "durable"
+          ? yield* durableLog.append(definition, data, {
+              ...(options?.id ? { id: options.id } : {}),
+            })
+          : {
+              id: options?.id ?? Event.ID.create(),
+              created: Date.now(),
+              type: definition.type,
+              data: Schema.decodeUnknownSync(definition.data)(data),
+              ...(options?.metadata ? { metadata: options.metadata } : {}),
+            } as Event.Payload<typeof definition>;
         yield* PubSub.publish(events, payload);
         return payload;
       });
@@ -55,6 +65,10 @@ export const layer = Layer.effect(
       return filtered as unknown as Stream.Stream<Event.Payload<typeof definition>>;
     };
 
-    return Service.of({ publish, subscribe });
-  }),
+      const readLog: Interface["readLog"] = (input) => durableLog.read(input);
+
+      return Service.of({ publish, subscribe, readLog });
+    }),
+  ),
+  DurableEventLog.layer(),
 );
