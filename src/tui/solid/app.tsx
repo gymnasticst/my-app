@@ -652,7 +652,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
       onCancel={cancelRun}
       onClearQueue={clearQueuedPrompts}
       onPermissionAnswer={(answer) => permission.answer(answer)}
-      onCompletionSelect={(index) => acceptCompletion(1, index)}
+      onCompletionSelect={(index) => acceptCompletion(index)}
       onDialogSelect={handleDialogSelection}
       onAuthCancel={() => {
         setSecretInput("");
