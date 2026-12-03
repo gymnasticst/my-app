@@ -43,6 +43,7 @@ export interface TuiAppShellProps {
   onAuthCancel(): void;
   onNewSession(): void;
   onCloseSession(id: string): void;
+  onMoveSession(id: string, index: number): void;
   onReopenSession(): void;
   onSidebarWidthChange(width: number): void;
 }
@@ -61,6 +62,7 @@ export function TuiAppShell(props: TuiAppShellProps) {
         colors={colors()}
         onSelect={props.onSelectSession}
         onClose={props.onCloseSession}
+        onMove={props.onMoveSession}
         canReopen={props.canReopen}
         onReopen={props.onReopenSession}
         onNew={props.onNewSession}
