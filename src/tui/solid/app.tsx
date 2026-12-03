@@ -539,7 +539,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
         setCompletion(computeCompletion(value, cursorOffset ?? value.length));
       }}
       onReady={setComposer}
-      onSubmit={(value, displayValue) => void submit(value, undefined, undefined, displayValue)}
+      onSubmit={(value, displayValue, pasted) => void submit(value, undefined, undefined, displayValue, pasted)}
       onInterrupt={() => shellMode() ? setShellMode(false) : cancelRun()}
       onClipboardPaste={(content) => {
         if (content.mime !== "image/png") {
