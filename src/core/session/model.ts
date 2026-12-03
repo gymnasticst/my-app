@@ -94,6 +94,7 @@ export interface SessionMessage {
   agent?: string;
   model?: string;
   parts: Part[];
+  text?: string;
   createdAt: number;
   completedAt?: number;
   deliveryStatus?: DeliveryStatus;
