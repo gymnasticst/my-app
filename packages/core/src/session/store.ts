@@ -291,7 +291,7 @@ export const layer = (options: Options = {}) =>
             const event = transaction(() =>
               persistEvent({ aggregateID: sessionID, type: definition.type, data }),
             );
-            yield* bus.publish(definition, data, { id: event.id as Event.ID });
+            yield* bus.publish(definition, data, publishOptions(event));
             return event;
           });
 
@@ -318,7 +318,7 @@ export const layer = (options: Options = {}) =>
               ).run(session.id, session.projectID, DateTime.toEpochMillis(session.time.created), DateTime.toEpochMillis(session.time.updated), JSON.stringify(encodeSessionForStorage(session)));
               return persistEvent({ aggregateID: session.id, type: SessionEvent.Created.type, data: eventData });
             });
-            yield* bus.publish(SessionEvent.Created, eventData, { id: event.id as Event.ID });
+            yield* bus.publish(SessionEvent.Created, eventData, publishOptions(event));
             return session;
           });
 
@@ -381,7 +381,7 @@ export const layer = (options: Options = {}) =>
                 .run(DateTime.toEpochMillis(updated.time.updated), JSON.stringify(encodeSessionForStorage(updated)), id);
               return persistEvent({ aggregateID: id, type: SessionEvent.Renamed.type, data: eventData });
             });
-            yield* bus.publish(SessionEvent.Renamed, eventData, { id: event.id as Event.ID });
+            yield* bus.publish(SessionEvent.Renamed, eventData, publishOptions(event));
             return updated;
           });
 
@@ -402,7 +402,7 @@ export const layer = (options: Options = {}) =>
                 .run(updated.projectID, DateTime.toEpochMillis(updated.time.updated), JSON.stringify(encodeSessionForStorage(updated)), id);
               return persistEvent({ aggregateID: id, type: SessionEvent.Moved.type, data: eventData });
             });
-            yield* bus.publish(SessionEvent.Moved, eventData, { id: event.id as Event.ID });
+            yield* bus.publish(SessionEvent.Moved, eventData, publishOptions(event));
             return updated;
           });
         const startExecution: Interface["startExecution"] = (sessionID) =>
@@ -444,7 +444,7 @@ export const layer = (options: Options = {}) =>
             });
             if (result.kind === "missing") return undefined;
             if (result.kind === "existing") return result.session;
-            yield* bus.publish(SessionEvent.Execution.Started, { sessionID }, { id: result.event.id as Event.ID });
+            yield* bus.publish(SessionEvent.Execution.Started, { sessionID }, publishOptions(result.event));
             return result.session;
           });
 
@@ -471,7 +471,7 @@ export const layer = (options: Options = {}) =>
             });
             if (result.kind === "missing") return undefined;
             if (result.kind === "existing") return result.session;
-            yield* bus.publish(SessionEvent.Execution.Succeeded, { sessionID }, { id: result.event.id as Event.ID });
+            yield* bus.publish(SessionEvent.Execution.Succeeded, { sessionID }, publishOptions(result.event));
             return result.session;
           });
 
@@ -500,7 +500,7 @@ export const layer = (options: Options = {}) =>
             });
             if (result.kind === "missing") return undefined;
             if (result.kind === "existing") return result.session;
-            yield* bus.publish(SessionEvent.Execution.Failed, { sessionID, error: normalized }, { id: result.event.id as Event.ID });
+            yield* bus.publish(SessionEvent.Execution.Failed, { sessionID, error: normalized }, publishOptions(result.event));
             return result.session;
           });
 
@@ -530,7 +530,7 @@ export const layer = (options: Options = {}) =>
             });
             if (result.kind === "missing") return undefined;
             if (result.kind === "existing") return result.session;
-            yield* bus.publish(SessionEvent.Execution.Interrupted, { sessionID, reason }, { id: result.event.id as Event.ID });
+            yield* bus.publish(SessionEvent.Execution.Interrupted, { sessionID, reason }, publishOptions(result.event));
             return result.session;
           });
 
@@ -561,7 +561,7 @@ export const layer = (options: Options = {}) =>
               return persisted;
             });
             if (!event) return false;
-            yield* bus.publish(SessionEvent.Deleted, { sessionID }, { id: event.id as Event.ID });
+            yield* bus.publish(SessionEvent.Deleted, { sessionID }, publishOptions(event));
             return true;
           });
 
@@ -665,7 +665,7 @@ export const layer = (options: Options = {}) =>
               };
             });
             if (result.kind === "existing") return result.info;
-            yield* bus.publish(SessionEvent.InboxEnqueued, { sessionID, inboxID: id, item }, { id: result.event.id as Event.ID });
+            yield* bus.publish(SessionEvent.InboxEnqueued, { sessionID, inboxID: id, item }, publishOptions(result.event));
             return result.info;
           });
 
@@ -710,7 +710,7 @@ export const layer = (options: Options = {}) =>
               return persisted;
             });
             if (!event) return false;
-            yield* bus.publish(SessionEvent.InboxCancelled, { sessionID, inboxID: id }, { id: event.id as Event.ID });
+            yield* bus.publish(SessionEvent.InboxCancelled, { sessionID, inboxID: id }, publishOptions(event));
             return true;
           });
 
@@ -728,7 +728,7 @@ export const layer = (options: Options = {}) =>
               return persisted;
             });
             if (!event) return false;
-            yield* bus.publish(SessionEvent.InboxDelivered, { sessionID, inboxID: id }, { id: event.id as Event.ID });
+            yield* bus.publish(SessionEvent.InboxDelivered, { sessionID, inboxID: id }, publishOptions(event));
             return true;
           });
         const setInboxDelivery: Interface["setInboxDelivery"] = (sessionID, id, delivery) =>
@@ -747,7 +747,7 @@ export const layer = (options: Options = {}) =>
             });
             if (result.kind === "missing") return false;
             if (result.kind === "unchanged") return true;
-            yield* bus.publish(SessionEvent.InboxDeliveryChanged, { sessionID, inboxID: id, delivery }, { id: result.event.id as Event.ID });
+            yield* bus.publish(SessionEvent.InboxDeliveryChanged, { sessionID, inboxID: id, delivery }, publishOptions(result.event));
             return true;
           });
 
@@ -845,7 +845,7 @@ export const layer = (options: Options = {}) =>
             if (result.kind === "control") return undefined;
             if (result.kind === "empty") return 0;
             for (const item of result.delivered) {
-              yield* bus.publish(SessionEvent.InboxDelivered, { sessionID, inboxID: item.inboxID }, { id: item.event.id as Event.ID });
+              yield* bus.publish(SessionEvent.InboxDelivered, { sessionID, inboxID: item.inboxID }, publishOptions(item.event));
             }
             return result.delivered.length;
           });
