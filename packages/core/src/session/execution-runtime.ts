@@ -2,7 +2,7 @@
  * Composes the OpenCode run coordinator with durable session execution state.
  * The provider/agent runner remains injected as the drain implementation.
  */
-import { Cause, Effect, Option, Scope } from "effect";
+import { Cause, Effect, Either, Option, Scope } from "effect";
 import { SessionError } from "../../../schema/src/session-error.js";
 import { Session } from "../../../schema/src/session.js";
 import type { ExecutionClaim, Interface as SessionStore } from "./store.js";
@@ -39,9 +39,9 @@ export const make = (options: {
         ),
       settled: (sessionID, exit, reason) => {
         if (exit._tag === "Success") return Effect.asVoid(options.store.succeedExecution(sessionID));
-        const failure = Cause.failureOption(exit.cause);
-        if (Option.isSome(failure)) return Effect.asVoid(options.store.failExecution(sessionID, failure.value));
-        if (Cause.isInterruptedOnly(exit.cause)) {
+        const failure = Cause.failureOrCause(exit.cause);
+        if (Either.isLeft(failure)) return Effect.asVoid(options.store.failExecution(sessionID, failure.left));
+        if (Cause.hasInterruptsOnly(exit.cause)) {
           return Effect.asVoid(options.store.interruptExecution(sessionID, reason ?? "user"));
         }
         return Effect.asVoid(options.store.failExecution(sessionID, {
