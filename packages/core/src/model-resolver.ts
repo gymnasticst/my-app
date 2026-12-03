@@ -26,6 +26,35 @@ export class VariantUnavailableError extends Schema.TaggedError<VariantUnavailab
 }
 
 /** Apply request-local variant overlays without mutating the committed model catalog. */
+export interface Interface<Runtime = unknown, LoadError = never> {
+  readonly resolve: (requested?: Model.Ref) => Effect.Effect<Runtime | undefined, VariantUnavailableError | LoadError>;
+  readonly fallback: () => Effect.Effect<Model.Info | undefined>;
+  readonly resolveModel: (model: Model.Info, variant?: Model.VariantID) => Effect.Effect<Runtime, VariantUnavailableError | LoadError>;
+}
+
+export const make = <Runtime, LoadError = never>(dependencies: {
+  readonly available: () => Effect.Effect<readonly Model.Info[]>;
+  readonly fallback: () => Effect.Effect<Model.Info | undefined>;
+  readonly load: (model: Model.Info, variant?: Model.VariantID) => Effect.Effect<Runtime, LoadError>;
+}): Interface<Runtime, LoadError> => {
+  const resolveModel: Interface<Runtime, LoadError>["resolveModel"] = (model, variant) =>
+    withVariant(model, variant).pipe(Effect.flatMap((resolved) => dependencies.load(resolved, variant)));
+
+  return {
+    fallback: dependencies.fallback,
+    resolveModel,
+    resolve: (requested) => {
+      if (!requested) return Effect.succeed(undefined);
+      return dependencies.available().pipe(
+        Effect.flatMap((models) => {
+          const model = models.find((item) => item.providerID === requested.providerID && item.id === requested.id);
+          return model ? resolveModel(model, requested.variant) : Effect.succeed(undefined);
+        }),
+      );
+    },
+  };
+};
+
 export const withVariant = (
   model: Model.Info,
   variantID: Model.VariantID | undefined,
