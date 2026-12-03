@@ -42,17 +42,21 @@ export const layer = Layer.provide(
 
     const publish: Interface["publish"] = (definition, data, options) =>
       Effect.gen(function* () {
-        const payload = definition.durability === "durable"
-          ? yield* durableLog.append(definition, data, {
-              ...(options?.id ? { id: options.id } : {}),
-            })
-          : {
-              id: options?.id ?? Event.ID.create(),
-              created: Date.now(),
-              type: definition.type,
-              data: Schema.decodeUnknownSync(definition.data)(data),
-              ...(options?.metadata ? { metadata: options.metadata } : {}),
-            } as Event.Payload<typeof definition>;
+        const payload = (
+          definition.durability === "durable"
+            ? yield* durableLog.append(
+                definition as Event.DurableDefinition,
+                data as Event.Data<Event.DurableDefinition>,
+                { ...(options?.id ? { id: options.id } : {}) },
+              )
+            : {
+                id: options?.id ?? Event.ID.create(),
+                created: Date.now(),
+                type: definition.type,
+                data: Schema.decodeUnknownSync(definition.data)(data),
+                ...(options?.metadata ? { metadata: options.metadata } : {}),
+              }
+        ) as Event.Payload<typeof definition>;
         yield* PubSub.publish(events, payload);
         return payload;
       });
