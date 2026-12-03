@@ -13,7 +13,7 @@ import * as Model from "./model.js";
 import * as Provider from "./provider.js";
 import type { ProviderPackage } from "./provider.js";
 
-export type CatalogError = ModelPackageMissingError | Provider.LoadError;
+export type CatalogError = UnsupportedPackageError | ModelInitializationError;
 
 export class Service extends Context.Service<Service, Interface<unknown, CatalogError>>()(
   "@codeagent/ModelResolver",
@@ -90,14 +90,44 @@ export const withVariant = (
 };
 
 
-export class ModelPackageMissingError extends Schema.TaggedError<ModelPackageMissingError>()(
-  "ModelResolver.ModelPackageMissingError",
-  { providerID: Provider.ID, modelID: Model.ID },
+export class UnsupportedPackageError extends Schema.TaggedError<UnsupportedPackageError>()(
+  "ModelResolver.UnsupportedPackageError",
+  { providerID: Provider.ID, modelID: Model.ID, package: Schema.String },
 ) {
   override get message() {
-    return `No provider package is configured for ${this.providerID}/${this.modelID}`;
+    return `Unsupported package for ${this.providerID}/${this.modelID}: ${this.package}`;
   }
 }
+
+export const InitializationPhase = Schema.Literals(["load", "init", "construct"]);
+export type InitializationPhase = typeof InitializationPhase.Type;
+
+export class ModelInitializationError extends Schema.TaggedError<ModelInitializationError>()(
+  "ModelResolver.ModelInitializationError",
+  {
+    providerID: Provider.ID,
+    modelID: Model.ID,
+    package: Schema.String,
+    phase: InitializationPhase,
+    detail: Schema.String,
+  },
+) {
+  override get message() {
+    return `Cannot initialize ${this.providerID}/${this.modelID}: ${this.detail}`;
+  }
+}
+
+const initialization = (
+  model: Model.Info,
+  phase: InitializationPhase,
+  cause: unknown,
+) => new ModelInitializationError({
+  providerID: model.providerID,
+  modelID: model.id,
+  package: model.package ?? "unknown",
+  phase,
+  detail: cause instanceof Error ? cause.message : String(cause),
+});
 
 export function packageFor(model: Model.Info): string | undefined {
   const npm = Provider.packageName(model.package);
@@ -117,16 +147,17 @@ export const fromCatalog = (dependencies: {
   readonly available: () => Effect.Effect<readonly Model.Info[]>;
   readonly fallback: () => Effect.Effect<Model.Info | undefined>;
   readonly loadPackage?: (specifier: string) => Effect.Effect<ProviderPackage, Provider.LoadError>;
-}): Interface<unknown, ModelPackageMissingError | Provider.LoadError> =>
-  make<unknown, ModelPackageMissingError | Provider.LoadError>({
+}): Interface<unknown, UnsupportedPackageError | ModelInitializationError> =>
+  make<unknown, UnsupportedPackageError | ModelInitializationError>({
     available: dependencies.available,
     fallback: dependencies.fallback,
     load: (model) => {
       const specifier = packageFor(model);
       if (!specifier)
-        return Effect.fail(new ModelPackageMissingError({
+        return Effect.fail(new UnsupportedPackageError({
           providerID: model.providerID,
           modelID: model.id,
+          package: model.package ?? "unknown",
         }));
       const load = dependencies.loadPackage ?? Provider.loadPackage;
       const settings = Provider.nativeSettings(
@@ -139,7 +170,13 @@ export const fromCatalog = (dependencies: {
         ...(model.body === undefined ? {} : { body: model.body }),
       };
       return load(specifier).pipe(
-        Effect.map((providerPackage) => providerPackage.model(model.modelID ?? model.id, packageSettings)),
+        Effect.mapError((error) => initialization(model, "load", error)),
+        Effect.flatMap((providerPackage) =>
+          Effect.try({
+            try: () => providerPackage.model(model.modelID ?? model.id, packageSettings),
+            catch: (cause) => initialization(model, "construct", cause),
+          }),
+        ),
       );
     },
   });
