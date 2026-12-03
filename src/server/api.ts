@@ -7,6 +7,7 @@ import type { SessionInboxItem } from "../core/session/model.js";
 import { loadConfig, type LoadedConfig } from "../core/config/loader.js";
 import type { Config } from "../core/config/schema.js";
 import { SessionStore } from "../core/session/db.js";
+import { SnapshotStore } from "../core/session/snapshots.js";
 import { sessionToJson, sessionToMarkdown } from "../core/session/export.js";
 import { ProviderRegistry } from "../core/providers/registry.js";
 import { VERSION } from "../brand.js";
@@ -136,6 +137,7 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
   const ownsStore = !options.store;
   const store = options.store ?? new SessionStore();
   const registry = new ProviderRegistry(config);
+  const snapshots = new SnapshotStore(store);
   const runtimes = new Map<string, Promise<AgentRuntime>>();
   const activeRuns = new Map<string, AbortController>();
   const activeRunPromises = new Map<string, Promise<void>>();
@@ -151,6 +153,8 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
         config,
         directory: sessionDirectory,
         store,
+        snapshots,
+        providers: registry,
         ask: (request) => permissionBroker.ask(request),
         autoApprove: options.autoApprove ?? false,
       });
@@ -637,6 +641,7 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
       serverUrl: url.origin,
       version: VERSION,
       store,
+      snapshots,
       providers: registry,
       config,
       activeSessionIds: [...activeRuns.entries()].filter(([, controller]) => !controller.signal.aborted).map(([sessionId]) => sessionId),
