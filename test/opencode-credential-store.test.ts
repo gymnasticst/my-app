@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
-import { chmodSync, mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
+import { mkdtempSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { Effect } from "effect";
 import * as CredentialStore from "../packages/core/src/credential-store.js";
-import { Integration } from "../packages/schema/src/integration-id.js";
+import { IntegrationID, IntegrationMethodID } from "../packages/schema/src/integration-id.js";
 
-const integrationID = Integration.IntegrationID.make("openai");
+const integrationID = IntegrationID.make("openai");
 
 test("credential store persists key credentials and selects exactly one active credential", async (t) => {
   const directory = mkdtempSync(join(tmpdir(), "codeagent-credential-"));
@@ -65,7 +65,7 @@ test("credential activation and removal atomically select a replacement", async 
     });
     const second = yield* store.create({
       integrationID,
-      value: CredentialStore.External.make({ type: "external", methodID: "env" as never }),
+      value: CredentialStore.External.make({ type: "external", methodID: IntegrationMethodID.make("env") }),
       activate: false,
     });
     const switched = yield* store.activate(second.id);
