@@ -30,7 +30,7 @@ test("credential store persists key credentials and selects exactly one active c
     const active = yield* store.active(integrationID);
     const all = yield* store.list(integrationID);
     return { first, second, active, all };
-  }).pipe(Effect.provide(CredentialStore.layer({ path }))));
+  }).pipe(Effect.provide(CredentialStore.live({ path }))));
 
   assert.equal(created.first.active, true);
   assert.equal(created.second.active, false);
@@ -44,7 +44,7 @@ test("credential store persists key credentials and selects exactly one active c
       const active = yield* store.active(integrationID);
       const all = yield* store.all();
       return { active, all };
-    }).pipe(Effect.provide(CredentialStore.layer({ path }))),
+    }).pipe(Effect.provide(CredentialStore.live({ path }))),
   );
   assert.equal(reopened.active?.id, created.first.id);
   assert.equal(reopened.all.length, 2);
@@ -73,7 +73,7 @@ test("credential activation and removal atomically select a replacement", async 
     const removed = yield* store.remove(second.id);
     const activeAfterRemove = yield* store.active(integrationID);
     return { first, second, switched, activeAfterSwitch, removed, activeAfterRemove };
-  }).pipe(Effect.provide(CredentialStore.layer({ path }))));
+  }).pipe(Effect.provide(CredentialStore.live({ path }))));
 
   assert.equal(result.switched, true);
   assert.equal(result.activeAfterSwitch?.id, result.second.id);
@@ -96,7 +96,7 @@ test("label-only updates preserve the credential secret and missing IDs are no-o
     const current = yield* store.get(credential.id);
     const missing = yield* store.update(CredentialStore.ID.make("missing"), { label: "Missing" });
     return { updated, current, missing };
-  }).pipe(Effect.provide(CredentialStore.layer({ path }))));
+  }).pipe(Effect.provide(CredentialStore.live({ path }))));
 
   assert.equal(result.updated, true);
   assert.equal(result.current?.label, "Renamed");
