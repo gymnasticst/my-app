@@ -14,7 +14,7 @@ test("event bus publishes validated ephemeral events with event identity", async
     assert.deepEqual(event.data, {});
   });
 
-  await Effect.runPromise(Effect.provide(program, BusDomain.layer));
+  await Effect.runPromise(Effect.provide(program, BusDomain.layer()));
 });
 
 test("agent service resolves defaults and prioritizes configured agent", async () => {
@@ -86,5 +86,5 @@ test("event bus persists durable publications and exposes an ordered replay snap
     assert.equal(replay.synced.seq, 1);
   });
 
-  await Effect.runPromise(Effect.provide(program, BusDomain.layer));
+  await Effect.runPromise(Effect.provide(program, BusDomain.layer()));
 });
