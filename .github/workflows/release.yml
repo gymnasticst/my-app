@@ -12,6 +12,12 @@ on:
         required: true
         type: string
 
+# Serialize publication for the same ref. The create step below is also
+# idempotent because separate refs can still race for the same version tag.
+concurrency:
+  group: codeagent-release-${{ github.ref }}
+  cancel-in-progress: false
+
 permissions:
   contents: read
 
@@ -82,11 +88,15 @@ jobs:
           fetch-depth: 0
 
       - name: Create GitHub Release
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: ${{ github.event.inputs.tag || github.ref_name }}
-          generate_release_notes: true
-          fail_on_unmatched_files: false
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.event.inputs.tag || github.ref_name }}
+        run: |
+          set -euo pipefail
+          gh release create "$RELEASE_TAG" \
+            --title "CodeAgent $RELEASE_TAG" \
+            --generate-notes \
+            || gh release view "$RELEASE_TAG" >/dev/null
 
   publish-version-bump:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
@@ -146,6 +156,13 @@ jobs:
         run: bash -n install.sh
       - name: Publish GitHub Release and create version tag
         if: steps.release.outputs.needed == 'true'
-        run: gh release create "${{ steps.release.outputs.tag }}" --target "${GITHUB_SHA}" --title "CodeAgent ${{ steps.release.outputs.tag }}" --generate-notes
         env:
           GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ steps.release.outputs.tag }}
+        run: |
+          set -euo pipefail
+          gh release create "$RELEASE_TAG" \
+            --target "$GITHUB_SHA" \
+            --title "CodeAgent $RELEASE_TAG" \
+            --generate-notes \
+            || gh release view "$RELEASE_TAG" >/dev/null
