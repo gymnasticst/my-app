@@ -4,7 +4,9 @@ import { join } from "node:path";
 import test from "node:test";
 import { AgentRuntime, type AgentEvent } from "../src/core/agent/runtime.js";
 import { ConfigSchema } from "../src/core/config/schema.js";
-import { ProviderRegistry } from "../src/core/providers/registry.js";
+import { OpenAIProvider } from "../src/core/providers/openai.js";
+import type { ProviderCoreRuntime } from "../src/core/providers/provider-core-runtime.js";
+import type { ProviderModel, StreamRequest } from "../src/core/providers/types.js";
 import { SessionStore } from "../src/core/session/db.js";
 import { SnapshotStore } from "../src/core/session/snapshots.js";
 import {
@@ -17,6 +19,56 @@ import {
   textChunk,
   toolCallChunks,
 } from "./helpers.js";
+
+
+function createMockProviderCore(baseURL = "http://127.0.0.1:1"): ProviderCoreRuntime {
+  const model: ProviderModel = {
+    provider: "mock",
+    id: "mock-1",
+    ref: "mock/mock-1",
+    name: "Mock model",
+    contextLimit: 8192,
+    outputLimit: 2048,
+    toolCall: true,
+    reasoning: false,
+    attachment: false,
+  };
+  const catalogModel = {
+    providerID: "mock",
+    id: model.id,
+    ref: model.ref,
+    name: model.name,
+    context: model.contextLimit,
+    output: model.outputLimit,
+    tools: model.toolCall,
+    attachment: model.attachment,
+    input: ["text"],
+  };
+  const adapter = new OpenAIProvider({
+    id: "mock",
+    baseURL: baseURL.endsWith("/v1") ? baseURL : baseURL + "/v1",
+    apiKey: "test-key",
+    maxRetries: 0,
+  });
+  return {
+    listModels: async (providerID) => !providerID || providerID === "mock" ? [catalogModel] : [],
+    hasModel: async (ref) => ref === model.ref,
+    resolveModel: async (ref) => {
+      if (ref !== model.ref) throw new Error("Model is not available: " + ref);
+      return catalogModel;
+    },
+    disconnect: async () => false,
+    listIntegrations: async () => [],
+    stream: async () => undefined,
+    streamProvider: async (input) => {
+      for await (const event of adapter.stream({ ...input.request, model } as StreamRequest)) input.onEvent(event);
+    },
+    saveKey: async () => "test-credential",
+    activateCredential: async () => undefined,
+    removeCredential: async () => undefined,
+    close: async () => undefined,
+  };
+}
 
 test("agent loop: streams a split tool call, runs the write tool, persists the session", async (t) => {
   const project = tempProject({ "package.json": '{"name":"fixture"}\n' });
@@ -47,14 +99,14 @@ test("agent loop: streams a split tool call, runs the write tool, persists the s
   t.after(() => provider.close());
 
   const config = ConfigSchema.parse(mockConfig(provider.baseURL));
-  const providers = new ProviderRegistry(config, {});
+  const providerCore = createMockProviderCore(provider.baseURL);
   const events: AgentEvent[] = [];
   const runtime = new AgentRuntime({
     config,
     directory: project.directory,
     store,
     snapshots,
-    providers,
+    providerCore,
     autoApprove: true,
     onEvent: (event) => events.push(event),
   });
@@ -117,7 +169,7 @@ test("agent loop: resumes an existing session and keeps its transcript", async (
     directory: project.directory,
     store,
     snapshots,
-    providers: new ProviderRegistry(config, {}),
+    providerCore: createMockProviderCore(provider.baseURL),
     autoApprove: true,
   });
 
@@ -155,7 +207,7 @@ test("agent loop: refuses to start without a configured model", async (t) => {
     directory: project.directory,
     store,
     snapshots: new SnapshotStore(store, join(project.home, "snapshots")),
-    providers: new ProviderRegistry(config, {}),
+    providerCore: createMockProviderCore(),
     autoApprove: true,
   });
   await assert.rejects(() => runtime.run({ prompt: "hello" }), /No model configured/);
