@@ -318,6 +318,12 @@ test("TUI receives typing, bracketed paste and shortcuts through a real PTY", { 
     await waitForTrace((trace) => trace.split("\n").filter((line) => line.includes('"event":"dialog-host-state","kind":"models"')).length >= 2, "second provider model picker", 10_000);
     await waitForOutput(() => output.includes("backup-chat-model"), "second provider model discovery", 5_000);
     assert.equal(receivedBackupCredential, true, "second provider discovery must send its own credential");
+    const providersAfterSetup = JSON.parse(readFileSync(providerConfigPath, "utf8")) as {
+      provider?: Record<string, { options?: { baseURL?: string; apiKey?: string } }>;
+    };
+    assert.equal(providersAfterSetup.provider?.["backup-gateway"]?.options?.baseURL, customBaseURL.replace("/v1", "/backup/v1"));
+    assert.equal(providersAfterSetup.provider?.["backup-gateway"]?.options?.apiKey, undefined);
+    assert.equal(JSON.stringify(providersAfterSetup).includes("backup-test-key"), false);
     child.stdin.write("\x1b");
 
     // All interaction assertions are complete; terminate the PTY process explicitly.
