@@ -47,7 +47,10 @@ export function createProviderCoreRuntime(input: {
     config: toProviderCoreConfig(input.config, input.model ?? input.config.model),
   }));
 
-  const run = <A, E, R>(effect: Effect.Effect<A, E, R>) => managed.runPromise(effect);
+  // The managed layer below provides every service required by ModelRuntime.live.
+  // Effect's environment parameter is wider on intermediate service compositions,
+  // so keep this boundary generic while the concrete layer remains the runtime owner.
+  const run = <A, E>(effect: Effect.Effect<A, E, any>) => managed.runPromise(effect);
 
   return {
     listModels: (providerID) => run(Effect.gen(function* () {
