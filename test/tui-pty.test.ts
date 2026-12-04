@@ -530,8 +530,13 @@ test("TUI receives typing, bracketed paste and shortcuts through a real PTY", { 
           return event.event === "composer-change" && event.length === 34 && event.focused === true;
         } catch { return false; }
       }), "composer remains usable after failed request", 5_000);
+      const previousBackupAnswerCount = output2.split("backup-provider-roundtrip-ok").length - 1;
       child2.stdin.write("\r");
-      await waitForOutput2(() => output2.includes("backup-provider-roundtrip-ok"), "next request succeeds after authorization failure", 20_000);
+      await waitForOutput2(
+        () => chatRequests.length === 4 && output2.split("backup-provider-roundtrip-ok").length - 1 > previousBackupAnswerCount,
+        "next request succeeds after authorization failure",
+        20_000,
+      );
       assert.equal(chatRequests.length, 4, "initial, switched, rejected and recovered requests all reach the provider");
       assert.equal(chatRequests[2]?.provider, "backup-gateway");
       assert.equal(chatRequests[2]?.authorized, true, "rejected request still uses the reconnected credential");
