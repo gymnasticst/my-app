@@ -41,19 +41,21 @@ export function toProviderCoreConfig(config: Config, modelRef: string): Provider
   const selected = splitModelRef(modelRef, providerIDs);
   if (!providerIDs.includes(selected.providerID)) providerIDs.push(selected.providerID);
 
-  const providers: NonNullable<ProviderCoreConfig.Input["providers"]> = {};
+  const providers: NonNullable<ProviderCoreConfigInput["providers"]> = {};
   for (const id of providerIDs) {
     const legacy = config.provider?.[id];
     if (!legacy && id !== selected.providerID) continue;
     const builtin = BUILTIN[id];
     const api = legacy?.api ?? builtin?.api ?? "openai";
     const baseURL = legacy?.options?.baseURL ?? builtin?.baseURL;
-    const packageName = builtin?.package ?? (
+    const packageName = legacy?.api !== undefined
+      ? (api === "anthropic" ? "@opencode/ai/providers/anthropic" : "@opencode/ai/providers/openai-compatible")
+      : builtin?.package ?? (
       api === "anthropic"
         ? "@opencode/ai/providers/anthropic"
         : "@opencode/ai/providers/openai-compatible"
     );
-    const models: NonNullable<NonNullable<ProviderCoreConfig.Input["providers"]>[string]["models"]> = {};
+    const models: NonNullable<NonNullable<ProviderCoreConfigInput["providers"]>[string]["models"]> = {};
     for (const [modelID, model] of Object.entries(legacy?.models ?? {})) {
       models[modelID] = {
         name: model.name,
