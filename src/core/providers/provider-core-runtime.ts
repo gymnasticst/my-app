@@ -4,6 +4,8 @@ import * as Model from "../../../packages/core/src/model.js";
 import * as IntegrationRuntime from "../../../packages/core/src/integration-runtime.js";
 import * as CredentialStore from "../../../packages/core/src/credential-store.js";
 import * as ModelRuntime from "../../../packages/core/src/model-runtime.js";
+import * as AIRuntime from "../../../packages/core/src/ai-runtime.js";
+import type { ProviderEvent, StreamRequest } from "./types.js";
 import { toProviderCoreConfig } from "./provider-core-config.js";
 
 export interface ProviderCoreModel {
@@ -23,6 +25,12 @@ export interface ProviderCoreIntegration {
   connections: readonly IntegrationRuntime.Info["connections"][number][];
 }
 
+export interface ProviderCoreProviderStreamInput {
+  modelRef: string;
+  request: Omit<StreamRequest, "model">;
+  onEvent(event: ProviderEvent): void;
+}
+
 export interface ProviderCoreStreamInput {
   /** Canonical provider/model/variant reference from the OpenCode-derived model catalog. */
   model: Model.Ref;
@@ -36,6 +44,7 @@ export interface ProviderCoreRuntime {
   listModels(providerID?: string): Promise<ProviderCoreModel[]>;
   listIntegrations(): Promise<ProviderCoreIntegration[]>;
   stream(input: ProviderCoreStreamInput): Promise<void>;
+  streamProvider(input: ProviderCoreProviderStreamInput): Promise<void>;
   saveKey(providerID: string, key: string, label?: string): Promise<void>;
   activateCredential(credentialID: string): Promise<void>;
   removeCredential(credentialID: string): Promise<void>;
@@ -92,6 +101,100 @@ export function createProviderCoreRuntime(input: {
       yield* Stream.runForEach(
         models.stream({ model: input.model, request: input.request }),
         (event) => Effect.sync(() => input.onEvent(event)),
+      );
+    })),
+    streamProvider: (input) => run(Effect.gen(function* () {
+      const slash = input.modelRef.indexOf("/");
+      if (slash <= 0 || slash === input.modelRef.length - 1) {
+        return yield* Effect.fail(new Error(`Invalid model reference: ${input.modelRef}`));
+      }
+      const providerID = input.modelRef.slice(0, slash);
+      const requested = input.modelRef.slice(slash + 1);
+      const hash = requested.indexOf("#");
+      const modelID = hash < 0 ? requested : requested.slice(0, hash);
+      const variant = hash < 0 ? undefined : requested.slice(hash + 1);
+      if (!modelID || (hash >= 0 && !variant)) {
+        return yield* Effect.fail(new Error(`Invalid model reference: ${input.modelRef}`));
+      }
+      const model = Model.Ref.make({
+        providerID: Model.ID.make(providerID),
+        id: Model.ID.make(modelID),
+        ...(variant ? { variant: Model.VariantID.make(variant) } : {}),
+      });
+      const ai = yield* AIRuntime.Service;
+      const api = ai.effect;
+      if (!api) return yield* Effect.fail(new Error("@opencode/ai/effect is unavailable"));
+      const messages = input.request.messages.map((message) => {
+        const content = message.content.map((part) => part.type === "text"
+          ? api.TextPart.make(part.text)
+          : { type: "media", media: api.Media.base64(part.data, part.mediaType) });
+        if (message.role === "user") return api.Message.make({ role: "user", content });
+        if (message.role === "assistant") {
+          return api.Message.make({
+            role: "assistant",
+            content: [
+              ...content,
+              ...(message.toolCalls ?? []).map((call) => api.ToolCallPart.make({
+                id: call.id,
+                name: call.name,
+                input: call.input,
+              })),
+            ],
+          });
+        }
+        const result = api.ToolResultPart.make({
+          id: message.toolCallId ?? "unknown-tool-call",
+          name: message.toolName ?? "unknown-tool",
+          result: content.map((part) => (part as { text?: string }).text ?? "").join("\\n"),
+          resultType: message.isError ? "error" : "text",
+        });
+        return api.Message.make({ role: "tool", content: [result] });
+      });
+      const tools = input.request.tools.map((tool) => {
+        if (!api.ToolDefinition) throw new Error("@opencode/ai/effect does not expose ToolDefinition.make");
+        return api.ToolDefinition.make({
+          name: tool.name,
+          description: tool.description,
+          inputSchema: tool.inputSchema,
+        });
+      });
+      const request = {
+        system: input.request.system,
+        messages,
+        tools,
+        ...(input.request.temperature === undefined ? {} : { temperature: input.request.temperature }),
+        ...(input.request.maxTokens === undefined ? {} : { maxTokens: input.request.maxTokens }),
+        ...(input.request.extraHeaders ? { http: { headers: input.request.extraHeaders } } : {}),
+      };
+      const runtime = yield* ModelRuntime.Service;
+      yield* Stream.runForEach(
+        runtime.stream({ model, request, options: { signal: input.request.signal } }),
+        (raw) => Effect.sync(() => {
+          if (typeof raw !== "object" || raw === null) return;
+          const event = raw as Record<string, unknown>;
+          if (event.type === "text-delta" && typeof event.text === "string") {
+            input.onEvent({ type: "text", text: event.text });
+          } else if (event.type === "reasoning-delta" && typeof event.text === "string") {
+            input.onEvent({ type: "reasoning", text: event.text });
+          } else if (event.type === "tool-call" && typeof event.id === "string" && typeof event.name === "string") {
+            input.onEvent({ type: "tool_call", call: { id: event.id, name: event.name, input: event.input ?? {} } });
+          } else if (event.type === "step-finish" || event.type === "finish") {
+            const usage = event.usage;
+            if (typeof usage === "object" && usage !== null) {
+              const counts = usage as Record<string, unknown>;
+              const inputTokens = typeof counts.inputTokens === "number" ? counts.inputTokens : undefined;
+              const outputTokens = typeof counts.outputTokens === "number" ? counts.outputTokens : undefined;
+              if (inputTokens !== undefined || outputTokens !== undefined) {
+                input.onEvent({ type: "usage", input: inputTokens, output: outputTokens });
+              }
+            }
+            if (event.type === "finish") {
+              input.onEvent({ type: "finish", reason: typeof event.reason === "string" ? event.reason : "unknown" });
+            }
+          } else if (event.type === "tool-input-error") {
+            throw new Error(`Invalid tool input for ${String(event.name ?? "tool")}: ${String(event.raw ?? "unknown")}`);
+          }
+        }),
       );
     })),
     saveKey: (providerID, key, label) => run(Effect.gen(function* () {

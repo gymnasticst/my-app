@@ -24,6 +24,9 @@ export interface EffectAPI {
   readonly ToolResultPart: {
     readonly make: (input: Record<string, unknown>) => unknown;
   };
+  readonly ToolDefinition?: {
+    readonly make: (input: Record<string, unknown>) => unknown;
+  };
   readonly TextPart: {
     readonly make: (text: string) => unknown;
   };

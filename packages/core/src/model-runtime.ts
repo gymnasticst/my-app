@@ -26,6 +26,8 @@ export class ModelUnavailableError extends Schema.TaggedError<ModelUnavailableEr
 export interface Input {
   readonly model: Model.Ref;
   readonly request: Readonly<Record<string, unknown>>;
+  /** Transport options such as AbortSignal are kept outside the provider request body. */
+  readonly options?: unknown;
 }
 
 export interface Interface {
