@@ -56,15 +56,7 @@ export function mergeModelsDevCatalog(config: Config, catalog: Catalog): number 
       const routes = Object.entries(model.api ?? {});
       const route = routes.find(([protocol, value]) =>
         (protocol === model.recommended_api || !model.recommended_api) &&
-        typeof value?.sdk?.opencodeai === "string" &&
-        (value.sdk.opencodeai.includes("/providers/anthropic") ||
-          value.sdk.opencodeai.includes("/providers/openai") ||
-          value.sdk.opencodeai.includes("/providers/openrouter") ||
-          value.sdk.opencodeai.includes("/providers/groq") ||
-          value.sdk.opencodeai.includes("/providers/deepseek") ||
-          value.sdk.opencodeai.includes("/providers/mistral") ||
-          value.sdk.opencodeai.includes("/providers/xai") ||
-          value.sdk.opencodeai.includes("/providers/google")));
+        typeof value?.sdk?.opencodeai === "string");
       const selected = route ?? routes.find(([, value]) => typeof value?.sdk?.opencodeai === "string");
       if (!selected) continue;
       const [protocol, apiInfo] = selected;
@@ -79,6 +71,8 @@ export function mergeModelsDevCatalog(config: Config, catalog: Catalog): number 
       const capabilities = model.capabilities ?? {};
       models[modelID] = {
         name: typeof model.name === "string" ? model.name : modelID,
+        package: routePackage,
+        options: typeof apiInfo.base_url === "string" ? { baseURL: apiInfo.base_url } : undefined,
         attachment: input.some((item) => item.startsWith("image")),
         reasoning: capabilities.reasoning?.supported === true,
         toolCall: capabilities.tools?.supported !== false,
@@ -94,6 +88,7 @@ export function mergeModelsDevCatalog(config: Config, catalog: Catalog): number 
       config.provider[providerID] = {
         name: typeof provider.name === "string" ? provider.name : providerID,
         api,
+        package: models[Object.keys(models)[0]!]!.package,
         options: baseURL ? { baseURL } : undefined,
         env: textList(provider.env, []),
         models,
