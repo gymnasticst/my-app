@@ -5,6 +5,8 @@ import { join } from "node:path";
 import test from "node:test";
 import { credentialSource, envKeyName, resolveApiKey, saveCredential } from "../src/core/auth/store.js";
 import { OpenAIProvider } from "../src/core/providers/openai.js";
+import { AnthropicProvider } from "../src/core/providers/anthropic.js";
+import type { ProviderModel, StreamRequest } from "../src/core/providers/types.js";
 import { resetPathsCache } from "../src/util/paths.js";
 
 function useTemporaryHome(t: { after(callback: () => void): void }) {
@@ -19,6 +21,61 @@ function useTemporaryHome(t: { after(callback: () => void): void }) {
     rmSync(root, { recursive: true, force: true });
   });
 }
+
+
+test("Anthropic adapter sends native Messages API requests and parses streamed output", async () => {
+  let requestURL = "";
+  let requestHeaders = new Headers();
+  let requestBody: Record<string, unknown> = {};
+  const provider = new AnthropicProvider({
+    id: "anthropic",
+    baseURL: "https://api.anthropic.com/v1",
+    apiKey: "anthropic-secret",
+    fetchImpl: async (input, init) => {
+      requestURL = String(input);
+      requestHeaders = new Headers(init?.headers);
+      requestBody = JSON.parse(String(init?.body)) as Record<string, unknown>;
+      const frames = [
+        { type: "message_start", message: { usage: { input_tokens: 11 } } },
+        { type: "content_block_delta", index: 0, delta: { type: "text_delta", text: "Anthropic response" } },
+        { type: "message_delta", delta: { stop_reason: "end_turn" }, usage: { output_tokens: 7 } },
+        { type: "message_stop" },
+      ].map((event) => "data: " + JSON.stringify(event) + "\n\n").join("");
+      return new Response(frames, { headers: { "content-type": "text/event-stream" } });
+    },
+  });
+  const model: ProviderModel = {
+    provider: "anthropic",
+    id: "claude-sonnet-test",
+    ref: "anthropic/claude-sonnet-test",
+    name: "Claude Sonnet Test",
+    contextLimit: 200000,
+    outputLimit: 8192,
+    toolCall: true,
+    reasoning: true,
+    attachment: true,
+  };
+  const request: StreamRequest = {
+    model,
+    system: "Follow the project rules.",
+    messages: [{ role: "user", content: [{ type: "text", text: "Hello" }] }],
+    tools: [],
+  };
+  const events = [];
+  for await (const event of provider.stream(request)) events.push(event);
+
+  assert.equal(requestURL, "https://api.anthropic.com/v1/messages");
+  assert.equal(requestHeaders.get("x-api-key"), "anthropic-secret");
+  assert.equal(requestHeaders.get("anthropic-version"), "2023-06-01");
+  assert.equal(requestBody.model, "claude-sonnet-test");
+  assert.equal(requestBody.max_tokens, 8192);
+  assert.equal(requestBody.system, "Follow the project rules.");
+  assert.deepEqual(events, [
+    { type: "text", text: "Anthropic response" },
+    { type: "usage", input: 11, output: 7 },
+    { type: "finish", reason: "end_turn" },
+  ]);
+});
 
 test("OpenAI adapter fetches authenticated model IDs and normalizes duplicates", async () => {
   const calls: Array<{ url: string; authorization: string | undefined }> = [];
