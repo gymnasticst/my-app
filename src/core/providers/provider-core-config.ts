@@ -1,5 +1,13 @@
 import type { Config } from "../config/schema.js";
 import type { Input as ProviderCoreConfigInput } from "../../../packages/core/src/provider-config.js";
+import { Provider as ProviderSchema } from "../../../packages/schema/src/provider.js";
+import { Model as ModelSchema } from "../../../packages/schema/src/model.js";
+
+type Mutable<T> = T extends readonly (infer U)[]
+  ? Mutable<U>[]
+  : T extends object
+    ? { -readonly [K in keyof T]: Mutable<T[K]> }
+    : T;
 
 const BUILTIN: Readonly<Record<string, {
   readonly api: "openai" | "anthropic";
@@ -41,7 +49,7 @@ export function toProviderCoreConfig(config: Config, modelRef: string): Provider
   const selected = splitModelRef(modelRef, providerIDs);
   if (!providerIDs.includes(selected.providerID)) providerIDs.push(selected.providerID);
 
-  const providers: NonNullable<ProviderCoreConfigInput["providers"]> = {};
+  const providers: Mutable<NonNullable<ProviderCoreConfigInput["providers"]>> = {};
   for (const id of providerIDs) {
     const legacy = config.provider?.[id];
     if (!legacy && id !== selected.providerID) continue;
@@ -55,7 +63,7 @@ export function toProviderCoreConfig(config: Config, modelRef: string): Provider
         ? "@opencode/ai/providers/anthropic"
         : "@opencode/ai/providers/openai-compatible"
     );
-    const models: NonNullable<NonNullable<ProviderCoreConfigInput["providers"]>[string]["models"]> = {};
+    const models: Mutable<NonNullable<NonNullable<ProviderCoreConfigInput["providers"]>[string]["models"]>> = {};
     for (const [modelID, model] of Object.entries(legacy?.models ?? {})) {
       models[modelID] = {
         name: model.name,
@@ -93,9 +101,9 @@ export function toProviderCoreConfig(config: Config, modelRef: string): Provider
   return {
     providers,
     model: {
-      providerID: selected.providerID,
-      model: selected.model,
-      ...(selected.variant ? { variant: selected.variant } : {}),
+      providerID: ProviderSchema.ID.make(selected.providerID),
+      model: ModelSchema.ID.make(selected.model),
+      ...(selected.variant ? { variant: ModelSchema.VariantID.make(selected.variant) } : {}),
     },
   };
 }
