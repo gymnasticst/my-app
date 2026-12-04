@@ -1,0 +1,1 @@
+# Keep compiled dist artifacts in npm packs; Git ignores dist for source checkouts.
