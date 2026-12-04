@@ -1,5 +1,5 @@
 /** @jsxImportSource @opentui/solid */
-import { createMemo } from "solid-js";
+import { createMemo, createSignal } from "solid-js";
 import { useTerminalDimensions } from "@opentui/solid";
 import { DialogLayout } from "../ui/dialog.js";
 import { DialogSelect, filterDialogItems } from "../ui/dialog-select.js";
@@ -40,7 +40,7 @@ export function ModelDialog(props: {
 }) {
   const dialog = useDialog();
   const dimensions = useTerminalDimensions();
-  const [preferences, setPreferences] = createMemo(() => readModelPreferences());
+  const [preferences, setPreferences] = createSignal(readModelPreferences());
   const panelHeight = () => Math.max(1, Math.min(props.height ?? 18, dimensions().height - 2));
   const state = () => dialog.dialog ?? props.state;
   const ranked = createMemo(() => rankModels(dialog.dialogItems, preferences()));
