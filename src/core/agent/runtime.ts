@@ -40,6 +40,37 @@ const log = createLogger("agent");
 
 const MODIFYING_TOOLS = new Set(["write", "edit", "multiedit", "apply_patch", "patch"]);
 
+function providerFailureMessage(error: unknown): string {
+  let current: unknown = error;
+  for (let depth = 0; depth < 8; depth++) {
+    if (current instanceof Error) {
+      if (current.cause !== undefined) {
+        current = current.cause;
+        continue;
+      }
+      return current.message || current.name;
+    }
+    if (current && typeof current === "object") {
+      const value = current as Record<string, unknown>;
+      if (Array.isArray(value.reasons)) {
+        const reason = value.reasons.find((item) =>
+          typeof item === "object" && item !== null && (item as Record<string, unknown>)._tag === "Fail",
+        ) ?? value.reasons[0];
+        if (reason && typeof reason === "object") {
+          const failure = reason as Record<string, unknown>;
+          current = failure.error ?? failure.defect ?? failure.cause ?? reason;
+          continue;
+        }
+      }
+      if ("error" in value) { current = value.error; continue; }
+      if ("defect" in value) { current = value.defect; continue; }
+      if ("cause" in value) { current = value.cause; continue; }
+    }
+    return String(current);
+  }
+  return "Provider Core request failed";
+}
+
 export type AgentEvent =
   | { type: "session.created"; sessionId: string; session: Session }
   | { type: "session.updated"; sessionId: string; session: Session }
@@ -405,15 +436,20 @@ export class AgentRuntime {
     }
     // The legacy config permits inline API keys; Provider Core deliberately keeps
     // secrets out of provider settings, so migrate that value into its credential store.
-    const legacyCredential = getStoredCredential(model.provider)
-      ?? this.config.provider?.[model.provider]?.options?.apiKey?.trim();
-    if (legacyCredential) await this.providerCore.saveKey(model.provider, legacyCredential);
-    const { model: _resolved, ...providerRequest } = request;
-    await this.providerCore.streamProvider({
-      modelRef: model.ref,
-      request: providerRequest,
-      onEvent,
-    });
+    try {
+      const legacyCredential = getStoredCredential(model.provider)
+        ?? this.config.provider?.[model.provider]?.options?.apiKey?.trim();
+      if (legacyCredential) await this.providerCore.saveKey(model.provider, legacyCredential);
+      const { model: _resolved, ...providerRequest } = request;
+      await this.providerCore.streamProvider({
+        modelRef: model.ref,
+        request: providerRequest,
+        onEvent,
+      });
+    } catch (error) {
+      if (request.signal?.aborted || error instanceof AbortedError || isAbortError(error)) throw error;
+      throw new CodeAgentError("PROVIDER", providerFailureMessage(error), { cause: error });
+    }
   }
 
   /** Generate a one-shot side answer from session history without saving a message or invoking tools. */
