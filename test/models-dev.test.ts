@@ -54,7 +54,7 @@ test("models.dev catalog adds Anthropic and non-/models providers without overri
           modalities: { input: ["text"], output: ["text"] },
           capabilities: { tools: { supported: true } },
           limit: { context: 64000, output: 4096 },
-          api: { "chat-completions": { sdk: { opencodeai: "@opencode/ai/providers/openai-compatible" } } },
+          api: { "chat-completions": { base_url: "https://catalog.example/v1", sdk: { opencodeai: "@opencode/ai/providers/openai-compatible" } } },
         },
         "native-messages-model": {
           id: "native-messages-model",
