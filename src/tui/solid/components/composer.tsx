@@ -189,16 +189,16 @@ export function PromptComposer(props: {
           // committed the final composed character before reading plainText.
           // Keep the event-time value as a fallback because some OpenTUI versions
           // clear the textarea immediately after dispatching submit.
-          const eventValue = input?.plainText ?? props.value ?? "";
+          const eventValue = input?.plainText || props.value || "";
           if (submitTimer !== undefined) clearTimeout(submitTimer);
           if (imeSubmitTimer !== undefined) clearTimeout(imeSubmitTimer);
           submitTimer = setTimeout(() => {
             submitTimer = undefined;
-            const afterFirstDeferral = input?.plainText ?? "";
+            const afterFirstDeferral = input?.plainText || props.value || "";
             imeSubmitTimer = setTimeout(() => {
               imeSubmitTimer = undefined;
               if (disposed || props.disabled) return;
-              const committedValue = input?.plainText ?? "";
+              const committedValue = input?.plainText || props.value || "";
               const visibleValue = committedValue || afterFirstDeferral || eventValue;
               props.onSubmit?.(expandPastedText(visibleValue), visibleValue, pastedText.map((entry) => ({ ...entry })));
             }, 0);
