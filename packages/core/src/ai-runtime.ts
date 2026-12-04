@@ -102,14 +102,15 @@ const loadModule = (): Effect.Effect<Module, LoadError> =>
         { cause },
       ),
     });
+    const objectLike = (value: unknown): value is Record<string, unknown> =>
+      (typeof value === "object" && value !== null) || typeof value === "function";
     const valid = (
       value: unknown,
       key: string,
       method: string,
-    ): boolean => typeof value === "object" && value !== null &&
-      typeof (value as Record<string, unknown>)[key] === "object" &&
-      (value as Record<string, unknown>)[key] !== null &&
-      typeof ((value as Record<string, unknown>)[key] as Record<string, unknown>)[method] === "function";
+    ): boolean => objectLike(value) &&
+      objectLike(value[key]) &&
+      typeof value[key][method] === "function";
     const ai = effectModule.ai;
     const hasEffectClient = typeof ai === "object" && ai !== null &&
       ["request", "generate", "stream", "loop", "collect", "compact", "canCompact"]
