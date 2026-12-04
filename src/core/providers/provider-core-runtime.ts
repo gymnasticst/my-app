@@ -8,6 +8,7 @@ import * as ModelRuntime from "#codeagent-core/model-runtime";
 import type { ProviderEvent, StreamRequest } from "./types.js";
 import { toProviderCoreConfig } from "./provider-core-config.js";
 import { loadModelsDevCatalog } from "./models-dev.js";
+import { discoverConfiguredProviderModels } from "./custom.js";
 
 export interface ProviderCoreModel {
   providerID: string;
@@ -49,6 +50,8 @@ export interface ProviderCoreRuntime {
   resolveModel(modelRef: string): Promise<ProviderCoreModel>;
   disconnect(providerID: string): Promise<boolean>;
   listIntegrations(): Promise<ProviderCoreIntegration[]>;
+  /** Refresh an empty provider catalog using its active Provider Core credential. */
+  discoverModels(providerID: string): Promise<ProviderCoreModel[]>;
   stream(input: ProviderCoreStreamInput): Promise<void>;
   streamProvider(input: ProviderCoreProviderStreamInput): Promise<void>;
   saveKey(providerID: string, key: string, label?: string): Promise<string>;
@@ -195,6 +198,36 @@ export function createProviderCoreRuntime(input: {
         connections: integration.connections,
       }));
     })),
+    discoverModels: async (providerID) => {
+      const key = await run(Effect.gen(function* () {
+        const integrations = yield* IntegrationRuntime.Service;
+        const active = yield* integrations.connection.active(IntegrationRuntime.ID.make(providerID));
+        if (!active) return undefined;
+        const credential = yield* integrations.connection.resolve(active);
+        return credential?.type === "key" ? credential.key : undefined;
+      }));
+      if (providerID !== "anthropic" && !key) {
+        throw new Error("No active API-key credential is available for " + providerID + ".");
+      }
+      await discoverConfiguredProviderModels(input.config, providerID, key ?? "");
+      return run(Effect.gen(function* () {
+        const models = yield* Model.Service.pipe(Effect.flatMap((service) => service.available()));
+        return models
+          .filter((model) => model.providerID === providerID)
+          .map((model) => ({
+            providerID: model.providerID,
+            id: model.id,
+            ref: model.providerID + "/" + model.id,
+            name: model.name,
+            context: model.limit.context,
+            output: model.limit.output,
+            tools: model.capabilities.tools,
+            attachment: model.capabilities.input.includes("image"),
+            input: [...model.capabilities.input],
+          }))
+          .sort((left, right) => left.id.localeCompare(right.id));
+      }));
+    },
     stream: (input) => run(Effect.gen(function* () {
       const models = yield* ModelRuntime.Service;
       yield* Stream.runForEach(
