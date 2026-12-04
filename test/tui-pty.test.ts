@@ -387,8 +387,11 @@ test("TUI receives typing, bracketed paste and shortcuts through a real PTY", { 
       await waitForTrace2((trace) => trace.split("\n").some((line) => {
         try {
           const event = JSON.parse(line) as { event?: string; ids?: string; connected?: string };
-          return event.event === "provider-core-list" && event.ids?.split(",").includes("my-gateway") &&
-            event.connected?.split(",").includes("my-gateway");
+          const ids = event.ids?.split(",") ?? [];
+          const connected = event.connected?.split(",") ?? [];
+          return event.event === "provider-core-list" &&
+            ids.includes("my-gateway") && ids.includes("backup-gateway") &&
+            connected.includes("my-gateway") && connected.includes("backup-gateway");
         } catch { return false; }
       }), "Provider Core restores custom provider and active credential", 10_000);
       // Filter before asserting visibility because the built-in providers occupy
@@ -416,11 +419,58 @@ test("TUI receives typing, bracketed paste and shortcuts through a real PTY", { 
       }), "composer focus restored after model selection", 5_000);
       child2.stdin.write("\r");
       await waitForOutput2(() => output2.includes("provider-roundtrip-ok"), "real agent response from persisted provider", 20_000);
-      assert.equal(receivedChatCredential, true, "restarted provider request must use the credential persisted before shutdown");
-      assert.equal(receivedChatModel, "custom-chat-model", "restarted provider request must use the selected model");
-      assert.match(receivedChatPrompt, /Say hello\./, "the prompt must reach the selected provider");
+      await delay(250);
+      assert.equal(chatRequests[0]?.provider, "my-gateway");
+      assert.equal(chatRequests[0]?.authorized, true, "restarted provider request must use the persisted credential");
+      assert.equal(chatRequests[0]?.model, "custom-chat-model", "restarted provider request must use the selected model");
+      assert.match(chatRequests[0]?.messages ?? "", /Say hello\./, "the prompt must reach the selected provider");
+
+      // Switch the same running TUI to a different connected provider and run
+      // a second request against its own endpoint and credential.
+      child2.stdin.write("\x10");
+      await waitForTrace2((trace) => trace.split("\n").filter((line) => line.includes('"event":"palette-open"')).length >= 2, "reopen palette to switch provider", 5_000);
+      child2.stdin.write("Providers");
+      await delay(150);
+      child2.stdin.write("\r");
+      await waitForTrace2((trace) => trace.split("\n").filter((line) => line.includes('"event":"dialog-host-state","kind":"providers"')).length >= 2, "provider list for switching", 5_000);
+      await waitForTrace2((trace) => trace.split("\n").some((line) => {
+        try {
+          const event = JSON.parse(line) as { event?: string; ids?: string; connected?: string };
+          return event.event === "provider-core-list" &&
+            event.ids?.split(",").includes("backup-gateway") &&
+            event.connected?.split(",").includes("backup-gateway");
+        } catch { return false; }
+      }), "second connected provider remains available for switching", 10_000);
+      child2.stdin.write("Backup Gateway");
+      await waitForOutput2(() => output2.includes("Backup Gateway"), "second connected provider is selectable", 5_000);
+      child2.stdin.write("\r");
+      await waitForTrace2((trace) => trace.includes('"event":"provider-core-select","providerID":"backup-gateway"'), "switch to second provider", 5_000);
+      await waitForTrace2((trace) => trace.split("\n").some((line) => {
+        try {
+          const event = JSON.parse(line) as { event?: string; providerID?: string; connections?: number };
+          return event.event === "provider-core-integrations" && event.providerID === "backup-gateway" && event.connections > 0;
+        } catch { return false; }
+      }), "second provider has its own persisted credential", 10_000);
+      await waitForTrace2((trace) => trace.split("\n").filter((line) => line.includes('"event":"dialog-host-state","kind":"models"')).length >= 2, "second provider model picker", 10_000);
+      await waitForOutput2(() => output2.includes("backup-chat-model"), "second provider model is available", 5_000);
+      child2.stdin.write("\r");
+      await waitForTrace2((trace) => trace.includes('"event":"provider-model-applied","providerID":"backup-gateway","modelID":"backup-chat-model","persist":true'), "select model from second provider", 10_000);
+      child2.stdin.write("Say hello again.");
+      await waitForTrace2((trace) => trace.split("\n").some((line) => {
+        try {
+          const event = JSON.parse(line) as { event?: string; length?: number; focused?: boolean };
+          return event.event === "composer-change" && event.length === 16 && event.focused === true;
+        } catch { return false; }
+      }), "composer focus restored after switching provider", 5_000);
+      child2.stdin.write("\r");
+      await waitForOutput2(() => output2.includes("backup-provider-roundtrip-ok"), "real response from second provider", 20_000);
+      assert.equal(chatRequests.length, 2, "both provider requests must reach their configured endpoints");
+      assert.equal(chatRequests[1]?.provider, "backup-gateway");
+      assert.equal(chatRequests[1]?.authorized, true, "provider switch must use the second provider credential");
+      assert.equal(chatRequests[1]?.model, "backup-chat-model", "provider switch must use the second model");
+      assert.match(chatRequests[1]?.messages ?? "", /Say hello again\./, "the second prompt must reach the second provider");
       const restartedConfig = JSON.parse(readFileSync(providerConfigPath, "utf8")) as { model?: string };
-      assert.equal(restartedConfig.model, "my-gateway/custom-chat-model", "selected model must persist in global config");
+      assert.equal(restartedConfig.model, "backup-gateway/backup-chat-model", "the switched model must persist in global config");
     } finally {
       if (child2.exitCode === null && child2.signalCode === null) {
         child2.kill("SIGTERM");
