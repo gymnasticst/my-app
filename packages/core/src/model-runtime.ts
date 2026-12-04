@@ -92,6 +92,7 @@ const runtime = Layer.effect(
 /** Production model runtime uses only the OpenCode-derived model/provider and AI layers. */
 export const live = (options: {
   readonly path?: string;
+  readonly directory?: string;
   /** Validated application config to seed provider/model and integration catalogs. */
   readonly config?: ProviderConfig.Input;
   /** Injectable package boundary for deterministic end-to-end provider tests. */
@@ -101,7 +102,7 @@ export const live = (options: {
 } = {}) => Layer.provideMerge(
   runtime,
   Layer.mergeAll(
-    ModelResolver.live({ path: options.path, config: options.config, loadPackage: options.loadPackage }),
+    ModelResolver.live({ path: options.path, directory: options.directory, config: options.config, loadPackage: options.loadPackage }),
     AIRuntime.layer({ load: options.loadAI }),
   ),
 );
