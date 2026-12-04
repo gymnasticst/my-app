@@ -1,10 +1,3 @@
-/**
- * OpenCode AI client runtime bridge.
- * The provider/model layer supplies LanguageModel objects; this service owns the
- * upstream @opencode/ai Promise client and adapts its async stream to Effect.
- * Upstream package revision: 0d7474c9f4cbbb155638dc2bcd39d1b85d08c849.
- * Copyright (c) 2025 opencode; MIT License. See repository NOTICE.
- */
 import { pathToFileURL } from "node:url";
 import { Context, Effect, Layer, Stream } from "effect";
 import * as Npm from "./npm.js";
@@ -14,29 +7,16 @@ export interface Client {
   readonly dispose?: () => void | Promise<void>;
 }
 
+/** Public shape exported as the named `ai` object by `@opencode/ai/effect`. */
 export interface EffectAPI {
-  readonly Message: {
-    readonly make: (input: Record<string, unknown>) => unknown;
-    readonly tool: (part: unknown) => unknown;
-    readonly system: (text: string) => unknown;
-    readonly effort: (input?: Record<string, unknown>) => unknown;
-  };
-  readonly Media: {
-    readonly base64: (data: string, mime: string) => unknown;
-  };
-  readonly ReasoningEfforts: readonly string[];
-  readonly ToolCallPart: {
-    readonly make: (input: Record<string, unknown>) => unknown;
-  };
-  readonly ToolResultPart: {
-    readonly make: (input: Record<string, unknown>) => unknown;
-  };
-  readonly TextPart: {
-    readonly make: (text: string) => unknown;
-  };
-  readonly SystemPart: {
-    readonly make: (text: string, options?: Record<string, unknown>) => unknown;
-  };
+  readonly request: (...args: unknown[]) => unknown;
+  readonly generate: (...args: unknown[]) => unknown;
+  readonly text: (...args: unknown[]) => unknown;
+  readonly stream: (...args: unknown[]) => unknown;
+  readonly loop: (...args: unknown[]) => unknown;
+  readonly collect: (...args: unknown[]) => unknown;
+  readonly compact: (...args: unknown[]) => unknown;
+  readonly canCompact: (...args: unknown[]) => unknown;
 }
 
 export interface Module {
@@ -67,6 +47,28 @@ export interface Interface {
 
 export class Service extends Context.Service<Service, Interface>()("@codeagent/AIRuntime") {}
 
+/**
+ * The Effect entrypoint exports one named `ai` object. Keep this boundary
+ * explicit: treating Message/Media constructors as top-level exports does not
+ * match the upstream package and prevents the real provider runtime loading.
+ */
+export function readEffectAPI(module: unknown): EffectAPI {
+  if (typeof module !== "object" || module === null) {
+    throw new LoadError("@opencode/ai/effect did not export a module object");
+  }
+  const api = (module as Record<string, unknown>).ai;
+  if (typeof api !== "object" || api === null) {
+    throw new LoadError("@opencode/ai/effect does not export the named ai API");
+  }
+  const record = api as Record<string, unknown>;
+  const required = ["request", "generate", "text", "stream", "loop", "collect", "compact", "canCompact"];
+  const missing = required.filter((name) => typeof record[name] !== "function");
+  if (missing.length) {
+    throw new LoadError(`@opencode/ai/effect ai API is missing: ${missing.join(", ")}`);
+  }
+  return api as EffectAPI;
+}
+
 const loadModule = (): Effect.Effect<Module, LoadError> =>
   Effect.gen(function* () {
     const npm = Npm.make();
@@ -85,6 +87,7 @@ const loadModule = (): Effect.Effect<Module, LoadError> =>
     });
     if (typeof loaded.make !== "function")
       return yield* Effect.fail(new LoadError("@opencode/ai does not export make()"));
+
     const effectEntrypoint = yield* npm.resolve("@opencode/ai/effect", installed.directory).pipe(
       Effect.mapError((error) => new LoadError(error.message, { cause: error })),
     );
@@ -95,29 +98,13 @@ const loadModule = (): Effect.Effect<Module, LoadError> =>
         { cause },
       ),
     });
-    const valid = (
-      value: unknown,
-      key: string,
-      method: string,
-    ): boolean => typeof value === "object" && value !== null &&
-      typeof (value as Record<string, unknown>)[key] === "object" &&
-      (value as Record<string, unknown>)[key] !== null &&
-      typeof ((value as Record<string, unknown>)[key] as Record<string, unknown>)[method] === "function";
-    if (
-      !valid(effectModule, "Message", "make") ||
-      !valid(effectModule, "Media", "base64") ||
-      !valid(effectModule, "ToolCallPart", "make") ||
-      !valid(effectModule, "ToolResultPart", "make") ||
-      !valid(effectModule, "TextPart", "make") ||
-      !valid(effectModule, "SystemPart", "make") ||
-      typeof effectModule.ReasoningEfforts !== "object" ||
-      !Array.isArray(effectModule.ReasoningEfforts) ||
-      typeof (effectModule.Message as Record<string, unknown>).tool !== "function" ||
-      typeof (effectModule.Message as Record<string, unknown>).system !== "function" ||
-      typeof (effectModule.Message as Record<string, unknown>).effort !== "function"
-    )
-      return yield* Effect.fail(new LoadError("@opencode/ai/effect does not expose the required message and media API"));
-    return { ...(loaded as unknown as Module), effect: effectModule as unknown as EffectAPI };
+    const effect = yield* Effect.try({
+      try: () => readEffectAPI(effectModule),
+      catch: (cause) => cause instanceof LoadError
+        ? cause
+        : new LoadError(cause instanceof Error ? cause.message : String(cause), { cause }),
+    });
+    return { ...(loaded as unknown as Module), effect };
   });
 
 /** Loads the pinned upstream AI client once per runtime scope and disposes it with that scope. */
