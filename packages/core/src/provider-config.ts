@@ -25,14 +25,16 @@ export const apply = (input: Input) =>
 
     for (const [rawID, config] of entries) {
       const integrationID = IntegrationRuntime.ID.make(rawID);
-      if (yield* integrations.get(integrationID)) continue;
+      const existing = yield* integrations.get(integrationID);
+      const methods = mergeIntegrationMethods(existing?.methods ?? [], [
+        { type: "key", label: "Manually enter API Key" },
+        ...(config.env === undefined ? [] : [{ type: "env" as const, names: [...config.env] }]),
+      ]);
       yield* integrations.register({
         id: integrationID,
-        name: config.name ?? rawID,
-        methods: [
-          { type: "key", label: "Manually enter API Key" },
-          ...(config.env === undefined ? [] : [{ type: "env" as const, names: [...config.env] }]),
-        ],
+        name: config.name ?? existing?.name ?? rawID,
+        ...(existing?.metadata === undefined ? {} : { metadata: existing.metadata }),
+        methods,
       });
     }
 
@@ -153,3 +155,26 @@ const overlayModel = (
   }
   if (config.disabled !== undefined) model.enabled = !config.disabled;
 };
+
+
+/** Merge config-provided connection methods without discarding methods registered by provider plugins. */
+export function mergeIntegrationMethods(
+  current: readonly IntegrationRuntime.Method[],
+  additions: readonly IntegrationRuntime.Method[],
+): IntegrationRuntime.Method[] {
+  const result = new Map<string, IntegrationRuntime.Method>();
+  const key = (method: IntegrationRuntime.Method) =>
+    method.type === "key" || method.type === "env" ? method.type : `${method.type}:${method.id}`;
+
+  for (const method of current) result.set(key(method), method);
+  for (const method of additions) {
+    const id = key(method);
+    const previous = result.get(id);
+    if (method.type === "env" && previous?.type === "env") {
+      result.set(id, { ...previous, names: [...new Set([...previous.names, ...method.names])] });
+    } else if (!previous) {
+      result.set(id, method);
+    }
+  }
+  return [...result.values()];
+}
