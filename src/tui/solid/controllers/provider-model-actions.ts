@@ -276,7 +276,10 @@ export function createProviderCoreTuiProviderModelActions(options: {
     openModelsDialog,
     selectProvider,
     openProviderModels,
-    selectModel: (value: string) => apply(value, true),
+    selectModel: (value: string) => {
+      apply(value, true);
+      return true;
+    },
     applyModel: (value: string) => apply(value, false),
   };
 }

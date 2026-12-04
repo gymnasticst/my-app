@@ -54,8 +54,8 @@ export function toProviderCoreConfig(config: Config, modelRef?: string): Provide
   const providers: Mutable<NonNullable<ProviderCoreConfigInput["providers"]>> = {};
   for (const id of providerIDs) {
     const legacy = config.provider?.[id];
-    if (!legacy && !builtin && id !== selected?.providerID) continue;
     const builtin = BUILTIN[id];
+    if (!legacy && !builtin && id !== selected?.providerID) continue;
     const api = legacy?.api ?? builtin?.api ?? "openai";
     const baseURL = legacy?.options?.baseURL ?? builtin?.baseURL;
     const packageName = legacy?.api !== undefined
