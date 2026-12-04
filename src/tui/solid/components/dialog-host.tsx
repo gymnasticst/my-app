@@ -1,7 +1,7 @@
 /** @jsxImportSource @opentui/solid */
 import { Match, Switch, createMemo, createEffect } from "solid-js";
 import type { ProviderRegistry } from "../../../core/providers/registry.js";
-import type { DialogItem, DialogState } from "../../controllers/dialog-store.js";
+import type { DialogItem, DialogState } from "../context/dialog.js";
 import type { ThemeColors } from "../../themes.js";
 import { useDialog } from "../context/dialog.js";
 import { ProviderAuthDialog, CustomProviderDialog } from "./provider-auth-dialog.js";
