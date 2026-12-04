@@ -315,11 +315,11 @@ test("TUI receives typing, bracketed paste and shortcuts through a real PTY", { 
         const trace = readTrace2();
         if (predicate(trace)) return trace;
         if (child2.exitCode !== null || child2.signalCode !== null) {
-          throw new Error("Restarted TUI exited before " + label + "\\ntrace:\\n" + trace + "\\nstderr:\\n" + errors2);
+          throw new Error("Restarted TUI exited before " + label + "\ntrace:\n" + trace + "\nstderr:\n" + errors2);
         }
         await delay(25);
       }
-      throw new Error("Timed out waiting for " + label + "\\ntrace:\\n" + readTrace2() + "\\nstdout:\\n" + output2.slice(-6000) + "\\nstderr:\\n" + errors2);
+      throw new Error("Timed out waiting for " + label + "\ntrace:\n" + readTrace2() + "\nstdout:\n" + output2.slice(-6000) + "\nstderr:\n" + errors2);
     };
     const waitForOutput2 = async (predicate: () => boolean, label: string, timeoutMs: number) => {
       const deadline = Date.now() + timeoutMs;
@@ -327,26 +327,26 @@ test("TUI receives typing, bracketed paste and shortcuts through a real PTY", { 
         if (spawnError2) throw spawnError2;
         if (predicate()) return;
         if (child2.exitCode !== null || child2.signalCode !== null) {
-          throw new Error("Restarted TUI exited before " + label + "\\nstdout:\\n" + output2.slice(-6000) + "\\nstderr:\\n" + errors2);
+          throw new Error("Restarted TUI exited before " + label + "\nstdout:\n" + output2.slice(-6000) + "\nstderr:\n" + errors2);
         }
         await delay(25);
       }
-      throw new Error("Timed out waiting for " + label + "\\ntrace:\\n" + readTrace2() + "\\nstdout:\\n" + output2.slice(-6000) + "\\nstderr:\\n" + errors2);
+      throw new Error("Timed out waiting for " + label + "\ntrace:\n" + readTrace2() + "\nstdout:\n" + output2.slice(-6000) + "\nstderr:\n" + errors2);
     };
     try {
       await waitForOutput2(() => output2.includes("Fix a TODO in the codebase"), "Home after TUI restart", 15_000);
-      child2.stdin.write("\\x10");
+      child2.stdin.write("\x10");
       await waitForTrace2((trace) => trace.includes('"event":"palette-open"'), "open provider palette after restart", 5_000);
       child2.stdin.write("Providers");
       await delay(150);
-      child2.stdin.write("\\r");
+      child2.stdin.write("\r");
       await waitForTrace2((trace) => trace.includes('"event":"dialog-host-state","kind":"providers"'), "providers list after restart", 5_000);
       await waitForOutput2(() => output2.includes("My Gateway"), "previously connected custom provider is visible after restart", 10_000);
       child2.stdin.write("My Gateway");
       await delay(100);
-      child2.stdin.write("\\r");
+      child2.stdin.write("\r");
       await waitForTrace2((trace) => trace.includes('"event":"provider-core-select","providerID":"my-gateway"'), "select persisted custom provider", 5_000);
-      await waitForTrace2((trace) => trace.split("\\n").some((line) => {
+      await waitForTrace2((trace) => trace.split("\n").some((line) => {
         try {
           const event = JSON.parse(line) as { event?: string; providerID?: string; connections?: number };
           return event.event === "provider-core-integrations" && event.providerID === "my-gateway" && event.connections > 0;
@@ -354,20 +354,20 @@ test("TUI receives typing, bracketed paste and shortcuts through a real PTY", { 
       }), "Provider Core reports a persisted active credential", 10_000);
       await waitForTrace2((trace) => trace.includes('"event":"dialog-host-state","kind":"models"'), "models for persisted provider", 10_000);
       await waitForOutput2(() => output2.includes("custom-chat-model"), "persisted provider model appears after restart", 5_000);
-      child2.stdin.write("\\r");
+      child2.stdin.write("\r");
       await waitForTrace2((trace) => trace.includes('"event":"provider-model-applied","providerID":"my-gateway","modelID":"custom-chat-model","persist":true'), "select model from persisted provider", 10_000);
       child2.stdin.write("Say hello.");
-      await waitForTrace2((trace) => trace.split("\\n").some((line) => {
+      await waitForTrace2((trace) => trace.split("\n").some((line) => {
         try {
           const event = JSON.parse(line) as { event?: string; length?: number; focused?: boolean };
           return event.event === "composer-change" && event.length === 10 && event.focused === true;
         } catch { return false; }
       }), "composer focus restored after model selection", 5_000);
-      child2.stdin.write("\\r");
+      child2.stdin.write("\r");
       await waitForOutput2(() => output2.includes("provider-roundtrip-ok"), "real agent response from persisted provider", 20_000);
       assert.equal(receivedChatCredential, true, "restarted provider request must use the credential persisted before shutdown");
       assert.equal(receivedChatModel, "custom-chat-model", "restarted provider request must use the selected model");
-      assert.match(receivedChatPrompt, /Say hello\\./, "the prompt must reach the selected provider");
+      assert.match(receivedChatPrompt, /Say hello\./, "the prompt must reach the selected provider");
       const restartedConfig = JSON.parse(readFileSync(providerConfigPath, "utf8")) as { model?: string };
       assert.equal(restartedConfig.model, "my-gateway/custom-chat-model", "selected model must persist in global config");
     } finally {
