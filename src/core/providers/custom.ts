@@ -4,6 +4,7 @@ import { readGlobalConfigFile, writeGlobalConfig } from "../config/loader.js";
 import { saveCredential } from "../auth/store.js";
 import { BUILTIN_PROVIDERS, ProviderRegistry } from "./registry.js";
 import { OpenAIProvider } from "./openai.js";
+import { providerBaseURL } from "./provider-core-config.js";
 import { CodeAgentError } from "../../util/errors.js";
 
 export interface CustomProviderInput {
@@ -71,6 +72,39 @@ export async function discoverCustomProviderModels(
     throw new CodeAgentError("PROVIDER", `Provider ${normalized.name} returned no models from ${normalized.baseURL}/models.`);
   }
   return unique;
+}
+
+/** Discover an OpenAI-compatible provider's live /models catalog and persist it into Provider Core config. */
+export async function discoverConfiguredProviderModels(
+  config: Config,
+  providerID: string,
+  apiKey: string,
+  fetchImpl?: typeof fetch,
+): Promise<string[]> {
+  if (providerID === "anthropic") {
+    throw new CodeAgentError("PROVIDER", "Anthropic does not expose an OpenAI-compatible /models endpoint; its models.dev catalog integration is required.");
+  }
+  const baseURL = providerBaseURL(config, providerID);
+  if (!baseURL) throw new CodeAgentError("PROVIDER", `No API endpoint is configured for provider ${providerID}.`);
+  const client = new OpenAIProvider({ id: providerID, baseURL, apiKey, fetchImpl });
+  const models = await client.listModels(AbortSignal.timeout(15_000));
+  if (!models.length) throw new CodeAgentError("PROVIDER", `Provider ${providerID} returned an empty model catalog.`);
+
+  const previous = config.provider?.[providerID];
+  const provider = {
+    ...(previous ?? {}),
+    models: {
+      ...(previous?.models ?? {}),
+      ...Object.fromEntries(models.map((id) => [id, previous?.models?.[id] ?? {}])),
+    },
+  };
+  config.provider = { ...(config.provider ?? {}), [providerID]: provider };
+  const global = readGlobalConfigFile();
+  const globalProviders = global.provider && typeof global.provider === "object" && !Array.isArray(global.provider)
+    ? global.provider as Record<string, unknown>
+    : {};
+  writeGlobalConfig({ ...global, provider: { ...globalProviders, [providerID]: provider } });
+  return models;
 }
 
 /** Register only after a successful, non-empty live model discovery. */
@@ -158,6 +192,7 @@ export async function registerCustomProviderCore(
       throw new CodeAgentError("PROVIDER", `Provider Core did not register custom provider ${id}.`);
     }
     credentialID = await runtime.saveKey(id, apiKey);
+    await runtime.activateCredential(credentialID);
     const available = await runtime.listModels(id);
     if (!models.every((model) => available.some((entry) => entry.id === model))) {
       throw new CodeAgentError("PROVIDER", `Provider ${name} was not accepted by Provider Core's model catalog.`);
