@@ -2,7 +2,6 @@ import type { Config } from "../../core/config/schema.js";
 import type { LoadedConfig } from "../../core/config/loader.js";
 import type { SessionStore } from "../../core/session/db.js";
 import type { SnapshotStore } from "../../core/session/snapshots.js";
-import type { ProviderRegistry } from "../../core/providers/registry.js";
 import { createAgentRuntimeController } from "../controllers/agent-runtime-controller.js";
 import { createPermissionQueue } from "../controllers/permission-queue.js";
 
@@ -15,7 +14,6 @@ export async function createSolidTuiServices(options: {
   directory: string;
   store: SessionStore;
   snapshots: SnapshotStore;
-  providers: ProviderRegistry;
   loaded?: LoadedConfig;
 }) {
   const permissions = createPermissionQueue();
@@ -26,7 +24,6 @@ export async function createSolidTuiServices(options: {
     directory: options.directory,
     store: options.store,
     snapshots: options.snapshots,
-    providers: options.providers,
     ask: (request) => permissions.enqueue(request),
   });
 

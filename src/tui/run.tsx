@@ -5,7 +5,6 @@ import { render } from "@opentui/solid";
 import { loadConfig, readSettings } from "../core/config/loader.js";
 import { SessionStore } from "../core/session/db.js";
 import { SnapshotStore } from "../core/session/snapshots.js";
-import { ProviderRegistry } from "../core/providers/registry.js";
 import { loadAgents } from "../core/agent/agents.js";
 import { getGitInfo } from "../util/git.js";
 import { errorMessage } from "../util/errors.js";
@@ -38,7 +37,6 @@ export async function runTui(options: TuiOptions): Promise<number> {
   const config = loaded.config;
   const store = new SessionStore();
   const snapshots = new SnapshotStore(store);
-  const providers = new ProviderRegistry(config);
   const agents = loadAgents(config, directory);
   const git = await getGitInfo(directory);
 
@@ -80,7 +78,6 @@ export async function runTui(options: TuiOptions): Promise<number> {
       directory,
       store,
       snapshots,
-      providers,
     });
     services = initialized;
 

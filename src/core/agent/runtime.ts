@@ -346,12 +346,10 @@ export class AgentRuntime {
     directory?: string;
     store?: SessionStore;
     snapshots?: SnapshotStore;
-    providers?: ProviderRegistry;
     onEvent?: (event: AgentEvent) => void;
     ask?: AskHandler;
     autoApprove?: boolean;
     approvals?: Set<string>;
-    fetchImpl?: typeof fetch;
     connectMcp?: boolean;
     plugins?: boolean;
   }): Promise<AgentRuntime> {
@@ -360,7 +358,6 @@ export class AgentRuntime {
     const config = options.config ?? loaded.config;
     const store = options.store ?? new SessionStore();
     const snapshots = options.snapshots ?? new SnapshotStore(store);
-    const providers = options.providers ?? new ProviderRegistry(config, { fetchImpl: options.fetchImpl });
     const providerCore = createProviderCoreRuntime({ config, directory, model: config.model });
     // Initialize Provider Core before the TUI accepts provider/model actions.
     // The first managed-layer construction loads the provider and integration catalogs.
@@ -417,7 +414,6 @@ export class AgentRuntime {
       directory,
       store,
       snapshots,
-      providers,
       providerCore,
       tools: registry,
       mcpTools,
@@ -487,7 +483,8 @@ export class AgentRuntime {
         attachment: model.attachment,
       };
     }
-    return this.providers.resolveModel(modelRef);
+    if (this.providers) return this.providers.resolveModel(modelRef);
+    throw new CodeAgentError("PROVIDER", "Provider Core is not initialized.");
   }
 
   private async streamModel(

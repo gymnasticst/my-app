@@ -154,7 +154,6 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
         directory: sessionDirectory,
         store,
         snapshots,
-        providers: registry,
         ask: (request) => permissionBroker.ask(request),
         autoApprove: options.autoApprove ?? false,
       });
