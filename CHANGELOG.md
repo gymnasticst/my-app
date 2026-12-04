@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.24.0] - 2026-12-04
+
+### Changed
+- Replaced the framework-neutral route store with a Solid-native `RouteProvider` using Solid stores and reconciliation. Added validated Home, Session and Plugin routes plus typed route-data access; removed the old route-store implementation.
+- Replaced the framework-neutral dialog store with a Solid-native `DialogProvider` stack. Dialog entries now own their close callbacks; Escape/Ctrl+C handling and focus restoration are centralized.
+- Added shared OpenCode-style Dialog surface/layout primitives under `src/tui/solid/ui/dialog.tsx`. `DialogHost` now renders one shared overlay, and dialog content components no longer create independent full-screen surfaces.
+- Migrated provider-auth dismissal into the shared dialog lifecycle and removed the old dialog-store implementation.
+
+### Verification
+- GitHub Actions CI #2145 passed: typecheck, 562 tests (561 passed, 1 skipped, 0 failed), build, installer syntax, public archive installation, CLI smoke/upgrade dry-run and uninstall.
+- Release qualification reruns the complete verification pipeline against the versioned commit before publishing.
+
+### Remaining
+- This is a TUI architecture milestone, not full OpenCode parity. `DialogHost` still owns a CodeAgent-specific dialog switch; the full upstream route tree, route-scoped data lifecycle, complete dialog/keymap semantics and remaining screen/component parity are not yet ported.
+- The app coordinator and action-controller composition remain transitional. Continue replacing them with the pinned OpenCode package architecture and remove legacy paths only after their replacements are active and tested.
+
 ## [0.23.0] - 2026-12-04
 
 ### Added
