@@ -48,7 +48,7 @@ export function toProviderCoreConfig(config: Config, modelRef: string): Provider
     const builtin = BUILTIN[id];
     const api = legacy?.api ?? builtin?.api ?? "openai";
     const baseURL = legacy?.options?.baseURL ?? builtin?.baseURL;
-    const packageName = legacy?.package ?? builtin?.package ?? (
+    const packageName = builtin?.package ?? (
       api === "anthropic"
         ? "@opencode/ai/providers/anthropic"
         : "@opencode/ai/providers/openai-compatible"
@@ -57,7 +57,6 @@ export function toProviderCoreConfig(config: Config, modelRef: string): Provider
     for (const [modelID, model] of Object.entries(legacy?.models ?? {})) {
       models[modelID] = {
         name: model.name,
-        package: undefined,
         settings: model.options as NonNullable<typeof models[string]>["settings"],
         limit: model.limit,
         capabilities: {
