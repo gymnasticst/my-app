@@ -82,7 +82,7 @@ const resolveFromCache = async (specifier: string, root: string): Promise<string
   const resolverPath = join(root, ".codeagent-resolver.mjs");
   await writeFile(
     resolverPath,
-    "export const resolve = (specifier) => import.meta.resolve(specifier);\\n",
+    "export const resolve = (specifier) => import.meta.resolve(specifier);\n",
     { flag: "wx" },
   ).catch((cause) => {
     if ((cause as NodeJS.ErrnoException).code !== "EEXIST") throw cause;
