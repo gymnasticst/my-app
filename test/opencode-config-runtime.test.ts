@@ -45,15 +45,14 @@ test("config runtime reports invalid JSONC as a typed load error", async () => {
   const root = mkdtempSync(join(tmpdir(), "ca-config-invalid-"));
   writeFileSync(join(root, "ca.jsonc"), "{ invalid: true }");
   try {
-    const result = await Effect.runPromise(Effect.either(ConfigRuntime.load({
-      directory: root,
-      global: false,
-    })));
-    assert.equal(result._tag, "Left");
-    if (result._tag === "Left") {
-      assert.ok(result.left instanceof ConfigRuntime.ConfigLoadError);
-      assert.match(result.left.message, /Invalid JSON/);
-    }
+    await assert.rejects(
+      Effect.runPromise(ConfigRuntime.load({ directory: root, global: false })),
+      (error: unknown) => {
+        assert.ok(error instanceof ConfigRuntime.ConfigLoadError);
+        assert.match(error.message, /Invalid JSON/);
+        return true;
+      },
+    );
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
