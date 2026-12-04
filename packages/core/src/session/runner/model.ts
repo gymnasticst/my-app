@@ -151,9 +151,16 @@ export const layer = (hooks: ResolveHooks) =>
     }),
   );
 
-/** Ready-to-compose production layer; plugin hook execution remains an explicit dependency. */
-export const live = (hooks: ResolveHooks) =>
+/**
+ * Production composition for session model selection and the provider runtime.
+ * Provider config, credential storage and package loading are passed to the same
+ * ModelRuntime used to resolve the selected session model; no legacy registry is involved.
+ */
+export const live = (
+  hooks: ResolveHooks,
+  options: Parameters<typeof ModelRuntimeDomain.live>[0] = {},
+) =>
   Layer.provideMerge(
     layer(hooks),
-    Layer.merge(AgentDomain.live, ModelRuntimeDomain.live()),
+    Layer.merge(AgentDomain.live, ModelRuntimeDomain.live(options)),
   );

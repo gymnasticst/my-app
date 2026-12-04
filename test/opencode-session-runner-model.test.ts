@@ -302,3 +302,62 @@ test("session model selection resolves the selected provider package into its ru
   assert.deepEqual(resolved.ref, { providerID, id: modelID });
 });
 
+test("production session model composition resolves a configured custom provider with its active credential", async () => {
+  const providerID = ProviderSchema.ID.make("custom-openai");
+  const modelID = Model.ID.make("chat-model");
+  const ref = ModelSchema.Ref.make({ providerID, id: modelID });
+  let providerSettings: Readonly<Record<string, unknown>> | undefined;
+  const hooks: SessionRunnerModel.ResolveHooks = {
+    trigger: (_namespace, _name, input) => Effect.succeed({ model: input.model }),
+  };
+  const config = {
+    providers: {
+      "custom-openai": {
+        name: "Custom OpenAI",
+        package: "aisdk:@ai-sdk/openai",
+        models: {
+          "chat-model": {
+            name: "Chat Model",
+            settings: {
+              baseURL: "https://gateway.example.test/v1",
+              apiKey: "stale-config-key",
+            },
+          },
+        },
+      },
+    },
+    model: { providerID, model: modelID },
+  };
+
+  const resolved = await Effect.runPromise(
+    Effect.scoped(Effect.gen(function* () {
+      const selector = yield* SessionRunnerModel.Service;
+      const integrations = yield* import("../packages/core/src/integration-runtime.js").then(
+        (module) => module.IntegrationRuntime.Service,
+      );
+      yield* integrations.connection.key({
+        integrationID: import("../packages/schema/src/integration.js").then,
+        key: "active-session-runtime-key",
+      });
+      return yield* selector.resolve(
+        session("ses_model_custom_provider_live", { model: ref }),
+        { kind: "prompt", agent: agentID },
+      );
+    })).pipe(Effect.provide(SessionRunnerModel.live(hooks, {
+      path: ":memory:",
+      config,
+      loadPackage: () => Effect.succeed({
+        model: (id: string, settings?: Readonly<Record<string, unknown>>) => {
+          providerSettings = settings;
+          return { provider: "openai-compatible", modelId: id };
+        },
+      }),
+    }))),
+  );
+
+  assert.deepEqual(resolved.model, { provider: "openai-compatible", modelId: "chat-model" });
+  assert.deepEqual(providerSettings, {
+    baseURL: "https://gateway.example.test/v1",
+    apiKey: "active-session-runtime-key",
+  });
+});
