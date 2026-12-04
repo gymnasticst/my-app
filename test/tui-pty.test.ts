@@ -488,6 +488,15 @@ test("TUI receives typing, bracketed paste and shortcuts through a real PTY", { 
       // next request in the same TUI process.
       child2.stdin.write("/disconnect backup-gateway\r");
       await waitForTrace2((trace) => trace.includes('"event":"slash-command","name":"disconnect"'), "disconnect provider from the composer", 5_000);
+      const disconnectTrace = await waitForTrace2(
+        (trace) => trace.includes('"event":"provider-disconnect-result"') || trace.includes('"event":"provider-disconnect-error"'),
+        "Provider Core disconnect operation result",
+        10_000,
+      );
+      assert.ok(
+        disconnectTrace.includes('"event":"provider-disconnect-result","provider":"backup-gateway","disconnected":true'),
+        "Provider Core must remove the active credential: " + disconnectTrace,
+      );
       await waitForOutput2(() => output2.includes("Disconnected provider backup-gateway."), "provider disconnect result", 10_000);
       child2.stdin.write("\x10");
       await waitForTrace2((trace) => trace.split("\n").filter((line) => line.includes('"event":"palette-open"')).length >= 3, "open palette to reconnect provider", 5_000);
