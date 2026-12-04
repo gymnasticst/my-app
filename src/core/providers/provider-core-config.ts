@@ -28,6 +28,11 @@ const BUILTIN: Readonly<Record<string, {
   lmstudio: { api: "openai", baseURL: "http://127.0.0.1:1234/v1", env: ["LMSTUDIO_API_KEY"], package: "@opencode/ai/providers/openai-compatible" },
 };
 
+/** Resolve the effective endpoint used by Provider Core without exposing credentials. */
+export function providerBaseURL(config: Config, providerID: string): string | undefined {
+  return config.provider?.[providerID]?.options?.baseURL ?? BUILTIN[providerID]?.baseURL;
+}
+
 function splitModelRef(ref: string, providerIDs: readonly string[]) {
   const value = ref.trim();
   const provider = [...providerIDs].sort((a, b) => b.length - a.length)
