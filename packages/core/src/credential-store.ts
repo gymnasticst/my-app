@@ -117,7 +117,10 @@ export const layer = (options: Options = {}) => Layer.effect(
     Effect.gen(function* () {
       const bus = yield* Bus.Service;
       const override = process.env.CODEAGENT_DB?.trim();
-      const dataDir = process.env.CODEAGENT_DATA_DIR?.trim() || join(homedir(), ".local", "share", "ca");
+      const dataDir = process.env.CODEAGENT_DATA_DIR?.trim() || join(
+        process.env.XDG_DATA_HOME?.trim() || join(homedir(), ".local", "share"),
+        "ca",
+      );
       const configured = options.path ?? override;
       const path = configured === ":memory:" ? configured : configured ? (isAbsolute(configured) ? configured : resolve(configured)) : join(dataDir, "ca.db");
       if (path !== ":memory:") mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
