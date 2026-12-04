@@ -146,7 +146,7 @@ export function createProviderCoreRuntime(input: {
         const result = api.ToolResultPart.make({
           id: message.toolCallId ?? "unknown-tool-call",
           name: message.toolName ?? "unknown-tool",
-          result: content.map((part) => (part as { text?: string }).text ?? "").join("\\n"),
+          result: content.map((part) => (part as { text?: string }).text ?? "").join("\n"),
           resultType: message.isError ? "error" : "text",
         });
         return api.Message.make({ role: "tool", content: [result] });
