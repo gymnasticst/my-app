@@ -307,7 +307,7 @@ test("user shell command respects bash permissions and records a denied tool par
     directory: project.directory,
     store,
     snapshots: new SnapshotStore(store, join(project.home, "snapshots")),
-    providers: new ProviderRegistry(config, {}),
+    providerCore: createMockProviderCore(),
   });
 
   const result = await runtime.runShellCommand({
