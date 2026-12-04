@@ -3,6 +3,7 @@ import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { createServer } from "node:http";
 import test from "node:test";
 
 function shellQuote(value: string): string {
@@ -13,7 +14,7 @@ function delay(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-test("TUI receives typing, bracketed paste and shortcuts through a real PTY", { timeout: 30_000 }, async (t) => {
+test("TUI receives typing, bracketed paste and shortcuts through a real PTY", { timeout: 45_000 }, async (t) => {
   const probe = spawnSync("script", ["--version"], { encoding: "utf8" });
   if (probe.status !== 0 || !/util-linux/i.test((probe.stdout ?? "") + (probe.stderr ?? ""))) {
     t.skip("requires util-linux script(1) for a real pseudo-terminal");
@@ -23,6 +24,20 @@ test("TUI receives typing, bracketed paste and shortcuts through a real PTY", { 
   const home = mkdtempSync(join(tmpdir(), "codeagent-tui-pty-home-"));
   const project = mkdtempSync(join(tmpdir(), "codeagent-tui-pty-project-"));
   const debugLogPath = join(home, "debug.log");
+  let receivedCustomCredential = false;
+  const customServer = createServer((request, response) => {
+    if (request.url !== "/v1/models") {
+      response.writeHead(404).end();
+      return;
+    }
+    receivedCustomCredential = request.headers.authorization === "Bearer private-test-key";
+    response.writeHead(200, { "content-type": "application/json" });
+    response.end(JSON.stringify({ data: [{ id: "custom-chat-model" }] }));
+  });
+  await new Promise<void>((resolve) => customServer.listen(0, "127.0.0.1", resolve));
+  const address = customServer.address();
+  assert.ok(address && typeof address === "object");
+  const customBaseURL = "http://127.0.0.1:" + address.port + "/v1";
   const entry = join(process.cwd(), "dist/index.js");
   const command = [
     "stty cols 120 rows 40",
@@ -220,12 +235,21 @@ test("TUI receives typing, bracketed paste and shortcuts through a real PTY", { 
       } catch { return false; }
     }), "custom provider name input", 5_000);
     child.stdin.write("\t");
-    child.stdin.write("http://127.0.0.1:1234/v1");
+    child.stdin.write(customBaseURL);
     await waitForTrace((trace) => trace.includes('"field":"Base URL (OpenAI-compatible /v1)"'), "custom provider base URL input", 5_000);
     child.stdin.write("\t");
     child.stdin.write("private-test-key");
     await waitForTrace((trace) => trace.includes('"field":"API key"'), "custom provider API key input", 5_000);
     assert.equal(output.includes("private-test-key"), false, "custom provider credentials must not be echoed");
+    child.stdin.write("\r");
+    await waitForTrace((trace) => trace.includes('"dialog-host-state","kind":"models"'), "custom provider model picker after successful registration", 10_000);
+    await waitForOutput(() => output.includes("custom-chat-model"), "discovered custom provider model is selectable", 5_000);
+    assert.equal(receivedCustomCredential, true, "custom provider discovery must send the entered credential");
+    const providerConfigPath = join(home, ".config", "ca", "ca.json");
+    const providerConfig = JSON.parse(readFileSync(providerConfigPath, "utf8")) as { provider?: Record<string, { options?: { baseURL?: string; apiKey?: string } }> };
+    assert.equal(providerConfig.provider?.["my-gateway"]?.options?.baseURL, customBaseURL);
+    assert.equal(providerConfig.provider?.["my-gateway"]?.options?.apiKey, undefined);
+    assert.equal(JSON.stringify(providerConfig).includes("private-test-key"), false);
     child.stdin.write("\x1b");
 
     child.stdin.write("\x03");
@@ -239,6 +263,7 @@ test("TUI receives typing, bracketed paste and shortcuts through a real PTY", { 
       child.kill("SIGTERM");
       await Promise.race([new Promise<void>((resolve) => child.once("exit", () => resolve())), delay(2_000)]);
     }
+    await new Promise<void>((resolve) => customServer.close(() => resolve()));
     rmSync(project, { recursive: true, force: true });
     rmSync(home, { recursive: true, force: true });
   }
