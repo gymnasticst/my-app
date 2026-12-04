@@ -30,6 +30,7 @@ export const ModelConfigSchema = z.looseObject({
   topP: z.number().min(0).max(1).optional(),
   maxTokens: z.number().int().positive().optional(),
   toolCall: z.boolean().optional(),
+  package: z.string().optional(),
   limit: z
     .looseObject({
       context: z.number().int().positive().optional(),
@@ -43,6 +44,7 @@ export type ModelConfig = z.infer<typeof ModelConfigSchema>;
 export const ProviderConfigSchema = z.looseObject({
   name: z.string().optional(),
   api: z.enum(["openai", "anthropic"]).optional(),
+  package: z.string().optional(),
   options: z
     .looseObject({
       baseURL: z.string().optional(),
