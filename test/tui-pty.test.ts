@@ -201,6 +201,9 @@ test("TUI receives typing, bracketed paste and shortcuts through a real PTY", { 
     child.stdin.write("\x03");
     await waitForOutput(() => child.exitCode !== null || child.signalCode !== null, "clean TUI exit", 5_000);
     assert.equal(child.exitCode, 0, "TUI should exit cleanly after Ctrl+C");
+    const settingsPath = join(home, ".config", "ca", "settings.json");
+    assert.equal(existsSync(settingsPath), true, "settings action must persist to the internal settings file");
+    assert.equal(typeof JSON.parse(readFileSync(settingsPath, "utf8")).theme, "string", "selected theme must survive restart");
   } finally {
     if (child.exitCode === null && child.signalCode === null) {
       child.kill("SIGTERM");
