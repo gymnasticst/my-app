@@ -8,7 +8,7 @@
  */
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdir, rm, stat } from "node:fs/promises";
+import { mkdir, rm, stat, writeFile } from "node:fs/promises";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
@@ -75,10 +75,23 @@ const cacheDirectory = () =>
 const directory = (install: string) =>
   join(cacheDirectory(), createHash("sha256").update(install).digest("hex").slice(0, 20));
 
-// Resolve with Node's ESM conditions. The upstream @opencode/ai package exports
-// TypeScript entrypoints for "import" and intentionally has no CommonJS "require" export.
-const resolveSync = (specifier: string, root: string) =>
-  fileURLToPath(import.meta.resolve(specifier, pathToFileURL(join(root, "package.json")).href));
+// Resolve from the cache prefix with Node's ESM conditions. The upstream @opencode/ai
+// package exports TypeScript entrypoints for "import" and intentionally has no CommonJS export.
+const resolveFromCache = async (specifier: string, root: string): Promise<string> => {
+  await mkdir(root, { recursive: true });
+  const resolverPath = join(root, ".codeagent-resolver.mjs");
+  await writeFile(
+    resolverPath,
+    "export const resolve = (specifier) => import.meta.resolve(specifier);\\n",
+    { flag: "wx" },
+  ).catch((cause) => {
+    if ((cause as NodeJS.ErrnoException).code !== "EEXIST") throw cause;
+  });
+  const resolver = await import(pathToFileURL(resolverPath).href) as {
+    resolve(specifier: string): string;
+  };
+  return fileURLToPath(resolver.resolve(specifier));
+};
 
 /**
  * npm writes node_modules incrementally, so two CodeAgent processes must not
@@ -108,8 +121,15 @@ const acquireInstallLock = async (root: string): Promise<() => Promise<void>> =>
 };
 
 const resolve = (specifier: string, root: string) =>
-  Effect.try({
-    try: () => resolveSync(specifier, root),
+  Effect.tryPromise({
+    try: async () => {
+      const release = await acquireInstallLock(root);
+      try {
+        return await resolveFromCache(specifier, root);
+      } finally {
+        await release();
+      }
+    },
     catch: (cause) => new ResolveFailedError({
       package: specifier,
       directory: root,
@@ -128,7 +148,7 @@ const add = (specifier: string): Effect.Effect<Package, InstallFailedError> =>
         const release = await acquireInstallLock(root);
         try {
           try {
-            resolveSync(specifier, root);
+            await resolveFromCache(specifier, root);
             return { directory: root, name: parsed.name, specifier: parsed.install };
           } catch {
             // A previous interrupted npm process may have left a partial prefix.
@@ -154,7 +174,7 @@ const add = (specifier: string): Effect.Effect<Package, InstallFailedError> =>
               windowsHide: true,
               shell: process.platform === "win32",
             });
-            resolveSync(specifier, root);
+            await resolveFromCache(specifier, root);
             return { directory: root, name: parsed.name, specifier: parsed.install };
           } catch (cause) {
             const detail = cause instanceof Error ? cause.message : String(cause);
