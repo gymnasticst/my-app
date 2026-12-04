@@ -1,7 +1,7 @@
 /** @jsxImportSource @opentui/solid */
 import { RGBA, TextAttributes } from "@opentui/core";
 import { useRenderer, useTerminalDimensions } from "@opentui/solid";
-import { Show, type JSX, type ParentProps } from "solid-js";
+import { Show, type ParentProps } from "solid-js";
 import { useDialog } from "../context/dialog.js";
 
 export type DialogSize = "medium" | "large" | "xlarge";
@@ -20,7 +20,6 @@ export function Dialog(props: ParentProps<{
   width?: number;
   height?: number;
   backgroundColor: string;
-  borderColor?: string;
   onClose: () => void;
 }>) {
   const dimensions = useTerminalDimensions();
