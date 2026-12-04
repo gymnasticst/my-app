@@ -297,7 +297,6 @@ export function registerTuiKeyboard(deps: TuiKeyboardDependencies): void {
       return;
     }
     if (matches("app.exit")) {
-      recordTuiTestState("app-exit-key", { key: key.name, ctrl: Boolean(key.ctrl), typed });
       consume("app.exit");
       if (busy()) {
         cancelRun();
