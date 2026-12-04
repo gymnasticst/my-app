@@ -8,10 +8,11 @@
  */
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdir } from "node:fs/promises";
+import { mkdir, rm, stat } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
 import { promisify } from "node:util";
 import { Context, Effect, Layer, Schema } from "effect";
 
@@ -77,6 +78,39 @@ const directory = (install: string) =>
 const resolveSync = (specifier: string, root: string) =>
   createRequire(join(root, "package.json")).resolve(specifier);
 
+/**
+ * npm writes node_modules incrementally, so two CodeAgent processes must not
+ * install into the same cache prefix at once. The lock is cross-process and
+ * stale locks are reclaimed only after the npm command's maximum runtime.
+ */
+const acquireInstallLock = async (specifier: string, root: string): Promise<(() => Promise<void>) | undefined> => {
+  const lock = `${root}.install-lock`;
+  const deadline = Date.now() + 190_000;
+  await mkdir(dirname(root), { recursive: true });
+
+  for (;;) {
+    try {
+      await mkdir(lock);
+      return async () => rm(lock, { recursive: true, force: true });
+    } catch (cause) {
+      if ((cause as NodeJS.ErrnoException).code !== "EEXIST") throw cause;
+      try {
+        resolveSync(specifier, root);
+        return undefined;
+      } catch {
+        // The lock owner has not finished publishing a resolvable package yet.
+      }
+      const info = await stat(lock).catch(() => undefined);
+      if (info && Date.now() - info.mtimeMs > 240_000) {
+        await rm(lock, { recursive: true, force: true });
+        continue;
+      }
+      if (Date.now() >= deadline) throw new Error(`Timed out waiting for another process to install ${specifier}`);
+      await sleep(100);
+    }
+  }
+};
+
 const resolve = (specifier: string, root: string) =>
   Effect.try({
     try: () => resolveSync(specifier, root),
@@ -101,31 +135,44 @@ const add = (specifier: string): Effect.Effect<Package, InstallFailedError> =>
       const pending = installs.get(root);
       if (pending) return pending;
       const task = (async () => {
-        await mkdir(root, { recursive: true });
-        const command = process.platform === "win32" ? "npm.cmd" : "npm";
-        const args = [
-          "install",
-          "--prefix", root,
-          "--no-save",
-          "--no-package-lock",
-          "--no-audit",
-          "--no-fund",
-          "--prefer-offline",
-          ...(process.env.CODEAGENT_ALLOW_PROVIDER_INSTALL_SCRIPTS === "1" ? [] : ["--ignore-scripts"]),
-          parsed.install,
-        ];
+        const release = await acquireInstallLock(specifier, root);
+        if (!release) return { directory: root, name: parsed.name, specifier: parsed.install };
         try {
-          await exec(command, args, {
-            timeout: 180_000,
-            maxBuffer: 16 * 1024 * 1024,
-            windowsHide: true,
-            shell: process.platform === "win32",
-          });
-          resolveSync(specifier, root);
-          return { directory: root, name: parsed.name, specifier: parsed.install };
-        } catch (cause) {
-          const detail = cause instanceof Error ? cause.message : String(cause);
-          throw new Error(detail);
+          try {
+            resolveSync(specifier, root);
+            return { directory: root, name: parsed.name, specifier: parsed.install };
+          } catch {
+            // A previous interrupted npm process may have left a partial prefix.
+          }
+          await mkdir(root, { recursive: true });
+          await rm(join(root, "node_modules"), { recursive: true, force: true });
+          const command = process.platform === "win32" ? "npm.cmd" : "npm";
+          const args = [
+            "install",
+            "--prefix", root,
+            "--no-save",
+            "--no-package-lock",
+            "--no-audit",
+            "--no-fund",
+            "--prefer-offline",
+            ...(process.env.CODEAGENT_ALLOW_PROVIDER_INSTALL_SCRIPTS === "1" ? [] : ["--ignore-scripts"]),
+            parsed.install,
+          ];
+          try {
+            await exec(command, args, {
+              timeout: 180_000,
+              maxBuffer: 16 * 1024 * 1024,
+              windowsHide: true,
+              shell: process.platform === "win32",
+            });
+            resolveSync(specifier, root);
+            return { directory: root, name: parsed.name, specifier: parsed.install };
+          } catch (cause) {
+            const detail = cause instanceof Error ? cause.message : String(cause);
+            throw new Error(detail);
+          }
+        } finally {
+          await release();
         }
       })();
       installs.set(root, task);
