@@ -2,6 +2,7 @@ import { Effect, ManagedRuntime, Stream } from "effect";
 import type { Config } from "../config/schema.js";
 import * as Model from "#codeagent-core/model";
 import { Provider as ProviderSchema } from "#codeagent-schema/provider";
+import { Integration as IntegrationSchema } from "#codeagent-schema/integration";
 import * as IntegrationRuntime from "#codeagent-core/integration-runtime";
 import * as CredentialStore from "#codeagent-core/credential-store";
 import * as ModelRuntime from "#codeagent-core/model-runtime";
@@ -44,12 +45,20 @@ export interface ProviderCoreStreamInput {
   onEvent(event: unknown): void;
 }
 
+export type ProviderCoreIntegrationRegistration = Parameters<IntegrationRuntime.Interface["register"]>[0];
+
 export interface ProviderCoreRuntime {
   listModels(providerID?: string): Promise<ProviderCoreModel[]>;
   hasModel(modelRef: string): Promise<boolean>;
   resolveModel(modelRef: string): Promise<ProviderCoreModel>;
   disconnect(providerID: string): Promise<boolean>;
   listIntegrations(): Promise<ProviderCoreIntegration[]>;
+  /** Register provider-owned integration methods and OAuth implementations in the shared runtime. */
+  registerIntegration(input: ProviderCoreIntegrationRegistration): Promise<void>;
+  startOAuth(providerID: string, methodID: string): Promise<IntegrationSchema.Attempt>;
+  oauthStatus(providerID: string, attemptID: string): Promise<IntegrationSchema.AttemptStatus>;
+  completeOAuth(providerID: string, attemptID: string, code?: string): Promise<void>;
+  cancelOAuth(providerID: string, attemptID: string): Promise<void>;
   /** Refresh an empty provider catalog using its active Provider Core credential. */
   discoverModels(providerID: string): Promise<ProviderCoreModel[]>;
   stream(input: ProviderCoreStreamInput): Promise<void>;
@@ -198,6 +207,39 @@ export function createProviderCoreRuntime(input: {
         connections: integration.connections,
       }));
     })),
+    registerIntegration: (registration) => run(Effect.gen(function* () {
+      const integrations = yield* IntegrationRuntime.Service;
+      yield* integrations.register(registration);
+    })).then(() => undefined),
+    startOAuth: (providerID, methodID) => run(Effect.gen(function* () {
+      const integrations = yield* IntegrationRuntime.Service;
+      return yield* integrations.oauth.connect({
+        integrationID: IntegrationRuntime.ID.make(providerID),
+        methodID: IntegrationRuntime.MethodID.make(methodID),
+      });
+    })),
+    oauthStatus: (providerID, attemptID) => run(Effect.gen(function* () {
+      const integrations = yield* IntegrationRuntime.Service;
+      return yield* integrations.oauth.status({
+        integrationID: IntegrationRuntime.ID.make(providerID),
+        attemptID: IntegrationSchema.AttemptID.make(attemptID),
+      });
+    })),
+    completeOAuth: (providerID, attemptID, code) => run(Effect.gen(function* () {
+      const integrations = yield* IntegrationRuntime.Service;
+      yield* integrations.oauth.complete({
+        integrationID: IntegrationRuntime.ID.make(providerID),
+        attemptID: IntegrationSchema.AttemptID.make(attemptID),
+        ...(code === undefined ? {} : { code }),
+      });
+    })).then(() => undefined),
+    cancelOAuth: (providerID, attemptID) => run(Effect.gen(function* () {
+      const integrations = yield* IntegrationRuntime.Service;
+      yield* integrations.oauth.cancel({
+        integrationID: IntegrationRuntime.ID.make(providerID),
+        attemptID: IntegrationSchema.AttemptID.make(attemptID),
+      });
+    })).then(() => undefined),
     discoverModels: async (providerID) => {
       const key = await run(Effect.gen(function* () {
         const integrations = yield* IntegrationRuntime.Service;
