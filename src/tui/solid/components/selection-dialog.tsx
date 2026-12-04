@@ -84,12 +84,6 @@ export function SelectionDialog(props: {
   useKeyboard((key) => {
     const state = dialog.dialog;
     if (!state) return;
-    if (key.name === "escape") {
-      key.preventDefault();
-      key.stopPropagation();
-      dialog.pop();
-      return;
-    }
     if (key.name === "up" || key.name === "down") {
       key.preventDefault();
       key.stopPropagation();
