@@ -1,5 +1,5 @@
 import type { Config } from "../config/schema.js";
-import type { ProviderConfig as ProviderCoreConfig } from "../../../packages/core/src/provider-config.js";
+import type { Input as ProviderCoreConfigInput } from "../../../packages/core/src/provider-config.js";
 
 const BUILTIN: Readonly<Record<string, {
   readonly api: "openai" | "anthropic";
@@ -36,7 +36,7 @@ function splitModelRef(ref: string, providerIDs: readonly string[]) {
  * This is a one-way configuration translation, not a provider/runtime fallback.
  * Secrets are deliberately excluded: credentials belong to IntegrationRuntime.
  */
-export function toProviderCoreConfig(config: Config, modelRef: string): ProviderCoreConfig.Input {
+export function toProviderCoreConfig(config: Config, modelRef: string): ProviderCoreConfigInput {
   const providerIDs = [...new Set([...Object.keys(BUILTIN), ...Object.keys(config.provider ?? {})])];
   const selected = splitModelRef(modelRef, providerIDs);
   if (!providerIDs.includes(selected.providerID)) providerIDs.push(selected.providerID);
