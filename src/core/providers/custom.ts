@@ -139,13 +139,39 @@ export async function registerCustomProviderCore(
     options: { baseURL },
     models: Object.fromEntries(models.map((model) => [model, {}])),
   };
-  config.provider = { ...(config.provider ?? {}), [id]: provider };
-  writeGlobalConfig({ ...global, provider: { ...globalProviders, [id]: provider } });
-  await runtime.listIntegrations();
-  await runtime.saveKey(id, apiKey);
-  const available = await runtime.listModels(id);
-  if (!models.every((model) => available.some((entry) => entry.id === model))) {
-    throw new CodeAgentError("PROVIDER", `Provider ${name} was saved but Provider Core could not load its model catalog.`);
+  const previousProviders = config.provider;
+  config.provider = { ...(previousProviders ?? {}), [id]: provider };
+
+  let credentialID: string | undefined;
+  let previousCredentialIDs = new Set<string>();
+  try {
+    // Refresh the managed layer with the candidate endpoint before saving it.
+    // Snapshot existing credentials so rollback never removes a pre-existing key.
+    const before = await runtime.listIntegrations();
+    previousCredentialIDs = new Set(
+      before.find((integration) => integration.id === id)?.connections
+        .filter((connection) => connection.type === "credential")
+        .map((connection) => connection.id) ?? [],
+    );
+    const storedIntegrations = await runtime.listIntegrations();
+    if (!storedIntegrations.some((integration) => integration.id === id)) {
+      throw new CodeAgentError("PROVIDER", `Provider Core did not register custom provider ${id}.`);
+    }
+    credentialID = await runtime.saveKey(id, apiKey);
+    const available = await runtime.listModels(id);
+    if (!models.every((model) => available.some((entry) => entry.id === model))) {
+      throw new CodeAgentError("PROVIDER", `Provider ${name} was not accepted by Provider Core's model catalog.`);
+    }
+
+    // Persist only after Provider Core has accepted the provider, credential and catalog.
+    writeGlobalConfig({ ...global, provider: { ...globalProviders, [id]: provider } });
+    return { id, name, baseURL };
+  } catch (cause) {
+    config.provider = previousProviders;
+    if (credentialID && !previousCredentialIDs.has(credentialID)) {
+      await runtime.removeCredential(credentialID).catch(() => undefined);
+    }
+    await runtime.listIntegrations().catch(() => undefined);
+    throw cause;
   }
-  return { id, name, baseURL };
 }

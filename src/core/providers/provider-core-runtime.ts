@@ -45,7 +45,7 @@ export interface ProviderCoreRuntime {
   listIntegrations(): Promise<ProviderCoreIntegration[]>;
   stream(input: ProviderCoreStreamInput): Promise<void>;
   streamProvider(input: ProviderCoreProviderStreamInput): Promise<void>;
-  saveKey(providerID: string, key: string, label?: string): Promise<void>;
+  saveKey(providerID: string, key: string, label?: string): Promise<string>;
   activateCredential(credentialID: string): Promise<void>;
   removeCredential(credentialID: string): Promise<void>;
   close(): Promise<void>;
@@ -244,14 +244,15 @@ export function createProviderCoreRuntime(input: {
       const active = yield* integrations.connection.active(integrationID);
       if (active) {
         const credential = yield* integrations.connection.resolve(active);
-        if (credential?.type === "key" && credential.key === key.trim()) return;
+        if (credential?.type === "key" && credential.key === key.trim()) return active.id;
       }
-      yield* integrations.connection.key({
+      const stored = yield* integrations.connection.key({
         integrationID,
         key,
         ...(label ? { label } : {}),
       });
-    })).then(() => undefined),
+      return stored.id;
+    })),
     activateCredential: (credentialID) => run(Effect.gen(function* () {
       const integrations = yield* IntegrationRuntime.Service;
       yield* integrations.connection.activate(
