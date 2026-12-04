@@ -97,7 +97,7 @@ test("slash /goal sets, pauses, resumes, completes and clears a persisted sessio
   handler("/goal Implement a reliable provider setup");
   assert.equal(stored?.status, "active");
   assert.equal(view?.objective, "Implement a reliable provider setup");
-  handler("/goal pause");
+  handler("/goal pause with trailing text");
   assert.equal(stored?.status, "paused");
   handler("/goal resume");
   assert.equal(stored?.status, "active");
