@@ -5,6 +5,7 @@ import { jsx, jsxs } from "@opentui/solid/jsx-runtime";
 import { getTheme } from "../src/tui/themes.js";
 import { CompletionList } from "../src/tui/solid/components/completion-list.js";
 import { Dialog, DialogLayout } from "../src/tui/solid/ui/dialog.js";
+import { DialogSelect } from "../src/tui/solid/ui/dialog-select.js";
 import { StatusBar } from "../src/tui/solid/components/status-bar.js";
 import { TranscriptViewport } from "../src/tui/solid/components/transcript-viewport.js";
 import { SessionInfoSidebar } from "../src/tui/solid/components/session-info-sidebar.js";
@@ -30,7 +31,19 @@ test("Solid TUI presentation components mount in the OpenTUI renderer", async ()
             accentColor: colors.accent,
             mutedColor: colors.dim,
             onClose: () => undefined,
-            children: jsx("text", { fg: colors.text, children: "••••••••••••••••••••••••▌" }),
+            children: jsx(DialogSelect, {
+              options: [
+                { value: "openai/gpt-4.1", label: "GPT-4.1", hint: "OpenAI" },
+                { value: "anthropic/claude-sonnet", label: "Claude Sonnet", hint: "Anthropic" },
+              ],
+              query: "",
+              selectedIndex: 0,
+              height: 4,
+              colors,
+              onQueryChange: () => undefined,
+              onIndexChange: () => undefined,
+              onSelect: () => undefined,
+            }),
           }),
         }),
         jsx(CompletionList, {
