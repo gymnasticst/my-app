@@ -252,8 +252,7 @@ test("TUI receives typing, bracketed paste and shortcuts through a real PTY", { 
     assert.equal(JSON.stringify(providerConfig).includes("private-test-key"), false);
     child.stdin.write("\x1b");
 
-    // The provider/model modal path is covered above; terminate the PTY process
-    // explicitly because focus restoration after closing the model picker is tracked separately.
+    // All interaction assertions are complete; terminate the PTY process explicitly.
     child.kill("SIGTERM");
     await waitForOutput(() => child.exitCode !== null || child.signalCode !== null, "TUI process termination", 5_000);
     const settingsPath = join(home, ".config", "ca", "settings.json");
