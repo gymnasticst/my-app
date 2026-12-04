@@ -4,7 +4,7 @@ import { bool, flag, type Args } from "../args.js";
 import { table, ui } from "../format.js";
 import { appPaths, ensureDir } from "../../util/paths.js";
 import { loadConfig } from "../../core/config/loader.js";
-import { ProviderRegistry } from "../../core/providers/registry.js";
+import { createProviderCoreRuntime } from "../../core/providers/provider-core-runtime.js";
 import { SessionStore } from "../../core/session/db.js";
 import { checkAuthFilePermissions, authFilePath } from "../../core/auth/store.js";
 import { getGitInfo } from "../../util/git.js";
@@ -80,28 +80,32 @@ export async function doctorCommand(args: Args): Promise<number> {
   }
 
   if (loaded) {
-    const registry = new ProviderRegistry(loaded.config);
-    const infos = registry.info();
-    const withKeys = infos.filter((info) => info.configured);
-    checks.push({
-      name: "providers",
-      status: withKeys.length ? "ok" : "warn",
-      detail: withKeys.length ? withKeys.map((info) => info.id).join(", ") : "no credentials found",
-      hint: withKeys.length ? undefined : "Run `ca auth login <provider>` or export OPENAI_API_KEY.",
-    });
-    if (loaded.config.model) {
-      try {
-        const model = registry.resolveModel();
-        checks.push({
-          name: "model",
-          status: "ok",
-          detail: `${model.ref} (context ${model.contextLimit})`,
-        });
-      } catch (error) {
-        checks.push({ name: "model", status: "warn", detail: error instanceof Error ? error.message : String(error) });
+    const providerCore = createProviderCoreRuntime({ config: loaded.config, directory });
+    try {
+      const integrations = await providerCore.listIntegrations();
+      const connected = integrations.filter((integration) => integration.connections.length > 0);
+      checks.push({
+        name: "providers",
+        status: connected.length ? "ok" : "warn",
+        detail: connected.length ? connected.map((integration) => integration.id).join(", ") : "no credentials found",
+        hint: connected.length ? undefined : "Run `ca auth login <provider>` or export OPENAI_API_KEY.",
+      });
+      if (loaded.config.model) {
+        try {
+          const model = await providerCore.resolveModel(loaded.config.model);
+          checks.push({
+            name: "model",
+            status: "ok",
+            detail: `${model.ref} (context ${model.context})`,
+          });
+        } catch (error) {
+          checks.push({ name: "model", status: "warn", detail: error instanceof Error ? error.message : String(error) });
+        }
+      } else {
+        checks.push({ name: "model", status: "warn", detail: "no model configured", hint: "ca config set model anthropic/claude-sonnet-4-5" });
       }
-    } else {
-      checks.push({ name: "model", status: "warn", detail: "no model configured", hint: "ca config set model openai/gpt-4o" });
+    } finally {
+      await providerCore.close();
     }
     const mcpCount = Object.keys(loaded.config.mcp ?? {}).length;
     checks.push({ name: "mcp", status: "ok", detail: mcpCount ? `${mcpCount} server(s) configured` : "none configured" });
