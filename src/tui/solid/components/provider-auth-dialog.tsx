@@ -48,14 +48,10 @@ export function ProviderAuthDialog(props: {
   });
 
   useKeyboard((key) => {
-    if (key.eventType === "release") return;
+    if (key.eventType === "release" || key.name === "escape") return;
     key.preventDefault();
     key.stopPropagation();
 
-    if (key.name === "escape") {
-      cancel();
-      return;
-    }
     if (saving()) return;
     if (key.name === "backspace") {
       const currentLength = props.secret.length;
@@ -209,10 +205,9 @@ export function CustomProviderDialog(props: {
   });
 
   useKeyboard((key) => {
-    if (key.eventType === "release") return;
+    if (key.eventType === "release" || key.name === "escape") return;
     key.preventDefault();
     key.stopPropagation();
-    if (key.name === "escape") return cancel();
     if (saving()) return;
     if (key.name === "tab" || key.name === "down") {
       setField((current) => (current + (key.shift ? 2 : 1)) % 3);
