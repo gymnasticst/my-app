@@ -4,7 +4,7 @@ import { testRender } from "@opentui/solid";
 import { jsx, jsxs } from "@opentui/solid/jsx-runtime";
 import { getTheme } from "../src/tui/themes.js";
 import { CompletionList } from "../src/tui/solid/components/completion-list.js";
-import { Dialog, DialogLayout } from "../src/tui/solid/components/dialog.js";
+import { Dialog, DialogLayout } from "../src/tui/solid/ui/dialog.js";
 import { StatusBar } from "../src/tui/solid/components/status-bar.js";
 import { TranscriptViewport } from "../src/tui/solid/components/transcript-viewport.js";
 import { SessionInfoSidebar } from "../src/tui/solid/components/session-info-sidebar.js";
