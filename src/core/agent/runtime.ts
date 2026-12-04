@@ -403,7 +403,10 @@ export class AgentRuntime {
       for await (const event of model.providerInstance.stream(request)) onEvent(event);
       return;
     }
-    const legacyCredential = getStoredCredential(model.provider);
+    // The legacy config permits inline API keys; Provider Core deliberately keeps
+    // secrets out of provider settings, so migrate that value into its credential store.
+    const legacyCredential = getStoredCredential(model.provider)
+      ?? this.config.provider?.[model.provider]?.options?.apiKey?.trim();
     if (legacyCredential) await this.providerCore.saveKey(model.provider, legacyCredential);
     const { model: _resolved, ...providerRequest } = request;
     await this.providerCore.streamProvider({
