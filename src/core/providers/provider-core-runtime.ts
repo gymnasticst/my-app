@@ -206,7 +206,7 @@ export function createProviderCoreRuntime(input: {
         const credential = yield* integrations.connection.resolve(active);
         return credential?.type === "key" ? credential.key : undefined;
       }));
-      if (providerID !== "anthropic" && !key) {
+      if (!["anthropic", "ollama", "lmstudio"].includes(providerID) && !key) {
         throw new Error("No active API-key credential is available for " + providerID + ".");
       }
       await discoverConfiguredProviderModels(input.config, providerID, key ?? "");
