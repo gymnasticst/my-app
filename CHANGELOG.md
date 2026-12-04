@@ -1,5 +1,27 @@
 # Changelog
 
+## [0.26.0] - 2026-12-04
+
+### Changed
+- Made Provider Core the production source for Solid TUI provider authentication, model selection, prompt model validation, disconnect and AgentRuntime model resolution/streaming.
+- Removed ProviderRegistry from the Solid TUI presentation contract and bootstrap; the production TUI no longer receives or constructs the legacy provider registry.
+- Migrated legacy auth.json credentials into Integration Runtime during AgentRuntime startup, then removed successfully migrated entries from the legacy store.
+- Routed `ca auth` and `ca models` through Provider Core integration and model catalogs.
+- Made custom provider registration transactional: persist configuration only after Provider Core accepts the integration, credential and model catalog; roll back failed registration without deleting pre-existing credentials.
+
+### Fixed
+- Preserved model context/output limits, tool support, image attachment capability and configured reasoning metadata when adapting Provider Core models into AgentRuntime.
+- Corrected active-connection credential reuse and ESM package resolution for the pinned OpenCode AI runtime.
+
+### Verification
+- GitHub Actions CI passed on the versioned main commit: typecheck, full test suite, build, installer syntax, public archive installation and user-local uninstall.
+- Release qualification reruns the complete verification pipeline before publishing this version.
+
+### Remaining
+- OAuth authorization, callback, refresh and revoke flows are not complete; custom-provider discovery and models.dev catalog parity remain partial.
+- The OpenCode SessionRunner lifecycle is not fully ported: complete stream event semantics, tool input streaming, retry, compaction, context pruning, cancellation and session drain still require implementation.
+- TUI route/dialog/composer parity and the remaining server/provider API migration are incomplete. This release is a Provider Core production migration milestone, not a claim of full OpenCode parity.
+
 ## [0.25.0] - 2026-12-04
 
 ### Changed
