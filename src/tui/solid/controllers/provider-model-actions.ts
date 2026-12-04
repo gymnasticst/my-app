@@ -242,6 +242,7 @@ export function createProviderCoreTuiProviderModelActions(options: {
   };
 
   const selectProvider = (providerID: string) => {
+    recordTuiTestState("provider-core-select", { providerID });
     if (providerID === "__add_custom_provider__") {
       options.dialogs.close();
       options.dialogs.open({ kind: "providerAdd", query: "", index: 0 }, []);
@@ -249,6 +250,11 @@ export function createProviderCoreTuiProviderModelActions(options: {
     }
     const request = ++requestID;
     void integrations().then((items) => {
+      recordTuiTestState("provider-core-integrations", {
+        providerID,
+        ids: items.map((item) => item.id),
+        connections: items.find((item) => item.id === providerID)?.connections.length ?? -1,
+      });
       if (request !== requestID) return;
       const provider = items.find((item) => item.id === providerID);
       if (!provider) {
@@ -265,7 +271,10 @@ export function createProviderCoreTuiProviderModelActions(options: {
         return;
       }
       openProviderModels(providerID);
-    }).catch((cause) => options.setError(cause instanceof Error ? cause.message : String(cause)));
+    }).catch((cause) => {
+      recordTuiTestState("provider-core-integration-error", { providerID, error: cause instanceof Error ? cause.message : String(cause) });
+      options.setError(cause instanceof Error ? cause.message : String(cause));
+    });
   };
 
   const apply = (value: string, persist: boolean) => {
