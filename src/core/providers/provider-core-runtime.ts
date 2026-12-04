@@ -242,7 +242,7 @@ export function createProviderCoreRuntime(input: {
       const integrations = yield* IntegrationRuntime.Service;
       const integrationID = IntegrationRuntime.ID.make(providerID);
       const active = yield* integrations.connection.active(integrationID);
-      if (active) {
+      if (active?.type === "credential") {
         const credential = yield* integrations.connection.resolve(active);
         if (credential?.type === "key" && credential.key === key.trim()) return active.id;
       }
