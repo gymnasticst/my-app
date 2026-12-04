@@ -9,8 +9,8 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, parse, resolve } from "node:path";
 import { Effect, Schema } from "effect";
 import { Config as ConfigSchema } from "../../schema/src/config.js";
-import { parseJsonc } from "#codeagent-app/util/jsonc";
-import { appPaths } from "#codeagent-app/util/paths";
+import { parseJsonc } from "../../../src/util/jsonc.js";
+import { appPaths } from "../../../src/util/paths.js";
 
 export class ConfigLoadError extends Schema.TaggedError<ConfigLoadError>()(
   "ConfigRuntime.ConfigLoadError",
