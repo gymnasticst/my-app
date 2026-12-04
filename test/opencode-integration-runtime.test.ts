@@ -277,3 +277,69 @@ test("integration runtime submits pasted redirects for automatic OAuth attempts"
     yield* integrations.oauth.cancel({ integrationID, attemptID: attempt.attemptID });
   }).pipe(Effect.provide(IntegrationRuntime.live({ path }))));
 });
+
+test("OAuth credentials survive a runtime restart and refresh before the next provider request", async (t) => {
+  const directory = mkdtempSync(join(tmpdir(), "codeagent-oauth-restart-"));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const path = join(directory, "ca.db");
+  const methodID = IntegrationMethodID.make("restart-login");
+
+  await Effect.runPromise(Effect.gen(function* () {
+    const integrations = yield* IntegrationRuntime.Service;
+    const method = { id: methodID, type: "oauth" as const, label: "Restart login" };
+    yield* integrations.register({
+      id: integrationID,
+      name: "OpenAI",
+      methods: [method],
+      implementations: [{
+        integrationID,
+        method,
+        authorize: () => Effect.succeed({
+          mode: "code" as const,
+          url: "https://auth.example.test/authorize",
+          instructions: "Enter the authorization code",
+          callback: (code: string) => Effect.succeed(CredentialSchema.OAuth.make({
+            type: "oauth",
+            methodID,
+            access: "initial-" + code,
+            refresh: "persistent-refresh-token",
+            expires: 0,
+          })),
+        }),
+      }],
+    });
+    const attempt = yield* integrations.oauth.connect({ integrationID, methodID });
+    yield* integrations.oauth.complete({ integrationID, attemptID: attempt.attemptID, code: "restart" });
+  }).pipe(Effect.provide(IntegrationRuntime.live({ path }))));
+
+  const restored = await Effect.runPromise(Effect.gen(function* () {
+    const integrations = yield* IntegrationRuntime.Service;
+    const method = { id: methodID, type: "oauth" as const, label: "Restart login" };
+    yield* integrations.register({
+      id: integrationID,
+      name: "OpenAI",
+      methods: [method],
+      implementations: [{
+        integrationID,
+        method,
+        authorize: () => Effect.fail(new Error("Authorization should not run during restore")),
+        refresh: (credential) => Effect.succeed(CredentialSchema.OAuth.make({
+          ...credential,
+          access: "refreshed-after-restart",
+          expires: Date.now() + 60 * 60 * 1000,
+        })),
+      }],
+    });
+    const active = yield* integrations.connection.active(integrationID);
+    const credential = active ? yield* integrations.connection.resolve(active) : undefined;
+    return { active, credential };
+  }).pipe(Effect.provide(IntegrationRuntime.live({ path }))));
+
+  assert.equal(restored.active?.type, "credential");
+  assert.equal(restored.credential?.type, "oauth");
+  if (restored.credential?.type === "oauth") {
+    assert.equal(restored.credential.access, "refreshed-after-restart");
+    assert.equal(restored.credential.refresh, "persistent-refresh-token");
+    assert.ok(restored.credential.expires > Date.now());
+  }
+});
