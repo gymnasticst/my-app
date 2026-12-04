@@ -9,7 +9,7 @@ import type { Config } from "../core/config/schema.js";
 import { SessionStore } from "../core/session/db.js";
 import { SnapshotStore } from "../core/session/snapshots.js";
 import { sessionToJson, sessionToMarkdown } from "../core/session/export.js";
-import { ProviderRegistry } from "../core/providers/registry.js";
+import { createProviderCoreRuntime } from "../core/providers/provider-core-runtime.js";
 import { VERSION } from "../brand.js";
 import { CodeAgentError, errorMessage, isCodeAgentError } from "../util/errors.js";
 import { createLogger } from "../util/log.js";
@@ -136,7 +136,7 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
   const config = options.config ?? loaded.config;
   const ownsStore = !options.store;
   const store = options.store ?? new SessionStore();
-  const registry = new ProviderRegistry(config);
+  const providerCore = createProviderCoreRuntime({ config, directory });
   const snapshots = new SnapshotStore(store);
   const runtimes = new Map<string, Promise<AgentRuntime>>();
   const activeRuns = new Map<string, AbortController>();
@@ -154,6 +154,7 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
         directory: sessionDirectory,
         store,
         snapshots,
+        providerCore,
         ask: (request) => permissionBroker.ask(request),
         autoApprove: options.autoApprove ?? false,
       });
@@ -304,7 +305,6 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
       url,
       directory,
       config,
-      providers: registry,
     });
     if (agentResponse) {
       res.writeHead(agentResponse.status, {
@@ -315,11 +315,11 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
       return;
     }
 
-    const modelProviderResponse = handleOpenCodeModelProviderApi({
+    const modelProviderResponse = await handleOpenCodeModelProviderApi({
       method: req.method ?? "GET",
       url,
       directory,
-      providers: registry,
+      providerCore,
       config,
     });
     if (modelProviderResponse) {
@@ -641,7 +641,6 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
       version: VERSION,
       store,
       snapshots,
-      providers: registry,
       config,
       activeSessionIds: [...activeRuns.entries()].filter(([, controller]) => !controller.signal.aborted).map(([sessionId]) => sessionId),
     });
@@ -661,10 +660,15 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
     }
 
     if (req.method === "GET" && path === "/models") {
-      const models = registry
-        .configuredModels()
-        .map((model) => ({ ref: model.ref, provider: model.provider, id: model.id, name: model.name, attachment: model.attachment }));
-      sendJson(res, 200, { default: config.model ?? null, models });
+      const models = await providerCore.listModels();
+      const data = models.map((model) => ({
+        ref: model.ref,
+        provider: model.providerID,
+        id: model.id,
+        name: model.name,
+        attachment: model.attachment,
+      }));
+      sendJson(res, 200, { default: config.model ?? null, models: data });
       return;
     }
 
@@ -813,6 +817,7 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
       await new Promise<void>((resolvePromise) => server.close(() => resolvePromise()));
       await Promise.all([...activeRunPromises.values()].map((pending) => pending.catch(() => undefined)));
       await Promise.all([...runtimes.values()].map(async (runtime) => (await runtime).close({ store: false }).catch(() => undefined)));
+      await providerCore.close().catch(() => undefined);
       if (ownsStore) store.close();
     },
   };
