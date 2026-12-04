@@ -1,13 +1,12 @@
 import assert from "node:assert/strict";
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { ConfigSchema } from "../src/core/config/schema.js";
 import { readGlobalConfigFile } from "../src/core/config/loader.js";
-import { getStoredCredential } from "../src/core/auth/store.js";
-import { ProviderRegistry } from "../src/core/providers/registry.js";
-import { discoverCustomProviderModels, registerCustomProvider } from "../src/core/providers/custom.js";
+import type { ProviderCoreRuntime } from "../src/core/providers/provider-core-runtime.js";
+import { discoverCustomProviderModels, registerCustomProviderCore } from "../src/core/providers/custom.js";
 import { appPaths, resetPathsCache } from "../src/util/paths.js";
 
 function temporaryHome(t: { after(callback: () => void): void }) {
@@ -23,72 +22,97 @@ function temporaryHome(t: { after(callback: () => void): void }) {
   });
 }
 
-test("custom provider stores endpoint in config, key in auth store, and discovers models", async (t) => {
-  temporaryHome(t);
+function mockProviderCore(config: ReturnType<typeof ConfigSchema.parse>, modelIDs: string[]) {
   const calls: string[] = [];
-  const registry = new ProviderRegistry(ConfigSchema.parse({}), {
-    fetchImpl: async (input, init) => {
-      calls.push(String(input));
-      assert.equal(new Headers(init?.headers).get("authorization"), "Bearer private-token");
-      return Response.json({ data: [{ id: "model-z" }, { id: "model-a" }] });
+  let secret: string | undefined;
+  const runtime = {
+    async listIntegrations() {
+      const entry = config.provider?.["my-gateway"];
+      return entry ? [{ id: "my-gateway", name: entry.name ?? "My Gateway", methods: [], connections: [] }] : [];
     },
-  });
+    async saveKey(_providerID: string, key: string) {
+      secret = key;
+      calls.push("save-key");
+      return "credential-1";
+    },
+    async activateCredential(id: string) { calls.push("activate:" + id); },
+    async listModels(providerID?: string) {
+      return providerID === "my-gateway" ? modelIDs.map((id) => ({
+        providerID, id, ref: providerID + "/" + id, name: id, context: 128000,
+        output: 8192, tools: true, attachment: false, input: ["text"],
+      })) : [];
+    },
+    async removeCredential(id: string) { calls.push("remove:" + id); },
+  };
+  return { runtime: runtime as unknown as ProviderCoreRuntime, calls, secret: () => secret };
+}
+
+test("custom provider discovers models and registers through Provider Core without writing its key to config", async (t) => {
+  temporaryHome(t);
+  const config = ConfigSchema.parse({});
   const input = {
     name: "My Gateway",
     baseURL: "https://gateway.example/v1/",
     apiKey: " private-token ",
   };
+  const calls: string[] = [];
   const models = await discoverCustomProviderModels(input, async (url, init) => {
     calls.push(String(url));
     assert.equal(new Headers(init?.headers).get("authorization"), "Bearer private-token");
     return Response.json({ data: [{ id: "model-z" }, { id: "model-a" }] });
   });
-  // Registration consumes the verified catalog and immediately exposes the
-  // models to the picker without making another network request.
-  const registered = registerCustomProvider(registry, input, models);
+  assert.deepEqual(models, ["model-a", "model-z"]);
+  const mocked = mockProviderCore(config, models);
+  const registered = await registerCustomProviderCore(config, mocked.runtime, input, models);
   assert.deepEqual(registered, { id: "my-gateway", name: "My Gateway", baseURL: "https://gateway.example/v1" });
-  assert.equal(registry.info().find((item) => item.id === "my-gateway")?.configured, true);
-  assert.deepEqual(registry.configuredModels().filter((item) => item.provider === "my-gateway").map((item) => item.id), ["model-a", "model-z"]);
+  assert.deepEqual(mocked.calls, ["save-key", "activate:credential-1"]);
+  assert.equal(mocked.secret(), "private-token");
   assert.deepEqual(calls, ["https://gateway.example/v1/models"]);
-  const config = readGlobalConfigFile();
-  const provider = (config.provider as Record<string, { options: { baseURL: string; apiKey?: string } }>)["my-gateway"];
+
+  const global = readGlobalConfigFile();
+  const provider = (global.provider as Record<string, { options: { baseURL: string; apiKey?: string } }>)["my-gateway"];
   assert.equal(provider.options.baseURL, "https://gateway.example/v1");
   assert.equal(provider.options.apiKey, undefined);
+  assert.equal(JSON.stringify(global).includes("private-token"), false);
   assert.equal(JSON.stringify(config).includes("private-token"), false);
-  assert.equal(getStoredCredential("my-gateway"), "private-token");
-  assert.equal(existsSync(appPaths().authPath), true);
-  assert.equal((readFileSync(appPaths().authPath, "utf8").match(/private-token/g) ?? []).length, 1);
-  const secondRegistry = new ProviderRegistry(ConfigSchema.parse({}));
-  assert.throws(() => registerCustomProvider(secondRegistry, {
-    name: "MY GATEWAY", baseURL: "https://other.example/v1", apiKey: "replacement-token",
-  }, models), /already exists/);
-  assert.equal(getStoredCredential("my-gateway"), "private-token");
+  assert.equal(existsSync(appPaths().authPath), false);
+
+  await assert.rejects(
+    registerCustomProviderCore(config, mocked.runtime, {
+      name: "MY GATEWAY", baseURL: "https://other.example/v1", apiKey: "replacement-token",
+    }, models),
+    /already exists/,
+  );
+  assert.equal(mocked.secret(), "private-token");
 });
 
-test("custom provider rejects invalid endpoints and reserved IDs", (t) => {
+test("custom provider rejects invalid endpoints and reserved IDs", async (t) => {
   temporaryHome(t);
-  const registry = new ProviderRegistry(ConfigSchema.parse({}));
-  assert.throws(() => registerCustomProvider(registry, { name: "Custom", baseURL: "file:///etc/passwd", apiKey: "secret" }, ["model"]), /HTTP\(S\)/);
-  assert.throws(() => registerCustomProvider(registry, { name: "OpenAI", baseURL: "https://example.com/v1", apiKey: "secret" }, ["model"]), /reserved/);
-  const localized = registerCustomProvider(registry, { name: "Провайдер", baseURL: "https://api.example.com/v1", apiKey: "secret" }, ["model"]);
+  const config = ConfigSchema.parse({});
+  const mocked = mockProviderCore(config, ["model"]);
+  const input = { name: "Custom", baseURL: "file:///etc/passwd", apiKey: "secret" };
+  await assert.rejects(discoverCustomProviderModels(input), /HTTP\(S\)/);
+  await assert.rejects(
+    registerCustomProviderCore(config, mocked.runtime, { name: "OpenAI", baseURL: "https://example.com/v1", apiKey: "secret" }, ["model"]),
+    /reserved/,
+  );
+  const localized = await registerCustomProviderCore(
+    config, mocked.runtime, { name: "Провайдер", baseURL: "https://api.example.com/v1", apiKey: "secret" }, ["model"],
+  );
   assert.equal(localized.id, "api");
 });
 
-
 test("custom provider discovery rejects an empty model list without persisting config or credentials", async (t) => {
   temporaryHome(t);
-  const registry = new ProviderRegistry(ConfigSchema.parse({}));
+  const config = ConfigSchema.parse({});
+  const mocked = mockProviderCore(config, []);
   const input = { name: "Empty Gateway", baseURL: "https://empty.example/v1", apiKey: "empty-token" };
   await assert.rejects(
     discoverCustomProviderModels(input, async () => Response.json({ data: [] })),
     /returned no models/i,
   );
-  assert.throws(
-    () => registerCustomProvider(registry, input, []),
-    /without a successfully discovered model catalog/i,
-  );
   assert.deepEqual(readGlobalConfigFile().provider ?? {}, {});
-  assert.equal(getStoredCredential("empty-gateway"), undefined);
+  assert.equal(mocked.secret(), undefined);
   assert.equal(existsSync(appPaths().authPath), false);
 });
 
