@@ -76,7 +76,7 @@ export const make = (dependencies: {
     stream: (input) =>
       Stream.unwrap(
         resolve(input.model).pipe(
-          Effect.map((resolved) => dependencies.ai.stream({ ...input.request, model: resolved.model })),
+          Effect.map((resolved) => dependencies.ai.stream({ ...input.request, model: resolved.model }, input.options)),
         ),
       ),
   };
