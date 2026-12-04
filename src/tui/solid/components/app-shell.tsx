@@ -3,7 +3,7 @@ import type { Accessor, JSX } from "solid-js";
 import { Show } from "solid-js";
 import type { PermissionAnswer, PermissionRequest } from "../../../core/permission/engine.js";
 import type { ProviderRegistry } from "../../../core/providers/registry.js";
-import type { DialogItem, DialogState } from "../../controllers/dialog-store.js";
+import type { DialogItem, DialogState } from "../context/dialog.js";
 import type { ViewLine } from "../../viewport.js";
 import { useTuiState } from "../context/tui-state.js";
 import { useSession } from "../context/session.js";
