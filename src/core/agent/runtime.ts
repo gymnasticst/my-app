@@ -264,6 +264,7 @@ export interface AgentRuntimeOptions {
   snapshots: SnapshotStore;
   providers?: ProviderRegistry;
   providerCore?: ProviderCoreRuntime;
+  ownsProviderCore?: boolean;
   tools?: ToolRegistry;
   mcpTools?: Tool[];
   mcpManager?: McpManager;
@@ -304,6 +305,7 @@ export class AgentRuntime {
   readonly snapshots: SnapshotStore;
   readonly providers?: ProviderRegistry;
   readonly providerCore?: ProviderCoreRuntime;
+  private readonly ownsProviderCore: boolean;
   readonly tools: ToolRegistry;
   private readonly mcpTools: Tool[];
   private readonly mcpManager?: McpManager;
@@ -327,6 +329,7 @@ export class AgentRuntime {
     this.snapshots = options.snapshots;
     this.providers = options.providers;
     this.providerCore = options.providerCore;
+    this.ownsProviderCore = options.ownsProviderCore ?? !options.providerCore;
     this.tools = options.tools ?? defaultTools();
     this.mcpTools = options.mcpTools ?? [];
     this.mcpManager = options.mcpManager;
@@ -352,13 +355,15 @@ export class AgentRuntime {
     approvals?: Set<string>;
     connectMcp?: boolean;
     plugins?: boolean;
+    providerCore?: ProviderCoreRuntime;
   }): Promise<AgentRuntime> {
     const directory = options.directory ?? process.cwd();
     const loaded = options.loaded ?? loadConfig({ directory });
     const config = options.config ?? loaded.config;
     const store = options.store ?? new SessionStore();
     const snapshots = options.snapshots ?? new SnapshotStore(store);
-    const providerCore = createProviderCoreRuntime({ config, directory, model: config.model });
+    const ownsProviderCore = !options.providerCore;
+    const providerCore = options.providerCore ?? createProviderCoreRuntime({ config, directory, model: config.model });
     // Initialize Provider Core before the TUI accepts provider/model actions.
     // The first managed-layer construction loads the provider and integration catalogs.
     const integrations = await providerCore.listIntegrations().catch((error) => {
@@ -415,6 +420,7 @@ export class AgentRuntime {
       store,
       snapshots,
       providerCore,
+      ownsProviderCore,
       tools: registry,
       mcpTools,
       mcpManager,
@@ -441,7 +447,7 @@ export class AgentRuntime {
     this.eventBus.close();
     await this.mcpManager?.close().catch(() => undefined);
     await this.lsp?.close().catch(() => undefined);
-    await this.providerCore?.close().catch(() => undefined);
+    if (this.ownsProviderCore) await this.providerCore?.close().catch(() => undefined);
     if (options.store !== false) this.store.close();
   }
 
