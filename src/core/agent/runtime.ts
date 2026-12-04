@@ -8,7 +8,7 @@ import { SnapshotStore, type Snapshot } from "../session/snapshots.js";
 import type { FilePart, Part, Session, SessionAgentAttachment, SessionFileAttachment, SessionInboxItem, SessionMessage, SessionSkillAttachment, TextPart, ToolPart, TodoItem } from "../session/model.js";
 import { ProviderRegistry, type ResolvedModel } from "../providers/registry.js";
 import type { ProviderCoreModel } from "../providers/provider-core-runtime.js";
-import { getStoredCredential } from "../auth/store.js";
+import { getStoredCredential, removeCredential } from "../auth/store.js";
 import { createProviderCoreRuntime, type ProviderCoreRuntime } from "../providers/provider-core-runtime.js";
 import type { ProviderEvent, ProviderToolCall, StreamRequest } from "../providers/types.js";
 import { ToolRegistry, type Tool, type ToolContext, type ToolResult } from "../tools/types.js";
@@ -364,9 +364,27 @@ export class AgentRuntime {
     const providerCore = createProviderCoreRuntime({ config, directory, model: config.model });
     // Initialize Provider Core before the TUI accepts provider/model actions.
     // The first managed-layer construction loads the provider and integration catalogs.
-    await providerCore.listIntegrations().catch((error) => {
+    const integrations = await providerCore.listIntegrations().catch((error) => {
       log.warn("Provider Core initialization failed", { error: providerFailureMessage(error) });
+      return [];
     });
+    // One-time compatibility migration: move legacy auth.json and inline config keys
+    // into IntegrationRuntime before the agent starts accepting model requests.
+    for (const integration of integrations) {
+      const legacyStored = getStoredCredential(integration.id);
+      const inline = config.provider?.[integration.id]?.options?.apiKey?.trim();
+      const legacy = legacyStored ?? inline;
+      if (!legacy) continue;
+      try {
+        await providerCore.saveKey(integration.id, legacy);
+        if (legacyStored) removeCredential(integration.id);
+      } catch (error) {
+        log.warn("legacy provider credential migration failed", {
+          provider: integration.id,
+          error: providerFailureMessage(error),
+        });
+      }
+    }
     const commands = loadCommands(directory);
     const skills = loadSkills(directory);
     const lsp = new LspManager(config, directory);
@@ -482,12 +500,7 @@ export class AgentRuntime {
       for await (const event of model.providerInstance.stream(request)) onEvent(event);
       return;
     }
-    // The legacy config permits inline API keys; Provider Core deliberately keeps
-    // secrets out of provider settings, so migrate that value into its credential store.
     try {
-      const legacyCredential = getStoredCredential(model.provider)
-        ?? this.config.provider?.[model.provider]?.options?.apiKey?.trim();
-      if (legacyCredential) await this.providerCore.saveKey(model.provider, legacyCredential);
       const { model: _resolved, ...providerRequest } = request;
       await this.providerCore.streamProvider({
         modelRef: model.ref,
