@@ -262,7 +262,7 @@ export interface AgentRuntimeOptions {
   directory: string;
   store: SessionStore;
   snapshots: SnapshotStore;
-  providers: ProviderRegistry;
+  providers?: ProviderRegistry;
   providerCore?: ProviderCoreRuntime;
   tools?: ToolRegistry;
   mcpTools?: Tool[];
@@ -302,7 +302,7 @@ export class AgentRuntime {
   readonly directory: string;
   readonly store: SessionStore;
   readonly snapshots: SnapshotStore;
-  readonly providers: ProviderRegistry;
+  readonly providers?: ProviderRegistry;
   readonly providerCore?: ProviderCoreRuntime;
   readonly tools: ToolRegistry;
   private readonly mcpTools: Tool[];
