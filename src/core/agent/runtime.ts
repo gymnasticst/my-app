@@ -65,6 +65,15 @@ function providerFailureMessage(error: unknown): string {
       if ("error" in value) { current = value.error; continue; }
       if ("defect" in value) { current = value.defect; continue; }
       if ("cause" in value) { current = value.cause; continue; }
+      if (typeof value.message === "string") return value.message;
+      if (value.reason && typeof value.reason === "object" &&
+        typeof (value.reason as Record<string, unknown>).message === "string") {
+        return (value.reason as Record<string, unknown>).message as string;
+      }
+      const serialized = JSON.stringify(value, (key, item) =>
+        /(api[-_]?key|authorization|token|secret|password|cookie)/i.test(key) ? "[redacted]" : item,
+      );
+      if (serialized) return serialized;
     }
     return String(current);
   }
