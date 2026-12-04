@@ -480,7 +480,8 @@ function SolidTuiContent(props: SolidTuiAppProps) {
     setShellMode,
     setCompletion,
     promptHistory,
-    runSlashCommand,
+    // The handler is assigned below; defer lookup so submit uses the live dispatcher.
+    runSlashCommand: (command) => runSlashCommand(command),
     busy,
     attachments,
     setAttachments,
