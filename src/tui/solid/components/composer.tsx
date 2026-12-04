@@ -181,10 +181,6 @@ export function PromptComposer(props: {
           // committed value at keydown so controlled slash commands survive.
           if (!event.shift && (event.name === "return" || event.name === "kpenter")) {
             submitValue = input?.plainText || props.value || "";
-            recordTuiTestState("composer-submit-keydown", {
-              key: event.name,
-              length: submitValue.length,
-            });
           }
           if (event.name === "escape" && props.onInterrupt) {
             event.preventDefault();
@@ -210,12 +206,6 @@ export function PromptComposer(props: {
               if (disposed || props.disabled) return;
               const committedValue = input?.plainText || props.value || "";
               const visibleValue = committedValue || afterFirstDeferral || eventValue;
-              recordTuiTestState("composer-submit", {
-                length: visibleValue.length,
-                inputLength: input?.plainText.length ?? 0,
-                controlledLength: props.value?.length ?? 0,
-                capturedLength: submitValue?.length ?? 0,
-              });
               props.onSubmit?.(expandPastedText(visibleValue), visibleValue, pastedText.map((entry) => ({ ...entry })));
               submitValue = undefined;
             }, 0);
