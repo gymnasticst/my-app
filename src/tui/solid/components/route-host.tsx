@@ -71,6 +71,15 @@ export function RouteHost(props: {
           colors={props.colors}
         />
       </Match>
+      <Match when={route.data.type === "plugin"}>
+        <box flexGrow={1} alignItems="center" justifyContent="center" padding={2} gap={1}>
+          <text fg={props.colors.text} attributes={1}>Plugin route unavailable</text>
+          <text fg={props.colors.muted}>
+            {route.data.type === "plugin" ? route.data.name : ""}
+          </text>
+          <text fg={props.colors.dim}>This route has no registered renderer.</text>
+        </box>
+      </Match>
     </Switch>
   );
 }
