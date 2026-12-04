@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.25.0] - 2026-12-04
+
+### Changed
+- Added a shared `DialogSelect` component under the TUI UI layer. It now owns searchable filtering, keyboard navigation, paste input, visible-row calculation and selection rendering.
+- Migrated the generic selection dialog and model picker to the shared selection component; removed duplicated list handling and the obsolete component-level selector.
+- Configured provider integrations now merge key/environment methods with methods already registered by provider plugins, preserving OAuth methods, custom key labels/forms and environment names rather than replacing them.
+
+### Verification
+- GitHub Actions CI #2195 passed: typecheck, 567 tests (566 passed, 1 skipped, 0 failed), build, installer syntax, public archive installation, CLI smoke/upgrade dry-run and uninstall.
+- Release qualification reruns the full verification pipeline against the versioned commit before publishing.
+
+### Remaining
+- TUI route/dialog architecture is still partial: `DialogHost` retains the CodeAgent-specific switch, and upstream route-scoped data, full dialog keymap semantics, and remaining screens/components still need migration.
+- Production `AgentRuntime` still executes through the legacy provider path. TUI credentials, full OAuth lifecycle, models.dev discovery, SessionRunner drain/tool execution/retry/compaction and complete OpenCode parity remain outstanding.
+
 ## [0.24.0] - 2026-12-04
 
 ### Changed
