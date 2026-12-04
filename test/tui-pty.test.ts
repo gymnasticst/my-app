@@ -27,6 +27,7 @@ test("TUI receives typing, bracketed paste and shortcuts through a real PTY", { 
   let receivedCustomCredential = false;
   let receivedBackupCredential = false;
   const chatRequests: Array<{ provider: string; authorized: boolean; model: string; messages: string }> = [];
+  let rejectNextChat = false;
   const customServer = createServer((request, response) => {
     const catalogs: Record<string, { key: string; model: string }> = {
       "/v1/models": { key: "private-test-key", model: "custom-chat-model" },
@@ -57,6 +58,12 @@ test("TUI receives typing, bracketed paste and shortcuts through a real PTY", { 
           model: parsed.model ?? "",
           messages: JSON.stringify(parsed.messages ?? []),
         });
+        if (rejectNextChat) {
+          rejectNextChat = false;
+          response.writeHead(401, { "content-type": "application/json" });
+          response.end(JSON.stringify({ error: { message: "401 Unauthorized: deliberate recovery test" } }));
+          return;
+        }
         response.writeHead(200, {
           "content-type": "text/event-stream",
           "cache-control": "no-cache",
@@ -475,6 +482,64 @@ test("TUI receives typing, bracketed paste and shortcuts through a real PTY", { 
       assert.equal(chatRequests[1]?.authorized, true, "provider switch must use the second provider credential");
       assert.equal(chatRequests[1]?.model, "backup-chat-model", "provider switch must use the second model");
       assert.match(chatRequests[1]?.messages ?? "", /Say hello again\./, "the second prompt must reach the second provider");
+
+      // Disconnect through the slash-command path, reconnect through the real
+      // provider auth dialog, then prove a rejected request does not poison the
+      // next request in the same TUI process.
+      child2.stdin.write("/disconnect backup-gateway\\r");
+      await waitForTrace2((trace) => trace.includes('"event":"slash-command","name":"disconnect"'), "disconnect provider from the composer", 5_000);
+      await waitForOutput2(() => output2.includes("Disconnected provider backup-gateway."), "provider disconnect result", 10_000);
+      child2.stdin.write("\\x10");
+      await waitForTrace2((trace) => trace.split("\\n").filter((line) => line.includes('"event":"palette-open"')).length >= 3, "open palette to reconnect provider", 5_000);
+      child2.stdin.write("Providers");
+      await delay(150);
+      child2.stdin.write("\\r");
+      await waitForTrace2((trace) => trace.split("\\n").filter((line) => line.includes('"event":"dialog-host-state","kind":"providers"')).length >= 3, "provider list after disconnect", 5_000);
+      child2.stdin.write("Backup Gateway");
+      await waitForOutput2(() => output2.includes("Backup Gateway"), "disconnected provider remains selectable", 5_000);
+      child2.stdin.write("\\r");
+      await waitForTrace2((trace) => trace.includes('"event":"provider-auth-open","provider":"backup-gateway"'), "reconnect opens provider authentication", 5_000);
+      await waitForOutput2(() => output2.includes("API key · backup-gateway"), "provider reauthentication dialog", 5_000);
+      child2.stdin.write("backup-test-key");
+      await waitForTrace2((trace) => trace.split("\\n").some((line) => {
+        try {
+          const event = JSON.parse(line) as { event?: string; secretLength?: number };
+          return event.event === "provider-auth-input" && event.secretLength === 15;
+        } catch { return false; }
+      }), "new credential is entered for reconnect", 5_000);
+      child2.stdin.write("\\r");
+      await waitForTrace2((trace) => trace.split("\\n").filter((line) => line.includes('"event":"dialog-host-state","kind":"models"')).length >= 3, "models reload after reconnect", 10_000);
+      await waitForOutput2(() => output2.includes("backup-chat-model"), "provider model available after reconnect", 5_000);
+      child2.stdin.write("\\r");
+      await waitForTrace2((trace) => trace.split("\\n").some((line) => line.includes('"event":"provider-model-applied","providerID":"backup-gateway","modelID":"backup-chat-model","persist":true')), "reselect model after reconnect", 10_000);
+
+      rejectNextChat = true;
+      child2.stdin.write("This request should be rejected.");
+      await waitForTrace2((trace) => trace.split("\\n").some((line) => {
+        try {
+          const event = JSON.parse(line) as { event?: string; length?: number; focused?: boolean };
+          return event.event === "composer-change" && event.length === 32 && event.focused === true;
+        } catch { return false; }
+      }), "composer accepts the request that will receive an authorization error", 5_000);
+      child2.stdin.write("\\r");
+      await waitForOutput2(() => output2.includes("401 Unauthorized: deliberate recovery test"), "authorization error is surfaced to the TUI", 20_000);
+      child2.stdin.write("Retry after authorization failure.");
+      await waitForTrace2((trace) => trace.split("\\n").some((line) => {
+        try {
+          const event = JSON.parse(line) as { event?: string; length?: number; focused?: boolean };
+          return event.event === "composer-change" && event.length === 34 && event.focused === true;
+        } catch { return false; }
+      }), "composer remains usable after failed request", 5_000);
+      child2.stdin.write("\\r");
+      await waitForOutput2(() => output2.includes("backup-provider-roundtrip-ok"), "next request succeeds after authorization failure", 20_000);
+      assert.equal(chatRequests.length, 4, "initial, switched, rejected and recovered requests all reach the provider");
+      assert.equal(chatRequests[2]?.provider, "backup-gateway");
+      assert.equal(chatRequests[2]?.authorized, true, "rejected request still uses the reconnected credential");
+      assert.match(chatRequests[2]?.messages ?? "", /This request should be rejected\\./);
+      assert.equal(chatRequests[3]?.provider, "backup-gateway");
+      assert.equal(chatRequests[3]?.authorized, true, "recovery request uses the same valid credential");
+      assert.match(chatRequests[3]?.messages ?? "", /Retry after authorization failure\\./);
+
       const restartedConfig = JSON.parse(readFileSync(providerConfigPath, "utf8")) as { model?: string };
       assert.equal(restartedConfig.model, "backup-gateway/backup-chat-model", "the switched model must persist in global config");
     } finally {
