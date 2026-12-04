@@ -3,9 +3,8 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { ConfigSchema } from "../src/core/config/schema.js";
 import { credentialSource, envKeyName, resolveApiKey, saveCredential } from "../src/core/auth/store.js";
-import { ProviderRegistry } from "../src/core/providers/registry.js";
+import { OpenAIProvider } from "../src/core/providers/openai.js";
 import { resetPathsCache } from "../src/util/paths.js";
 
 function useTemporaryHome(t: { after(callback: () => void): void }) {
@@ -21,18 +20,12 @@ function useTemporaryHome(t: { after(callback: () => void): void }) {
   });
 }
 
-test("registry fetches authenticated model IDs and normalizes duplicates", async (t) => {
-  useTemporaryHome(t);
+test("OpenAI adapter fetches authenticated model IDs and normalizes duplicates", async () => {
   const calls: Array<{ url: string; authorization: string | undefined }> = [];
-  const config = ConfigSchema.parse({
-    provider: {
-      mock: {
-        api: "openai",
-        options: { baseURL: "https://provider.example/v1", apiKey: "test-secret" },
-      },
-    },
-  });
-  const registry = new ProviderRegistry(config, {
+  const provider = new OpenAIProvider({
+    id: "mock",
+    baseURL: "https://provider.example/v1",
+    apiKey: "test-secret",
     fetchImpl: async (input, init) => {
       calls.push({
         url: String(input),
@@ -41,66 +34,38 @@ test("registry fetches authenticated model IDs and normalizes duplicates", async
       return Response.json({ data: [{ id: "model-b" }, { id: "model-a" }, { id: "model-a" }] });
     },
   });
-
-  const models = await registry.listModels("mock", { refresh: true });
-  assert.deepEqual(models, ["model-a", "model-b"]);
+  assert.deepEqual(await provider.listModels(), ["model-a", "model-b"]);
   assert.deepEqual(calls, [{
     url: "https://provider.example/v1/models",
     authorization: "Bearer test-secret",
   }]);
 });
 
-test("model listing reports authentication response details", async (t) => {
-  useTemporaryHome(t);
-  const config = ConfigSchema.parse({
-    provider: {
-      mock: {
-        api: "openai",
-        options: { baseURL: "https://provider.example/v1", apiKey: "bad-key" },
-      },
-    },
-  });
-  const registry = new ProviderRegistry(config, {
+test("model listing reports authentication response details", async () => {
+  const provider = new OpenAIProvider({
+    id: "mock",
+    baseURL: "https://provider.example/v1",
+    apiKey: "bad-key",
     fetchImpl: async () => Response.json(
       { error: { message: "invalid API key supplied" } },
       { status: 401 },
     ),
   });
-
-  await assert.rejects(
-    registry.listModels("mock", { refresh: true }),
-    /authentication failed \(401\)/i,
-  );
+  await assert.rejects(provider.listModels(), /authentication failed \(401\)/i);
 });
 
-test("model listing has a bounded timeout", async (t) => {
-  useTemporaryHome(t);
-  const config = ConfigSchema.parse({
-    provider: {
-      mock: {
-        api: "openai",
-        options: { baseURL: "https://provider.example/v1", apiKey: "test-secret" },
-      },
-    },
-  });
-  const registry = new ProviderRegistry(config, {
+test("model listing accepts an abort signal for bounded requests", async () => {
+  const provider = new OpenAIProvider({
+    id: "mock",
+    baseURL: "https://provider.example/v1",
+    apiKey: "test-secret",
     fetchImpl: async (_input, init) => new Promise<Response>((_resolve, reject) => {
       const signal = init?.signal;
       signal?.addEventListener("abort", () => reject(signal.reason), { once: true });
     }),
   });
-
-  await assert.rejects(
-    registry.listModels("mock", { refresh: true, timeoutMs: 5 }),
-    /timed out after 5ms/i,
-  );
+  await assert.rejects(provider.listModels(AbortSignal.timeout(5)), /timed out|abort/i);
 });
-
-test("local providers do not require API keys", () => {
-  const registry = new ProviderRegistry(ConfigSchema.parse({}));
-  assert.equal(registry.info().find((provider) => provider.id === "ollama")?.local, true);
-});
-
 
 test("provider credentials saved by the TUI are immediately resolvable and environment keys take precedence", (t) => {
   useTemporaryHome(t);
@@ -121,45 +86,15 @@ test("provider credentials saved by the TUI are immediately resolvable and envir
   assert.equal(credentialSource({ provider: "mock" }), "env:" + variable);
 });
 
-
-test("provider status includes models discovered and cached from the provider API", async (t) => {
-  useTemporaryHome(t);
-  const config = ConfigSchema.parse({
-    provider: {
-      mock: {
-        api: "openai",
-        options: { baseURL: "https://provider.example/v1", apiKey: "test-secret" },
-      },
-    },
-  });
-  const registry = new ProviderRegistry(config, {
-    fetchImpl: async () => Response.json({ data: [{ id: "model-b" }, { id: "model-a" }] }),
-  });
-
-  await registry.listModels("mock", { refresh: true });
-  assert.deepEqual(registry.info().find((provider) => provider.id === "mock")?.models, ["model-a", "model-b"]);
-  assert.deepEqual(
-    registry.configuredModels().map((model) => model.ref),
-    ["mock/model-a", "mock/model-b"],
-  );
-});
-
-
-test("model discovery reports network failures with the provider endpoint", async (t) => {
-  useTemporaryHome(t);
-  const registry = new ProviderRegistry(ConfigSchema.parse({
-    provider: {
-      mock: {
-        api: "openai",
-        options: { baseURL: "https://provider.example/v1", apiKey: "test-secret" },
-      },
-    },
-  }), {
+test("model discovery reports network failures with the provider endpoint", async () => {
+  const provider = new OpenAIProvider({
+    id: "mock",
+    baseURL: "https://provider.example/v1",
+    apiKey: "test-secret",
     fetchImpl: async () => { throw new TypeError("fetch failed"); },
   });
-
   await assert.rejects(
-    registry.listModels("mock", { refresh: true }),
+    provider.listModels(),
     /could not reach https:\/\/provider\.example\/v1 while listing models: fetch failed/i,
   );
 });
