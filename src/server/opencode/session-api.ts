@@ -2,7 +2,6 @@ import { createHash } from "node:crypto";
 import { hostname } from "node:os";
 import { join, resolve } from "node:path";
 import type { Config } from "../../core/config/schema.js";
-import type { ProviderRegistry } from "../../core/providers/registry.js";
 import { loadAgents } from "../../core/agent/agents.js";
 import { newId } from "../../util/ids.js";
 import type { Session, SessionMessage } from "../../core/session/model.js";
@@ -21,7 +20,6 @@ export interface OpenCodeSessionApiOptions {
   version: typeof VERSION;
   store: SessionStore;
   snapshots: SnapshotStore;
-  providers: ProviderRegistry;
   config: Config;
   activeSessionIds?: string[];
 }
@@ -30,9 +28,10 @@ function projectId(directory: string): string {
   return "prj_" + createHash("sha1").update(resolve(directory)).digest("hex").slice(0, 16);
 }
 
-function modelRef(ref: string, providers: ProviderRegistry) {
-  const model = providers.splitModelRef(ref);
-  return { id: model.model, providerID: model.provider };
+function modelRef(ref: string) {
+  const separator = ref.indexOf("/");
+  if (separator <= 0 || separator === ref.length - 1) throw new Error("Invalid model reference: " + ref);
+  return { id: ref.slice(separator + 1), providerID: ref.slice(0, separator) };
 }
 
 function sessionInfo(session: Session, options: OpenCodeSessionApiOptions) {
@@ -61,7 +60,7 @@ function sessionInfo(session: Session, options: OpenCodeSessionApiOptions) {
   if (session.parentId) result.parentID = session.parentId;
   if (session.agent) result.agent = session.agent;
   const ref = session.model ?? options.config.model;
-  if (ref) result.model = modelRef(ref, options.providers);
+  if (ref) result.model = modelRef(ref);
   return result;
 }
 
