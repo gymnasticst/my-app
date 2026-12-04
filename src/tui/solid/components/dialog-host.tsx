@@ -72,7 +72,6 @@ export function DialogHost(props: {
         width={panelWidth()}
         height={panelHeight()}
         backgroundColor={props.colors.bg}
-        borderColor={props.colors.border}
         onClose={close}
       >
     <Switch>
