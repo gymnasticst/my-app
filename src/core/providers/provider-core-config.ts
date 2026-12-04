@@ -69,12 +69,17 @@ export function toProviderCoreConfig(config: Config, modelRef: string): Provider
     for (const [modelID, model] of Object.entries(legacy?.models ?? {})) {
       models[modelID] = {
         name: model.name,
+        ...(typeof model.modelID === "string" ? { modelID: ModelSchema.ID.make(model.modelID) } : {}),
+        ...(typeof model.type === "string" ? { type: model.type } : {}),
+        ...(typeof model.family === "string" ? { family: ModelSchema.Family.make(model.family) } : {}),
+        ...(typeof model.releaseDate === "string" ? { releaseDate: model.releaseDate } : {}),
         settings: model.options as NonNullable<typeof models[string]>["settings"],
         limit: model.limit,
         capabilities: {
           tools: model.toolCall ?? true,
           input: model.attachment === false ? ["text"] : ["text", "image"],
           output: ["text"],
+          ...(typeof model.reasoning === "boolean" ? { reasoning: { supported: model.reasoning } } : {}),
         },
       };
     }

@@ -85,3 +85,39 @@ test("provider config rejects model references without a known provider prefix",
     /expected provider\/model/,
   );
 });
+
+test("provider config preserves OpenCode model identity and capability metadata", () => {
+  const config = ConfigSchema.parse({
+    provider: {
+      gateway: {
+        api: "openai",
+        options: { baseURL: "https://gateway.example/v1" },
+        models: {
+          "reasoning/model-v3": {
+            name: "Reasoning v3",
+            modelID: "reasoning/model-v3-native",
+            type: "chat",
+            family: "reasoning-family",
+            releaseDate: "2026-11",
+            reasoning: true,
+          },
+        },
+      },
+    },
+  });
+  const projected = toProviderCoreConfig(config, "gateway/reasoning/model-v3");
+
+  assert.deepEqual(projected.providers?.gateway?.models?.["reasoning/model-v3"], {
+    name: "Reasoning v3",
+    modelID: "reasoning/model-v3-native",
+    type: "chat",
+    family: "reasoning-family",
+    releaseDate: "2026-11",
+    capabilities: {
+      tools: true,
+      input: ["text", "image"],
+      output: ["text"],
+      reasoning: { supported: true },
+    },
+  });
+});
