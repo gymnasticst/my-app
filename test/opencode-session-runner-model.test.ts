@@ -5,6 +5,8 @@ import { Agent as AgentSchema } from "../packages/schema/src/agent.js";
 import { Model as ModelSchema } from "../packages/schema/src/model.js";
 import { Provider as ProviderSchema } from "../packages/schema/src/provider.js";
 import { Session } from "../packages/schema/src/session.js";
+import { Integration } from "../packages/schema/src/integration.js";
+import * as IntegrationRuntime from "../packages/core/src/integration-runtime.js";
 import * as Agent from "../packages/core/src/agent.js";
 import * as Model from "../packages/core/src/model.js";
 import * as SessionRunnerModel from "../packages/core/src/session/runner/model.js";
@@ -332,11 +334,9 @@ test("production session model composition resolves a configured custom provider
   const resolved = await Effect.runPromise(
     Effect.scoped(Effect.gen(function* () {
       const selector = yield* SessionRunnerModel.Service;
-      const integrations = yield* import("../packages/core/src/integration-runtime.js").then(
-        (module) => module.IntegrationRuntime.Service,
-      );
+      const integrations = yield* IntegrationRuntime.Service;
       yield* integrations.connection.key({
-        integrationID: import("../packages/schema/src/integration.js").then,
+        integrationID: Integration.ID.make("custom-openai"),
         key: "active-session-runtime-key",
       });
       return yield* selector.resolve(
