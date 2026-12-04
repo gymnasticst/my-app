@@ -184,7 +184,7 @@ test("TUI receives typing, bracketed paste and shortcuts through a real PTY", { 
 
     // Exercise settings through the real TUI event path, not controller-only mocks.
     child.stdin.write("\x10");
-    await waitForOutput(() => output.includes("Command palette"), "open palette for settings", 5_000);
+    await waitForTrace((trace) => countEvents(trace, "palette-open") >= 3, "open palette for settings", 5_000);
     child.stdin.write("Settings");
     await delay(150);
     child.stdin.write("\r");
