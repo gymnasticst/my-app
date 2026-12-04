@@ -39,10 +39,6 @@ export function createTuiProviderModelActions(options: TuiProviderModelActionsOp
     const request = ++modelCatalogRequest;
     const models = options.providers.configuredModels();
     const availableProviders = options.providers.info().filter((provider) => provider.configured || provider.local);
-    if (!models.length && !availableProviders.length) {
-      openProvidersDialog();
-      return;
-    }
     const toItems = (entries: Array<{ ref: string; name: string; provider: string }>) =>
       entries.map((item) => ({ value: item.ref, label: item.name, hint: item.provider }));
     options.dialogs.open(
