@@ -147,7 +147,7 @@ test("dispatched prompt is shown as sent and passes its message ID to the runtim
     attachments: () => [], setAttachments: () => undefined,
     queuedPrompts: () => [], setQueuedPrompts: () => undefined, setNotice: () => undefined,
     model: () => "openai/gpt-4o", setError: () => undefined,
-    providers: { resolveModel: () => undefined } as unknown as ProviderRegistry,
+    providerCore: { hasModel: async () => true } as unknown as import("../src/core/providers/provider-core-runtime.js").ProviderCoreRuntime,
     session: { activeSession: active } as unknown as SessionContextValue,
     route: { data: { type: "session", sessionId: active.id }, navigate: () => undefined } as unknown as RouteContextValue,
     openSessionIds: () => [active.id], setOpenSessionIds: () => undefined,
