@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.23.0] - 2026-12-04
+
+### Added
+- Added an OpenCode-derived config runtime that loads and validates global/project `ca.json` and `ca.jsonc` files, merges ancestor and `.ca/` configuration in precedence order, supports explicit file and environment overrides, and reports loaded sources.
+- Added provider configuration application to the new Provider/Model catalogs, including custom package/model overlays, provider activation, key/environment integration methods and configured default model selection.
+- Connected config-driven providers to `ModelResolver.live` and `ModelRuntime.live`; the runtime can now receive validated config directly or load it from a project directory.
+- Added end-to-end coverage for configured custom-provider streaming with SQLite credentials and upstream AI streaming, plus config discovery/JSONC precedence and typed parse-error tests.
+
+### Verification
+- GitHub Actions CI #2141 passed: typecheck, 563 tests (562 passed, 1 skipped, 0 failed), build, installer syntax, public archive installation, CLI smoke/upgrade dry-run and uninstall.
+- Release qualification reruns typecheck, the full test suite, build and installer checks against the versioned commit before publishing.
+
+### Remaining
+- Config file watching/reload, remote/managed config, full normalization/discovery parity and updating methods on already-registered integrations.
+- Complete models.dev catalog discovery, OAuth authorization/refresh/revoke, TUI provider credential/form integration and removal of the legacy provider/auth path.
+- Production `AgentRuntime` cutover to the new provider/model runtime and the full OpenCode SessionRunner drain, prompt/history preparation, tool execution, retry, compaction and cancellation lifecycle.
+- Complete OpenCode TUI route/dialog/composer parity and removal of every legacy UI/backend execution path. This release does not claim full parity.
+
 ## [0.22.0] - 2026-12-03
 
 ### Added
