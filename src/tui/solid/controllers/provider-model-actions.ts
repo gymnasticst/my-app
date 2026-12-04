@@ -145,6 +145,7 @@ export function createProviderCoreTuiProviderModelActions(options: {
       }
       if (persist) options.persistModel(value);
       options.setModel(value);
+      recordTuiTestState("provider-model-applied", { providerID, modelID, persist });
       const sessionId = options.session.activeSession?.id;
       if (sessionId) options.store.updateSession(sessionId, { model: value });
       options.setError(undefined);
