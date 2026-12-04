@@ -341,9 +341,10 @@ test("TUI receives typing, bracketed paste and shortcuts through a real PTY", { 
       await delay(150);
       child2.stdin.write("\r");
       await waitForTrace2((trace) => trace.includes('"event":"dialog-host-state","kind":"providers"'), "providers list after restart", 5_000);
-      await waitForOutput2(() => output2.includes("My Gateway"), "previously connected custom provider is visible after restart", 10_000);
+      // Filter before asserting visibility because the built-in providers occupy
+      // the first viewport rows in a normal terminal.
       child2.stdin.write("My Gateway");
-      await delay(100);
+      await waitForOutput2(() => output2.includes("My Gateway"), "previously connected custom provider is visible after restart", 10_000);
       child2.stdin.write("\r");
       await waitForTrace2((trace) => trace.includes('"event":"provider-core-select","providerID":"my-gateway"'), "select persisted custom provider", 5_000);
       await waitForTrace2((trace) => trace.split("\n").some((line) => {
