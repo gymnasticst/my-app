@@ -39,6 +39,10 @@ export function createProviderCoreTuiProviderModelActions(options: {
       { value: "__add_custom_provider__", label: "Add custom provider", hint: "OpenAI-compatible · Base URL + API key" },
     ]);
     void integrations().then((items) => {
+      recordTuiTestState("provider-core-list", {
+        ids: items.map((item) => item.id).join(","),
+        connected: items.filter((item) => item.connections.length > 0).map((item) => item.id).join(","),
+      });
       if (request !== requestID || options.dialogs.dialog?.kind !== "providers") return;
       const known = new Map(items.map((item) => [item.id, item]));
       const ids = [...new Set([...builtInChoices.map(([id]) => id), ...items.map((item) => item.id)])];
