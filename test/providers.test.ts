@@ -4,6 +4,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { credentialSource, envKeyName, resolveApiKey, saveCredential } from "../src/core/auth/store.js";
+import { ConfigSchema } from "../src/core/config/schema.js";
+import { discoverConfiguredProviderModels } from "../src/core/providers/custom.js";
 import { OpenAIProvider } from "../src/core/providers/openai.js";
 import { AnthropicProvider } from "../src/core/providers/anthropic.js";
 import type { ProviderEvent, ProviderModel, StreamRequest } from "../src/core/providers/types.js";
@@ -154,4 +156,41 @@ test("model discovery reports network failures with the provider endpoint", asyn
     provider.listModels(),
     /could not reach https:\/\/provider\.example\/v1 while listing models: fetch failed/i,
   );
+});
+
+
+test("Anthropic model discovery uses models.dev instead of the unsupported /models endpoint", async (t) => {
+  useTemporaryHome(t);
+  const config = ConfigSchema.parse({});
+  const requests: string[] = [];
+  const models = await discoverConfiguredProviderModels(config, "anthropic", "anthropic-secret", async (input) => {
+    requests.push(String(input));
+    return Response.json({
+      anthropic: {
+        id: "anthropic",
+        name: "Anthropic",
+        env: ["ANTHROPIC_API_KEY"],
+        models: {
+          "claude-sonnet-test": {
+            id: "claude-sonnet-test",
+            name: "Claude Sonnet Test",
+            type: "chat",
+            modalities: { input: ["text", "image"], output: ["text"] },
+            capabilities: { tools: { supported: true } },
+            limit: { context: 200000, output: 8192 },
+            api: {
+              messages: {
+                base_url: "https://api.anthropic.com",
+                sdk: { opencodeai: "@opencode/ai/providers/anthropic" },
+              },
+            },
+          },
+        },
+      },
+    });
+  });
+  assert.deepEqual(models, ["claude-sonnet-test"]);
+  assert.deepEqual(requests, ["https://models.dev/api.json?type=all"]);
+  assert.equal(config.provider?.anthropic?.api, "anthropic");
+  assert.equal(config.provider?.anthropic?.models?.["claude-sonnet-test"]?.package, "@opencode/ai/providers/anthropic");
 });
