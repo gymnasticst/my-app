@@ -694,7 +694,6 @@ function SolidTuiContent(props: SolidTuiAppProps) {
       onMoveSession={moveSessionTab}
       onReopenSession={reopenSessionTab}
       providers={props.providers}
-      providers={props.providers}
        providerCore={props.agentRuntime.providerCore}
        config={props.agentRuntime.config}
        />
