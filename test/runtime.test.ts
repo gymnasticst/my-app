@@ -242,7 +242,7 @@ test("side question uses session context without tools or persistent messages", 
     directory: project.directory,
     store,
     snapshots: new SnapshotStore(store, join(project.home, "snapshots")),
-    providers: new ProviderRegistry(config, {}),
+    providerCore: createMockProviderCore(provider.baseURL),
   });
   const before = store.countMessages(session.id);
   const answer = await runtime.askSideQuestion({ sessionId: session.id, prompt: "A quick side question" });
@@ -270,7 +270,7 @@ test("user shell command executes through the permissioned bash tool and persist
     directory: project.directory,
     store,
     snapshots: new SnapshotStore(store, join(project.home, "snapshots")),
-    providers: new ProviderRegistry(config, {}),
+    providerCore: createMockProviderCore(),
     autoApprove: true,
   });
 
