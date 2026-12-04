@@ -574,7 +574,11 @@ function SolidTuiContent(props: SolidTuiAppProps) {
       onCompletionSelect={props.onCompletionSelect}
       onReady={setComposer}
       onSubmit={(value, displayValue, pasted) => void submit(value, undefined, undefined, displayValue, pasted)}
-      onInterrupt={() => shellMode() ? setShellMode(false) : cancelRun()}
+      onInterrupt={() => {
+        if (shellMode()) setShellMode(false);
+        else if (busy()) cancelRun();
+        else renderer.destroy();
+      }}
       onClipboardPaste={(content) => {
         if (content.mime !== "image/png") {
           setError("Unsupported clipboard content type: " + content.mime);
