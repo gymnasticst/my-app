@@ -5,7 +5,7 @@ import type { SessionMessage } from "../../../core/session/model.js";
 import type { ProviderRegistry } from "../../../core/providers/registry.js";
 import type { SessionStore } from "../../../core/session/db.js";
 import type { SnapshotStore } from "../../../core/session/snapshots.js";
-import type { DialogItem, DialogState } from "../../controllers/dialog-store.js";
+import type { DialogItem, DialogState } from "../context/dialog.js";
 import type { DialogContextValue } from "../context/dialog.js";
 import type { RouteContextValue } from "../context/route.js";
 import type { SessionContextValue } from "../context/session.js";
