@@ -27,8 +27,8 @@ function mockProviderCore(config: ReturnType<typeof ConfigSchema.parse>, modelID
   let secret: string | undefined;
   const runtime = {
     async listIntegrations() {
-      const entry = config.provider?.["my-gateway"];
-      return entry ? [{ id: "my-gateway", name: entry.name ?? "My Gateway", methods: [], connections: [] }] : [];
+      const [id, entry] = Object.entries(config.provider ?? {})[0] ?? [];
+      return entry && id ? [{ id, name: entry.name ?? id, methods: [], connections: [] }] : [];
     },
     async saveKey(_providerID: string, key: string) {
       secret = key;
@@ -37,7 +37,7 @@ function mockProviderCore(config: ReturnType<typeof ConfigSchema.parse>, modelID
     },
     async activateCredential(id: string) { calls.push("activate:" + id); },
     async listModels(providerID?: string) {
-      return providerID === "my-gateway" ? modelIDs.map((id) => ({
+      return providerID && config.provider?.[providerID] ? modelIDs.map((id) => ({
         providerID, id, ref: providerID + "/" + id, name: id, context: 128000,
         output: 8192, tools: true, attachment: false, input: ["text"],
       })) : [];
