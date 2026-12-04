@@ -60,5 +60,9 @@
   "homepage": "https://github.com/gymnasticst/my-app#readme",
   "overrides": {
     "electron-to-chromium": "1.5.496"
+  },
+  "imports": {
+    "#codeagent-core/*": "./packages/core/src/*.js",
+    "#codeagent-schema/*": "./packages/schema/src/*.js"
   }
 }
