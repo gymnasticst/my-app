@@ -52,7 +52,7 @@ export function mergeModelsDevCatalog(config: Config, catalog: Catalog): number 
     let baseURL: string | undefined;
     for (const [modelID, model] of Object.entries(provider.models)) {
       if (!model || model.type !== undefined && model.type !== "chat" || model.status === "deprecated") continue;
-      if (!/^[^\\s/]+$/.test(modelID)) continue;
+      if (!/^[^\s/]+$/.test(modelID)) continue;
       const routes = Object.entries(model.api ?? {});
       const route = routes.find(([protocol, value]) =>
         (protocol === model.recommended_api || !model.recommended_api) &&
