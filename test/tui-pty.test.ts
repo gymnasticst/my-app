@@ -343,6 +343,13 @@ test("TUI receives typing, bracketed paste and shortcuts through a real PTY", { 
       await delay(150);
       child2.stdin.write("\r");
       await waitForTrace2((trace) => trace.includes('"event":"dialog-host-state","kind":"providers"'), "providers list after restart", 5_000);
+      await waitForTrace2((trace) => trace.split("\n").some((line) => {
+        try {
+          const event = JSON.parse(line) as { event?: string; ids?: string; connected?: string };
+          return event.event === "provider-core-list" && event.ids?.split(",").includes("my-gateway") &&
+            event.connected?.split(",").includes("my-gateway");
+        } catch { return false; }
+      }), "Provider Core restores custom provider and active credential", 10_000);
       // Filter before asserting visibility because the built-in providers occupy
       // the first viewport rows in a normal terminal.
       child2.stdin.write("My Gateway");
