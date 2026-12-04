@@ -62,15 +62,58 @@ export function createProviderCoreRuntime(input: {
   directory?: string;
   model?: string;
 }): ProviderCoreRuntime {
-  const managed = ManagedRuntime.make(ModelRuntime.live({
+  const currentConfig = () => toProviderCoreConfig(input.config, input.model ?? input.config.model);
+  const fingerprint = (config: ReturnType<typeof currentConfig>) => JSON.stringify(config);
+  const makeManaged = (config: ReturnType<typeof currentConfig>) => ManagedRuntime.make(ModelRuntime.live({
     directory: input.directory,
-    config: toProviderCoreConfig(input.config, input.model ?? input.config.model),
+    config,
   }));
+  let managed = makeManaged(currentConfig());
+  let configFingerprint = fingerprint(currentConfig());
+  let activeRuns = 0;
+  let refreshTask: Promise<void> | undefined;
+  const retired: Array<typeof managed> = [];
 
-  // The managed layer below provides every service required by ModelRuntime.live.
-  // Effect's environment parameter is wider on intermediate service compositions,
-  // so keep this boundary generic while the concrete layer remains the runtime owner.
-  const run = <A, E>(effect: Effect.Effect<A, E, any>) => managed.runPromise(effect);
+  const disposeRetired = async () => {
+    const previous = retired.splice(0);
+    await Promise.all(previous.map((runtime) => runtime.dispose()));
+  };
+
+  const ensureCurrent = async (): Promise<void> => {
+    const next = currentConfig();
+    const nextFingerprint = fingerprint(next);
+    if (nextFingerprint === configFingerprint) return;
+    if (!refreshTask) {
+      refreshTask = (async () => {
+        const latest = currentConfig();
+        const latestFingerprint = fingerprint(latest);
+        if (latestFingerprint === configFingerprint) return;
+        const previous = managed;
+        managed = makeManaged(latest);
+        configFingerprint = latestFingerprint;
+        retired.push(previous);
+        if (activeRuns === 0) await disposeRetired();
+      })().finally(() => {
+        refreshTask = undefined;
+      });
+    }
+    await refreshTask;
+    if (fingerprint(currentConfig()) !== configFingerprint) await ensureCurrent();
+  };
+
+  // The managed layer provides every service required by ModelRuntime.live.
+  // Retired runtimes are disposed only after their in-flight requests finish.
+  const run = async <A, E>(effect: Effect.Effect<A, E, any>): Promise<A> => {
+    await ensureCurrent();
+    const runtime = managed;
+    activeRuns++;
+    try {
+      return await runtime.runPromise(effect);
+    } finally {
+      activeRuns--;
+      if (activeRuns === 0) await disposeRetired();
+    }
+  };
 
   return {
     listModels: (providerID) => run(Effect.gen(function* () {
@@ -179,7 +222,7 @@ export function createProviderCoreRuntime(input: {
             input.onEvent({ type: "reasoning", text: event.text });
           } else if (event.type === "tool-call" && typeof event.id === "string" && typeof event.name === "string") {
             input.onEvent({ type: "tool_call", call: { id: event.id, name: event.name, input: event.input ?? {} } });
-          } else if (event.type === "step-finish" || event.type === "finish") {
+          } else if (event.type === "finish") {
             const usage = event.usage;
             if (typeof usage === "object" && usage !== null) {
               const counts = usage as Record<string, unknown>;
@@ -189,9 +232,7 @@ export function createProviderCoreRuntime(input: {
                 input.onEvent({ type: "usage", input: inputTokens, output: outputTokens });
               }
             }
-            if (event.type === "finish") {
-              input.onEvent({ type: "finish", reason: typeof event.reason === "string" ? event.reason : "unknown" });
-            }
+            input.onEvent({ type: "finish", reason: typeof event.reason === "string" ? event.reason : "unknown" });
           } else if (event.type === "tool-input-error") {
             throw new Error(`Invalid tool input for ${String(event.name ?? "tool")}: ${String(event.raw ?? "unknown")}`);
           }
@@ -200,8 +241,14 @@ export function createProviderCoreRuntime(input: {
     })),
     saveKey: (providerID, key, label) => run(Effect.gen(function* () {
       const integrations = yield* IntegrationRuntime.Service;
+      const integrationID = IntegrationRuntime.ID.make(providerID);
+      const active = yield* integrations.connection.active(integrationID);
+      if (active) {
+        const credential = yield* integrations.connection.resolve(active);
+        if (credential?.type === "key" && credential.key === key.trim()) return;
+      }
       yield* integrations.connection.key({
-        integrationID: IntegrationRuntime.ID.make(providerID),
+        integrationID,
         key,
         ...(label ? { label } : {}),
       });
@@ -218,6 +265,9 @@ export function createProviderCoreRuntime(input: {
         CredentialStore.ID.make(credentialID),
       );
     })).then(() => undefined),
-    close: () => managed.dispose(),
+    close: async () => {
+      await managed.dispose();
+      await disposeRetired();
+    },
   };
 }

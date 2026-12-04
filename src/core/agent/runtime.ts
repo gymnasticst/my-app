@@ -7,7 +7,9 @@ import { SessionStore } from "../session/db.js";
 import { SnapshotStore, type Snapshot } from "../session/snapshots.js";
 import type { FilePart, Part, Session, SessionAgentAttachment, SessionFileAttachment, SessionInboxItem, SessionMessage, SessionSkillAttachment, TextPart, ToolPart, TodoItem } from "../session/model.js";
 import { ProviderRegistry, type ResolvedModel } from "../providers/registry.js";
-import type { ProviderToolCall } from "../providers/types.js";
+import { getStoredCredential } from "../auth/store.js";
+import { createProviderCoreRuntime, type ProviderCoreRuntime } from "../providers/provider-core-runtime.js";
+import type { ProviderEvent, ProviderToolCall, StreamRequest } from "../providers/types.js";
 import { ToolRegistry, type Tool, type ToolContext, type ToolResult } from "../tools/types.js";
 import { createBuiltinTools } from "../tools/index.js";
 import { PermissionEngine, type AskHandler } from "../permission/engine.js";
@@ -220,6 +222,7 @@ export interface AgentRuntimeOptions {
   store: SessionStore;
   snapshots: SnapshotStore;
   providers: ProviderRegistry;
+  providerCore?: ProviderCoreRuntime;
   tools?: ToolRegistry;
   mcpTools?: Tool[];
   mcpManager?: McpManager;
@@ -245,6 +248,7 @@ export class AgentRuntime {
   readonly store: SessionStore;
   readonly snapshots: SnapshotStore;
   readonly providers: ProviderRegistry;
+  readonly providerCore?: ProviderCoreRuntime;
   readonly tools: ToolRegistry;
   private readonly mcpTools: Tool[];
   private readonly mcpManager?: McpManager;
@@ -267,6 +271,7 @@ export class AgentRuntime {
     this.store = options.store;
     this.snapshots = options.snapshots;
     this.providers = options.providers;
+    this.providerCore = options.providerCore;
     this.tools = options.tools ?? defaultTools();
     this.mcpTools = options.mcpTools ?? [];
     this.mcpManager = options.mcpManager;
@@ -301,6 +306,7 @@ export class AgentRuntime {
     const store = options.store ?? new SessionStore();
     const snapshots = options.snapshots ?? new SnapshotStore(store);
     const providers = options.providers ?? new ProviderRegistry(config, { fetchImpl: options.fetchImpl });
+    const providerCore = createProviderCoreRuntime({ config, directory, model: config.model });
     const commands = loadCommands(directory);
     const skills = loadSkills(directory);
     const lsp = new LspManager(config, directory);
@@ -334,6 +340,7 @@ export class AgentRuntime {
       store,
       snapshots,
       providers,
+      providerCore,
       tools: registry,
       mcpTools,
       mcpManager,
@@ -360,6 +367,7 @@ export class AgentRuntime {
     this.eventBus.close();
     await this.mcpManager?.close().catch(() => undefined);
     await this.lsp?.close().catch(() => undefined);
+    await this.providerCore?.close().catch(() => undefined);
     if (options.store !== false) this.store.close();
   }
 
@@ -385,6 +393,26 @@ export class AgentRuntime {
     return this.projectInstructions;
   }
 
+  /** Route production model calls through Provider Core; injected legacy runtimes remain usable in unit tests. */
+  private async streamModel(
+    model: ResolvedModel,
+    request: StreamRequest,
+    onEvent: (event: ProviderEvent) => void,
+  ): Promise<void> {
+    if (!this.providerCore) {
+      for await (const event of model.providerInstance.stream(request)) onEvent(event);
+      return;
+    }
+    const legacyCredential = getStoredCredential(model.provider);
+    if (legacyCredential) await this.providerCore.saveKey(model.provider, legacyCredential);
+    const { model: _resolved, ...providerRequest } = request;
+    await this.providerCore.streamProvider({
+      modelRef: model.ref,
+      request: providerRequest,
+      onEvent,
+    });
+  }
+
   /** Generate a one-shot side answer from session history without saving a message or invoking tools. */
   async askSideQuestion(input: { sessionId: string; prompt: string; signal?: AbortSignal }): Promise<string> {
     const prompt = input.prompt.trim();
@@ -398,7 +426,7 @@ export class AgentRuntime {
     const budget = Math.max(1_024, model.contextLimit - model.outputLimit);
     const context = trimToBudget(messages, budget);
     const answer: string[] = [];
-    for await (const event of model.providerInstance.stream({
+    await this.streamModel(model, {
       model,
       system: [
         "The user is asking a quick side question about the current session.",
@@ -409,9 +437,9 @@ export class AgentRuntime {
       tools: [],
       maxTokens: model.outputLimit,
       signal: input.signal,
-    })) {
+    }, (event) => {
       if (event.type === "text" && event.text) answer.push(event.text);
-    }
+    });
     const result = answer.join("").trim();
     if (!result) throw new Error("The model returned an empty side answer.");
     return result;
@@ -839,7 +867,7 @@ export class AgentRuntime {
         let stepError: unknown;
 
         try {
-          for await (const event of model.providerInstance.stream(request)) {
+          await this.streamModel(model, request, (event) => {
             if (signal?.aborted) throw new AbortedError();
             if (event.type === "text") {
               if (!currentPart) {
@@ -874,7 +902,7 @@ export class AgentRuntime {
                 output: (assistant.usage?.output ?? 0) + (event.output ?? 0),
               };
             }
-          }
+          });
         } catch (error) {
           stepError = error;
         }
