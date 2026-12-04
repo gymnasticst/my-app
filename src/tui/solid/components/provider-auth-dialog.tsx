@@ -3,7 +3,7 @@ import type { ProviderCoreRuntime } from "../../../core/providers/provider-core-
 import type { Config } from "../../../core/config/schema.js";
 import { decodePasteBytes, stripAnsiSequences } from "@opentui/core";
 import { createSignal, onCleanup } from "solid-js";
-import { discoverCustomProviderModels, registerCustomProviderCore } from "../../../core/providers/custom.js";
+import { discoverConfiguredProviderModels, discoverCustomProviderModels, registerCustomProviderCore } from "../../../core/providers/custom.js";
 import { useKeyboard, usePaste, useTerminalDimensions } from "@opentui/solid";
 import { DialogLayout } from "../ui/dialog.js";
 import type { ThemeColors } from "../../themes.js";
@@ -76,7 +76,9 @@ export function ProviderAuthDialog(props: {
       void (async () => {
         try {
           let models: Array<{ id: string; name: string; providerID: string }>;
-          await props.providerCore.saveKey(provider, secret);
+          const credentialID = await props.providerCore.saveKey(provider, secret);
+          await props.providerCore.activateCredential(credentialID);
+          await discoverConfiguredProviderModels(props.config, provider, secret);
           models = await props.providerCore.listModels(provider);
           if (dialogs.dialog !== requestDialog) return;
           props.setNotice(undefined);
