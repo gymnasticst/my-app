@@ -7,6 +7,7 @@ import * as CredentialStore from "#codeagent-core/credential-store";
 import * as ModelRuntime from "#codeagent-core/model-runtime";
 import type { ProviderEvent, StreamRequest } from "./types.js";
 import { toProviderCoreConfig } from "./provider-core-config.js";
+import { loadModelsDevCatalog } from "./models-dev.js";
 
 export interface ProviderCoreModel {
   providerID: string;
@@ -84,6 +85,9 @@ export function createProviderCoreRuntime(input: {
   };
 
   const ensureCurrent = async (): Promise<void> => {
+    // Populate non-/models providers before the first model snapshot. User-defined
+    // provider/model entries are preserved and take precedence over catalog data.
+    await loadModelsDevCatalog(input.config);
     const next = currentConfig();
     const nextFingerprint = fingerprint(next);
     if (nextFingerprint === configFingerprint) return;
