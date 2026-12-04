@@ -66,6 +66,14 @@ await compileTree(join(root, "packages/schema/src"), join(dist, "packages/schema
 await copyFile(join(root, "packages/schema/package.json"), join(dist, "packages/schema/package.json"));
 await compileTree(join(root, "packages/core/src"), join(dist, "packages/core/src"));
 await copyFile(join(root, "packages/core/package.json"), join(dist, "packages/core/package.json"));
+const corePackagePath = join(dist, "packages/core/package.json");
+const corePackageMetadata = JSON.parse(await readFile(corePackagePath, "utf8"));
+corePackageMetadata.imports = {
+  ...corePackageMetadata.imports,
+  // Core is a nested ESM package in dist; app sources compile directly under dist/.
+  "#codeagent-app/*": "../../*.js",
+};
+await writeFile(corePackagePath, JSON.stringify(corePackageMetadata, null, 2) + "\n");
 // The dist package is its own Node package scope. Resolve source aliases to the
 // compiled package mirrors for both the published CLI and the test runner.
 const packageMetadata = JSON.parse(await readFile(join(root, "package.json"), "utf8"));
