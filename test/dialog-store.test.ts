@@ -49,3 +49,17 @@ test("setDialog without an existing dialog creates a root dialog", () => {
   assert.equal(state.dialog?.kind, "models");
   assert.equal(state.stack.length, 1);
 });
+
+test("dialog close callbacks run exactly when their stack entries leave", () => {
+  const state = createDialogState();
+  let rootClosed = 0;
+  let childClosed = 0;
+  state.open(dialog("settings"), [], () => { rootClosed += 1; });
+  state.push(dialog("keybindEdit"), [], () => { childClosed += 1; });
+  state.pop();
+  assert.equal(childClosed, 1);
+  assert.equal(rootClosed, 0);
+  state.close();
+  assert.equal(rootClosed, 1);
+  assert.equal(childClosed, 1);
+});
