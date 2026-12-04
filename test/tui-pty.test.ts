@@ -301,11 +301,11 @@ test("TUI receives typing, bracketed paste and shortcuts through a real PTY", { 
     child.stdin.write("Providers");
     await delay(150);
     child.stdin.write("\r");
-    await waitForTrace((trace) => countEvents(trace, "dialog-host-state") >= 1 && trace.includes('"dialog-host-state","kind":"providers"'), "open provider list for second custom provider", 5_000);
+    await waitForTrace((trace) => trace.split("\n").filter((line) => line.includes('"event":"dialog-host-state","kind":"providers"')).length >= 2, "open provider list for second custom provider", 5_000);
     child.stdin.write("Add custom provider");
     await delay(100);
     child.stdin.write("\r");
-    await waitForTrace((trace) => trace.includes('"dialog-host-state","kind":"providerAdd"'), "second custom provider form", 5_000);
+    await waitForTrace((trace) => trace.split("\n").filter((line) => line.includes('"event":"dialog-host-state","kind":"providerAdd"')).length >= 2, "second custom provider form", 5_000);
     child.stdin.write("Backup Gateway");
     await waitForTrace((trace) => trace.includes('"field":"Provider name","length":14'), "second provider name input", 5_000);
     child.stdin.write("\t");
@@ -315,7 +315,7 @@ test("TUI receives typing, bracketed paste and shortcuts through a real PTY", { 
     child.stdin.write("backup-test-key");
     await waitForTrace((trace) => trace.includes('"field":"API key"'), "second provider credential input", 5_000);
     child.stdin.write("\r");
-    await waitForTrace((trace) => trace.includes('"dialog-host-state","kind":"models"'), "second provider model picker", 10_000);
+    await waitForTrace((trace) => trace.split("\n").filter((line) => line.includes('"event":"dialog-host-state","kind":"models"')).length >= 2, "second provider model picker", 10_000);
     await waitForOutput(() => output.includes("backup-chat-model"), "second provider model discovery", 5_000);
     assert.equal(receivedBackupCredential, true, "second provider discovery must send its own credential");
     child.stdin.write("\x1b");
