@@ -352,6 +352,11 @@ test("production session model composition resolves a configured custom provider
           return { provider: "openai-compatible", modelId: id };
         },
       }),
+      loadAI: Effect.succeed({
+        make: () => ({
+          stream: () => (async function* () {})(),
+        }),
+      }),
     }))),
   );
 
