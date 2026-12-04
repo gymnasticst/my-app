@@ -8,6 +8,7 @@ import type { Theme } from "../../themes.js";
 import { getTheme, THEMES } from "../../themes.js";
 import { readGlobalConfigFile, readSettings, writeGlobalConfig, writeSettings } from "../../../core/config/loader.js";
 import { settingLabel, settingValue, uiSettings, updateSetting } from "../../settings.js";
+import { recordTuiTestState } from "../../test-state.js";
 
 export interface TuiSettingsActionsOptions {
   dialogs: DialogContextValue;
@@ -68,7 +69,10 @@ export function createTuiSettingsActions(options: TuiSettingsActionsOptions) {
 
   const applySetting = (id: string) => {
     const setting = uiSettings().find((entry) => entry.id === id);
-    if (!setting) return;
+    if (!setting) {
+      options.setError("Unsupported setting: " + id);
+      return;
+    }
     const current = setting.id === "theme"
       ? options.theme().name
       : settingValue(options.appConfig() as unknown as Record<string, unknown>, setting);
@@ -94,6 +98,7 @@ export function createTuiSettingsActions(options: TuiSettingsActionsOptions) {
       if (setting.id === "session.markdown") options.setMarkdown(next as "source" | "rendered");
       if (setting.id === "session.image_preview") options.setImagePreview(next === "on");
       if (setting.id === "session.tps") options.setTps(next === "on");
+      recordTuiTestState("setting-applied", { id: setting.id, value: next });
       options.setError(undefined);
     } catch (cause) {
       options.setError(cause instanceof Error ? cause.message : String(cause));
