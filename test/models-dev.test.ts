@@ -1,0 +1,95 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import type { Config } from "../src/core/config/schema.js";
+import { loadModelsDevCatalog, mergeModelsDevCatalog } from "../src/core/providers/models-dev.js";
+
+test("models.dev catalog adds Anthropic and non-/models providers without overriding user configuration", () => {
+  const config: Config = {
+    provider: {
+      custom: {
+        name: "My custom endpoint",
+        api: "openai",
+        options: { baseURL: "https://gateway.example/v1" },
+        models: { "my-model": { name: "My Model", toolCall: false } },
+      },
+    },
+  };
+  const added = mergeModelsDevCatalog(config, {
+    anthropic: {
+      id: "anthropic",
+      name: "Anthropic",
+      env: ["ANTHROPIC_API_KEY"],
+      models: {
+        "claude-sonnet-latest": {
+          id: "claude-sonnet-latest",
+          name: "Claude Sonnet",
+          type: "chat",
+          modalities: { input: ["text", "image"], output: ["text"] },
+          capabilities: { tools: { supported: true }, reasoning: { supported: true } },
+          limit: { context: 200000, output: 8192 },
+          api: {
+            messages: {
+              base_url: "https://api.anthropic.com",
+              sdk: { opencodeai: "@opencode/ai/providers/anthropic" },
+            },
+          },
+        },
+      },
+    },
+    custom: {
+      id: "custom",
+      name: "Catalog Custom",
+      env: ["CUSTOM_API_KEY"],
+      models: {
+        "my-model": {
+          id: "my-model",
+          name: "Catalog version",
+          api: { "chat-completions": { sdk: { opencodeai: "@opencode/ai/providers/openai-compatible" } } },
+        },
+        "catalog-model": {
+          id: "catalog-model",
+          name: "Catalog Model",
+          type: "chat",
+          modalities: { input: ["text"], output: ["text"] },
+          capabilities: { tools: { supported: true } },
+          limit: { context: 64000, output: 4096 },
+          api: { "chat-completions": { sdk: { opencodeai: "@opencode/ai/providers/openai-compatible" } } },
+        },
+      },
+    },
+  } as never);
+
+  assert.equal(added, 2);
+  assert.equal(config.provider?.anthropic?.api, "anthropic");
+  assert.equal(config.provider?.anthropic?.options?.baseURL, "https://api.anthropic.com");
+  assert.equal(config.provider?.anthropic?.models?.["claude-sonnet-latest"]?.reasoning, true);
+  assert.equal(config.provider?.custom?.options?.baseURL, "https://gateway.example/v1");
+  assert.equal(config.provider?.custom?.models?.["my-model"]?.name, "My Model");
+  assert.equal(config.provider?.custom?.models?.["catalog-model"]?.name, "Catalog Model");
+});
+
+test("models.dev catalog ignores malformed providers and deprecated models", () => {
+  const config: Config = {};
+  const added = mergeModelsDevCatalog(config, {
+    "../unsafe": { models: {} },
+    retired: {
+      name: "Retired",
+      models: {
+        "old-model": {
+          type: "chat",
+          status: "deprecated",
+          api: { "chat-completions": { sdk: { opencodeai: "@opencode/ai/providers/openai-compatible" } } },
+        },
+      },
+    },
+  } as never);
+  assert.equal(added, 0);
+  assert.deepEqual(config.provider, {});
+});
+
+test("models.dev network failure leaves existing provider configuration intact", async () => {
+  const config: Config = { provider: { openai: { api: "openai", models: { "gpt-test": { name: "Local" } } } } };
+  const count = await loadModelsDevCatalog(config, async () => new Response("unavailable", { status: 503 }));
+  assert.equal(count, 0);
+  assert.equal(config.provider?.openai?.models?.["gpt-test"]?.name, "Local");
+});
