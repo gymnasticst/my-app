@@ -7,7 +7,6 @@ import { createPromptSubmitHandler, type QueuedPrompt } from "../src/tui/solid/c
 import type { SessionContextValue } from "../src/tui/solid/context/session.js";
 import type { RouteContextValue } from "../src/tui/solid/context/route.js";
 import type { AgentContextValue } from "../src/tui/solid/context/agent.js";
-import type { ProviderRegistry } from "../src/core/providers/registry.js";
 import type { SessionMessage } from "../src/core/session/model.js";
 import type { CompletionState } from "../src/tui/solid/controllers/completion.js";
 import type { PromptHistoryEntry } from "../src/tui/controllers/prompt-history.js";
@@ -56,7 +55,7 @@ test("prompt submit creates a session, sends attachments and drains state", asyn
         callbacks.onFinally();
       },
     } as unknown as AgentContextValue;
-    const providers = { resolveModel: (value: string) => value } as unknown as ProviderRegistry;
+    const providerCore = { hasModel: async () => true } as unknown as import("../src/core/providers/provider-core-runtime.js").ProviderCoreRuntime;
     const submit = createPromptSubmitHandler({
       setInput,
       setCompletion,
@@ -70,7 +69,7 @@ test("prompt submit creates a session, sends attachments and drains state", asyn
       setNotice,
       model,
       setError,
-      providers,
+      providerCore,
       session,
       route,
       openSessionIds,
@@ -120,7 +119,7 @@ test("busy prompt is shown as queued with a stable message ID", async () => {
     attachments: () => [], setAttachments: () => undefined,
     queuedPrompts, setQueuedPrompts, setNotice: () => undefined,
     model: () => "openai/gpt-4o", setError: () => undefined,
-    providers: { resolveModel: () => undefined } as unknown as ProviderRegistry,
+    providerCore: { hasModel: async () => true } as unknown as import("../src/core/providers/provider-core-runtime.js").ProviderCoreRuntime,
     session: { activeSession: active } as unknown as SessionContextValue,
     route: { data: { type: "session", sessionId: active.id }, navigate: () => undefined } as unknown as RouteContextValue,
     openSessionIds: () => [active.id], setOpenSessionIds: () => undefined,

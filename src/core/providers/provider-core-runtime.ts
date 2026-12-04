@@ -42,6 +42,8 @@ export interface ProviderCoreStreamInput {
 
 export interface ProviderCoreRuntime {
   listModels(providerID?: string): Promise<ProviderCoreModel[]>;
+  hasModel(modelRef: string): Promise<boolean>;
+  disconnect(providerID: string): Promise<boolean>;
   listIntegrations(): Promise<ProviderCoreIntegration[]>;
   stream(input: ProviderCoreStreamInput): Promise<void>;
   streamProvider(input: ProviderCoreProviderStreamInput): Promise<void>;
@@ -129,6 +131,26 @@ export function createProviderCoreRuntime(input: {
           input: [...model.capabilities.input],
         }))
         .sort((left, right) => left.providerID.localeCompare(right.providerID) || left.id.localeCompare(right.id));
+    })),
+    hasModel: (modelRef) => {
+      const slash = modelRef.indexOf("/");
+      if (slash <= 0 || slash === modelRef.length - 1) return Promise.resolve(false);
+      const providerID = modelRef.slice(0, slash);
+      const requested = modelRef.slice(slash + 1);
+      const hash = requested.indexOf("#");
+      const modelID = hash < 0 ? requested : requested.slice(0, hash);
+      if (!modelID || (hash >= 0 && requested.length === hash + 1)) return Promise.resolve(false);
+      return run(Effect.gen(function* () {
+        const models = yield* Model.Service.pipe(Effect.flatMap((service) => service.available()));
+        return models.some((model) => model.providerID === providerID && model.id === modelID);
+      }));
+    },
+    disconnect: (providerID) => run(Effect.gen(function* () {
+      const integrations = yield* IntegrationRuntime.Service;
+      const active = yield* integrations.connection.active(IntegrationRuntime.ID.make(providerID));
+      if (active?.type !== "credential") return false;
+      yield* integrations.connection.remove(CredentialStore.ID.make(active.id));
+      return true;
     })),
     listIntegrations: () => run(Effect.gen(function* () {
       const integrations = yield* IntegrationRuntime.Service.pipe(Effect.flatMap((service) => service.list()));

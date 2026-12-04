@@ -1,20 +1,19 @@
 import type { Accessor, Setter } from "solid-js";
-import type { ProviderRegistry } from "../../../core/providers/registry.js";
 import type { AgentRuntime } from "../../../core/agent/runtime.js";
+import type { ProviderCoreRuntime } from "../../../core/providers/provider-core-runtime.js";
 import type { GoalState } from "../../../core/session/model.js";
 import type { CommandDefinition } from "../../../core/commands/loader.js";
 import type { GitInfo } from "../../../util/git.js";
 import type { SessionContextValue } from "../context/session.js";
 import type { DialogContextValue } from "../context/dialog.js";
 import { loadImage } from "../../../core/attachments.js";
-import { removeCredential } from "../../../core/auth/store.js";
 import { renderCommand } from "../../../core/commands/loader.js";
 import { INIT_PROMPT } from "../../../cli/commands/init.js";
 
 export interface SlashCommandDependencies {
   directory: string;
   git: GitInfo;
-  providers: ProviderRegistry;
+  providerCore: ProviderCoreRuntime;
   agentRuntime: AgentRuntime;
   setGoal: Setter<GoalState | undefined>;
   session: SessionContextValue;
@@ -186,13 +185,14 @@ export function createSlashCommandHandler(deps: SlashCommandDependencies) {
           deps.setError("Usage: /disconnect <provider>");
           return;
         }
-        if (removeCredential(arg)) {
-          deps.providers.refresh(arg);
-          deps.setNotice("Disconnected provider " + arg + ".");
-          deps.setError(undefined);
-        } else {
-          deps.setError("No stored API key found for " + arg + ".");
-        }
+        void deps.providerCore.disconnect(arg).then((disconnected) => {
+          if (disconnected) {
+            deps.setNotice("Disconnected provider " + arg + ".");
+            deps.setError(undefined);
+          } else {
+            deps.setError("No stored credential found for " + arg + ".");
+          }
+        }).catch((cause) => deps.setError(cause instanceof Error ? cause.message : String(cause)));
         return;
       case "reasoning":
       case "thinking":

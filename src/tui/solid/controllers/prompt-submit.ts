@@ -2,8 +2,8 @@ import type { Accessor, Setter } from "solid-js";
 import type { AgentContextValue } from "../context/agent.js";
 import type { RouteContextValue } from "../context/route.js";
 import type { SessionContextValue } from "../context/session.js";
-import type { ProviderRegistry } from "../../../core/providers/registry.js";
 import type { SessionMessage } from "../../../core/session/model.js";
+import type { ProviderCoreRuntime } from "../../../core/providers/provider-core-runtime.js";
 import { newId } from "../../../util/ids.js";
 import type { PromptHistoryEntry } from "../../controllers/prompt-history.js";
 import type { PastedTextEntry } from "../../prompt/paste.js";
@@ -32,7 +32,7 @@ export interface PromptSubmitDependencies {
   setNotice: Setter<string | undefined>;
   model: Accessor<string | undefined>;
   setError: Setter<string | undefined>;
-  providers: ProviderRegistry;
+  providerCore: ProviderCoreRuntime;
   session: SessionContextValue;
   route: RouteContextValue;
   openSessionIds: Accessor<string[]>;
@@ -51,7 +51,7 @@ export function createPromptSubmitHandler(deps: PromptSubmitDependencies) {
   const {
     setInput, setCompletion, promptHistory, runSlashCommand, busy,
     attachments, setAttachments, queuedPrompts, setQueuedPrompts, setNotice,
-    model, setError, session, route, openSessionIds, setOpenSessionIds,
+    model, setError, providerCore, session, route, openSessionIds, setOpenSessionIds,
     agentName, setScrollOffset, completionController, setBusy, setActivity,
     agent, setMessages,
   } = deps;
@@ -146,7 +146,10 @@ export function createPromptSubmitHandler(deps: PromptSubmitDependencies) {
     }
 
     try {
-      deps.providers.resolveModel(selectedModel);
+      if (!await providerCore.hasModel(selectedModel)) {
+        setError("Model is not available in Provider Core's catalog: " + selectedModel);
+        return;
+      }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause));
       return;

@@ -1,7 +1,6 @@
 import { onCleanup, type Accessor, type Setter } from "solid-js";
 import { useKeyboard } from "@opentui/solid";
 import type { Config } from "../../../core/config/schema.js";
-import type { ProviderRegistry } from "../../../core/providers/registry.js";
 import type { SessionMessage } from "../../../core/session/model.js";
 import type { QueuedPrompt } from "./types.js";
 import { newId } from "../../../util/ids.js";
@@ -29,7 +28,6 @@ export interface TuiKeyboardDependencies {
   dialogs: DialogContextValue;
   shellMode: Accessor<boolean>;
   setShellMode: Setter<boolean>;
-  providers: ProviderRegistry;
   session: SessionContextValue;
   permission: PermissionContextValue;
   setError: Setter<string | undefined>;
@@ -82,7 +80,7 @@ export interface TuiKeyboardDependencies {
 
 export function registerTuiKeyboard(deps: TuiKeyboardDependencies): void {
   const {
-    selectionRenderer, clipboard, dialogs, shellMode, setShellMode, providers, session, permission, setError, setNotice, composer, completion,
+    selectionRenderer, clipboard, dialogs, shellMode, setShellMode, session, permission, setError, setNotice, composer, completion,
     acceptCompletion, moveCompletion, appConfig, cancelRun, promptHistory, input, setInput,
     setCompletion, busy, attachments, setAttachments, queuedPrompts,
     setQueuedPrompts, setMessages, setScrollOffset, transcriptHeight, contentHeight, setExpanded,
