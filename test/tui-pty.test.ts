@@ -14,7 +14,7 @@ function delay(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-test("TUI receives typing, bracketed paste and shortcuts through a real PTY", { timeout: 45_000 }, async (t) => {
+test("TUI receives typing, bracketed paste and shortcuts through a real PTY", { timeout: 90_000 }, async (t) => {
   const probe = spawnSync("script", ["--version"], { encoding: "utf8" });
   if (probe.status !== 0 || !/util-linux/i.test((probe.stdout ?? "") + (probe.stderr ?? ""))) {
     t.skip("requires util-linux script(1) for a real pseudo-terminal");
@@ -25,14 +25,41 @@ test("TUI receives typing, bracketed paste and shortcuts through a real PTY", { 
   const project = mkdtempSync(join(tmpdir(), "codeagent-tui-pty-project-"));
   const debugLogPath = join(home, "debug.log");
   let receivedCustomCredential = false;
+  let receivedChatCredential = false;
+  let receivedChatModel = "";
+  let receivedChatPrompt = "";
   const customServer = createServer((request, response) => {
-    if (request.url !== "/v1/models") {
-      response.writeHead(404).end();
+    if (request.method === "GET" && request.url === "/v1/models") {
+      receivedCustomCredential = request.headers.authorization === "Bearer private-test-key";
+      response.writeHead(200, { "content-type": "application/json" });
+      response.end(JSON.stringify({ data: [{ id: "custom-chat-model" }] }));
       return;
     }
-    receivedCustomCredential = request.headers.authorization === "Bearer private-test-key";
-    response.writeHead(200, { "content-type": "application/json" });
-    response.end(JSON.stringify({ data: [{ id: "custom-chat-model" }] }));
+    if (request.method === "POST" && request.url === "/v1/chat/completions") {
+      let body = "";
+      request.setEncoding("utf8");
+      request.on("data", (chunk: string) => { body += chunk; });
+      request.on("end", () => {
+        receivedChatCredential = request.headers.authorization === "Bearer private-test-key";
+        const parsed = JSON.parse(body) as { model?: string; messages?: Array<{ content?: string }> };
+        receivedChatModel = parsed.model ?? "";
+        receivedChatPrompt = JSON.stringify(parsed.messages ?? []);
+        response.writeHead(200, {
+          "content-type": "text/event-stream",
+          "cache-control": "no-cache",
+          connection: "keep-alive",
+        });
+        response.write("data: " + JSON.stringify({
+          choices: [{ index: 0, delta: { content: "provider-roundtrip-ok" }, finish_reason: null }],
+        }) + "\\n\\n");
+        response.write("data: " + JSON.stringify({
+          choices: [{ index: 0, delta: {}, finish_reason: "stop" }],
+        }) + "\\n\\n");
+        response.end("data: [DONE]\\n\\n");
+      });
+      return;
+    }
+    response.writeHead(404).end();
   });
   await new Promise<void>((resolve) => customServer.listen(0, "127.0.0.1", resolve));
   const address = customServer.address();
@@ -255,6 +282,100 @@ test("TUI receives typing, bracketed paste and shortcuts through a real PTY", { 
     // All interaction assertions are complete; terminate the PTY process explicitly.
     child.kill("SIGTERM");
     await waitForOutput(() => child.exitCode !== null || child.signalCode !== null, "TUI process termination", 5_000);
+    // Restart with the same HOME: the custom provider and its credential must
+    // remain visible, selectable and usable by the real agent request path.
+    const restartTracePath = join(home, "restart-debug.log");
+    const child2 = spawn("script", ["-qefc", command, "/dev/null"], {
+      cwd: project,
+      env: {
+        PATH: process.env.PATH ?? "/usr/bin:/bin",
+        HOME: home,
+        XDG_CONFIG_HOME: join(home, ".config"),
+        XDG_DATA_HOME: join(home, ".local", "share"),
+        TMPDIR: tmpdir(),
+        TERM: "xterm-256color",
+        LANG: "C.UTF-8",
+        CODEAGENT_TUI_TEST_STATE: restartTracePath,
+      },
+      stdio: ["pipe", "pipe", "pipe"],
+    });
+    let output2 = "";
+    let errors2 = "";
+    let spawnError2: Error | undefined;
+    child2.stdout.setEncoding("utf8");
+    child2.stderr.setEncoding("utf8");
+    child2.stdout.on("data", (chunk: string) => { output2 += chunk; });
+    child2.stderr.on("data", (chunk: string) => { errors2 += chunk; });
+    child2.on("error", (error) => { spawnError2 = error; });
+    const readTrace2 = () => existsSync(restartTracePath) ? readFileSync(restartTracePath, "utf8") : "";
+    const waitForTrace2 = async (predicate: (trace: string) => boolean, label: string, timeoutMs: number) => {
+      const deadline = Date.now() + timeoutMs;
+      while (Date.now() < deadline) {
+        if (spawnError2) throw spawnError2;
+        const trace = readTrace2();
+        if (predicate(trace)) return trace;
+        if (child2.exitCode !== null || child2.signalCode !== null) {
+          throw new Error("Restarted TUI exited before " + label + "\\ntrace:\\n" + trace + "\\nstderr:\\n" + errors2);
+        }
+        await delay(25);
+      }
+      throw new Error("Timed out waiting for " + label + "\\ntrace:\\n" + readTrace2() + "\\nstdout:\\n" + output2.slice(-6000) + "\\nstderr:\\n" + errors2);
+    };
+    const waitForOutput2 = async (predicate: () => boolean, label: string, timeoutMs: number) => {
+      const deadline = Date.now() + timeoutMs;
+      while (Date.now() < deadline) {
+        if (spawnError2) throw spawnError2;
+        if (predicate()) return;
+        if (child2.exitCode !== null || child2.signalCode !== null) {
+          throw new Error("Restarted TUI exited before " + label + "\\nstdout:\\n" + output2.slice(-6000) + "\\nstderr:\\n" + errors2);
+        }
+        await delay(25);
+      }
+      throw new Error("Timed out waiting for " + label + "\\ntrace:\\n" + readTrace2() + "\\nstdout:\\n" + output2.slice(-6000) + "\\nstderr:\\n" + errors2);
+    };
+    try {
+      await waitForOutput2(() => output2.includes("Fix a TODO in the codebase"), "Home after TUI restart", 15_000);
+      child2.stdin.write("\\x10");
+      await waitForTrace2((trace) => trace.includes('"event":"palette-open"'), "open provider palette after restart", 5_000);
+      child2.stdin.write("Providers");
+      await delay(150);
+      child2.stdin.write("\\r");
+      await waitForTrace2((trace) => trace.includes('"event":"dialog-host-state","kind":"providers"'), "providers list after restart", 5_000);
+      await waitForOutput2(() => output2.includes("My Gateway"), "previously connected custom provider is visible after restart", 10_000);
+      child2.stdin.write("My Gateway");
+      await delay(100);
+      child2.stdin.write("\\r");
+      await waitForTrace2((trace) => trace.includes('"event":"provider-core-select","providerID":"my-gateway"'), "select persisted custom provider", 5_000);
+      await waitForTrace2((trace) => trace.split("\\n").some((line) => {
+        try {
+          const event = JSON.parse(line) as { event?: string; providerID?: string; connections?: number };
+          return event.event === "provider-core-integrations" && event.providerID === "my-gateway" && event.connections > 0;
+        } catch { return false; }
+      }), "Provider Core reports a persisted active credential", 10_000);
+      await waitForTrace2((trace) => trace.includes('"event":"dialog-host-state","kind":"models"'), "models for persisted provider", 10_000);
+      await waitForOutput2(() => output2.includes("custom-chat-model"), "persisted provider model appears after restart", 5_000);
+      child2.stdin.write("\\r");
+      await waitForTrace2((trace) => trace.includes('"event":"provider-model-applied","providerID":"my-gateway","modelID":"custom-chat-model","persist":true'), "select model from persisted provider", 10_000);
+      child2.stdin.write("Say hello.");
+      await waitForTrace2((trace) => trace.split("\\n").some((line) => {
+        try {
+          const event = JSON.parse(line) as { event?: string; length?: number; focused?: boolean };
+          return event.event === "composer-change" && event.length === 10 && event.focused === true;
+        } catch { return false; }
+      }), "composer focus restored after model selection", 5_000);
+      child2.stdin.write("\\r");
+      await waitForOutput2(() => output2.includes("provider-roundtrip-ok"), "real agent response from persisted provider", 20_000);
+      assert.equal(receivedChatCredential, true, "restarted provider request must use the credential persisted before shutdown");
+      assert.equal(receivedChatModel, "custom-chat-model", "restarted provider request must use the selected model");
+      assert.match(receivedChatPrompt, /Say hello\\./, "the prompt must reach the selected provider");
+      const restartedConfig = JSON.parse(readFileSync(providerConfigPath, "utf8")) as { model?: string };
+      assert.equal(restartedConfig.model, "my-gateway/custom-chat-model", "selected model must persist in global config");
+    } finally {
+      if (child2.exitCode === null && child2.signalCode === null) {
+        child2.kill("SIGTERM");
+        await Promise.race([new Promise<void>((resolve) => child2.once("exit", () => resolve())), delay(2_000)]);
+      }
+    }
     const settingsPath = join(home, ".config", "ca", "settings.json");
     assert.equal(existsSync(settingsPath), true, "settings action must persist to the internal settings file");
     assert.equal(typeof JSON.parse(readFileSync(settingsPath, "utf8")).theme, "string", "selected theme must survive restart");
