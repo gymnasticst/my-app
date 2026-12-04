@@ -14,7 +14,7 @@ function delay(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-test("TUI receives typing, bracketed paste and shortcuts through a real PTY", { timeout: 90_000 }, async (t) => {
+test("TUI receives typing, bracketed paste and shortcuts through a real PTY", { timeout: 120_000 }, async (t) => {
   const probe = spawnSync("script", ["--version"], { encoding: "utf8" });
   if (probe.status !== 0 || !/util-linux/i.test((probe.stdout ?? "") + (probe.stderr ?? ""))) {
     t.skip("requires util-linux script(1) for a real pseudo-terminal");
@@ -25,32 +25,46 @@ test("TUI receives typing, bracketed paste and shortcuts through a real PTY", { 
   const project = mkdtempSync(join(tmpdir(), "codeagent-tui-pty-project-"));
   const debugLogPath = join(home, "debug.log");
   let receivedCustomCredential = false;
-  let receivedChatCredential = false;
-  let receivedChatModel = "";
-  let receivedChatPrompt = "";
+  let receivedBackupCredential = false;
+  const chatRequests: Array<{ provider: string; authorized: boolean; model: string; messages: string }> = [];
   const customServer = createServer((request, response) => {
-    if (request.method === "GET" && request.url === "/v1/models") {
-      receivedCustomCredential = request.headers.authorization === "Bearer private-test-key";
+    const catalogs: Record<string, { key: string; model: string }> = {
+      "/v1/models": { key: "private-test-key", model: "custom-chat-model" },
+      "/backup/v1/models": { key: "backup-test-key", model: "backup-chat-model" },
+    };
+    const catalog = request.url ? catalogs[request.url] : undefined;
+    if (request.method === "GET" && catalog) {
+      const authorized = request.headers.authorization === "Bearer " + catalog.key;
+      if (request.url === "/v1/models") receivedCustomCredential = authorized;
+      if (request.url === "/backup/v1/models") receivedBackupCredential = authorized;
       response.writeHead(200, { "content-type": "application/json" });
-      response.end(JSON.stringify({ data: [{ id: "custom-chat-model" }] }));
+      response.end(JSON.stringify({ data: [{ id: catalog.model }] }));
       return;
     }
-    if (request.method === "POST" && request.url === "/v1/chat/completions") {
+    const provider = request.url === "/v1/chat/completions"
+      ? "my-gateway"
+      : request.url === "/backup/v1/chat/completions" ? "backup-gateway" : undefined;
+    if (request.method === "POST" && provider) {
       let body = "";
       request.setEncoding("utf8");
       request.on("data", (chunk: string) => { body += chunk; });
       request.on("end", () => {
-        receivedChatCredential = request.headers.authorization === "Bearer private-test-key";
+        const expectedKey = provider === "my-gateway" ? "private-test-key" : "backup-test-key";
         const parsed = JSON.parse(body) as { model?: string; messages?: Array<{ content?: string }> };
-        receivedChatModel = parsed.model ?? "";
-        receivedChatPrompt = JSON.stringify(parsed.messages ?? []);
+        chatRequests.push({
+          provider,
+          authorized: request.headers.authorization === "Bearer " + expectedKey,
+          model: parsed.model ?? "",
+          messages: JSON.stringify(parsed.messages ?? []),
+        });
         response.writeHead(200, {
           "content-type": "text/event-stream",
           "cache-control": "no-cache",
           connection: "keep-alive",
         });
+        const answer = provider === "my-gateway" ? "provider-roundtrip-ok" : "backup-provider-roundtrip-ok";
         response.write("data: " + JSON.stringify({
-          choices: [{ index: 0, delta: { content: "provider-roundtrip-ok" }, finish_reason: null }],
+          choices: [{ index: 0, delta: { content: answer }, finish_reason: null }],
         }) + "\n\n");
         response.write("data: " + JSON.stringify({
           choices: [{ index: 0, delta: {}, finish_reason: "stop" }],
