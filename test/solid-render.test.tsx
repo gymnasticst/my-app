@@ -22,7 +22,6 @@ test("Solid TUI presentation components mount in the OpenTUI renderer", async ()
           width: 72,
           height: 10,
           backgroundColor: colors.bg,
-          borderColor: colors.accent,
           onClose: () => undefined,
           children: jsx(DialogLayout, {
             title: "API key · openai",
