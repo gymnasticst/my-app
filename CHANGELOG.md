@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.27.0] - 2026-12-04
+
+### Changed
+- Added a models.dev catalog bridge with a persistent cache, bounded network requests and offline fallback. Catalog entries are merged additively so explicit user configuration always takes precedence.
+- Preserved provider SDK package and base URL per model, including mixed native Messages and OpenAI-compatible routes, and projected those routes into Provider Core.
+- Migrated server model/provider endpoints and `ca doctor` to the shared Provider Core runtime.
+- Removed the legacy `ProviderRegistry` implementation and its TUI controller path. AgentRuntime, server APIs, diagnostics and Solid TUI now resolve and execute models through Provider Core.
+- Added an Anthropic Messages API streaming fixture and verified OAuth credential persistence and refresh after a runtime restart.
+
+### Verification
+- CI on the release candidate verifies TypeScript, the full test suite, production build, installer shell syntax, public archive installation and user-local uninstall.
+- Integration coverage exercises key persistence across restart, Provider Core request dispatch, Anthropic native headers/request/stream parsing, OAuth refresh and custom provider registration.
+
+### Remaining
+- Provider-specific OAuth sign-in methods are not yet implemented for every provider; the shared OAuth attempt engine, persistence, refresh and revoke lifecycle are available for registered integrations.
+- Full OpenCode parity remains incomplete outside the provider migration: TUI route/dialog/composer details, SessionRunner lifecycle, compaction/context pruning, and remaining server/tool integration work still require separate implementation.
+
 ## [0.26.0] - 2026-12-04
 
 ### Changed
