@@ -94,6 +94,24 @@ test("selecting an unconfigured Provider Core integration opens shared authentic
   assert.equal(h.state().dialog?.kind, "providerAuth");
 });
 
+test("provider selector lists connected custom integrations with their connection status", async () => {
+  const h = harness({
+    listModels: async () => [],
+    listIntegrations: async () => [{
+      id: "custom-gateway", name: "Custom Gateway", methods: [],
+      connections: [{ type: "credential" }],
+    }],
+  });
+  h.actions.openProvidersDialog();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  const custom = h.state().items.find((item) => item.value === "custom-gateway");
+  assert.deepEqual(custom, {
+    value: "custom-gateway",
+    label: "Custom Gateway",
+    hint: "connected",
+  });
+});
+
 test("connected provider with an empty catalog discovers models before showing the picker", async () => {
   let discoveryCalls = 0;
   const h = harness({
