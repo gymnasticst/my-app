@@ -9,6 +9,7 @@ import type { DialogContextValue } from "../context/dialog.js";
 import { loadImage } from "../../../core/attachments.js";
 import { renderCommand } from "../../../core/commands/loader.js";
 import { INIT_PROMPT } from "../../../cli/commands/init.js";
+import { recordTuiTestState } from "../../test-state.js";
 
 export interface SlashCommandDependencies {
   directory: string;
@@ -59,6 +60,7 @@ export function createSlashCommandHandler(deps: SlashCommandDependencies) {
   return (command: string): void => {
     const [name, ...rest] = command.slice(1).trim().split(/\s+/);
     const arg = rest.join(" ").trim();
+    recordTuiTestState("slash-command", { name: name ?? "" });
     switch (name) {
       case "goal": {
         const active = deps.session.activeSession;
