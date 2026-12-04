@@ -1,5 +1,5 @@
 /** @jsxImportSource @opentui/solid */
-import { useKeyboard, useTerminalDimensions } from "@opentui/solid";
+import { useTerminalDimensions } from "@opentui/solid";
 import { Dialog, DialogLayout } from "./dialog.js";
 import type { ThemeColors } from "../../themes.js";
 import { useDialog } from "../context/dialog.js";
@@ -9,13 +9,6 @@ export function BtwAnswerDialog(props: { colors: ThemeColors }) {
   const dimensions = useTerminalDimensions();
   const answer = () => dialogs.dialogItems.find((item) => item.value === "answer")?.label ?? "";
   const question = () => dialogs.dialog?.category ?? "Side question";
-
-  useKeyboard((key) => {
-    if (key.eventType === "release" || key.name !== "escape") return;
-    key.preventDefault();
-    key.stopPropagation();
-    dialogs.close();
-  });
 
   return (
     <Dialog
