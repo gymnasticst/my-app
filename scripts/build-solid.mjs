@@ -73,6 +73,7 @@ packageMetadata.imports = {
   ...packageMetadata.imports,
   "#codeagent-core/*": "./packages/core/src/*.js",
   "#codeagent-schema/*": "./packages/schema/src/*.js",
+  "#codeagent-app/*": "./*.js",
 };
 await writeFile(join(dist, "package.json"), JSON.stringify(packageMetadata, null, 2) + "\n");
 

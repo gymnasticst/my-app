@@ -63,6 +63,7 @@
   },
   "imports": {
     "#codeagent-core/*": "./packages/core/src/*.js",
-    "#codeagent-schema/*": "./packages/schema/src/*.js"
+    "#codeagent-schema/*": "./packages/schema/src/*.js",
+    "#codeagent-app/*": "./src/*.js"
   }
 }

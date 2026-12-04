@@ -29,6 +29,9 @@
       ],
       "#codeagent-schema/*": [
         "packages/schema/src/*"
+      ],
+      "#codeagent-app/*": [
+        "src/*"
       ]
     }
   },
