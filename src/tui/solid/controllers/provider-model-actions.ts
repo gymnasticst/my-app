@@ -170,18 +170,36 @@ export function createProviderCoreTuiProviderModelActions(options: {
 }) {
   let requestID = 0;
   const integrations = () => options.providerCore.listIntegrations();
+  const builtInChoices = [
+    ["openai", "OpenAI"], ["anthropic", "Anthropic"], ["openrouter", "OpenRouter"],
+    ["groq", "Groq"], ["deepseek", "DeepSeek"], ["xai", "xAI"], ["mistral", "Mistral"],
+    ["ollama", "Ollama"], ["lmstudio", "LM Studio"],
+  ] as const;
   const openProvidersDialog = () => {
     const request = ++requestID;
+    // Render known provider choices immediately so keyboard selection never
+    // races the asynchronous integration/credential snapshot.
     options.dialogs.open({ kind: "providers", query: "", index: 0 }, [
-      { value: "__loading__", label: "Loading providers…" },
+      ...builtInChoices.map(([id, name]) => ({
+        value: id,
+        label: name,
+        hint: id === "ollama" || id === "lmstudio" ? "local" : "Provider Core · checking connection",
+      })),
+      { value: "__add_custom_provider__", label: "Add custom provider", hint: "OpenAI-compatible · Base URL + API key" },
     ]);
     void integrations().then((items) => {
       if (request !== requestID || options.dialogs.dialog?.kind !== "providers") return;
-      options.dialogs.setDialogItems(items.map((item) => ({
-        value: item.id,
-        label: item.name,
-        hint: item.connections.length ? "connected" : "API key not configured",
-      })).concat([{ value: "__add_custom_provider__", label: "Add custom provider", hint: "OpenAI-compatible · Base URL + API key" }]));
+      const known = new Map(items.map((item) => [item.id, item]));
+      const ids = [...new Set([...builtInChoices.map(([id]) => id), ...items.map((item) => item.id)])];
+      options.dialogs.setDialogItems(ids.map((id) => {
+        const item = known.get(id);
+        const fallback = builtInChoices.find(([value]) => value === id);
+        return {
+          value: id,
+          label: item?.name ?? fallback?.[1] ?? id,
+          hint: id === "ollama" || id === "lmstudio" ? "local" : item?.connections.length ? "connected" : "API key not configured",
+        };
+      }).concat([{ value: "__add_custom_provider__", label: "Add custom provider", hint: "OpenAI-compatible · Base URL + API key" }]));
     }).catch((cause) => options.setError(cause instanceof Error ? cause.message : String(cause)));
   };
 
