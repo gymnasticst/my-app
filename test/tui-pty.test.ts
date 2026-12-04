@@ -182,6 +182,22 @@ test("TUI receives typing, bracketed paste and shortcuts through a real PTY", { 
     child.stdin.write("\x1b");
     await delay(150);
 
+    // Exercise settings through the real TUI event path, not controller-only mocks.
+    child.stdin.write("\x10");
+    await waitForOutput(() => output.includes("Command palette"), "open palette for settings", 5_000);
+    child.stdin.write("Settings");
+    await delay(150);
+    child.stdin.write("\r");
+    await waitForTrace((trace) => trace.includes('"event":"dialog-host-state","kind":"settings"'), "settings dialog route", 5_000);
+    child.stdin.write("\r");
+    await waitForTrace((trace) => hasEvent(trace, "setting-applied"), "a setting is applied from the settings dialog", 5_000);
+
+    child.stdin.write("\x1b");
+    await delay(150);
+    child.stdin.write("/status\r");
+    await waitForTrace((trace) => trace.includes('"event":"slash-command","name":"status"'), "slash command dispatch from the composer", 5_000);
+    await waitForOutput(() => output.includes("Project:"), "slash command result is visible", 5_000);
+
     child.stdin.write("\x03");
     await waitForOutput(() => child.exitCode !== null || child.signalCode !== null, "clean TUI exit", 5_000);
     assert.equal(child.exitCode, 0, "TUI should exit cleanly after Ctrl+C");
