@@ -64,7 +64,7 @@ export function createSlashCommandHandler(deps: SlashCommandDependencies) {
         const active = deps.session.activeSession;
         if (!active) { deps.setError("Open a session before setting a goal."); return; }
         const current = deps.agentRuntime.store.getGoal(active.id);
-        const [action] = arg.split(/\\s+/);
+        const [action] = arg.split(/\s+/);
         if (!arg) {
           deps.setError(undefined);
           deps.setNotice(current ? "Goal · " + current.status + " · " + current.objective : "No goal set. Use /goal <objective>.");
