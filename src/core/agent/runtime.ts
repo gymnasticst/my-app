@@ -347,6 +347,11 @@ export class AgentRuntime {
     const snapshots = options.snapshots ?? new SnapshotStore(store);
     const providers = options.providers ?? new ProviderRegistry(config, { fetchImpl: options.fetchImpl });
     const providerCore = createProviderCoreRuntime({ config, directory, model: config.model });
+    // Initialize Provider Core before the TUI accepts provider/model actions.
+    // The first managed-layer construction loads the provider and integration catalogs.
+    await providerCore.listIntegrations().catch((error) => {
+      log.warn("Provider Core initialization failed", { error: providerFailureMessage(error) });
+    });
     const commands = loadCommands(directory);
     const skills = loadSkills(directory);
     const lsp = new LspManager(config, directory);
