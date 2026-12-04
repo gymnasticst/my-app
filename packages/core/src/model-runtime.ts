@@ -12,6 +12,7 @@ import { Provider } from "../../schema/src/provider.js";
 import * as AIRuntime from "./ai-runtime.js";
 import * as ModelResolver from "./model-resolver.js";
 import * as ProviderDomain from "./provider.js";
+import type * as ProviderConfig from "./provider-config.js";
 
 export class ModelUnavailableError extends Schema.TaggedError<ModelUnavailableError>()(
   "ModelRuntime.ModelUnavailableError",
@@ -91,6 +92,8 @@ const runtime = Layer.effect(
 /** Production model runtime uses only the OpenCode-derived model/provider and AI layers. */
 export const live = (options: {
   readonly path?: string;
+  /** Validated application config to seed provider/model and integration catalogs. */
+  readonly config?: ProviderConfig.Input;
   /** Injectable package boundary for deterministic end-to-end provider tests. */
   readonly loadPackage?: (specifier: string) => Effect.Effect<ProviderDomain.ProviderPackage, ProviderDomain.LoadError>;
   /** Injectable upstream AI client for deterministic streaming tests. */
@@ -98,7 +101,7 @@ export const live = (options: {
 } = {}) => Layer.provideMerge(
   runtime,
   Layer.mergeAll(
-    ModelResolver.live({ path: options.path, loadPackage: options.loadPackage }),
+    ModelResolver.live({ path: options.path, config: options.config, loadPackage: options.loadPackage }),
     AIRuntime.layer({ load: options.loadAI }),
   ),
 );
