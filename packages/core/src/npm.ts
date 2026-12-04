@@ -120,12 +120,6 @@ const add = (specifier: string): Effect.Effect<Package, InstallFailedError> =>
     try: async () => {
       const parsed = target(specifier);
       const root = directory(parsed.install);
-      try {
-        resolveSync(specifier, root);
-        return { directory: root, name: parsed.name, specifier: parsed.install };
-      } catch {
-        // Install only when this package/subpath is not already present in the cache.
-      }
       const pending = installs.get(root);
       if (pending) return pending;
       const task = (async () => {
