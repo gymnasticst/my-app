@@ -31,7 +31,7 @@ export interface EffectAPI {
     readonly make: (text: string, options?: Record<string, unknown>) => unknown;
   };
   /** Effect-first operations are exported together as the named `ai` object. */
-  readonly ai: {
+  readonly ai?: {
     readonly request: (...args: unknown[]) => unknown;
     readonly generate: (...args: unknown[]) => unknown;
     readonly stream: (...args: unknown[]) => unknown;
