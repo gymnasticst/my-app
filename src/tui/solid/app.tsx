@@ -191,6 +191,16 @@ function SolidTuiContent(props: SolidTuiAppProps) {
     reopenSessionTab,
   } = sessionTabs;
 
+  const resetProviderAuth = () => {
+    setSecretInput("");
+    setAuthProvider(undefined);
+    setError(undefined);
+  };
+  const cancelProviderAuth = () => {
+    resetProviderAuth();
+    dialogs.close();
+  };
+
   const providerModelActions = createTuiProviderModelActions({
     dialogs,
     providers: props.providers,
@@ -200,6 +210,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
     setError,
     setAuthProvider,
     setSecretInput,
+    onAuthCancel: resetProviderAuth,
     persistModel: (value) => writeGlobalConfig({ ...readGlobalConfigFile(), model: value }),
     recordRecentModel: rememberRecentModel,
   });
@@ -669,12 +680,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
       onPermissionAnswer={(answer) => permission.answer(answer)}
       onCompletionSelect={(index) => acceptCompletion(index)}
       onDialogSelect={handleDialogSelection}
-      onAuthCancel={() => {
-        setSecretInput("");
-        setAuthProvider(undefined);
-        dialogs.close();
-        setError(undefined);
-      }}
+      onAuthCancel={cancelProviderAuth}
       onNewSession={createNewSession}
       onCloseSession={closeSessionTab}
       onMoveSession={moveSessionTab}
