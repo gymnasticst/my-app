@@ -1,9 +1,11 @@
 /** @jsxImportSource @opentui/solid */
-import { Match, Switch, createMemo, createEffect } from "solid-js";
+import { Match, Switch, Show, createMemo, createEffect } from "solid-js";
+import { useTerminalDimensions } from "@opentui/solid";
 import type { ProviderRegistry } from "../../../core/providers/registry.js";
 import type { DialogItem, DialogState } from "../context/dialog.js";
 import type { ThemeColors } from "../../themes.js";
 import { useDialog } from "../context/dialog.js";
+import { Dialog } from "../ui/dialog.js";
 import { ProviderAuthDialog, CustomProviderDialog } from "./provider-auth-dialog.js";
 import { ModelDialog } from "./model-dialog.js";
 import { SelectionDialog } from "./selection-dialog.js";
@@ -25,6 +27,32 @@ export function DialogHost(props: {
   onSelect: (state: DialogState, item: DialogItem) => void;
 }) {
   const dialog = useDialog();
+  const dimensions = useTerminalDimensions();
+  const current = () => dialog.dialog;
+  const panelWidth = () => {
+    switch (current()?.kind) {
+      case "btwAnswer": return 96;
+      case "providerAuth": return 72;
+      case "providerAdd": return 78;
+      default: return 88;
+    }
+  };
+  const panelHeight = () => {
+    switch (current()?.kind) {
+      case "btwAnswer": return Math.max(1, Math.min(26, dimensions().height - 2));
+      case "providerAuth":
+      case "providerAdd": return Math.max(1, Math.min(15, dimensions().height - 2));
+      default: return Math.max(1, Math.min(props.height ?? 18, dimensions().height - 2));
+    }
+  };
+  const close = () => {
+    switch (current()?.kind) {
+      case "providerAuth": props.onAuthCancel(); return;
+      case "providerAdd":
+      case "btwAnswer": dialog.close(); return;
+      default: dialog.pop();
+    }
+  };
   const providerAuth = createMemo(() => dialog.dialog?.kind === "providerAuth");
   const providerAdd = createMemo(() => dialog.dialog?.kind === "providerAdd");
   const btwAnswer = createMemo(() => dialog.dialog?.kind === "btwAnswer");
@@ -39,6 +67,14 @@ export function DialogHost(props: {
   });
 
   return (
+    <Show when={dialog.dialog}>
+      <Dialog
+        width={panelWidth()}
+        height={panelHeight()}
+        backgroundColor={props.colors.bg}
+        borderColor={props.colors.border}
+        onClose={close}
+      >
     <Switch>
       <Match when={providerAuth()}>
         <ProviderAuthDialog
@@ -81,5 +117,7 @@ export function DialogHost(props: {
         )}
       </Match>
     </Switch>
+      </Dialog>
+    </Show>
   );
 }
