@@ -2,7 +2,7 @@
 import { createMemo, createSignal } from "solid-js";
 import { useKeyboard, usePaste, useTerminalDimensions } from "@opentui/solid";
 import { decodePasteBytes, stripAnsiSequences } from "@opentui/core";
-import { Dialog, DialogLayout } from "./dialog.js";
+import { DialogLayout } from "../ui/dialog.js";
 import { DialogSelect } from "./dialog-select.js";
 import type { DialogItem, DialogState } from "../context/dialog.js";
 import type { ThemeColors } from "../../themes.js";
@@ -117,13 +117,6 @@ export function ModelDialog(props: {
 
   const state = () => dialog.dialog ?? props.state;
   return (
-    <Dialog
-      width={88}
-      height={panelHeight()}
-      backgroundColor={props.colors.bg}
-      borderColor={props.colors.border}
-      onClose={() => dialog.pop()}
-    >
       <DialogLayout
         title="Select model"
         description={state().query ? `Filter: ${state().query}` : `Current: ${props.selectedModel ?? "not set"} · Search by model ID or provider`}
@@ -145,6 +138,5 @@ export function ModelDialog(props: {
           />
         )}
       </DialogLayout>
-    </Dialog>
   );
 }
