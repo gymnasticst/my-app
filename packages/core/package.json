@@ -12,5 +12,10 @@
   "dependencies": {
     "@codeagent/schema": "0.3.0",
     "effect": "4.1.0"
+  },
+  "imports": {
+    "#codeagent-core/*": "./src/*.js",
+    "#codeagent-schema/*": "../schema/src/*.js",
+    "#codeagent-app/*": "../../src/*.js"
   }
 }
