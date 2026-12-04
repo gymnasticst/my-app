@@ -36,7 +36,9 @@ try {
   await mod.main(process.argv.slice(2));
 } catch (error) {
   if (error && error.code === "ERR_MODULE_NOT_FOUND") {
-    console.error("ca: dist/ is missing. Run `npm run build` (or reinstall the package).");
+    const detail = error instanceof Error ? error.message : String(error);
+    console.error(`ca: failed to load the application module: ${detail}`);
+    console.error("Check that the package includes dist/ and all production dependencies are installed.");
     process.exit(1);
   }
   console.error(`ca: fatal: ${error && error.stack ? error.stack : error}`);
