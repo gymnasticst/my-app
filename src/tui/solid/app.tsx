@@ -319,7 +319,7 @@ function SolidTuiContent(props: SolidTuiAppProps) {
 
   const sessionView = createSessionViewModel({
     dimensions,
-    routeType: () => route.data.type,
+    routeType: () => route.data.type === "session" ? "session" : "home",
     permissionPending: () => Boolean(permission.pending),
     showSidebar,
     sidebarWidth,
