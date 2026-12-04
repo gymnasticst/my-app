@@ -13,6 +13,7 @@ import { Integration } from "../../schema/src/integration.js";
 import * as Model from "./model.js";
 import * as Provider from "./provider.js";
 import * as ProviderConfig from "./provider-config.js";
+import * as ConfigRuntime from "./config-runtime.js";
 import type { ProviderPackage } from "./provider.js";
 import * as IntegrationRuntime from "./integration-runtime.js";
 
@@ -241,6 +242,7 @@ export function nativeCredentialSettings(
 /** Production resolver bound to the live provider-backed model catalog. */
 export const live = (options: {
   readonly path?: string;
+  readonly directory?: string;
   readonly config?: ProviderConfig.Input;
   /** Injectable only at the package boundary so the complete catalog/credential composition is testable. */
   readonly loadPackage?: (specifier: string) => Effect.Effect<ProviderPackage, Provider.LoadError>;
@@ -248,7 +250,12 @@ export const live = (options: {
   const catalog = Layer.effect(
     Service,
     Effect.gen(function* () {
-      yield* ProviderConfig.apply(options.config ?? {});
+      const config = options.config ?? (
+        options.directory === undefined
+          ? {}
+          : (yield* ConfigRuntime.load({ directory: options.directory })).info
+      );
+      yield* ProviderConfig.apply(config);
       const models = yield* Model.Service;
       const providers = yield* Provider.Service;
       const integrations = yield* IntegrationRuntime.Service;
