@@ -282,6 +282,8 @@ test("TUI receives typing, bracketed paste and shortcuts through a real PTY", { 
     // All interaction assertions are complete; terminate the PTY process explicitly.
     child.kill("SIGTERM");
     await waitForOutput(() => child.exitCode !== null || child.signalCode !== null, "TUI process termination", 5_000);
+    const credentialDatabasePath = join(home, ".local", "share", "ca", "ca.db");
+    assert.equal(existsSync(credentialDatabasePath), true, "Provider Core credentials must persist under XDG_DATA_HOME");
     // Restart with the same HOME: the custom provider and its credential must
     // remain visible, selectable and usable by the real agent request path.
     const restartTracePath = join(home, "restart-debug.log");
