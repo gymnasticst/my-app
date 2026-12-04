@@ -46,15 +46,15 @@ function splitModelRef(ref: string, providerIDs: readonly string[]) {
  * This is a one-way configuration translation, not a provider/runtime fallback.
  * Secrets are deliberately excluded: credentials belong to IntegrationRuntime.
  */
-export function toProviderCoreConfig(config: Config, modelRef: string): ProviderCoreConfigInput {
+export function toProviderCoreConfig(config: Config, modelRef?: string): ProviderCoreConfigInput {
   const providerIDs = [...new Set([...Object.keys(BUILTIN), ...Object.keys(config.provider ?? {})])];
-  const selected = splitModelRef(modelRef, providerIDs);
-  if (!providerIDs.includes(selected.providerID)) providerIDs.push(selected.providerID);
+  const selected = modelRef ? splitModelRef(modelRef, providerIDs) : undefined;
+  if (selected && !providerIDs.includes(selected.providerID)) providerIDs.push(selected.providerID);
 
   const providers: Mutable<NonNullable<ProviderCoreConfigInput["providers"]>> = {};
   for (const id of providerIDs) {
     const legacy = config.provider?.[id];
-    if (!legacy && id !== selected.providerID) continue;
+    if (!legacy && id !== selected?.providerID) continue;
     const builtin = BUILTIN[id];
     const api = legacy?.api ?? builtin?.api ?? "openai";
     const baseURL = legacy?.options?.baseURL ?? builtin?.baseURL;
@@ -83,7 +83,7 @@ export function toProviderCoreConfig(config: Config, modelRef: string): Provider
         },
       };
     }
-    if (id === selected.providerID && !models[selected.model]) {
+    if (selected && id === selected.providerID && !models[selected.model]) {
       models[selected.model] = {
         name: selected.model,
         limit: { context: 128_000, output: 8_192 },
@@ -107,10 +107,12 @@ export function toProviderCoreConfig(config: Config, modelRef: string): Provider
 
   return {
     providers,
-    model: {
-      providerID: ProviderSchema.ID.make(selected.providerID),
-      model: ModelSchema.ID.make(selected.model),
-      ...(selected.variant ? { variant: ModelSchema.VariantID.make(selected.variant) } : {}),
-    },
+    ...(selected ? {
+      model: {
+        providerID: ProviderSchema.ID.make(selected.providerID),
+        model: ModelSchema.ID.make(selected.model),
+        ...(selected.variant ? { variant: ModelSchema.VariantID.make(selected.variant) } : {}),
+      },
+    } : {}),
   };
 }
