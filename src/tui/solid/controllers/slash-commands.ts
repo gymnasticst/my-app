@@ -188,13 +188,20 @@ export function createSlashCommandHandler(deps: SlashCommandDependencies) {
           return;
         }
         void deps.providerCore.disconnect(arg).then((disconnected) => {
+          recordTuiTestState("provider-disconnect-result", { provider: arg, disconnected });
           if (disconnected) {
             deps.setNotice("Disconnected provider " + arg + ".");
             deps.setError(undefined);
           } else {
             deps.setError("No stored credential found for " + arg + ".");
           }
-        }).catch((cause) => deps.setError(cause instanceof Error ? cause.message : String(cause)));
+        }).catch((cause) => {
+          recordTuiTestState("provider-disconnect-error", {
+            provider: arg,
+            error: cause instanceof Error ? cause.message : String(cause),
+          });
+          deps.setError(cause instanceof Error ? cause.message : String(cause));
+        });
         return;
       case "reasoning":
       case "thinking":
