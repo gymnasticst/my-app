@@ -148,7 +148,7 @@ export function CustomProviderDialog(props: {
     const index = field();
     const length = values[index]!().length + value.length;
     setters[index]!((current) => current + value);
-    recordTuiTestState("custom-provider-input", { field: labels[index], length });
+    recordTuiTestState("custom-provider-input", { field: labels[index] ?? "unknown", length });
   };
 
   const cancel = () => {
@@ -226,13 +226,13 @@ export function CustomProviderDialog(props: {
     if (key.name === "backspace") {
       const index = field();
       setters[index]!((current) => current.slice(0, -1));
-      recordTuiTestState("custom-provider-input", { field: labels[index], length: Math.max(0, values[index]!().length - 1) });
+      recordTuiTestState("custom-provider-input", { field: labels[index] ?? "unknown", length: Math.max(0, values[index]!().length - 1) });
       return;
     }
     if (key.ctrl && key.name === "u") {
       const index = field();
-      setters[index]!(""); 
-      recordTuiTestState("custom-provider-input", { field: labels[index], length: 0 });
+      setters[index]!("");
+      recordTuiTestState("custom-provider-input", { field: labels[index] ?? "unknown", length: 0 });
       return;
     }
     if (key.name === "return") {
