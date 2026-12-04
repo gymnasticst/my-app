@@ -292,6 +292,7 @@ type AgentResolvedModel = {
   outputLimit: number;
   maxTokens?: number;
   toolCall: boolean;
+  reasoning: boolean;
   attachment: boolean;
   providerInstance?: ResolvedModel["providerInstance"];
 };
@@ -464,6 +465,7 @@ export class AgentRuntime {
         contextLimit: model.context,
         outputLimit: model.output,
         toolCall: model.tools,
+        reasoning: this.config.provider?.[model.providerID]?.models?.[model.id]?.reasoning ?? false,
         attachment: model.attachment,
       };
     }
