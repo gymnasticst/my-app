@@ -4,7 +4,7 @@ import { useKeyboard, usePaste, useTerminalDimensions } from "@opentui/solid";
 import { decodePasteBytes, stripAnsiSequences } from "@opentui/core";
 import { Dialog, DialogLayout } from "./dialog.js";
 import { DialogSelect } from "./dialog-select.js";
-import type { DialogItem, DialogState } from "../../controllers/dialog-store.js";
+import type { DialogItem, DialogState } from "../context/dialog.js";
 import type { ThemeColors } from "../../themes.js";
 import { useDialog } from "../context/dialog.js";
 import { readModelPreferences, toggleFavoriteModel } from "../controllers/model-preferences.js";
