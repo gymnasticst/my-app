@@ -1,6 +1,6 @@
 /** @jsxImportSource @opentui/solid */
 import { useTerminalDimensions } from "@opentui/solid";
-import { Dialog, DialogLayout } from "./dialog.js";
+import { DialogLayout } from "../ui/dialog.js";
 import type { ThemeColors } from "../../themes.js";
 import { useDialog } from "../context/dialog.js";
 
@@ -11,13 +11,6 @@ export function BtwAnswerDialog(props: { colors: ThemeColors }) {
   const question = () => dialogs.dialog?.category ?? "Side question";
 
   return (
-    <Dialog
-      width={Math.min(96, dimensions().width - 2)}
-      height={Math.min(26, dimensions().height - 2)}
-      backgroundColor={props.colors.bg}
-      borderColor={props.colors.accent}
-      onClose={() => dialogs.close()}
-    >
       <DialogLayout
         title="/btw"
         description={question()}
@@ -32,6 +25,5 @@ export function BtwAnswerDialog(props: { colors: ThemeColors }) {
           </box>
         </scrollbox>
       </DialogLayout>
-    </Dialog>
   );
 }
