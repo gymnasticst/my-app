@@ -9,7 +9,7 @@
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import { mkdir, rm, stat } from "node:fs/promises";
-import { createRequire } from "node:module";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -75,8 +75,10 @@ const cacheDirectory = () =>
 const directory = (install: string) =>
   join(cacheDirectory(), createHash("sha256").update(install).digest("hex").slice(0, 20));
 
+// Resolve with Node's ESM conditions. The upstream @opencode/ai package exports
+// TypeScript entrypoints for "import" and intentionally has no CommonJS "require" export.
 const resolveSync = (specifier: string, root: string) =>
-  createRequire(join(root, "package.json")).resolve(specifier);
+  fileURLToPath(import.meta.resolve(specifier, pathToFileURL(join(root, "package.json")).href));
 
 /**
  * npm writes node_modules incrementally, so two CodeAgent processes must not
