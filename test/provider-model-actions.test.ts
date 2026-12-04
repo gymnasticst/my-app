@@ -1,27 +1,32 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createTuiProviderModelActions, type TuiProviderModelActionsOptions } from "../src/tui/solid/controllers/provider-model-actions.js";
+import { createProviderCoreTuiProviderModelActions, createTuiProviderModelActions, type TuiProviderModelActionsOptions } from "../src/tui/solid/controllers/provider-model-actions.js";
 
-test("empty model picker stays on the Models dialog and points to Providers", async () => {
-  const opened: Array<{ kind: string; items: Array<{ value: string; label: string }> }> = [];
+test("empty Provider Core model picker stays on Models instead of redirecting to Providers", async () => {
   let currentDialog: { kind: string } | undefined;
+  let items: Array<{ value: string; label: string; hint?: string }> = [];
   let error: string | undefined;
-  const actions = createTuiProviderModelActions({
+  const actions = createProviderCoreTuiProviderModelActions({
     dialogs: {
       get dialog() { return currentDialog as never; },
-      open: (state, items) => { currentDialog = state; opened.push({ kind: state.kind, items }); },
-      setDialogItems: (items) => { const last = opened.at(-1); if (last) last.items = typeof items === "function" ? items(last.items) : items; },
+      open: (state, nextItems) => { currentDialog = state; items = nextItems ?? []; },
+      setDialogItems: (nextItems) => { items = typeof nextItems === "function" ? nextItems(items) : nextItems; },
     },
-    providers: { configuredModels: () => [], info: () => [{ id: "openrouter", name: "OpenRouter", local: false, configured: false, models: [] }] },
-    store: { updateSession: () => undefined }, session: { activeSession: undefined },
-    setModel: () => undefined, setError: () => undefined,
-  } as unknown as TuiProviderModelActionsOptions);
+    providerCore: { listModels: async () => [], listIntegrations: async () => [] },
+    store: { updateSession: () => undefined },
+    session: { activeSession: undefined },
+    setModel: () => undefined,
+    setError: (value) => { error = typeof value === "function" ? value(error) : value; },
+    persistModel: () => undefined,
+    setAuthProvider: () => undefined,
+    setSecretInput: () => undefined,
+  } as never);
   actions.openModelsDialog();
-  assert.equal(opened[0]?.kind, "models");
   assert.equal(currentDialog?.kind, "models");
   await new Promise((resolve) => setTimeout(resolve, 0));
   assert.equal(currentDialog?.kind, "models");
-  assert.equal(error, undefined);
+  assert.deepEqual(items, []);
+  assert.equal(error, "No models are available yet. Open Providers to connect a provider.");
 });
 
 test("model picker discovers models asynchronously from configured providers", async () => {
