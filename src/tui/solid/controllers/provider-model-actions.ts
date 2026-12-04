@@ -217,8 +217,7 @@ export function createProviderCoreTuiProviderModelActions(options: {
       }));
       options.dialogs.setDialogItems(items);
       if (!items.length) {
-        options.setError("No models are available. Connect a provider first.");
-        openProvidersDialog();
+        options.setError("No models are available yet. Open Providers to connect a provider.");
       } else options.setError(undefined);
     }).catch((cause) => options.setError(cause instanceof Error ? cause.message : String(cause)));
   };
