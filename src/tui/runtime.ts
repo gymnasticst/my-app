@@ -1,7 +1,6 @@
 import type { Config } from "../core/config/schema.js";
 import type { SessionStore } from "../core/session/db.js";
 import type { SnapshotStore } from "../core/session/snapshots.js";
-import type { ProviderRegistry } from "../core/providers/registry.js";
 import type { AgentDefinition } from "../core/agent/agents.js";
 import type { UpdateCheckResult } from "../util/update-check.js";
 import type { GitInfo } from "../util/git.js";
@@ -16,7 +15,6 @@ export interface TuiRuntime {
   config: Config;
   store: SessionStore;
   snapshots: SnapshotStore;
-  providers: ProviderRegistry;
   agents: Map<string, AgentDefinition>;
   initialSessionId?: string;
   initialModel?: string;

@@ -100,7 +100,6 @@ export async function runTui(options: TuiOptions): Promise<number> {
           config={config}
           store={store}
           snapshots={snapshots}
-          providers={providers}
           agents={agents}
           initialSessionId={session?.id}
           initialModel={initialModel}
