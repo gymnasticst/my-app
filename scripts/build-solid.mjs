@@ -81,6 +81,9 @@ if (includeTests) {
   const testSourceMirror = join(dist, "src");
   for (const sourcePath of compiledSource) {
     const relativePath = relative(dist, sourcePath);
+    // dist/package.json already supplies the ESM scope and import aliases.
+    // Mirroring it here would resolve those aliases one directory too deep.
+    if (relativePath === "package.json") continue;
     const destination = join(testSourceMirror, relativePath);
     await mkdir(dirname(destination), { recursive: true });
     await copyFile(sourcePath, destination);
