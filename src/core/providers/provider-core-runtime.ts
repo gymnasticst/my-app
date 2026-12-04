@@ -170,7 +170,7 @@ export function createProviderCoreRuntime(input: {
       if (!api) return yield* Effect.fail(new Error("@opencode/ai/effect is unavailable"));
       const messages = input.request.messages.map((message) => {
         const content = message.content.map((part) => part.type === "text"
-          ? api.TextPart.make(part.text)
+          ? api.TextPart.make({ text: part.text })
           : { type: "media", media: api.Media.base64(part.data, part.mediaType) });
         if (message.role === "user") return api.Message.make({ role: "user", content });
         if (message.role === "assistant") {
