@@ -1,6 +1,7 @@
 import { Effect, ManagedRuntime, Stream } from "effect";
 import type { Config } from "../config/schema.js";
 import * as Model from "../../../packages/core/src/model.js";
+import { Provider as ProviderSchema } from "../../../packages/schema/src/provider.js";
 import * as IntegrationRuntime from "../../../packages/core/src/integration-runtime.js";
 import * as CredentialStore from "../../../packages/core/src/credential-store.js";
 import * as ModelRuntime from "../../../packages/core/src/model-runtime.js";
@@ -117,7 +118,7 @@ export function createProviderCoreRuntime(input: {
         return yield* Effect.fail(new Error(`Invalid model reference: ${input.modelRef}`));
       }
       const model = Model.Ref.make({
-        providerID: Model.ID.make(providerID),
+        providerID: ProviderSchema.ID.make(providerID),
         id: Model.ID.make(modelID),
         ...(variant ? { variant: Model.VariantID.make(variant) } : {}),
       });
