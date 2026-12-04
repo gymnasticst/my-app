@@ -16,6 +16,7 @@ import { getVisibleCompletions } from "./controllers/completion-view.js";
 import { createPromptHistoryController } from "../controllers/prompt-history.js";
 import type { TuiRuntime } from "../runtime.js";
 import { SolidTuiProvider } from "./provider.js";
+import { recordTuiTestState } from "../test-state.js";
 import { useAgent } from "./context/agent.js";
 import { useRoute } from "./context/route.js";
 import { useDialog } from "./context/dialog.js";
@@ -575,9 +576,13 @@ function SolidTuiContent(props: SolidTuiAppProps) {
       onReady={setComposer}
       onSubmit={(value, displayValue, pasted) => void submit(value, undefined, undefined, displayValue, pasted)}
       onInterrupt={() => {
+        recordTuiTestState("composer-interrupt", { busy: busy(), shell: shellMode() });
         if (shellMode()) setShellMode(false);
         else if (busy()) cancelRun();
-        else renderer.destroy();
+        else {
+          recordTuiTestState("renderer-destroy-request");
+          renderer.destroy();
+        }
       }}
       onClipboardPaste={(content) => {
         if (content.mime !== "image/png") {
