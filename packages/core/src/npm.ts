@@ -83,7 +83,7 @@ const resolveSync = (specifier: string, root: string) =>
  * install into the same cache prefix at once. The lock is cross-process and
  * stale locks are reclaimed only after the npm command's maximum runtime.
  */
-const acquireInstallLock = async (specifier: string, root: string): Promise<(() => Promise<void>) | undefined> => {
+const acquireInstallLock = async (root: string): Promise<() => Promise<void>> => {
   const lock = `${root}.install-lock`;
   const deadline = Date.now() + 190_000;
   await mkdir(dirname(root), { recursive: true });
@@ -94,18 +94,12 @@ const acquireInstallLock = async (specifier: string, root: string): Promise<(() 
       return async () => rm(lock, { recursive: true, force: true });
     } catch (cause) {
       if ((cause as NodeJS.ErrnoException).code !== "EEXIST") throw cause;
-      try {
-        resolveSync(specifier, root);
-        return undefined;
-      } catch {
-        // The lock owner has not finished publishing a resolvable package yet.
-      }
       const info = await stat(lock).catch(() => undefined);
       if (info && Date.now() - info.mtimeMs > 240_000) {
         await rm(lock, { recursive: true, force: true });
         continue;
       }
-      if (Date.now() >= deadline) throw new Error(`Timed out waiting for another process to install ${specifier}`);
+      if (Date.now() >= deadline) throw new Error(`Timed out waiting for provider package cache lock: ${root}`);
       await sleep(100);
     }
   }
@@ -135,8 +129,7 @@ const add = (specifier: string): Effect.Effect<Package, InstallFailedError> =>
       const pending = installs.get(root);
       if (pending) return pending;
       const task = (async () => {
-        const release = await acquireInstallLock(specifier, root);
-        if (!release) return { directory: root, name: parsed.name, specifier: parsed.install };
+        const release = await acquireInstallLock(root);
         try {
           try {
             resolveSync(specifier, root);
