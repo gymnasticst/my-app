@@ -15,7 +15,6 @@
   },
   "imports": {
     "#codeagent-core/*": "./src/*.js",
-    "#codeagent-schema/*": "../schema/src/*.js",
-    "#codeagent-app/*": "../../src/*.js"
+    "#codeagent-schema/*": "../schema/src/*.js"
   }
 }
