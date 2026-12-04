@@ -1,4 +1,4 @@
-import { Effect, ManagedRuntime } from "effect";
+import { Effect, ManagedRuntime, Stream } from "effect";
 import type { Config } from "../config/schema.js";
 import * as Model from "../../../packages/core/src/model.js";
 import * as IntegrationRuntime from "../../../packages/core/src/integration-runtime.js";
@@ -23,9 +23,19 @@ export interface ProviderCoreIntegration {
   connections: readonly IntegrationRuntime.Info["connections"][number][];
 }
 
+export interface ProviderCoreStreamInput {
+  /** Canonical provider/model/variant reference from the OpenCode-derived model catalog. */
+  model: Model.Ref;
+  /** Request payload consumed by the pinned @opencode/ai runtime. */
+  request: Readonly<Record<string, unknown>>;
+  /** Receives each upstream event as it arrives; events are never buffered into a full response. */
+  onEvent(event: unknown): void;
+}
+
 export interface ProviderCoreRuntime {
   listModels(providerID?: string): Promise<ProviderCoreModel[]>;
   listIntegrations(): Promise<ProviderCoreIntegration[]>;
+  stream(input: ProviderCoreStreamInput): Promise<void>;
   saveKey(providerID: string, key: string, label?: string): Promise<void>;
   activateCredential(credentialID: string): Promise<void>;
   removeCredential(credentialID: string): Promise<void>;
@@ -76,6 +86,13 @@ export function createProviderCoreRuntime(input: {
         methods: integration.methods,
         connections: integration.connections,
       }));
+    })),
+    stream: (input) => run(Effect.gen(function* () {
+      const models = yield* ModelRuntime.Service;
+      yield* Stream.runForEach(
+        models.stream({ model: input.model, request: input.request }),
+        (event) => Effect.sync(() => input.onEvent(event)),
+      );
     })),
     saveKey: (providerID, key, label) => run(Effect.gen(function* () {
       const integrations = yield* IntegrationRuntime.Service;
