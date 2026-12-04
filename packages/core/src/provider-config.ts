@@ -25,9 +25,10 @@ export const apply = (input: Input) =>
 
     for (const [rawID, config] of entries) {
       const id = Provider.ID.make(rawID);
-      if (yield* integrations.get(id)) continue;
+      const integrationID = IntegrationRuntime.ID.make(rawID);
+      if (yield* integrations.get(integrationID)) continue;
       yield* integrations.register({
-        id,
+        id: integrationID,
         name: config.name ?? rawID,
         methods: [
           { type: "key", label: "Manually enter API Key" },
@@ -50,7 +51,7 @@ export const apply = (input: Input) =>
               integrationID: provider.integrationID,
             });
           }
-          provider.integrationID = id;
+          provider.integrationID = IntegrationRuntime.ID.make(rawID);
           provider.activation = "enabled";
           if (config.canonical !== undefined) provider.canonical = config.canonical;
           if (config.name) provider.name = config.name;
@@ -113,7 +114,13 @@ const overlayModel = (
   if (config.body !== undefined)
     model.body = Provider.mergeOverlay(model.body, config.body);
   if (config.capabilities !== undefined)
-    model.capabilities = Model.mergeCapabilities(config.capabilities, model.capabilities);
+    const capabilities = Model.mergeCapabilities(config.capabilities, model.capabilities);
+    model.capabilities = {
+      ...capabilities,
+      input: [...capabilities.input],
+      output: [...capabilities.output],
+      freeform: capabilities.freeform === undefined ? undefined : [...capabilities.freeform],
+    };
   if (config.limit !== undefined) model.limit = { ...model.limit, ...config.limit };
   if (config.variants !== undefined) {
     model.variants ??= [];
