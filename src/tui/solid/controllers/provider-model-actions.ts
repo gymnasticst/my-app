@@ -85,7 +85,7 @@ export function createTuiProviderModelActions(options: TuiProviderModelActionsOp
       options.setAuthProvider(provider.id);
       options.setSecretInput("");
       options.dialogs.close();
-      options.dialogs.open({ kind: "providerAuth", query: "", index: 0 }, []);
+      options.dialogs.open({ kind: "providerAuth", query: "", index: 0 }, [], options.onAuthCancel);
       return;
     }
     openProviderModels(provider.id);
