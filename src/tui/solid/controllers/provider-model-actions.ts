@@ -252,7 +252,7 @@ export function createProviderCoreTuiProviderModelActions(options: {
     void integrations().then((items) => {
       recordTuiTestState("provider-core-integrations", {
         providerID,
-        ids: items.map((item) => item.id),
+        ids: items.map((item) => item.id).join(","),
         connections: items.find((item) => item.id === providerID)?.connections.length ?? -1,
       });
       if (request !== requestID) return;
