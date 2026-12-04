@@ -77,6 +77,8 @@ export function SolidTuiApp(props: SolidTuiAppProps) {
 }
 
 function SolidTuiContent(props: SolidTuiAppProps) {
+  const providerCore = props.agentRuntime.providerCore;
+  if (!providerCore) throw new Error("Provider Core must be initialized before mounting the TUI.");
   const dimensions = useTerminalDimensions();
   const renderer = useRenderer();
   const clipboard = useClipboard();

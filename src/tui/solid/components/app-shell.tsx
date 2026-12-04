@@ -2,7 +2,6 @@
 import type { Accessor, JSX } from "solid-js";
 import { Show } from "solid-js";
 import type { PermissionAnswer, PermissionRequest } from "../../../core/permission/engine.js";
-import type { ProviderRegistry } from "../../../core/providers/registry.js";
 import type { ProviderCoreRuntime } from "../../../core/providers/provider-core-runtime.js";
 import type { Config } from "../../../core/config/schema.js";
 import type { DialogItem, DialogState } from "../context/dialog.js";
@@ -32,8 +31,7 @@ export interface TuiAppShellProps {
   contentHeight: number;
   onScrollHeightChange: (height: number) => void;
   canReopen: boolean;
-  providers: ProviderRegistry;
-  providerCore?: ProviderCoreRuntime;
+  providerCore: ProviderCoreRuntime;
   config: Config;
   onSelectSession(id: string): void;
   onSelectModel(): void;
@@ -100,7 +98,6 @@ export function TuiAppShell(props: TuiAppShellProps) {
         height={18}
         authProvider={state.authProvider()}
         secret={state.secretInput()}
-        providers={props.providers}
         providerCore={props.providerCore}
         config={props.config}
         selectedModel={state.model()}
