@@ -518,7 +518,7 @@ test("TUI receives typing, bracketed paste and shortcuts through a real PTY", { 
       await waitForTrace2((trace) => trace.split("\n").some((line) => {
         try {
           const event = JSON.parse(line) as { event?: string; length?: number; focused?: boolean };
-          return event.event === "composer-change" && event.length === 31 && event.focused === true;
+          return event.event === "composer-change" && event.length === 32 && event.focused === true;
         } catch { return false; }
       }), "composer accepts the request that will receive an authorization error", 5_000);
       child2.stdin.write("\r");
@@ -527,7 +527,7 @@ test("TUI receives typing, bracketed paste and shortcuts through a real PTY", { 
       await waitForTrace2((trace) => trace.split("\n").some((line) => {
         try {
           const event = JSON.parse(line) as { event?: string; length?: number; focused?: boolean };
-          return event.event === "composer-change" && event.length === 33 && event.focused === true;
+          return event.event === "composer-change" && event.length === 34 && event.focused === true;
         } catch { return false; }
       }), "composer remains usable after failed request", 5_000);
       child2.stdin.write("\r");
