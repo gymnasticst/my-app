@@ -2,6 +2,8 @@
 import { Match, Switch, Show, createMemo, createEffect } from "solid-js";
 import { useTerminalDimensions } from "@opentui/solid";
 import type { ProviderRegistry } from "../../../core/providers/registry.js";
+import type { ProviderCoreRuntime } from "../../../core/providers/provider-core-runtime.js";
+import type { Config } from "../../../core/config/schema.js";
 import type { DialogItem, DialogState } from "../context/dialog.js";
 import type { ThemeColors } from "../../themes.js";
 import { useDialog } from "../context/dialog.js";
@@ -19,6 +21,8 @@ export function DialogHost(props: {
   authProvider?: string;
   secret: string;
   providers: ProviderRegistry;
+  providerCore?: ProviderCoreRuntime;
+  config: Config;
   selectedModel?: string;
   setSecret: (next: string | ((current: string) => string)) => void;
   setError: (next: string | undefined) => void;
@@ -81,6 +85,8 @@ export function DialogHost(props: {
           secret={props.secret}
           setSecret={props.setSecret}
           providers={props.providers}
+          providerCore={props.providerCore}
+          config={props.config}
           colors={props.colors}
           setError={props.setError}
           setNotice={props.setNotice}
@@ -88,7 +94,7 @@ export function DialogHost(props: {
         />
       </Match>
       <Match when={providerAdd()}>
-        <CustomProviderDialog providers={props.providers} colors={props.colors} setError={props.setError} setNotice={props.setNotice} onCancel={() => dialog.close()} />
+        <CustomProviderDialog providers={props.providers} providerCore={props.providerCore} config={props.config} colors={props.colors} setError={props.setError} setNotice={props.setNotice} onCancel={() => dialog.close()} />
       </Match>
       <Match when={btwAnswer()}>
         <BtwAnswerDialog colors={props.colors} />

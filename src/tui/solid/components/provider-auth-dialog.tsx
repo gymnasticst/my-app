@@ -1,9 +1,11 @@
 /** @jsxImportSource @opentui/solid */
 import type { ProviderRegistry } from "../../../core/providers/registry.js";
+import type { ProviderCoreRuntime } from "../../../core/providers/provider-core-runtime.js";
+import type { Config } from "../../../core/config/schema.js";
 import { saveCredential } from "../../../core/auth/store.js";
 import { decodePasteBytes, stripAnsiSequences } from "@opentui/core";
 import { createSignal, onCleanup } from "solid-js";
-import { discoverCustomProviderModels, registerCustomProvider } from "../../../core/providers/custom.js";
+import { discoverCustomProviderModels, registerCustomProvider, registerCustomProviderCore } from "../../../core/providers/custom.js";
 import { useKeyboard, usePaste, useTerminalDimensions } from "@opentui/solid";
 import { DialogLayout } from "../ui/dialog.js";
 import type { ThemeColors } from "../../themes.js";
@@ -17,6 +19,8 @@ export function ProviderAuthDialog(props: {
   secret: string;
   setSecret: (next: string | ((current: string) => string)) => void;
   providers: ProviderRegistry;
+  providerCore?: ProviderCoreRuntime;
+  config?: Config;
   colors: ThemeColors;
   setError: (next: string | undefined) => void;
   setNotice: (next: string | undefined) => void;
@@ -66,38 +70,44 @@ export function ProviderAuthDialog(props: {
         props.setError("API key cannot be empty.");
         return;
       }
-      try {
-        const requestDialog = dialogs.dialog;
-        if (!requestDialog || requestDialog.kind !== "providerAuth") return;
-        saveCredential(provider, secret);
-        props.providers.refresh(provider);
-        props.setSecret("");
-        setSaving(true);
-        props.setError(undefined);
-        props.setNotice("Credential saved for " + provider + ". Loading models…");
-        void props.providers.listModels(provider, { refresh: true }).then((models) => {
+      const requestDialog = dialogs.dialog;
+      if (!requestDialog || requestDialog.kind !== "providerAuth") return;
+      props.setSecret("");
+      setSaving(true);
+      props.setError(undefined);
+      props.setNotice("Saving credential in Provider Core and loading models…");
+      void (async () => {
+        try {
+          let models: Array<{ id: string; name: string; providerID: string }>;
+          if (props.providerCore) {
+            await props.providerCore.saveKey(provider, secret);
+            models = await props.providerCore.listModels(provider);
+          } else {
+            saveCredential(provider, secret);
+            props.providers.refresh(provider);
+            const ids = await props.providers.listModels(provider, { refresh: true });
+            models = ids.map((id) => ({ id, name: id, providerID: provider }));
+          }
           if (dialogs.dialog !== requestDialog) return;
           props.setNotice(undefined);
           if (!models.length) {
             cancel();
-            props.setError("Credential saved, but no models were returned by " + provider + ".");
+            props.setError("Credential saved, but Provider Core returned no models for " + provider + ".");
             return;
           }
           cancel();
-          dialogs.open({ kind: "models", query: "", index: 0 }, models.map((id) => ({
-            value: provider + "/" + id,
-            label: id,
+          dialogs.open({ kind: "models", query: "", index: 0 }, models.map((item) => ({
+            value: item.providerID + "/" + item.id,
+            label: item.name,
             hint: provider,
           })));
-        }).catch((cause) => {
+        } catch (cause) {
           if (dialogs.dialog !== requestDialog) return;
-          cancel();
+          setSaving(false);
+          props.setNotice(undefined);
           props.setError(cause instanceof Error ? cause.message : String(cause));
-        });
-      } catch (cause) {
-        setSaving(false);
-        props.setError(cause instanceof Error ? cause.message : String(cause));
-      }
+        }
+      })();
       return;
     }
 
@@ -124,6 +134,8 @@ export function ProviderAuthDialog(props: {
 /** Add an OpenAI-compatible endpoint and discover its models immediately. */
 export function CustomProviderDialog(props: {
   providers: ProviderRegistry;
+  providerCore?: ProviderCoreRuntime;
+  config?: Config;
   colors: ThemeColors;
   setError: (next: string | undefined) => void;
   setNotice: (next: string | undefined) => void;
@@ -174,7 +186,9 @@ export function CustomProviderDialog(props: {
         const input = { name: name(), baseURL: baseURL(), apiKey: apiKey() };
         const models = await discoverCustomProviderModels(input);
         if (dialogs.dialog !== requestDialog) return;
-        const provider = registerCustomProvider(props.providers, input, models);
+        const provider = props.providerCore && props.config
+          ? await registerCustomProviderCore(props.config, props.providerCore, input, models)
+          : registerCustomProvider(props.providers, input, models);
         props.setNotice(undefined);
         props.setError(undefined);
         dialogs.close();

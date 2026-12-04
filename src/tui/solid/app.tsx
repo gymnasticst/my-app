@@ -32,7 +32,7 @@ import { createPromptSubmitHandler } from "./controllers/prompt-submit.js";
 import { createSlashCommandHandler } from "./controllers/slash-commands.js";
 import { registerAgentRuntimeEvents } from "./controllers/runtime-events.js";
 import { createTuiSettingsActions } from "./controllers/settings-actions.js";
-import { createTuiProviderModelActions } from "./controllers/provider-model-actions.js";
+import { createTuiProviderModelActions, createProviderCoreTuiProviderModelActions } from "./controllers/provider-model-actions.js";
 import { rememberRecentModel } from "./controllers/model-preferences.js";
 import { createTuiDialogActions } from "./controllers/dialog-actions.js";
 import { createTuiState } from "./controllers/state.js";
@@ -201,9 +201,8 @@ function SolidTuiContent(props: SolidTuiAppProps) {
     dialogs.close();
   };
 
-  const providerModelActions = createTuiProviderModelActions({
+  const providerActionsOptions = {
     dialogs,
-    providers: props.providers,
     store: props.store,
     session,
     setModel,
@@ -211,9 +210,18 @@ function SolidTuiContent(props: SolidTuiAppProps) {
     setAuthProvider,
     setSecretInput,
     onAuthCancel: resetProviderAuth,
-    persistModel: (value) => writeGlobalConfig({ ...readGlobalConfigFile(), model: value }),
+    persistModel: (value: string) => writeGlobalConfig({ ...readGlobalConfigFile(), model: value }),
     recordRecentModel: rememberRecentModel,
-  });
+  };
+  const providerModelActions = props.agentRuntime.providerCore
+    ? createProviderCoreTuiProviderModelActions({
+        ...providerActionsOptions,
+        providerCore: props.agentRuntime.providerCore,
+      })
+    : createTuiProviderModelActions({
+        ...providerActionsOptions,
+        providers: props.providers,
+      });
   const { openProvidersDialog, openModelsDialog, applyModel } = providerModelActions;
 
   const settingsActions = createTuiSettingsActions({

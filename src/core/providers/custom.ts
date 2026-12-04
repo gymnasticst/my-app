@@ -1,4 +1,5 @@
-import type { ProviderConfig } from "../config/schema.js";
+import type { ProviderConfig, Config } from "../config/schema.js";
+import type { ProviderCoreRuntime } from "./provider-core-runtime.js";
 import { readGlobalConfigFile, writeGlobalConfig } from "../config/loader.js";
 import { saveCredential } from "../auth/store.js";
 import { BUILTIN_PROVIDERS, ProviderRegistry } from "./registry.js";
@@ -103,5 +104,48 @@ export function registerCustomProvider(
   saveCredential(id, apiKey);
   registry.config.provider = { ...(registry.config.provider ?? {}), [id]: provider };
   registry.refresh(id);
+  return { id, name, baseURL };
+}
+
+
+/**
+ * Register a custom endpoint through Provider Core. The same in-memory config
+ * object is updated so the managed Provider Core runtime rebuilds from the
+ * persisted provider definition; credentials are stored only in its vault.
+ */
+export async function registerCustomProviderCore(
+  config: Config,
+  runtime: ProviderCoreRuntime,
+  input: CustomProviderInput,
+  discoveredModels: readonly string[],
+): Promise<CustomProviderResult> {
+  const { name, apiKey, baseURL, id } = normalizeCustomProvider(input);
+  const models = [...new Set(discoveredModels.map((model) => model.trim()).filter(Boolean))].sort();
+  if (!models.length) {
+    throw new CodeAgentError("PROVIDER", "Cannot add a custom provider without a successfully discovered model catalog.");
+  }
+
+  const global = readGlobalConfigFile();
+  const globalProviders = global.provider && typeof global.provider === "object" && !Array.isArray(global.provider)
+    ? global.provider as Record<string, unknown>
+    : {};
+  if (config.provider?.[id] || globalProviders[id]) {
+    throw new CodeAgentError("CONFIG", `Provider ID "${id}" already exists. Choose a different provider name or configure the existing provider.`);
+  }
+
+  const provider: ProviderConfig = {
+    name,
+    api: "openai",
+    options: { baseURL },
+    models: Object.fromEntries(models.map((model) => [model, {}])),
+  };
+  config.provider = { ...(config.provider ?? {}), [id]: provider };
+  writeGlobalConfig({ ...global, provider: { ...globalProviders, [id]: provider } });
+  await runtime.listIntegrations();
+  await runtime.saveKey(id, apiKey);
+  const available = await runtime.listModels(id);
+  if (!models.every((model) => available.some((entry) => entry.id === model))) {
+    throw new CodeAgentError("PROVIDER", `Provider ${name} was saved but Provider Core could not load its model catalog.`);
+  }
   return { id, name, baseURL };
 }
