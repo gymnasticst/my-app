@@ -64,8 +64,8 @@ export function parseInitialRoute(value: unknown): Route | undefined {
   }
 }
 
-export function RouteProvider(props: ParentProps<{ initialRoute?: Route }>) {
-  const [store, setStore] = createStore<Route>(props.initialRoute ?? { type: "home" });
+export function RouteProvider(props: ParentProps<{ initialRoute?: unknown }>) {
+  const [store, setStore] = createStore<Route>(parseInitialRoute(props.initialRoute) ?? { type: "home" });
   const value: RouteContextValue = {
     get data() {
       return store;
