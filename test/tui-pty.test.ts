@@ -194,9 +194,39 @@ test("TUI receives typing, bracketed paste and shortcuts through a real PTY", { 
 
     child.stdin.write("\x1b");
     await delay(150);
+    // Clear the earlier keyboard/paste fixture before asserting slash dispatch.
+    child.stdin.write("\x15");
+    await waitForTrace((trace) => hasComposerContent(trace, 0), "clear composer before slash command", 5_000);
     child.stdin.write("/status\r");
     await waitForTrace((trace) => trace.includes('"event":"slash-command","name":"status"'), "slash command dispatch from the composer", 5_000);
     await waitForOutput(() => output.includes("Project:"), "slash command result is visible", 5_000);
+
+    // Exercise the custom-provider form through the real terminal keyboard path.
+    child.stdin.write("\x10");
+    await waitForTrace((trace) => countEvents(trace, "palette-open") >= 4, "open palette for custom providers", 5_000);
+    child.stdin.write("Providers");
+    await delay(150);
+    child.stdin.write("\r");
+    await waitForTrace((trace) => trace.includes('"event":"dialog-host-state","kind":"providers"'), "providers dialog for custom provider", 5_000);
+    child.stdin.write("Add custom provider");
+    await delay(150);
+    child.stdin.write("\r");
+    await waitForTrace((trace) => trace.includes('"event":"dialog-host-state","kind":"providerAdd"'), "custom provider form", 5_000);
+    child.stdin.write("My Gateway");
+    await waitForTrace((trace) => trace.split("\\n").some((line) => {
+      try {
+        const event = JSON.parse(line) as { event?: string; field?: string; length?: number };
+        return event.event === "custom-provider-input" && event.field === "Provider name" && event.length === 10;
+      } catch { return false; }
+    }), "custom provider name input", 5_000);
+    child.stdin.write("\t");
+    child.stdin.write("http://127.0.0.1:1234/v1");
+    await waitForTrace((trace) => trace.includes('"field":"Base URL (OpenAI-compatible /v1)"'), "custom provider base URL input", 5_000);
+    child.stdin.write("\t");
+    child.stdin.write("private-test-key");
+    await waitForTrace((trace) => trace.includes('"field":"API key"'), "custom provider API key input", 5_000);
+    assert.equal(output.includes("private-test-key"), false, "custom provider credentials must not be echoed");
+    child.stdin.write("\x1b");
 
     child.stdin.write("\x03");
     await waitForOutput(() => child.exitCode !== null || child.signalCode !== null, "clean TUI exit", 5_000);
