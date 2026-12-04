@@ -15,6 +15,7 @@ export interface TuiProviderModelActionsOptions {
   persistModel(value: string): void;
   setAuthProvider: Setter<string | undefined>;
   setSecretInput: Setter<string>;
+  onAuthCancel?: () => void;
   recordRecentModel?(value: string): void;
 }
 
