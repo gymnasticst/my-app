@@ -1,36 +1,33 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createRouteStore } from "../src/tui/controllers/route-store.js";
+import { parseInitialRoute } from "../src/tui/solid/context/route.js";
 
-test("route store starts at the requested route", () => {
-  const store = createRouteStore({ type: "session", sessionId: "s-1" });
-  assert.deepEqual(store.getSnapshot(), { type: "session", sessionId: "s-1" });
+test("route provider validates home and session startup routes", () => {
+  assert.deepEqual(parseInitialRoute({ type: "home", prompt: "fix tests", location: "/repo" }), {
+    type: "home",
+    prompt: "fix tests",
+    location: "/repo",
+  });
+  assert.deepEqual(parseInitialRoute({ type: "session", sessionId: "s-1", prompt: "continue" }), {
+    type: "session",
+    sessionId: "s-1",
+    prompt: "continue",
+  });
 });
 
-test("navigation notifies subscribers with the new route", () => {
-  const store = createRouteStore();
-  const seen: string[] = [];
-  const unsubscribe = store.subscribe(() => seen.push(store.getSnapshot().type));
-  store.navigate({ type: "session", sessionId: "s-2" });
-  store.navigate({ type: "home" });
-  unsubscribe();
-  store.navigate({ type: "session", sessionId: "s-3" });
-  assert.deepEqual(seen, ["session", "home"]);
-});
-
-test("navigating to the current route does not notify subscribers", () => {
-  const store = createRouteStore({ type: "session", sessionId: "same" });
-  let notifications = 0;
-  store.subscribe(() => notifications++);
-  store.navigate({ type: "session", sessionId: "same" });
-  assert.equal(notifications, 0);
-});
-
-test("switching session IDs is a route change", () => {
-  const store = createRouteStore({ type: "session", sessionId: "one" });
-  let notifications = 0;
-  store.subscribe(() => notifications++);
-  store.navigate({ type: "session", sessionId: "two" });
-  assert.equal(notifications, 1);
-  assert.deepEqual(store.getSnapshot(), { type: "session", sessionId: "two" });
+test("route provider preserves plugin route metadata and rejects malformed routes", () => {
+  assert.deepEqual(parseInitialRoute({
+    type: "plugin",
+    id: "plugin.example",
+    name: "Example",
+    data: { tab: "logs" },
+  }), {
+    type: "plugin",
+    id: "plugin.example",
+    name: "Example",
+    data: { tab: "logs" },
+  });
+  assert.equal(parseInitialRoute({ type: "session", sessionId: 42 }), undefined);
+  assert.equal(parseInitialRoute({ type: "plugin", id: "missing-name" }), undefined);
+  assert.equal(parseInitialRoute(null), undefined);
 });
