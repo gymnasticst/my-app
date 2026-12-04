@@ -6,7 +6,6 @@ import { join } from "node:path";
 import { testRender } from "@opentui/solid";
 import { createComponent } from "@opentui/solid";
 import { loadConfig } from "../src/core/config/loader.js";
-import { ProviderRegistry } from "../src/core/providers/registry.js";
 import { SessionStore } from "../src/core/session/db.js";
 import { SnapshotStore } from "../src/core/session/snapshots.js";
 import { loadAgents } from "../src/core/agent/agents.js";
@@ -20,21 +19,18 @@ test("Solid TUI root mounts against the real CodeAgent runtime services", async 
   const config = loaded.config;
   const store = new SessionStore(":memory:");
   const snapshots = new SnapshotStore(store);
-  const providers = new ProviderRegistry(config);
   const services = await createSolidTuiServices({
     config,
     loaded,
     directory,
     store,
     snapshots,
-    providers,
   });
   const appProps = {
     directory,
     config,
     store,
     snapshots,
-    providers,
     agents: loadAgents(config, directory),
     initialAgent: "build",
     initialTheme: "default",
