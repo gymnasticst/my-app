@@ -113,6 +113,8 @@ test("provider config preserves OpenCode model identity and capability metadata"
     type: "chat",
     family: "reasoning-family",
     releaseDate: "2026-11",
+    settings: undefined,
+    limit: undefined,
     capabilities: {
       tools: true,
       input: ["text", "image"],
