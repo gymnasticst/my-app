@@ -213,7 +213,7 @@ test("TUI receives typing, bracketed paste and shortcuts through a real PTY", { 
     child.stdin.write("\r");
     await waitForTrace((trace) => trace.includes('"event":"dialog-host-state","kind":"providerAdd"'), "custom provider form", 5_000);
     child.stdin.write("My Gateway");
-    await waitForTrace((trace) => trace.split("\\n").some((line) => {
+    await waitForTrace((trace) => trace.split("\n").some((line) => {
       try {
         const event = JSON.parse(line) as { event?: string; field?: string; length?: number };
         return event.event === "custom-provider-input" && event.field === "Provider name" && event.length === 10;
