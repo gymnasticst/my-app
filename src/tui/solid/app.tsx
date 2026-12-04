@@ -427,7 +427,6 @@ function SolidTuiContent(props: SolidTuiAppProps) {
     },
     services: {
       snapshots: props.snapshots,
-      providers: props.providers,
       store: props.store,
       config: props.config,
       agents: props.agents,
