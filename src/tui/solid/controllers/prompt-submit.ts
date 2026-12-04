@@ -5,7 +5,6 @@ import type { SessionContextValue } from "../context/session.js";
 import type { SessionMessage } from "../../../core/session/model.js";
 import type { ProviderCoreRuntime } from "../../../core/providers/provider-core-runtime.js";
 import { newId } from "../../../util/ids.js";
-import { recordTuiTestState } from "../../test-state.js";
 import type { PromptHistoryEntry } from "../../controllers/prompt-history.js";
 import type { PastedTextEntry } from "../../prompt/paste.js";
 import type { CompletionState } from "./completion.js";
@@ -61,7 +60,6 @@ export function createPromptSubmitHandler(deps: PromptSubmitDependencies) {
 
   const submit = async (value: string, queuedImages?: string[], queuedMessageId?: string, historyValue?: string, pastedHistory?: readonly PastedTextEntry[]): Promise<void> => {
     const prompt = value.trim();
-    recordTuiTestState("prompt-submit", { length: prompt.length, slash: prompt.startsWith("/") });
     if (!prompt) return;
     if (shellMode()) {
       const command = prompt;
