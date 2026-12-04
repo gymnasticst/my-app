@@ -6,7 +6,6 @@ import { loadConfig, type LoadedConfig } from "../config/loader.js";
 import { SessionStore } from "../session/db.js";
 import { SnapshotStore, type Snapshot } from "../session/snapshots.js";
 import type { FilePart, Part, Session, SessionAgentAttachment, SessionFileAttachment, SessionInboxItem, SessionMessage, SessionSkillAttachment, TextPart, ToolPart, TodoItem } from "../session/model.js";
-import { ProviderRegistry, type ResolvedModel } from "../providers/registry.js";
 import type { ProviderCoreModel } from "../providers/provider-core-runtime.js";
 import { getStoredCredential, removeCredential } from "../auth/store.js";
 import { createProviderCoreRuntime, type ProviderCoreRuntime } from "../providers/provider-core-runtime.js";
@@ -262,7 +261,6 @@ export interface AgentRuntimeOptions {
   directory: string;
   store: SessionStore;
   snapshots: SnapshotStore;
-  providers?: ProviderRegistry;
   providerCore?: ProviderCoreRuntime;
   ownsProviderCore?: boolean;
   tools?: ToolRegistry;
@@ -295,7 +293,6 @@ type AgentResolvedModel = {
   toolCall: boolean;
   reasoning: boolean;
   attachment: boolean;
-  providerInstance?: ResolvedModel["providerInstance"];
 };
 
 export class AgentRuntime {
@@ -303,7 +300,6 @@ export class AgentRuntime {
   readonly directory: string;
   readonly store: SessionStore;
   readonly snapshots: SnapshotStore;
-  readonly providers?: ProviderRegistry;
   readonly providerCore?: ProviderCoreRuntime;
   private readonly ownsProviderCore: boolean;
   readonly tools: ToolRegistry;
@@ -327,7 +323,6 @@ export class AgentRuntime {
     this.directory = options.directory;
     this.store = options.store;
     this.snapshots = options.snapshots;
-    this.providers = options.providers;
     this.providerCore = options.providerCore;
     this.ownsProviderCore = options.ownsProviderCore ?? !options.providerCore;
     this.tools = options.tools ?? defaultTools();
@@ -489,7 +484,6 @@ export class AgentRuntime {
         attachment: model.attachment,
       };
     }
-    if (this.providers) return this.providers.resolveModel(modelRef);
     throw new CodeAgentError("PROVIDER", "Provider Core is not initialized.");
   }
 
@@ -498,11 +492,7 @@ export class AgentRuntime {
     request: StreamRequest,
     onEvent: (event: ProviderEvent) => void,
   ): Promise<void> {
-    if (!this.providerCore) {
-      if (!model.providerInstance) throw new CodeAgentError("PROVIDER", "No provider runtime is available.");
-      for await (const event of model.providerInstance.stream(request)) onEvent(event);
-      return;
-    }
+    if (!this.providerCore) throw new CodeAgentError("PROVIDER", "Provider Core is not initialized.");
     try {
       const { model: _resolved, ...providerRequest } = request;
       await this.providerCore.streamProvider({
