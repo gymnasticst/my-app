@@ -47,7 +47,7 @@ export function createProviderCoreRuntime(input: {
     config: toProviderCoreConfig(input.config, input.model ?? input.config.model),
   }));
 
-  const run = <A, E>(effect: Effect.Effect<A, E>) => managed.runPromise(effect);
+  const run = <A, E, R>(effect: Effect.Effect<A, E, R>) => managed.runPromise(effect);
 
   return {
     listModels: (providerID) => run(Effect.gen(function* () {
@@ -91,7 +91,7 @@ export function createProviderCoreRuntime(input: {
     removeCredential: (credentialID) => run(Effect.gen(function* () {
       const integrations = yield* IntegrationRuntime.Service;
       yield* integrations.connection.remove(
-        IntegrationRuntime.CredentialStoreID.make(credentialID),
+        CredentialStore.ID.make(credentialID),
       );
     })).then(() => undefined),
     close: () => managed.dispose(),
