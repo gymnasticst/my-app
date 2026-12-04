@@ -8,7 +8,7 @@ import { DialogProvider } from "./context/dialog.js";
 import { PermissionProvider } from "./context/permission.js";
 import { RouteProvider } from "./context/route.js";
 import { SessionProvider } from "./context/session.js";
-import type { Route } from "../controllers/route-store.js";
+import type { Route } from "./context/route.js";
 
 export interface SolidTuiProviderProps extends ParentProps {
   store: SessionStore;
