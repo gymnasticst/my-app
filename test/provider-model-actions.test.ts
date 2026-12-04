@@ -8,6 +8,10 @@ function harness(providerCore: {
     output: number; tools: boolean; attachment: boolean; input: readonly string[];
   }>>;
   listIntegrations(): Promise<Array<{ id: string; name: string; methods: never[]; connections: Array<{ type: string }> }>>;
+  discoverModels?(providerID: string): Promise<Array<{
+    providerID: string; id: string; ref: string; name: string; context: number;
+    output: number; tools: boolean; attachment: boolean; input: readonly string[];
+  }>>;
 }) {
   let dialog: { kind: string } | undefined;
   let items: Array<{ value: string; label: string; hint?: string }> = [];
@@ -88,6 +92,27 @@ test("selecting an unconfigured Provider Core integration opens shared authentic
   assert.equal(h.state().authProvider, "anthropic");
   assert.equal(h.state().secret, "");
   assert.equal(h.state().dialog?.kind, "providerAuth");
+});
+
+test("connected provider with an empty catalog discovers models before showing the picker", async () => {
+  let discoveryCalls = 0;
+  const h = harness({
+    listModels: async () => [],
+    listIntegrations: async () => [{
+      id: "custom-gateway", name: "Custom Gateway", methods: [],
+      connections: [{ type: "credential" }],
+    }],
+    discoverModels: async (providerID) => {
+      discoveryCalls++;
+      return [model(providerID, "chat-model")];
+    },
+  });
+  h.actions.selectProvider("custom-gateway");
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.equal(discoveryCalls, 1);
+  assert.equal(h.state().dialog?.kind, "models");
+  assert.deepEqual(h.state().items.map((item) => item.value), ["custom-gateway/chat-model"]);
 });
 
 test("stale Provider Core model discovery cannot replace a newer dialog", async () => {
