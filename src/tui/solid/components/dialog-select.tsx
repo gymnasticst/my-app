@@ -1,6 +1,6 @@
 /** @jsxImportSource @opentui/solid */
 import { For, Show } from "solid-js";
-import type { DialogItem } from "../../controllers/dialog-store.js";
+import type { DialogItem } from "../context/dialog.js";
 import type { ThemeColors } from "../../themes.js";
 
 /** Reusable selectable list body shared by the modal dialog host. */
