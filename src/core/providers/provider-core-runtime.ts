@@ -5,7 +5,6 @@ import { Provider as ProviderSchema } from "#codeagent-schema/provider";
 import * as IntegrationRuntime from "#codeagent-core/integration-runtime";
 import * as CredentialStore from "#codeagent-core/credential-store";
 import * as ModelRuntime from "#codeagent-core/model-runtime";
-import * as AIRuntime from "#codeagent-core/ai-runtime";
 import type { ProviderEvent, StreamRequest } from "./types.js";
 import { toProviderCoreConfig } from "./provider-core-config.js";
 
@@ -165,43 +164,43 @@ export function createProviderCoreRuntime(input: {
         id: Model.ID.make(modelID),
         ...(variant ? { variant: Model.VariantID.make(variant) } : {}),
       });
-      const ai = yield* AIRuntime.Service;
-      const api = ai.effect;
-      if (!api) return yield* Effect.fail(new Error("@opencode/ai/effect is unavailable"));
+      // Pass canonical Message.Input and ToolDefinition.Input wire shapes.
+      // The pinned client normalizes these through Message.make/ToolDefinition.make itself.
       const messages = input.request.messages.map((message) => {
         const content = message.content.map((part) => part.type === "text"
-          ? api.TextPart.make(part.text)
-          : { type: "media", media: api.Media.base64(part.data, part.mediaType) });
-        if (message.role === "user") return api.Message.make({ role: "user", content });
+          ? { type: "text", text: part.text }
+          : { type: "media", media: part.data, mediaType: part.mediaType });
+        if (message.role === "user") return { role: "user", content };
         if (message.role === "assistant") {
-          return api.Message.make({
+          return {
             role: "assistant",
             content: [
               ...content,
-              ...(message.toolCalls ?? []).map((call) => api.ToolCallPart.make({
+              ...(message.toolCalls ?? []).map((call) => ({
+                type: "tool-call",
                 id: call.id,
                 name: call.name,
                 input: call.input,
               })),
             ],
-          });
+          };
         }
-        const result = api.ToolResultPart.make({
-          id: message.toolCallId ?? "unknown-tool-call",
-          name: message.toolName ?? "unknown-tool",
-          result: content.map((part) => (part as { text?: string }).text ?? "").join("\n"),
-          resultType: message.isError ? "error" : "text",
-        });
-        return api.Message.make({ role: "tool", content: [result] });
+        const text = content.map((part) => (part as { text?: string }).text ?? "").join("\n");
+        return {
+          role: "tool",
+          content: [{
+            type: "tool-result",
+            id: message.toolCallId ?? "unknown-tool-call",
+            name: message.toolName ?? "unknown-tool",
+            result: { type: message.isError ? "error" : "text", value: text },
+          }],
+        };
       });
-      const tools = input.request.tools.map((tool) => {
-        if (!api.ToolDefinition) throw new Error("@opencode/ai/effect does not expose ToolDefinition.make");
-        return api.ToolDefinition.make({
-          name: tool.name,
-          description: tool.description,
-          inputSchema: tool.inputSchema,
-        });
-      });
+      const tools = input.request.tools.map((tool) => ({
+        name: tool.name,
+        description: tool.description,
+        inputSchema: tool.inputSchema,
+      }));
       const request = {
         system: input.request.system,
         messages,
