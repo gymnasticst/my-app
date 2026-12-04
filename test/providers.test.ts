@@ -6,7 +6,7 @@ import test from "node:test";
 import { credentialSource, envKeyName, resolveApiKey, saveCredential } from "../src/core/auth/store.js";
 import { OpenAIProvider } from "../src/core/providers/openai.js";
 import { AnthropicProvider } from "../src/core/providers/anthropic.js";
-import type { ProviderModel, StreamRequest } from "../src/core/providers/types.js";
+import type { ProviderEvent, ProviderModel, StreamRequest } from "../src/core/providers/types.js";
 import { resetPathsCache } from "../src/util/paths.js";
 
 function useTemporaryHome(t: { after(callback: () => void): void }) {
@@ -61,7 +61,7 @@ test("Anthropic adapter sends native Messages API requests and parses streamed o
     messages: [{ role: "user", content: [{ type: "text", text: "Hello" }] }],
     tools: [],
   };
-  const events = [];
+  const events: ProviderEvent[] = [];
   for await (const event of provider.stream(request)) events.push(event);
 
   assert.equal(requestURL, "https://api.anthropic.com/v1/messages");
