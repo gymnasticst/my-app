@@ -24,7 +24,6 @@ export const apply = (input: Input) =>
     const entries = Object.entries(input.providers ?? {});
 
     for (const [rawID, config] of entries) {
-      const id = Provider.ID.make(rawID);
       const integrationID = IntegrationRuntime.ID.make(rawID);
       if (yield* integrations.get(integrationID)) continue;
       yield* integrations.register({
@@ -80,6 +79,8 @@ export const apply = (input: Input) =>
       }
     });
 
+    // Prime the provider-backed model snapshot before applying model overrides/default selection.
+    yield* models.all();
     yield* models.transform((editor) => {
       for (const [rawID, config] of entries) {
         const id = Provider.ID.make(rawID);
@@ -113,7 +114,7 @@ const overlayModel = (
     model.headers = Provider.mergeHeaders(model.headers, config.headers);
   if (config.body !== undefined)
     model.body = Provider.mergeOverlay(model.body, config.body);
-  if (config.capabilities !== undefined)
+  if (config.capabilities !== undefined) {
     const capabilities = Model.mergeCapabilities(config.capabilities, model.capabilities);
     model.capabilities = {
       ...capabilities,
@@ -121,6 +122,7 @@ const overlayModel = (
       output: [...capabilities.output],
       freeform: capabilities.freeform === undefined ? undefined : [...capabilities.freeform],
     };
+  }
   if (config.limit !== undefined) model.limit = { ...model.limit, ...config.limit };
   if (config.variants !== undefined) {
     model.variants ??= [];
