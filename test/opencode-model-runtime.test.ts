@@ -93,6 +93,7 @@ test("live model runtime streams through the provider catalog and active SQLite 
         },
       },
     },
+    model: { providerID, model: modelID },
   };
   const languageModel = { provider: "openai-compatible", modelId: "chat-model" };
   let providerOptions: Readonly<Record<string, unknown>> | undefined;
@@ -103,6 +104,9 @@ test("live model runtime streams through the provider catalog and active SQLite 
       const integrations = yield* IntegrationRuntime.Service;
       const runtime = yield* ModelRuntime.Service;
 
+      const fallback = yield* runtime.fallback();
+      assert.equal(fallback?.providerID, providerID);
+      assert.equal(fallback?.id, modelID);
       yield* integrations.connection.key({ integrationID, key: "active-runtime-key" });
 
       return yield* Stream.runCollect(runtime.stream({
