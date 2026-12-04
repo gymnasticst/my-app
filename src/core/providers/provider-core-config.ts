@@ -3,11 +3,13 @@ import type { Input as ProviderCoreConfigInput } from "../../../packages/core/sr
 import { Provider as ProviderSchema } from "../../../packages/schema/src/provider.js";
 import { Model as ModelSchema } from "../../../packages/schema/src/model.js";
 
-type Mutable<T> = T extends readonly (infer U)[]
-  ? Mutable<U>[]
-  : T extends object
-    ? { -readonly [K in keyof T]: Mutable<T[K]> }
-    : T;
+type Mutable<T> = T extends string | number | boolean | bigint | symbol | null | undefined
+  ? T
+  : T extends readonly (infer U)[]
+    ? Mutable<U>[]
+    : T extends object
+      ? { -readonly [K in keyof T]: Mutable<T[K]> }
+      : T;
 
 const BUILTIN: Readonly<Record<string, {
   readonly api: "openai" | "anthropic";
