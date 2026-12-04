@@ -2,6 +2,7 @@ import { Effect, ManagedRuntime } from "effect";
 import type { Config } from "../config/schema.js";
 import * as Model from "../../../packages/core/src/model.js";
 import * as IntegrationRuntime from "../../../packages/core/src/integration-runtime.js";
+import * as CredentialStore from "../../../packages/core/src/credential-store.js";
 import * as ModelRuntime from "../../../packages/core/src/model-runtime.js";
 import { toProviderCoreConfig } from "./provider-core-config.js";
 
@@ -84,7 +85,7 @@ export function createProviderCoreRuntime(input: {
     activateCredential: (credentialID) => run(Effect.gen(function* () {
       const integrations = yield* IntegrationRuntime.Service;
       yield* integrations.connection.activate(
-        IntegrationRuntime.CredentialStoreID.make(credentialID),
+        CredentialStore.ID.make(credentialID),
       );
     })).then(() => undefined),
     removeCredential: (credentialID) => run(Effect.gen(function* () {
