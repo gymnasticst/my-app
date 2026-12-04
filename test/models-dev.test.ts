@@ -55,17 +55,28 @@ test("models.dev catalog adds Anthropic and non-/models providers without overri
           limit: { context: 64000, output: 4096 },
           api: { "chat-completions": { sdk: { opencodeai: "@opencode/ai/providers/openai-compatible" } } },
         },
+        "native-messages-model": {
+          id: "native-messages-model",
+          name: "Native Messages Model",
+          type: "chat",
+          modalities: { input: ["text"], output: ["text"] },
+          capabilities: { tools: { supported: true } },
+          limit: { context: 64000, output: 4096 },
+          api: { messages: { sdk: { opencodeai: "@opencode/ai/providers/anthropic" } } },
+        },
       },
     },
   } as never);
 
-  assert.equal(added, 2);
+  assert.equal(added, 3);
   assert.equal(config.provider?.anthropic?.api, "anthropic");
   assert.equal(config.provider?.anthropic?.options?.baseURL, "https://api.anthropic.com");
   assert.equal(config.provider?.anthropic?.models?.["claude-sonnet-latest"]?.reasoning, true);
   assert.equal(config.provider?.custom?.options?.baseURL, "https://gateway.example/v1");
   assert.equal(config.provider?.custom?.models?.["my-model"]?.name, "My Model");
   assert.equal(config.provider?.custom?.models?.["catalog-model"]?.name, "Catalog Model");
+  assert.equal(config.provider?.custom?.models?.["catalog-model"]?.package, "@opencode/ai/providers/openai-compatible");
+  assert.equal(config.provider?.custom?.models?.["native-messages-model"]?.package, "@opencode/ai/providers/anthropic");
 });
 
 test("models.dev catalog ignores malformed providers and deprecated models", () => {
