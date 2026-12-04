@@ -5,6 +5,9 @@
  * so explicit user configuration always wins.
  */
 import type { Config } from "../config/schema.js";
+import { readFile, rename, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { appPaths, ensureDir } from "../../util/paths.js";
 
 const CATALOG_URL = "https://models.dev/api.json?type=all";
 const CACHE_TTL = 60 * 60 * 1000;
@@ -30,6 +33,30 @@ type Catalog = Record<string, CatalogProvider>;
 
 let cached: { expires: number; value: Catalog } | undefined;
 let pending: Promise<Catalog> | undefined;
+let retryAfter = 0;
+const cacheFile = () => join(appPaths().cacheDir, "models-dev-catalog.json");
+
+async function readDiskCache(): Promise<{ expires: number; value: Catalog } | undefined> {
+  try {
+    const parsed: unknown = JSON.parse(await readFile(cacheFile(), "utf8"));
+    if (!record(parsed) || typeof parsed.expires !== "number" || parsed.expires <= Date.now() || !record(parsed.value)) return undefined;
+    return { expires: parsed.expires, value: parsed.value as Catalog };
+  } catch {
+    return undefined;
+  }
+}
+
+async function writeDiskCache(value: { expires: number; value: Catalog }): Promise<void> {
+  try {
+    const path = cacheFile();
+    ensureDir(appPaths().cacheDir);
+    const temporary = path + "." + process.pid + ".tmp";
+    await writeFile(temporary, JSON.stringify(value), { encoding: "utf8", mode: 0o600 });
+    await rename(temporary, path);
+  } catch {
+    // A cache write failure must not prevent use of a successfully fetched catalog.
+  }
+}
 
 function record(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -62,8 +89,7 @@ export function mergeModelsDevCatalog(config: Config, catalog: Catalog): number 
       const [protocol, apiInfo] = selected;
       const routePackage = String(apiInfo.sdk?.opencodeai);
       const routeApi = protocol === "messages" || routePackage.includes("/providers/anthropic") ? "anthropic" : "openai";
-      if (api && api !== routeApi) continue;
-      api = routeApi;
+      api ??= routeApi;
       if (!baseURL && typeof apiInfo.base_url === "string") baseURL = apiInfo.base_url;
       const modalities = model.modalities ?? {};
       const input = textList(modalities.input, ["text"]);
@@ -112,6 +138,9 @@ export async function loadModelsDevCatalog(
   fetcher: typeof fetch = fetch,
 ): Promise<number> {
   if (cached && cached.expires > Date.now()) return mergeModelsDevCatalog(config, cached.value);
+  if (!cached) cached = await readDiskCache();
+  if (cached && cached.expires > Date.now()) return mergeModelsDevCatalog(config, cached.value);
+  if (retryAfter > Date.now()) return 0;
   if (!pending) {
     pending = fetcher(CATALOG_URL, {
       headers: { accept: "application/json", "user-agent": "CodeAgent/0.26" },
@@ -122,6 +151,8 @@ export async function loadModelsDevCatalog(
       if (!record(value)) throw new Error("models.dev returned an invalid catalog");
       const catalog = value as Catalog;
       cached = { value: catalog, expires: Date.now() + CACHE_TTL };
+      retryAfter = 0;
+      await writeDiskCache(cached);
       return catalog;
     }).finally(() => {
       pending = undefined;
@@ -130,6 +161,7 @@ export async function loadModelsDevCatalog(
   try {
     return mergeModelsDevCatalog(config, await pending);
   } catch {
+    retryAfter = Date.now() + 60_000;
     return 0;
   }
 }
