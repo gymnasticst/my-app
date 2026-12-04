@@ -309,6 +309,7 @@ test("production session model composition resolves a configured custom provider
   const modelID = Model.ID.make("chat-model");
   const ref = ModelSchema.Ref.make({ providerID, id: modelID });
   let providerSettings: Readonly<Record<string, unknown>> | undefined;
+  let aiRequest: unknown;
   const hooks: SessionRunnerModel.ResolveHooks = {
     trigger: (_namespace, _name, input) => Effect.succeed({ model: input.model }),
   };
@@ -334,15 +335,21 @@ test("production session model composition resolves a configured custom provider
   const resolved = await Effect.runPromise(
     Effect.scoped(Effect.gen(function* () {
       const selector = yield* SessionRunnerModel.Service;
+      const modelRuntime = yield* ModelRuntime.Service;
       const integrations = yield* IntegrationRuntime.Service;
       yield* integrations.connection.key({
         integrationID: Integration.ID.make("custom-openai"),
         key: "active-session-runtime-key",
       });
-      return yield* selector.resolve(
+      const selected = yield* selector.resolve(
         session("ses_model_custom_provider_live", { model: ref }),
         { kind: "prompt", agent: agentID },
       );
+      const events = yield* Stream.runCollect(modelRuntime.stream({
+        model: ref,
+        request: { prompt: "exercise the production provider stream" },
+      }));
+      return { selected, events: Array.from(events) };
     })).pipe(Effect.provide(SessionRunnerModel.live(hooks, {
       path: ":memory:",
       config,
@@ -354,15 +361,25 @@ test("production session model composition resolves a configured custom provider
       }),
       loadAI: Effect.succeed({
         make: () => ({
-          stream: () => (async function* () {})(),
+          stream: (request: unknown) => {
+            aiRequest = request;
+            return (async function* () {
+              yield { type: "text-delta", text: "provider stream reached" };
+            })();
+          },
         }),
       }),
     }))),
   );
 
-  assert.deepEqual(resolved.model, { provider: "openai-compatible", modelId: "chat-model" });
+  assert.deepEqual(resolved.selected.model, { provider: "openai-compatible", modelId: "chat-model" });
   assert.deepEqual(providerSettings, {
     baseURL: "https://gateway.example.test/v1",
     apiKey: "active-session-runtime-key",
+  });
+  assert.deepEqual(resolved.events, [{ type: "text-delta", text: "provider stream reached" }]);
+  assert.deepEqual(aiRequest, {
+    prompt: "exercise the production provider stream",
+    model: { provider: "openai-compatible", modelId: "chat-model" },
   });
 });
