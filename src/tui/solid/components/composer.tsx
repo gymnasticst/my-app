@@ -49,6 +49,7 @@ export function PromptComposer(props: {
   let disposed = false;
   let submitTimer: ReturnType<typeof setTimeout> | undefined;
   let imeSubmitTimer: ReturnType<typeof setTimeout> | undefined;
+  let submitValue: string | undefined;
 
   const expandPastedText = (value: string) => expandPastedTextPlaceholders(value, pastedText);
   const insertPastedText = (rawText: string) => {
@@ -176,6 +177,11 @@ export function PromptComposer(props: {
           insertPastedText(text);
         }}
         onKeyDown={(event: KeyEvent) => {
+          // OpenTUI may clear its textarea before onSubmit runs. Capture the
+          // committed value at keydown so controlled slash commands survive.
+          if (!event.shift && (event.name === "return" || event.name === "kpenter")) {
+            submitValue = input?.plainText || props.value || "";
+          }
           if (event.name === "escape" && props.onInterrupt) {
             event.preventDefault();
             props.onInterrupt();
@@ -189,7 +195,7 @@ export function PromptComposer(props: {
           // committed the final composed character before reading plainText.
           // Keep the event-time value as a fallback because some OpenTUI versions
           // clear the textarea immediately after dispatching submit.
-          const eventValue = input?.plainText || props.value || "";
+          const eventValue = input?.plainText || submitValue || props.value || "";
           if (submitTimer !== undefined) clearTimeout(submitTimer);
           if (imeSubmitTimer !== undefined) clearTimeout(imeSubmitTimer);
           submitTimer = setTimeout(() => {
@@ -201,6 +207,7 @@ export function PromptComposer(props: {
               const committedValue = input?.plainText || props.value || "";
               const visibleValue = committedValue || afterFirstDeferral || eventValue;
               props.onSubmit?.(expandPastedText(visibleValue), visibleValue, pastedText.map((entry) => ({ ...entry })));
+              submitValue = undefined;
             }, 0);
           }, 0);
         }}
