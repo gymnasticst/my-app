@@ -63,17 +63,18 @@ export function toProviderCoreConfig(config: Config, modelRef?: string): Provide
     if (!legacy && !builtin && id !== selected?.providerID) continue;
     const api = legacy?.api ?? builtin?.api ?? "openai";
     const baseURL = legacy?.options?.baseURL ?? builtin?.baseURL;
-    const packageName = legacy?.api !== undefined
+    const packageName = legacy?.package ?? (legacy?.api !== undefined
       ? (api === "anthropic" ? "@opencode/ai/providers/anthropic" : "@opencode/ai/providers/openai-compatible")
       : builtin?.package ?? (
       api === "anthropic"
         ? "@opencode/ai/providers/anthropic"
         : "@opencode/ai/providers/openai-compatible"
-    );
+    ));
     const models: Mutable<NonNullable<NonNullable<ProviderCoreConfigInput["providers"]>[string]["models"]>> = {};
     for (const [modelID, model] of Object.entries(legacy?.models ?? {})) {
       models[modelID] = {
         name: model.name,
+        ...(typeof model.package === "string" ? { package: model.package } : {}),
         ...(typeof model.modelID === "string" ? { modelID: ModelSchema.ID.make(model.modelID) } : {}),
         ...(typeof model.type === "string" ? { type: model.type } : {}),
         ...(typeof model.family === "string" ? { family: ModelSchema.Family.make(model.family) } : {}),
