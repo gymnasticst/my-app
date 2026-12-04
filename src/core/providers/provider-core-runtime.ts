@@ -11,10 +11,12 @@ import { toProviderCoreConfig } from "./provider-core-config.js";
 export interface ProviderCoreModel {
   providerID: string;
   id: string;
+  ref: string;
   name: string;
   context: number;
   output: number;
   tools: boolean;
+  attachment: boolean;
   input: readonly string[];
 }
 
@@ -43,6 +45,7 @@ export interface ProviderCoreStreamInput {
 export interface ProviderCoreRuntime {
   listModels(providerID?: string): Promise<ProviderCoreModel[]>;
   hasModel(modelRef: string): Promise<boolean>;
+  resolveModel(modelRef: string): Promise<ProviderCoreModel>;
   disconnect(providerID: string): Promise<boolean>;
   listIntegrations(): Promise<ProviderCoreIntegration[]>;
   stream(input: ProviderCoreStreamInput): Promise<void>;
@@ -124,14 +127,41 @@ export function createProviderCoreRuntime(input: {
         .map((model) => ({
           providerID: model.providerID,
           id: model.id,
+          ref: `${model.providerID}/${model.id}`,
           name: model.name,
           context: model.limit.context,
           output: model.limit.output,
           tools: model.capabilities.tools,
+          attachment: model.capabilities.input.includes("image"),
           input: [...model.capabilities.input],
         }))
         .sort((left, right) => left.providerID.localeCompare(right.providerID) || left.id.localeCompare(right.id));
     })),
+    resolveModel: async (modelRef) => {
+      const slash = modelRef.indexOf("/");
+      if (slash <= 0 || slash === modelRef.length - 1) throw new Error(`Invalid model reference: ${modelRef}`);
+      const providerID = modelRef.slice(0, slash);
+      const requested = modelRef.slice(slash + 1);
+      const hash = requested.indexOf("#");
+      const modelID = hash < 0 ? requested : requested.slice(0, hash);
+      if (!modelID || (hash >= 0 && requested.length === hash + 1)) throw new Error(`Invalid model reference: ${modelRef}`);
+      const models = await run(Effect.gen(function* () {
+        return yield* Model.Service.pipe(Effect.flatMap((service) => service.available()));
+      }));
+      const model = models.find((entry) => entry.providerID === providerID && entry.id === modelID);
+      if (!model) throw new Error(`Model is not available in Provider Core: ${modelRef}`);
+      return {
+        providerID,
+        id: modelID,
+        ref: modelRef,
+        name: model.name,
+        context: model.limit.context,
+        output: model.limit.output,
+        tools: model.capabilities.tools,
+        attachment: model.capabilities.input.includes("image"),
+        input: [...model.capabilities.input],
+      };
+    },
     hasModel: (modelRef) => {
       const slash = modelRef.indexOf("/");
       if (slash <= 0 || slash === modelRef.length - 1) return Promise.resolve(false);

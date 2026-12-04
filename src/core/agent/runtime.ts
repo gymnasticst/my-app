@@ -7,6 +7,7 @@ import { SessionStore } from "../session/db.js";
 import { SnapshotStore, type Snapshot } from "../session/snapshots.js";
 import type { FilePart, Part, Session, SessionAgentAttachment, SessionFileAttachment, SessionInboxItem, SessionMessage, SessionSkillAttachment, TextPart, ToolPart, TodoItem } from "../session/model.js";
 import { ProviderRegistry, type ResolvedModel } from "../providers/registry.js";
+import type { ProviderCoreModel } from "../providers/provider-core-runtime.js";
 import { getStoredCredential } from "../auth/store.js";
 import { createProviderCoreRuntime, type ProviderCoreRuntime } from "../providers/provider-core-runtime.js";
 import type { ProviderEvent, ProviderToolCall, StreamRequest } from "../providers/types.js";
@@ -282,6 +283,19 @@ function defaultTools(): ToolRegistry {
   return registry;
 }
 
+type AgentResolvedModel = {
+  provider: string;
+  id: string;
+  ref: string;
+  name: string;
+  contextLimit: number;
+  outputLimit: number;
+  maxTokens?: number;
+  toolCall: boolean;
+  attachment: boolean;
+  providerInstance?: ResolvedModel["providerInstance"];
+};
+
 export class AgentRuntime {
   readonly config: Config;
   readonly directory: string;
@@ -439,12 +453,30 @@ export class AgentRuntime {
   }
 
   /** Route production model calls through Provider Core; injected legacy runtimes remain usable in unit tests. */
+  private async resolveModel(modelRef: string): Promise<AgentResolvedModel> {
+    if (this.providerCore) {
+      const model: ProviderCoreModel = await this.providerCore.resolveModel(modelRef);
+      return {
+        provider: model.providerID,
+        id: model.id,
+        ref: model.ref,
+        name: model.name,
+        contextLimit: model.context,
+        outputLimit: model.output,
+        toolCall: model.tools,
+        attachment: model.attachment,
+      };
+    }
+    return this.providers.resolveModel(modelRef);
+  }
+
   private async streamModel(
-    model: ResolvedModel,
+    model: AgentResolvedModel,
     request: StreamRequest,
     onEvent: (event: ProviderEvent) => void,
   ): Promise<void> {
     if (!this.providerCore) {
+      if (!model.providerInstance) throw new CodeAgentError("PROVIDER", "No provider runtime is available.");
       for await (const event of model.providerInstance.stream(request)) onEvent(event);
       return;
     }
@@ -473,7 +505,7 @@ export class AgentRuntime {
     const session = this.store.requireSession(input.sessionId);
     const modelRef = session.model ?? this.config.model;
     if (!modelRef) throw new CodeAgentError("CONFIG", "No model configured for this session.");
-    const model = this.providers.resolveModel(modelRef);
+    const model = await this.resolveModel(modelRef);
     const messages = toProviderMessages(this.store.listMessages(session.id));
     messages.push({ role: "user", content: [{ type: "text", text: prompt }] });
     const budget = Math.max(1_024, model.contextLimit - model.outputLimit);
@@ -655,7 +687,7 @@ export class AgentRuntime {
         hint: "Set `model` in codeagent.json (e.g. \"openai/gpt-4o\"), run `ca models`, or pass --model provider/model.",
       });
     }
-    const model = this.providers.resolveModel(modelRef);
+    const model = await this.resolveModel(modelRef);
 
     const parts: Part[] = [];
     const images: Part[] = [];
