@@ -66,8 +66,15 @@ await compileTree(join(root, "packages/schema/src"), join(dist, "packages/schema
 await copyFile(join(root, "packages/schema/package.json"), join(dist, "packages/schema/package.json"));
 await compileTree(join(root, "packages/core/src"), join(dist, "packages/core/src"));
 await copyFile(join(root, "packages/core/package.json"), join(dist, "packages/core/package.json"));
-// Keep package metadata resolvable from the mirrored dist/src tree used by tests.
-await copyFile(join(root, "package.json"), join(dist, "package.json"));
+// The dist package is its own Node package scope. Resolve source aliases to the
+// compiled package mirrors for both the published CLI and the test runner.
+const packageMetadata = JSON.parse(await readFile(join(root, "package.json"), "utf8"));
+packageMetadata.imports = {
+  ...packageMetadata.imports,
+  "#codeagent-core/*": "./packages/core/src/*.js",
+  "#codeagent-schema/*": "./packages/schema/src/*.js",
+};
+await writeFile(join(dist, "package.json"), JSON.stringify(packageMetadata, null, 2) + "\n");
 
 if (includeTests) {
   const compiledSource = await listFiles(dist);

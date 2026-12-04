@@ -1,11 +1,11 @@
 import { Effect, ManagedRuntime, Stream } from "effect";
 import type { Config } from "../config/schema.js";
-import * as Model from "../../../packages/core/src/model.js";
-import { Provider as ProviderSchema } from "../../../packages/schema/src/provider.js";
-import * as IntegrationRuntime from "../../../packages/core/src/integration-runtime.js";
-import * as CredentialStore from "../../../packages/core/src/credential-store.js";
-import * as ModelRuntime from "../../../packages/core/src/model-runtime.js";
-import * as AIRuntime from "../../../packages/core/src/ai-runtime.js";
+import * as Model from "#codeagent-core/model";
+import { Provider as ProviderSchema } from "#codeagent-schema/provider";
+import * as IntegrationRuntime from "#codeagent-core/integration-runtime";
+import * as CredentialStore from "#codeagent-core/credential-store";
+import * as ModelRuntime from "#codeagent-core/model-runtime";
+import * as AIRuntime from "#codeagent-core/ai-runtime";
 import type { ProviderEvent, StreamRequest } from "./types.js";
 import { toProviderCoreConfig } from "./provider-core-config.js";
 

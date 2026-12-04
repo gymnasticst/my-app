@@ -1,7 +1,7 @@
 import type { Config } from "../config/schema.js";
-import type { Input as ProviderCoreConfigInput } from "../../../packages/core/src/provider-config.js";
-import { Provider as ProviderSchema } from "../../../packages/schema/src/provider.js";
-import { Model as ModelSchema } from "../../../packages/schema/src/model.js";
+import type { Input as ProviderCoreConfigInput } from "#codeagent-core/provider-config";
+import { Provider as ProviderSchema } from "#codeagent-schema/provider";
+import { Model as ModelSchema } from "#codeagent-schema/model";
 
 type Mutable<T> = T extends string | number | boolean | bigint | symbol | null | undefined
   ? T

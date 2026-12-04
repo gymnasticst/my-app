@@ -21,7 +21,16 @@
     "types": [
       "node"
     ],
-    "jsxImportSource": "@opentui/solid"
+    "jsxImportSource": "@opentui/solid",
+    "baseUrl": ".",
+    "paths": {
+      "#codeagent-core/*": [
+        "packages/core/src/*"
+      ],
+      "#codeagent-schema/*": [
+        "packages/schema/src/*"
+      ]
+    }
   },
   "include": [
     "src/**/*.ts",
