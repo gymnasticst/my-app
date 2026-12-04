@@ -51,11 +51,11 @@ test("TUI receives typing, bracketed paste and shortcuts through a real PTY", { 
         });
         response.write("data: " + JSON.stringify({
           choices: [{ index: 0, delta: { content: "provider-roundtrip-ok" }, finish_reason: null }],
-        }) + "\\n\\n");
+        }) + "\n\n");
         response.write("data: " + JSON.stringify({
           choices: [{ index: 0, delta: {}, finish_reason: "stop" }],
-        }) + "\\n\\n");
-        response.end("data: [DONE]\\n\\n");
+        }) + "\n\n");
+        response.end("data: [DONE]\n\n");
       });
       return;
     }
