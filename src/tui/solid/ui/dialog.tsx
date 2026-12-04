@@ -2,7 +2,6 @@
 import { RGBA, TextAttributes } from "@opentui/core";
 import { useRenderer, useTerminalDimensions } from "@opentui/solid";
 import { Show, type ParentProps } from "solid-js";
-import { useDialog } from "../context/dialog.js";
 
 export type DialogSize = "medium" | "large" | "xlarge";
 export const DIALOG_INSET = 3;
@@ -76,8 +75,7 @@ export function DialogHeader(props: ParentProps<{
   mutedColor: string;
   onClose?: () => void;
 }>) {
-  const dialog = useDialog();
-  const close = () => (props.onClose ?? dialog.pop)();
+  const close = props.onClose;
 
   return (
     <box flexDirection="column" gap={1} paddingLeft={DIALOG_INSET} paddingRight={DIALOG_INSET}>
