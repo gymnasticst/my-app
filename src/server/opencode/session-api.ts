@@ -115,7 +115,7 @@ function sessionMessage(message: SessionMessage, session: Session, options: Open
     time: { created: message.createdAt, ...(message.completedAt ? { completed: message.completedAt } : {}) },
     type: "assistant",
     agent: message.agent ?? session.agent ?? options.config.default_agent ?? "build",
-    model: modelRef(ref, options.providers),
+    model: modelRef(ref),
     content: assistantContent(message),
     ...(message.usage ? {
       tokens: {
@@ -266,7 +266,7 @@ export function handleOpenCodeSessionApi(options: OpenCodeSessionApiOptions): Re
     }
     try {
       const ref = model.providerID + "/" + model.id;
-      options.providers.resolveModel(ref);
+      modelRef(ref);
       store.updateSession(id, { model: ref });
     } catch (error) {
       return json({ name: "InvalidRequestError", message: error instanceof Error ? error.message : "Unknown model" }, 400);
