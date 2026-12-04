@@ -1,8 +1,6 @@
 import type { ProviderConfig, Config } from "../config/schema.js";
 import type { ProviderCoreRuntime } from "./provider-core-runtime.js";
 import { readGlobalConfigFile, writeGlobalConfig } from "../config/loader.js";
-import { saveCredential } from "../auth/store.js";
-import { BUILTIN_PROVIDERS, ProviderRegistry } from "./registry.js";
 import { OpenAIProvider } from "./openai.js";
 import { providerBaseURL } from "./provider-core-config.js";
 import { CodeAgentError } from "../../util/errors.js";
@@ -39,7 +37,7 @@ function normalizeCustomProvider(input: CustomProviderInput) {
   const nameSlug = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
   const hostSlug = endpoint.hostname.toLowerCase().split(".")[0]?.replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
   const id = nameSlug || hostSlug || "custom-provider";
-  if (BUILTIN_PROVIDERS[id]) {
+  if (new Set(["openai", "anthropic", "openrouter", "groq", "deepseek", "xai", "mistral", "ollama", "lmstudio"]).has(id)) {
     throw new CodeAgentError("CONFIG", `Provider ID "${id}" is reserved by a built-in provider.`);
   }
   return { name, apiKey, baseURL, id };
@@ -106,41 +104,6 @@ export async function discoverConfiguredProviderModels(
   writeGlobalConfig({ ...global, provider: { ...globalProviders, [providerID]: provider } });
   return models;
 }
-
-/** Register only after a successful, non-empty live model discovery. */
-export function registerCustomProvider(
-  registry: ProviderRegistry,
-  input: CustomProviderInput,
-  discoveredModels: readonly string[],
-): CustomProviderResult {
-  const { name, apiKey, baseURL, id } = normalizeCustomProvider(input);
-  const models = [...new Set(discoveredModels.map((model) => model.trim()).filter(Boolean))].sort();
-  if (!models.length) {
-    throw new CodeAgentError("PROVIDER", "Cannot add a custom provider without a successfully discovered model catalog.");
-  }
-
-  const global = readGlobalConfigFile();
-  const globalProviders = global.provider && typeof global.provider === "object" && !Array.isArray(global.provider)
-    ? global.provider as Record<string, unknown>
-    : {};
-  if (registry.config.provider?.[id] || globalProviders[id]) {
-    throw new CodeAgentError("CONFIG", `Provider ID "${id}" already exists. Choose a different provider name or configure the existing provider.`);
-  }
-  const provider: ProviderConfig = {
-    name,
-    api: "openai",
-    options: { baseURL },
-    models: Object.fromEntries(models.map((model) => [model, {}])),
-  };
-  writeGlobalConfig({ ...global, provider: { ...globalProviders, [id]: provider } });
-
-  // Credentials stay in the permission-restricted auth store, never in config.
-  saveCredential(id, apiKey);
-  registry.config.provider = { ...(registry.config.provider ?? {}), [id]: provider };
-  registry.refresh(id);
-  return { id, name, baseURL };
-}
-
 
 /**
  * Register a custom endpoint through Provider Core. The same in-memory config
