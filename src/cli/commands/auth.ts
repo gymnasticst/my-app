@@ -25,7 +25,7 @@ export async function authCommand(args: Args): Promise<number> {
           ...credentials.map((connection) => connection.method + ":" + connection.label),
           ...env.map((connection) => "env:" + connection.name),
         ];
-        return [integration.id, integration.name, credentials.length || env.length ? ui.success("yes") : ui.muted("no"), sources.join(", ") || "—", integration.methods.map((method) => method.id).join(", ") || "—"];
+        return [integration.id, integration.name, credentials.length || env.length ? ui.success("yes") : ui.muted("no"), sources.join(", ") || "—", integration.methods.map((method) => method.type).join(", ") || "—"];
       });
       process.stdout.write(table(["provider", "name", "connected", "credential source", "methods"], rows) + "\n");
       return 0;

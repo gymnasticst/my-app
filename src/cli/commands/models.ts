@@ -36,7 +36,7 @@ export async function modelsCommand(args: Args): Promise<number> {
     const providers = integrations.map((integration) => [
       integration.id,
       integration.name,
-      integration.methods.map((method) => method.id).join(", ") || "—",
+      integration.methods.map((method) => method.type).join(", ") || "—",
       integration.connections.length ? ui.success("connected") : ui.muted("not connected"),
       String(models.filter((model) => model.providerID === integration.id).length),
     ]);
