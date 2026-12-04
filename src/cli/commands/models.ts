@@ -55,8 +55,8 @@ export async function modelsCommand(args: Args): Promise<number> {
 }
 
 export function modelsHelp(): string {
-  return `Usage: ca models [provider] [--refresh] [--json]
+  return `Usage: ca models [provider] [--json]
 
-Without arguments: providers, configured models and the current model.
-With a provider: live model ids from the provider's API (cached for 24h; --refresh bypasses cache).`;
+Without arguments: Provider Core integrations, available models and the current model.
+With a provider: show its registered models, context limits and capabilities.`;
 }

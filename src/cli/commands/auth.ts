@@ -68,12 +68,11 @@ function utils(removed: boolean, provider: string): void {
 export function authHelp(): string {
   return `Usage: ca auth <list|login|logout> [provider] [--key KEY]
 
-  login <provider>    Store an API key (0600) for a provider; verifies it against the provider API
-  logout <provider>   Remove a stored key
-  list                Show providers, credential source and masked keys
+  login <provider>    Store a credential through Provider Core
+  logout <provider>   Disconnect the active credential
+  list                Show integration methods and credential sources
 
-Environment variables always win over stored keys: OPENAI_API_KEY, ANTHROPIC_API_KEY,
-CODEAGENT_API_KEY_<PROVIDER> and provider-specific variables.`;
+Environment credentials and saved credentials are resolved by Integration Runtime.`;
 }
 
 export { resolveApiKey };
