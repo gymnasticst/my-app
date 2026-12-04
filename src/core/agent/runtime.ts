@@ -373,7 +373,9 @@ export class AgentRuntime {
       const legacy = legacyStored ?? inline;
       if (!legacy) continue;
       try {
-        await providerCore.saveKey(integration.id, legacy);
+        const credentialID = await providerCore.saveKey(integration.id, legacy);
+        await providerCore.activateCredential(credentialID);
+        // Keep the legacy copy until Provider Core confirms the active credential.
         if (legacyStored) removeCredential(integration.id);
       } catch (error) {
         log.warn("legacy provider credential migration failed", {
