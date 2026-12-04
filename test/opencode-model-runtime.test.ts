@@ -6,7 +6,6 @@ import { Provider } from "../packages/schema/src/provider.js";
 import { Integration } from "../packages/schema/src/integration.js";
 import * as IntegrationRuntime from "../packages/core/src/integration-runtime.js";
 import * as Model from "../packages/core/src/model.js";
-import * as ProviderDomain from "../packages/core/src/provider.js";
 import * as ModelRuntime from "../packages/core/src/model-runtime.js";
 
 test("model runtime resolves the provider model and attaches it to the upstream AI request", async () => {
@@ -81,10 +80,19 @@ test("live model runtime streams through the provider catalog and active SQLite 
   const integrationID = Integration.ID.make("custom-openai");
   const modelID = Model.ID.make("chat-model");
   const ref = ModelSchema.Ref.make({ providerID, id: modelID });
-  const info = {
-    ...ModelSchema.Info.default(providerID, modelID),
-    package: "aisdk:@ai-sdk/openai",
-    settings: { baseURL: "https://gateway.example.test/v1", apiKey: "stale-config-key" },
+  const config = {
+    providers: {
+      "custom-openai": {
+        name: "Custom OpenAI",
+        package: "aisdk:@ai-sdk/openai",
+        models: {
+          "chat-model": {
+            name: "Chat Model",
+            settings: { baseURL: "https://gateway.example.test/v1", apiKey: "stale-config-key" },
+          },
+        },
+      },
+    },
   };
   const languageModel = { provider: "openai-compatible", modelId: "chat-model" };
   let providerOptions: Readonly<Record<string, unknown>> | undefined;
@@ -92,23 +100,9 @@ test("live model runtime streams through the provider catalog and active SQLite 
 
   const events = await Effect.runPromise(
     Effect.scoped(Effect.gen(function* () {
-      const providers = yield* ProviderDomain.Service;
       const integrations = yield* IntegrationRuntime.Service;
       const runtime = yield* ModelRuntime.Service;
 
-      yield* providers.transform((editor) => editor.add({
-        info: {
-          ...Provider.Info.empty(providerID),
-          integrationID,
-          package: "aisdk:@ai-sdk/openai",
-        },
-        models: [info],
-      }));
-      yield* integrations.register({
-        id: integrationID,
-        name: "Custom OpenAI",
-        methods: [{ type: "key" }],
-      });
       yield* integrations.connection.key({ integrationID, key: "active-runtime-key" });
 
       return yield* Stream.runCollect(runtime.stream({
@@ -117,6 +111,7 @@ test("live model runtime streams through the provider catalog and active SQLite 
       }));
     })).pipe(Effect.provide(ModelRuntime.live({
       path: ":memory:",
+      config,
       loadPackage: () => Effect.succeed({
         model: (_id: string, settings?: Readonly<Record<string, unknown>>) => {
           providerOptions = settings;
@@ -144,5 +139,5 @@ test("live model runtime streams through the provider catalog and active SQLite 
     messages: [{ role: "user", content: "hello" }],
     temperature: 0.2,
   });
-  assert.equal(JSON.stringify(info.settings).includes("active-runtime-key"), false);
+  assert.equal(JSON.stringify(config).includes("active-runtime-key"), false);
 });
