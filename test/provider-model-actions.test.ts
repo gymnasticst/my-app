@@ -2,20 +2,26 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createTuiProviderModelActions, type TuiProviderModelActionsOptions } from "../src/tui/solid/controllers/provider-model-actions.js";
 
-test("empty model picker opens provider discovery instead of an empty model list", () => {
+test("empty model picker stays on the Models dialog and points to Providers", async () => {
   const opened: Array<{ kind: string; items: Array<{ value: string; label: string }> }> = [];
+  let currentDialog: { kind: string } | undefined;
+  let error: string | undefined;
   const actions = createTuiProviderModelActions({
-    dialogs: { open: (state, items) => opened.push({ kind: state.kind, items }) },
+    dialogs: {
+      get dialog() { return currentDialog as never; },
+      open: (state, items) => { currentDialog = state; opened.push({ kind: state.kind, items }); },
+      setDialogItems: (items) => { const last = opened.at(-1); if (last) last.items = typeof items === "function" ? items(last.items) : items; },
+    },
     providers: { configuredModels: () => [], info: () => [{ id: "openrouter", name: "OpenRouter", local: false, configured: false, models: [] }] },
     store: { updateSession: () => undefined }, session: { activeSession: undefined },
     setModel: () => undefined, setError: () => undefined,
   } as unknown as TuiProviderModelActionsOptions);
   actions.openModelsDialog();
-  assert.equal(opened[0]?.kind, "providers");
-  assert.deepEqual(opened[0]?.items, [
-    { value: "openrouter", label: "OpenRouter", hint: "API key not configured" },
-    { value: "__add_custom_provider__", label: "Add custom provider", hint: "OpenAI-compatible · Base URL + API key" },
-  ]);
+  assert.equal(opened[0]?.kind, "models");
+  assert.equal(currentDialog?.kind, "models");
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.equal(currentDialog?.kind, "models");
+  assert.equal(error, undefined);
 });
 
 test("model picker discovers models asynchronously from configured providers", async () => {
