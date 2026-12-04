@@ -1,13 +1,11 @@
 import { loadAgents } from "../../core/agent/agents.js";
 import type { Config, PermissionValue } from "../../core/config/schema.js";
-import type { ProviderRegistry } from "../../core/providers/registry.js";
 
 export interface OpenCodeAgentApiOptions {
   method: string;
   url: URL;
   directory: string;
   config: Config;
-  providers: ProviderRegistry;
 }
 
 function permissions(config: Config["permission"]): Array<{ action: string; resource: string; effect: string }> {
@@ -26,7 +24,7 @@ function permissions(config: Config["permission"]): Array<{ action: string; reso
   return result;
 }
 
-function agentInfo(agent: ReturnType<typeof loadAgents> extends Map<string, infer T> ? T : never, providers: ProviderRegistry) {
+function agentInfo(agent: ReturnType<typeof loadAgents> extends Map<string, infer T> ? T : never) {
   const result: Record<string, unknown> = {
     id: agent.name,
     name: agent.name,
@@ -39,8 +37,10 @@ function agentInfo(agent: ReturnType<typeof loadAgents> extends Map<string, infe
   if (agent.description) result.description = agent.description;
   if (agent.prompt) result.system = agent.prompt;
   if (agent.model) {
-    const model = providers.splitModelRef(agent.model);
-    result.model = { id: model.model, providerID: model.provider };
+    const separator = agent.model.indexOf("/");
+    if (separator > 0 && separator < agent.model.length - 1) {
+      result.model = { id: agent.model.slice(separator + 1), providerID: agent.model.slice(0, separator) };
+    }
   }
   return result;
 }
@@ -56,7 +56,7 @@ export function handleOpenCodeAgentApi(options: OpenCodeAgentApiOptions): Respon
   if (!path.startsWith("/api/agent")) return undefined;
   const location = { directory: options.directory };
   const agents = loadAgents(options.config, options.directory);
-  const all = [...agents.values()].map((agent) => agentInfo(agent, options.providers));
+  const all = [...agents.values()].map((agent) => agentInfo(agent));
 
   if (path === "/api/agent") return json({ location, data: all });
   const match = /^\/api\/agent\/([^/]+)$/.exec(path);
