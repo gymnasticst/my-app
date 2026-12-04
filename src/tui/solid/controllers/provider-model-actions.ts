@@ -76,10 +76,14 @@ export function createProviderCoreTuiProviderModelActions(options: {
   const openProviderModels = (providerID: string) => {
     const request = ++requestID;
     options.setError("Loading models from " + providerID + "…");
-    void options.providerCore.listModels(providerID).then((models) => {
+    void (async () => {
+      let models = await options.providerCore.listModels(providerID);
+      // Existing credentials can survive upgrades while their provider's model
+      // catalog is empty. Discover it lazily from the active Provider Core key.
+      if (!models.length) models = await options.providerCore.discoverModels(providerID);
       if (request !== requestID || options.dialogs.dialog?.kind !== "providers") return;
       if (!models.length) {
-        options.setError("No models are configured for " + providerID + ".");
+        options.setError("No models are available for " + providerID + " after catalog discovery.");
         return;
       }
       options.setError(undefined);
@@ -88,7 +92,7 @@ export function createProviderCoreTuiProviderModelActions(options: {
         label: item.name,
         hint: providerID,
       })));
-    }).catch((cause) => options.setError(cause instanceof Error ? cause.message : String(cause)));
+    })().catch((cause) => options.setError(cause instanceof Error ? cause.message : String(cause)));
   };
 
   const selectProvider = (providerID: string) => {
