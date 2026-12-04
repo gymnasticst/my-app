@@ -2,6 +2,7 @@ import type { ProviderConfig, Config } from "../config/schema.js";
 import type { ProviderCoreRuntime } from "./provider-core-runtime.js";
 import { readGlobalConfigFile, writeGlobalConfig } from "../config/loader.js";
 import { OpenAIProvider } from "./openai.js";
+import { loadModelsDevCatalog } from "./models-dev.js";
 import { providerBaseURL } from "./provider-core-config.js";
 import { CodeAgentError } from "../../util/errors.js";
 
@@ -80,7 +81,21 @@ export async function discoverConfiguredProviderModels(
   fetchImpl?: typeof fetch,
 ): Promise<string[]> {
   if (providerID === "anthropic") {
-    throw new CodeAgentError("PROVIDER", "Anthropic does not expose an OpenAI-compatible /models endpoint; its models.dev catalog integration is required.");
+    // Anthropic exposes the native Messages API, not OpenAI's /models route.
+    // Populate the provider's catalog from models.dev, then persist only model
+    // metadata; the API key remains in Provider Core's credential vault.
+    await loadModelsDevCatalog(config, fetchImpl);
+    const models = Object.keys(config.provider?.[providerID]?.models ?? {}).sort();
+    if (!models.length) {
+      throw new CodeAgentError("PROVIDER", "No Anthropic models are available from the models.dev catalog.");
+    }
+    const global = readGlobalConfigFile();
+    const globalProviders = global.provider && typeof global.provider === "object" && !Array.isArray(global.provider)
+      ? global.provider as Record<string, unknown>
+      : {};
+    const provider = config.provider?.[providerID];
+    if (provider) writeGlobalConfig({ ...global, provider: { ...globalProviders, [providerID]: provider } });
+    return models;
   }
   const baseURL = providerBaseURL(config, providerID);
   if (!baseURL) throw new CodeAgentError("PROVIDER", `No API endpoint is configured for provider ${providerID}.`);
