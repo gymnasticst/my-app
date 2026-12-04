@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import type { Config } from "../src/core/config/schema.js";
 import { loadModelsDevCatalog, mergeModelsDevCatalog } from "../src/core/providers/models-dev.js";
+import { toProviderCoreConfig } from "../src/core/providers/provider-core-config.js";
 
 test("models.dev catalog adds Anthropic and non-/models providers without overriding user configuration", () => {
   const config: Config = {
@@ -44,7 +45,7 @@ test("models.dev catalog adds Anthropic and non-/models providers without overri
         "my-model": {
           id: "my-model",
           name: "Catalog version",
-          api: { "chat-completions": { sdk: { opencodeai: "@opencode/ai/providers/openai-compatible" } } },
+          api: { "chat-completions": { base_url: "https://catalog.example/v1", sdk: { opencodeai: "@opencode/ai/providers/openai-compatible" } } },
         },
         "catalog-model": {
           id: "catalog-model",
@@ -77,6 +78,11 @@ test("models.dev catalog adds Anthropic and non-/models providers without overri
   assert.equal(config.provider?.custom?.models?.["catalog-model"]?.name, "Catalog Model");
   assert.equal(config.provider?.custom?.models?.["catalog-model"]?.package, "@opencode/ai/providers/openai-compatible");
   assert.equal(config.provider?.custom?.models?.["native-messages-model"]?.package, "@opencode/ai/providers/anthropic");
+  const providerCore = toProviderCoreConfig(config);
+  assert.equal(providerCore.providers?.anthropic?.package, "@opencode/ai/providers/anthropic");
+  assert.equal(providerCore.providers?.custom?.models?.["catalog-model"]?.package, "@opencode/ai/providers/openai-compatible");
+  assert.equal(providerCore.providers?.custom?.models?.["catalog-model"]?.settings?.baseURL, "https://catalog.example/v1");
+  assert.equal(providerCore.providers?.custom?.models?.["native-messages-model"]?.package, "@opencode/ai/providers/anthropic");
 });
 
 test("models.dev catalog ignores malformed providers and deprecated models", () => {
