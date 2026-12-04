@@ -47,7 +47,7 @@ export function DialogHost(props: {
   };
   const close = () => {
     switch (current()?.kind) {
-      case "providerAuth": props.onAuthCancel(); return;
+      case "providerAuth": dialog.pop(); return;
       case "providerAdd":
       case "btwAnswer": dialog.close(); return;
       default: dialog.pop();
