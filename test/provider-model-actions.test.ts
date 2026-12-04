@@ -107,6 +107,8 @@ test("connected provider with an empty catalog discovers models before showing t
       return [model(providerID, "chat-model")];
     },
   });
+  h.actions.openProvidersDialog();
+  await new Promise((resolve) => setTimeout(resolve, 0));
   h.actions.selectProvider("custom-gateway");
   await new Promise((resolve) => setTimeout(resolve, 0));
   await new Promise((resolve) => setTimeout(resolve, 0));
