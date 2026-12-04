@@ -5,7 +5,7 @@ import { decodePasteBytes, stripAnsiSequences } from "@opentui/core";
 import { createSignal, onCleanup } from "solid-js";
 import { discoverCustomProviderModels, registerCustomProvider } from "../../../core/providers/custom.js";
 import { useKeyboard, usePaste, useTerminalDimensions } from "@opentui/solid";
-import { Dialog, DialogLayout } from "./dialog.js";
+import { DialogLayout } from "../ui/dialog.js";
 import type { ThemeColors } from "../../themes.js";
 import { useDialog } from "../context/dialog.js";
 import { recordTuiTestState } from "../../test-state.js";
@@ -111,13 +111,6 @@ export function ProviderAuthDialog(props: {
   });
 
   return (
-    <Dialog
-      width={72}
-      height={Math.max(1, Math.min(10, dimensions().height - 2))}
-      backgroundColor={props.colors.bg}
-      borderColor={props.colors.accent}
-      onClose={cancel}
-    >
       <DialogLayout
         title={`API key · ${props.provider ?? "provider"}`}
         description="Credentials are stored in the local auth store."
@@ -128,7 +121,6 @@ export function ProviderAuthDialog(props: {
       >
         <text fg={props.colors.text}>{"•".repeat(props.secret.length)}▌</text>
       </DialogLayout>
-    </Dialog>
   );
 }
 
@@ -248,13 +240,6 @@ export function CustomProviderDialog(props: {
   });
 
   return (
-    <Dialog
-      width={78}
-      height={Math.max(1, Math.min(15, dimensions().height - 2))}
-      backgroundColor={props.colors.bg}
-      borderColor={props.colors.accent}
-      onClose={cancel}
-    >
       <DialogLayout
         title="Add custom provider"
         description="OpenAI-compatible endpoint. The API key is stored separately in the protected auth store."
@@ -280,6 +265,5 @@ export function CustomProviderDialog(props: {
           </text>
         </box>
       </DialogLayout>
-    </Dialog>
   );
 }
